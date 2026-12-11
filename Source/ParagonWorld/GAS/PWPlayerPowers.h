@@ -313,3 +313,28 @@ protected:
 
 	TWeakObjectPtr<class APWAllyCharacter> Echo;
 };
+
+/** Level-up pool toggle: psychic fire around the hero burns nearby villains for as long as the endurance lasts. */
+UCLASS()
+class UPWAbility_MindfireAura : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_MindfireAura();
+
+	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+	void AuraTick();
+
+	/** Per pulse, to every villain in range. */
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 7.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Radius = 420.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float PulseInterval = 1.f;
+	/** Gross drain; the hero's own recovery still applies. */
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float EndurancePerSecond = 9.f;
+
+	FTimerHandle AuraTimer;
+};

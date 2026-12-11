@@ -1,4 +1,5 @@
 #include "UI/PWHUD.h"
+#include "GAS/PWPlayerPowers.h"
 #include "AI/PWEnemyAIController.h"
 #include "Actors/PWMissionObject.h"
 #include "Characters/PWAllyCharacter.h"
@@ -189,6 +190,11 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 	if (Hero->IsStunned())
 	{
 		DrawText(TEXT("HELD - you cannot move or act"), FLinearColor(1.f, 0.9f, 0.3f), X, Y, SmallFont());
+		Y += 18.f;
+	}
+	if (Hero->IsPowerActive(UPWAbility_MindfireAura::StaticClass()))
+	{
+		DrawText(TEXT("MINDFIRE AURA  burning nearby villains"), FLinearColor(1.f, 0.55f, 0.9f), X, Y, SmallFont());
 		Y += 18.f;
 	}
 	if (Hero->GetSlowRemaining() > 0.f)

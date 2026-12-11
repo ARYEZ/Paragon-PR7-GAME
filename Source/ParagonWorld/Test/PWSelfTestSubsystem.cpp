@@ -33,6 +33,7 @@
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 #include "NavigationSystem.h"
+#include "NavMesh/RecastNavMesh.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "NavigationPath.h"
 #include "GameFramework/Controller.h"
@@ -1328,6 +1329,43 @@ void UPWSelfTestSubsystem::BuildSteps()
 		AimTarget = nullptr;
 		Victim = nullptr;
 	});
+	Add(TEXT("Mindfire Aura on"), 0.4f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemySpawnGroup* Group = StreetGroup.Get();
+		Victim = nullptr;
+		if (!H || !Group) { return; }
+		for (TActorIterator<APWAllyCharacter> It(GetWorld()); It; ++It) { It->Expire(); }
+		const TArray<APWEnemyCharacter*> Crew = AliveMembers(Group);
+		if (Crew.Num() == 0) { Note(TEXT("no villains left in the street gang - skipped")); return; }
+		H->SetCurrentTarget(nullptr);
+		H->GrantAbility(UPWAbility_MindfireAura::StaticClass());
+		RefillHero();
+		H->AddDamageResistance(1.f, 8.f);
+		H->GetCharacterMovement()->StopMovementImmediately();
+		H->SetActorLocation(Crew[0]->GetActorLocation() + FVector(160.f, 0.f, 30.f), false, nullptr, ETeleportType::TeleportPhysics);
+		Victim = Crew[0];
+		SavedA = Crew[0]->GetHealth();
+		SavedB = H->GetEndurance();
+		Check(H->TryActivatePower(UPWAbility_MindfireAura::StaticClass()) && H->IsPowerActive(UPWAbility_MindfireAura::StaticClass()), TEXT("Mindfire Aura toggles on and stays on"));
+	});
+	Add(TEXT("Mindfire Aura burns"), 2.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !Victim.IsValid()) { return; }
+		Check(H->IsPowerActive(UPWAbility_MindfireAura::StaticClass()), TEXT("the aura is still on after 2.6 seconds"));
+		Check(Victim->IsDead() || Victim->GetHealth() < SavedA - 10.f, FString::Printf(TEXT("the aura burns a villain standing next to the hero (%.0f -> %.0f)"), SavedA, Victim->GetHealth()));
+		Check(H->GetEndurance() < SavedB - 8.f, FString::Printf(TEXT("the aura drains endurance while on (%.0f -> %.0f)"), SavedB, H->GetEndurance()));
+		Shot(TEXT("25_mindfire_aura"));
+	});
+	Add(TEXT("Mindfire Aura off"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !Victim.IsValid()) { Victim = nullptr; return; }
+		H->TryActivatePower(UPWAbility_MindfireAura::StaticClass());
+		Check(!H->IsPowerActive(UPWAbility_MindfireAura::StaticClass()), TEXT("pressing the power again switches the aura off"));
+		Victim = nullptr;
+	});
 	Add(TEXT("Navigation coverage"), 0.3f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
@@ -1336,6 +1374,9 @@ void UPWSelfTestSubsystem::BuildSteps()
 		const FBox Bounds = Nav->GetDefaultNavDataInstance()->GetBounds();
 		Note(FString::Printf(TEXT("navmesh bounds min=%s max=%s"), *Bounds.Min.ToCompactString(), *Bounds.Max.ToCompactString()));
 		Note(FString::Printf(TEXT("navmesh build in progress=%d, remaining tasks=%d"), Nav->IsNavigationBuildInProgress() ? 1 : 0, Nav->GetNumRemainingBuildTasks()));
+		const ARecastNavMesh* Recast = Cast<ARecastNavMesh>(Nav->GetDefaultNavDataInstance());
+		const float AgentRadius = Recast ? Recast->AgentRadius : 0.f;
+		Check(AgentRadius >= 60.f, FString::Printf(TEXT("navmesh paths leave room for wide-bodied villains (agent radius %.0f cm)"), AgentRadius));
 		FNavLocation Out;
 		const bool bHeroOn = Nav->ProjectPointToNavigation(H->GetActorLocation(), Out, FVector(150.f, 150.f, 300.f));
 		int32 On = 0, Total = 0;

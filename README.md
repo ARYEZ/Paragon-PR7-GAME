@@ -59,6 +59,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Gilt Seers heal: Gilded Mend restores 30% health to the most wounded Gilt ally within 11 m every 9 s, so Seers are the priority target | `GAS/PWEnemyPowers`, `AI/PWEnemyAIController` |
 | Voice sounds (wordless effort cues from the asset packs): hero cast, pain and defeat; boss and giant monster attack, slam, pain and defeat. Throttled; not yet checked by ear | `Actors/PWPowerVisual` |
 | Scrap Enforcers enrage below 40% health: +50% damage for 12 s, once (the Scrap answer to the Gilt healers) | `Characters/PWEnemyCharacter` |
+| Mindfire Aura (pool power, toggle): burns every villain within 4 m once a second while draining endurance | `GAS/PWPlayerPowers` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -156,7 +157,8 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
     Scrap Enforcers instead get angry when badly hurt ("ENRAGED" in the combat log): finish them quickly.
 21. After some missions an "AMBUSH!" message appears and a crew of four charges you from behind.
 22. Now and then a "CITY ALERT" street event is a giant monster, Cinderback. It is far tougher than a boss.
-23. Take "Psionic Echo" from a level-up choice: it summons a copy of the hero that fights beside you for 30 seconds.
+23. "Mindfire Aura" from a level-up choice is a toggle: press it once to burn villains around you, again to stop.
+    Take "Psionic Echo" from a level-up choice: it summons a copy of the hero that fights beside you for 30 seconds.
 24. Villains shout when they spot you (speech bubble and combat log), and should now walk around fences and
     buildings to reach you instead of getting stuck on them.
 25. Listen: the hero and the boss have voice sounds (cast, pain, defeat). These have not been checked by ear yet,

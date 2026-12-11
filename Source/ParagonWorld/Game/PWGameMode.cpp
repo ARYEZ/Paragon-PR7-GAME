@@ -9,6 +9,7 @@
 #include "Characters/PWPlayerCharacter.h"
 #include "Game/PWContactNPC.h"
 #include "NavigationSystem.h"
+#include "NavMesh/RecastNavMesh.h"
 #include "GameFramework/PlayerStart.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
 #include "NavigationPath.h"
@@ -35,8 +36,26 @@ APWGameMode::APWGameMode()
 void APWGameMode::ExpandNavigation()
 {
 	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	if (!Nav)
+	{
+		return;
+	}
+
+	// Paths are cut for a slim body by default, so lieutenants and bosses scrape along every wall and
+	// fence post. Leave room for the wide ones; the small fry just walk a little further from the walls.
+	if (ARecastNavMesh* Recast = Cast<ARecastNavMesh>(Nav->GetDefaultNavDataInstance()))
+	{
+		const float WideBody = 70.f;
+		if (Recast->AgentRadius < WideBody)
+		{
+			UE_LOG(LogParagonWorld, Display, TEXT("Navigation agent radius raised from %.0f to %.0f"), Recast->AgentRadius, WideBody);
+			Recast->AgentRadius = WideBody;
+			Recast->RebuildAll();
+		}
+	}
+
 	TActorIterator<ANavMeshBoundsVolume> VolumeIt(GetWorld());
-	if (!Nav || !VolumeIt)
+	if (!VolumeIt)
 	{
 		return;
 	}
@@ -805,10 +824,32 @@ bool APWGameMode::StartAmbush(EPWFaction Faction)
 
 	const int32 Level = PS->GetHeroLevel() + APWPlayerState::GetNotorietyLevelBonus(PS->GetNotoriety());
 	static const EPWEnemyRank Crew[] = { EPWEnemyRank::Lieutenant, EPWEnemyRank::MeleeMinion, EPWEnemyRank::MeleeMinion, EPWEnemyRank::RangedMinion };
+	// Each of them needs open ground of their own around the spot, with a clear step back to its middle.
+	TArray<FVector> Places;
+	const FVector SpotChest = Spot + FVector(0.f, 0.f, 120.f);
+	for (int32 Ring = 0; Ring < 2 && Places.Num() < UE_ARRAY_COUNT(Crew); ++Ring)
+	{
+		for (int32 Step = 0; Step < 8 && Places.Num() < UE_ARRAY_COUNT(Crew); ++Step)
+		{
+			const float Angle = (2.f * PI * Step) / 8.f + Ring * 0.4f;
+			const FVector Chest = SpotChest + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.f) * (190.f + Ring * 150.f);
+			const bool bBlocked = GetWorld()->OverlapAnyTestByObjectType(Chest + FVector(0.f, 0.f, 20.f), FQuat::Identity, Scenery, FCollisionShape::MakeSphere(85.f), TraceParams)
+				|| GetWorld()->SweepTestByObjectType(Chest, SpotChest, FQuat::Identity, Scenery, FCollisionShape::MakeSphere(40.f), TraceParams);
+			bool bTaken = false;
+			for (const FVector& Other : Places)
+			{
+				bTaken |= FVector::DistSquared2D(Other, Chest) < FMath::Square(170.f);
+			}
+			if (!bBlocked && !bTaken)
+			{
+				Places.Add(Chest);
+			}
+		}
+	}
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Crew); ++i)
 	{
-		const float Angle = (2.f * PI * i) / UE_ARRAY_COUNT(Crew);
-		const FVector Location = Spot + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.f) * 160.f + FVector(0.f, 0.f, 110.f);
+		// (No room for everyone: the stragglers bunch up in the middle, which is known to be clear.)
+		const FVector Location = Places.IsValidIndex(i) ? Places[i] : SpotChest + FVector(30.f * i, 0.f, 0.f);
 		const FTransform Transform((Hero->GetActorLocation() - Location).GetSafeNormal2D().Rotation(), Location);
 		APWEnemyCharacter* Enemy = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(
 			APWEnemyCharacter::StaticClass(), Transform, this, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);

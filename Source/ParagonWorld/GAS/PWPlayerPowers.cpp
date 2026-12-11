@@ -612,4 +612,54 @@ bool UPWAbility_PsionicEcho::ExecutePower(APWCharacterBase* Character)
 	return false;
 }
 
+// ---------------------------------------------------------------------------
+// Mindfire Aura (toggle)
+// ---------------------------------------------------------------------------
+
+UPWAbility_MindfireAura::UPWAbility_MindfireAura()
+{
+	PowerName = LOCTEXT("AuraName", "Mindfire Aura");
+	ShortName = TEXT("Aura");
+	Description = LOCTEXT("AuraDesc", "Toggle. Psychic fire burns every villain near you once a second. Drains endurance while it is on.");
+	EnduranceCost = 8.f;
+	CooldownDuration = 4.f;
+	bIsToggle = true;
+	PowerColor = FLinearColor(1.f, 0.45f, 0.85f);
+}
+
+bool UPWAbility_MindfireAura::ExecutePower(APWCharacterBase* Character)
+{
+	Character->GetWorld()->GetTimerManager().SetTimer(AuraTimer, this, &UPWAbility_MindfireAura::AuraTick, PulseInterval, true, 0.1f);
+	APWPowerVisual::SpawnEffect(Character, TEXT("SelfBuff"), Character->GetActorLocation());
+	return true; // stays on until toggled off, defeated or out of endurance
+}
+
+void UPWAbility_MindfireAura::AuraTick()
+{
+	APWCharacterBase* Character = GetPWCharacter(GetCurrentActorInfo());
+	const float Cost = EndurancePerSecond * PulseInterval;
+	if (!Character || Character->IsDead() || Character->GetEndurance() < Cost)
+	{
+		EndSelf(true);
+		return;
+	}
+	Character->AddEndurance(-Cost);
+
+	const FVector Center = Character->GetActorLocation();
+	for (APWCharacterBase* Target : UPWCombatLibrary::GetHostilesInSphere(Character, Center, Radius))
+	{
+		UPWCombatLibrary::ApplyDamage(Character, Target, Damage);
+	}
+	APWPowerVisual::SpawnPulse(Character, Center, Radius, PowerColor, 0.45f);
+}
+
+void UPWAbility_MindfireAura::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled)
+{
+	if (const APWCharacterBase* Character = GetPWCharacter(ActorInfo))
+	{
+		Character->GetWorld()->GetTimerManager().ClearTimer(AuraTimer);
+	}
+	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
+}
+
 #undef LOCTEXT_NAMESPACE
