@@ -226,15 +226,52 @@ void APWEnemyAIController::Tick(float DeltaSeconds)
 	}
 }
 
+bool APWEnemyAIController::StayWithLeader()
+{
+	APWEnemyCharacter* Enemy = GetEnemy();
+	const APWCharacterBase* Leader = FindPlayerTarget();
+	if (!Enemy || !Enemy->IsSummoned() || !Leader)
+	{
+		return false;
+	}
+	HomeLocation = Leader->GetActorLocation();
+	if (FVector::Dist2D(Enemy->GetActorLocation(), HomeLocation) > 2500.f)
+	{
+		// The hero flew or ran off: appear at their side rather than trail across the city.
+		Target.Reset();
+		ClearFocus(EAIFocusPriority::Gameplay);
+		StopMovement();
+		State = EPWAIState::Idle;
+		Enemy->SetActorLocation(HomeLocation - Leader->GetActorForwardVector() * 220.f + FVector(0.f, 0.f, 30.f), false, nullptr, ETeleportType::TeleportPhysics);
+		return true;
+	}
+	return false;
+}
+
 void APWEnemyAIController::TickIdle()
 {
 	APWEnemyCharacter* Enemy = GetEnemy();
+	if (Enemy->IsSummoned() && StayWithLeader())
+	{
+		return;
+	}
 	if (Enemy->IsConfused())
 	{
 		// Turned against its own: it goes looking for villains, not for the hero.
 		if (APWCharacterBase* Villain = FindVillainTarget(AggroRadius * 1.5f))
 		{
 			Aggro(Villain, false);
+		}
+		else if (Enemy->IsSummoned())
+		{
+			// Nothing to fight: heel.
+			const APWCharacterBase* Leader = FindPlayerTarget();
+			const float Dist = Leader ? FVector::Dist2D(Leader->GetActorLocation(), Enemy->GetActorLocation()) : 0.f;
+			if (Leader && Dist > 420.f && RepathTimer <= 0.f)
+			{
+				RepathTimer = 0.5f;
+				MoveTowards(Leader->GetActorLocation(), const_cast<APWCharacterBase*>(Leader), 260.f);
+			}
 		}
 		return;
 	}
@@ -361,6 +398,10 @@ bool APWEnemyAIController::IsFleeing() const
 void APWEnemyAIController::TickCombat(float DeltaSeconds)
 {
 	APWEnemyCharacter* Enemy = GetEnemy();
+	if (StayWithLeader())
+	{
+		return;
+	}
 	APWCharacterBase* Victim = Target.Get();
 
 	// (A target that changed sides - a villain confused, or one that came round - is no longer a target.)
@@ -474,6 +515,13 @@ void APWEnemyAIController::TickCombat(float DeltaSeconds)
 void APWEnemyAIController::TickReturning()
 {
 	APWEnemyCharacter* Enemy = GetEnemy();
+	if (Enemy->IsSummoned())
+	{
+		// "Home" is wherever the hero is: there is nowhere to walk back to.
+		State = EPWAIState::Idle;
+		TickIdle();
+		return;
+	}
 	if (FVector::Dist2D(Enemy->GetActorLocation(), HomeLocation) < 150.f)
 	{
 		StopMovement();

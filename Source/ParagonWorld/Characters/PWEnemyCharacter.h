@@ -44,6 +44,16 @@ public:
 	/** Call before FinishSpawning (the spawn group does this). */
 	void SetupEnemy(EPWEnemyRank InRank, int32 InLevel, APWEnemySpawnGroup* InGroup, const FText& InNameOverride, EPWFaction InFaction = EPWFaction::Scrap);
 
+	/**
+	 * A hero's summoned ally: call MarkSummoned before the spawn finishes (it picks the look and attack),
+	 * then BeginSummon. It fights villains, keeps close to the hero, and fades when its time is up.
+	 */
+	void MarkSummoned() { bSummoned = true; }
+	void BeginSummon(float Duration);
+	bool IsSummoned() const { return bSummoned; }
+	/** Ends the summon now (also used when a new one replaces it). */
+	void Dismiss();
+
 	virtual void OnDamaged(float Amount, AActor* DamageInstigator) override;
 	virtual void HandleDeath(AActor* Killer) override;
 
@@ -90,6 +100,7 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category = "Enemy")
 	FText NameOverride;
+	bool bSummoned = false;
 
 	UPROPERTY(VisibleInstanceOnly, Category = "Enemy")
 	int32 XPReward = 20;

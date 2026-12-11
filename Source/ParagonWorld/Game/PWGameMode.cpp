@@ -185,7 +185,7 @@ void APWGameMode::ShowMessage(const FString& Text, const FLinearColor& Color, fl
 
 void APWGameMode::OnEnemyKilled(APWEnemyCharacter* Enemy, AActor* Killer)
 {
-	if (!Enemy)
+	if (!Enemy || Enemy->IsSummoned())
 	{
 		return;
 	}

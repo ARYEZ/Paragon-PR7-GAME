@@ -1,4 +1,6 @@
 #include "GAS/PWPlayerPowers.h"
+#include "UI/PWHUD.h"
+#include "EngineUtils.h"
 #include "Characters/PWAllyCharacter.h"
 #include "Characters/PWPlayerCharacter.h"
 #include "GAS/PWCombatLibrary.h"
@@ -697,6 +699,58 @@ bool UPWAbility_Turncoat::ExecutePower(APWCharacterBase* Character)
 		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Target->GetActorLocation(), 8.f, PowerColor, 0.35f);
 		APWPowerVisual::SpawnPulse(Character, Target->GetActorLocation(), 130.f, PowerColor, 0.5f);
 		APWPowerVisual::SpawnEffect(Character, TEXT("TargetHit"), Target->GetActorLocation());
+	}
+	return false;
+}
+
+// ---------------------------------------------------------------------------
+// Summon Familiar (pet)
+// ---------------------------------------------------------------------------
+
+UPWAbility_SummonFamiliar::UPWAbility_SummonFamiliar()
+{
+	PowerName = LOCTEXT("FamiliarName", "Summon Familiar");
+	ShortName = TEXT("Pet");
+	Description = LOCTEXT("FamiliarDesc", "Call a psychic familiar that follows you and blasts villains for 60 seconds. Villains ignore it. Only one at a time.");
+	EnduranceCost = 30.f;
+	CooldownDuration = 90.f;
+	MontageKey = TEXT("TelekineticSlam");
+	PowerColor = FLinearColor(0.5f, 0.7f, 1.f);
+}
+
+APWEnemyCharacter* UPWAbility_SummonFamiliar::FindFamiliar(const UObject* WorldContext)
+{
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	for (TActorIterator<APWEnemyCharacter> It(World); World && It; ++It)
+	{
+		if (It->IsSummoned() && !It->IsDead())
+		{
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
+bool UPWAbility_SummonFamiliar::ExecutePower(APWCharacterBase* Character)
+{
+	UWorld* World = Character->GetWorld();
+	if (APWEnemyCharacter* Old = FindFamiliar(Character))
+	{
+		Old->Dismiss();
+	}
+	const FVector Where = Character->GetActorLocation() + Character->GetActorForwardVector() * 180.f + Character->GetActorRightVector() * 160.f + FVector(0.f, 0.f, 20.f);
+	const FTransform Transform(FRotator(0.f, Character->GetActorRotation().Yaw, 0.f), Where);
+	APWEnemyCharacter* Familiar = World->SpawnActorDeferred<APWEnemyCharacter>(
+		APWEnemyCharacter::StaticClass(), Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+	if (Familiar)
+	{
+		Familiar->MarkSummoned();
+		Familiar->SetupEnemy(EPWEnemyRank::RangedMinion, Character->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+		Familiar->FinishSpawning(Transform);
+		Familiar->BeginSummon(SummonSeconds);
+		APWPowerVisual::SpawnPulse(Character, Where, 160.f, PowerColor, 0.6f);
+		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Where, 8.f, PowerColor, 0.35f);
+		APWHUD::AddCombatLog(Character, FString::Printf(TEXT("A Psi Familiar answers your call (%.0fs)."), SummonSeconds), PowerColor);
 	}
 	return false;
 }

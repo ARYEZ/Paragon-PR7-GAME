@@ -2251,5 +2251,64 @@ void UPWSelfTestSubsystem::BuildSteps()
 		H->SetMapOpen(false);
 		Check(!H->IsMapOpen(), TEXT("M again closes it"));
 	});
+	Add(TEXT("Summon Familiar"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || !StreetGroup.IsValid()) { return; }
+		RefillHero();
+		H->BreakFree(30.f);
+		// A fresh gang to fight, and the hero a little way off.
+		for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get())) { E->Destroy(); }
+		StreetGroup->SpawnGroup();
+		TeleportHero(StreetGroup->GetActorLocation() + FVector(900.f, 0.f, 0.f));
+		PS->LearnPower(UPWAbility_SummonFamiliar::StaticClass());
+		SavedA = PS->GetXP() + 100000.f * PS->GetHeroLevel();
+		Check(H->TryActivatePower(UPWAbility_SummonFamiliar::StaticClass()), TEXT("Summon Familiar can be used"));
+		APWEnemyCharacter* Pet = UPWAbility_SummonFamiliar::FindFamiliar(this);
+		Check(Pet && Pet->IsSummoned() && !UPWCombatLibrary::AreHostile(H, Pet) && Pet->GetCharacterName().ToString() == TEXT("Psi Familiar"), TEXT("a Psi Familiar appears on the hero's side"));
+		if (!Pet) { return; }
+		Note(Describe(Pet));
+		Check(Pet->GetCharacterLevel() == H->GetCharacterLevel(), FString::Printf(TEXT("it is the hero's level (%d)"), Pet->GetCharacterLevel()));
+		Victim = Pet;
+	});
+	Add(TEXT("Summon Familiar: picture"), 1.2f, [this]()
+	{
+		if (Victim.IsValid()) { Shot(TEXT("39_familiar")); }
+	});
+	Add(TEXT("Summon Familiar: it fights"), 3.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemyCharacter* Pet = Cast<APWEnemyCharacter>(Victim.Get());
+		if (!H || !Pet || !StreetGroup.IsValid()) { Victim = nullptr; return; }
+		const APWEnemyAIController* AI = Cast<APWEnemyAIController>(Pet->GetController());
+		int32 Hurt = 0, Left = 0;
+		for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get())) { ++Left; Hurt += E->GetHealth() < E->GetMaxHealth() ? 1 : 0; }
+		const APWCharacterBase* Prey = AI ? AI->GetCombatTarget() : nullptr;
+		Check((Prey && UPWCombatLibrary::AreHostile(Pet, Prey)) || Hurt > 0, FString::Printf(TEXT("the familiar attacks villains by itself (target: %s, %d of %d villains hurt)"),
+			Prey ? *Prey->GetCharacterName().ToString() : TEXT("none"), Hurt, Left));
+		// Now leave it far behind.
+		for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get())) { E->Destroy(); }
+		TeleportHero(H->GetActorLocation() + FVector(3500.f, 0.f, 0.f));
+	});
+	Add(TEXT("Summon Familiar: it keeps up"), 1.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemyCharacter* Pet = Cast<APWEnemyCharacter>(Victim.Get());
+		if (!H || !Pet) { Victim = nullptr; return; }
+		Check(FVector::Dist2D(Pet->GetActorLocation(), H->GetActorLocation()) < 900.f, FString::Printf(TEXT("left far behind, the familiar catches up (%.0f cm away)"), FVector::Dist2D(Pet->GetActorLocation(), H->GetActorLocation())));
+		// A second summon replaces the first.
+		H->TryActivatePower(UPWAbility_SummonFamiliar::StaticClass());
+		int32 Count = 0;
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { Count += (It->IsSummoned() && !It->IsDead() && !It->IsActorBeingDestroyed()) ? 1 : 0; }
+		Check(Count == 1, FString::Printf(TEXT("only one familiar at a time (%d)"), Count));
+		if (APWEnemyCharacter* Now = UPWAbility_SummonFamiliar::FindFamiliar(this))
+		{
+			Now->EndConfuse();
+			Check(UPWAbility_SummonFamiliar::FindFamiliar(this) == nullptr || UPWAbility_SummonFamiliar::FindFamiliar(this)->IsActorBeingDestroyed(), TEXT("when its time is up the familiar fades instead of turning on the hero"));
+		}
+		Victim = nullptr;
+		RefillHero();
+	});
 	Add(TEXT("Done"), 1.5f, [this]() {});
 }

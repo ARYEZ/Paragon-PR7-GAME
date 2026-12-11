@@ -145,6 +145,17 @@ void APWEnemyCharacter::ApplyRankDefaults()
 			PrimaryAttack = UPWAbility_GiltBolt::StaticClass();
 			SupportPower = UPWAbility_GiltMend::StaticClass();
 		}
+		if (bSummoned)
+		{
+			// The hero's familiar: a wisp's body, a plain psychic bolt, and tougher than the wild ones.
+			CharacterName = LOCTEXT("Familiar", "Psi Familiar");
+			BaseMaxHealth = 120.f;
+			XPReward = 0;
+			AttackRange = 1300.f;
+			Move->MaxWalkSpeed = 620.f;
+			ApplyVisual(!Settings->HollowRanged.Mesh.IsNull() ? Settings->HollowRanged : Settings->RangedMinion, FLinearColor(0.5f, 0.7f, 1.f));
+			break;
+		}
 		if (bHollow)
 		{
 			CharacterName = LOCTEXT("HollowRanged", "Hollow Wisp");
@@ -374,8 +385,36 @@ bool APWEnemyCharacter::Confuse(float Duration)
 	return true;
 }
 
+void APWEnemyCharacter::BeginSummon(float Duration)
+{
+	bSummoned = true;
+	TeamId = PWTeam::Heroes;
+	ConfusedUntil = GetWorld()->GetTimeSeconds() + Duration;
+	GetWorldTimerManager().SetTimer(ConfuseTimer, this, &APWEnemyCharacter::EndConfuse, Duration, false);
+	if (APWEnemyAIController* AI = Cast<APWEnemyAIController>(GetController()))
+	{
+		AI->OnAllegianceChanged();
+	}
+}
+
+void APWEnemyCharacter::Dismiss()
+{
+	if (bSummoned && !IsDead())
+	{
+		GetWorldTimerManager().ClearTimer(ConfuseTimer);
+		APWPowerVisual::SpawnPulse(this, GetActorLocation(), 140.f, FLinearColor(0.5f, 0.7f, 1.f), 0.6f);
+		APWHUD::AddCombatLog(this, FString::Printf(TEXT("%s fades away."), *GetCharacterName().ToString()), FLinearColor(0.6f, 0.8f, 1.f));
+		Destroy();
+	}
+}
+
 void APWEnemyCharacter::EndConfuse()
 {
+	if (bSummoned)
+	{
+		Dismiss(); // a summoned ally never turns on the hero: its time is simply up
+		return;
+	}
 	if (!IsConfused())
 	{
 		return;

@@ -378,3 +378,22 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float SleepSeconds = 20.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float BossSleepSeconds = 5.f;
 };
+
+/** Pool power: call a psychic familiar that fights at your side for a minute. One at a time. */
+UCLASS()
+class UPWAbility_SummonFamiliar : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_SummonFamiliar();
+
+	float GetSummonSeconds() const { return SummonSeconds; }
+	/** The hero's living familiar, if there is one. */
+	static class APWEnemyCharacter* FindFamiliar(const UObject* WorldContext);
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float SummonSeconds = 60.f;
+};

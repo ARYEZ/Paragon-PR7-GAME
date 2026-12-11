@@ -49,6 +49,8 @@ protected:
 	void TickIdle();
 	void TickCombat(float DeltaSeconds);
 	void TickReturning();
+	/** A summoned ally treats the hero as home. True if it had to jump to catch up. */
+	bool StayWithLeader();
 	void MoveTowards(const FVector& Location, AActor* GoalActor, float AcceptanceRadius);
 
 	APWEnemyCharacter* GetEnemy() const;

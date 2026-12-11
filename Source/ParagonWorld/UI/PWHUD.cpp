@@ -475,7 +475,12 @@ void APWHUD::DrawNameplates(const APWPlayerCharacter* Hero)
 			Label += Enemy->IsAsleep() ? TEXT("  (asleep)") : TEXT("  (held)");
 			NameColor = FLinearColor(0.75f, 0.6f, 1.f);
 		}
-		if (Enemy->IsConfused())
+		if (Enemy->IsSummoned())
+		{
+			Label += FString::Printf(TEXT("  (your ally, %.0fs)"), Enemy->GetConfuseRemaining());
+			NameColor = FLinearColor(0.5f, 0.8f, 1.f);
+		}
+		else if (Enemy->IsConfused())
 		{
 			Label += TEXT("  (confused - on your side)");
 			NameColor = FLinearColor(0.6f, 1.f, 0.7f);

@@ -73,6 +73,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Rescue missions: a gang holds a named citizen at a hideout. Defeat the captors, free the hostage with `E`, and they follow you on foot back to the contact. Offered from the seventh mission on, in place of every other crate hunt. The hostage is a blue placeholder pillar, like the contact | `Actors/PWHostage`, `Game/PWGameMode` |
 | Hollow boss hunts: boss hunts now go round all three factions, and the Hollow's is a rift beast ("The Maw" and others) whose claws poison. Purge, a new inspiration dropped mostly by Hollow creatures, cures poison and blocks it for 30 s | `Game/PWGameMode`, `Game/PWPlayerState`, `Characters/PWEnemyCharacter` |
 | City map on `M`: gang hangouts coloured by faction (grey when cleared), the contact, exploration places (named once found), street events, the mission objective and the hero's position and facing, north up with a 20 m grid | `UI/PWHUD` |
+| Summon Familiar (pool power): a Psi Familiar at the hero's level follows you and blasts villains for 60 s (recharge 90 s). Villains ignore it, it catches up if left behind, only one at a time, and it fades when its time is up | `GAS/PWPlayerPowers`, `Characters/PWEnemyCharacter`, `AI/PWEnemyAIController` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -189,6 +190,8 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
     endurance dropping when a Wisp looks at you, and step back before a Brute goes down.
     The seventh mission is a rescue: clear the gang around the blue pillar marked "(hostage)", press `E` next
     to it, then walk back to the contact and check that it keeps up (it catches up in one step if you fly off).
+    "Summon Familiar" (shown as "Pet") calls a small blue wisp labelled "(your ally)". Check that it shoots
+    at villains on its own, follows you when you walk or fly away, and vanishes after a minute.
 24. Villains shout when they spot you (speech bubble and combat log), and should now walk around fences and
     buildings to reach you instead of getting stuck on them.
 25. Listen: the hero and the boss have voice sounds (cast, pain, defeat). These have not been checked by ear yet,
