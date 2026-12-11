@@ -70,6 +70,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Hush (pool power): the target and every villain within 6 m fall asleep for 20 s (bosses 5 s); the first hit wakes a sleeper, a hold replaces the sleep | `GAS/PWPlayerPowers`, `Characters/PWCharacterBase` |
 | Power trays: a hero can know up to 18 powers (was 9). The number keys drive one tray of nine, `Y` swaps trays, and the other tray stays visible above the hotbar. The enhancement screen lists the active tray | `Characters/PWPlayerCharacter`, `UI/PWHUD` |
 | Third villain faction, the Hollow (rift creatures): Hollow Biters poison with their bite, Hollow Wisps drain endurance from range, and a Hollow Brute bursts into poisonous spores when defeated. Poison shows on the HUD and the target window | `Characters/PWEnemyCharacter`, `GAS/PWEnemyPowers`, `Characters/PWCharacterBase` |
+| Rescue missions: a gang holds a named citizen at a hideout. Defeat the captors, free the hostage with `E`, and they follow you on foot back to the contact. Offered from the seventh mission on, in place of every other crate hunt. The hostage is a blue placeholder pillar, like the contact | `Actors/PWHostage`, `Game/PWGameMode` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -184,6 +185,8 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
     Once you know a tenth power a second tray appears above the hotbar: `Y` swaps which tray keys 1-9 use.
     Some street gangs are now Hollow creatures. Watch for "POISONED" under your health bar after a bite, your
     endurance dropping when a Wisp looks at you, and step back before a Brute goes down.
+    The seventh mission is a rescue: clear the gang around the blue pillar marked "(hostage)", press `E` next
+    to it, then walk back to the contact and check that it keeps up (it catches up in one step if you fly off).
 24. Villains shout when they spot you (speech bubble and combat log), and should now walk around fences and
     buildings to reach you instead of getting stuck on them.
 25. Listen: the hero and the boss have voice sounds (cast, pain, defeat). These have not been checked by ear yet,

@@ -16,6 +16,7 @@
 #include "AI/PWEnemyAIController.h"
 #include "Actors/PWMissionObject.h"
 #include "Actors/PWExplorationMarker.h"
+#include "Actors/PWHostage.h"
 #include "Game/PWPlayerState.h"
 #include "UI/PWHUD.h"
 #include "Engine/World.h"
@@ -556,6 +557,28 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 		}
 	}
 
+	if (MissionState == EPWMissionState::Active && MissionType == EPWMissionType::Rescue && Hostage.IsValid() && Hostage->IsCaptive() && Hostage->IsInRange(Player))
+	{
+		const int32 Captors = GetCaptorsLeft();
+		if (Captors > 0)
+		{
+			ShowMessage(FString::Printf(TEXT("%s: \"Not yet - they are still watching me!\"  (%d captor%s left)"), *Hostage->GetHostageName(), Captors, Captors == 1 ? TEXT("") : TEXT("s")), FLinearColor(1.f, 0.7f, 0.4f), 4.f);
+			return;
+		}
+		Hostage->Free(Player);
+		ShowMessage(FString::Printf(TEXT("%s: \"Thank you! I will stay right behind you.\""), *Hostage->GetHostageName()), FLinearColor(0.6f, 1.f, 0.7f), 6.f);
+		ShowMessage(MissionContact.IsValid()
+			? FString::Printf(TEXT("Lead %s back to %s."), *Hostage->GetHostageName(), *MissionContact->GetContactName().ToString())
+			: FString::Printf(TEXT("%s is free."), *Hostage->GetHostageName()), FLinearColor(1.f, 0.85f, 0.2f), 6.f);
+		if (!MissionContact.IsValid())
+		{
+			Hostage->MakeSafe();
+			++RescuesDone;
+			ObjectiveDone(TEXT("Hostage rescued"));
+		}
+		return;
+	}
+
 	APWContactNPC* Contact = FindContactInRange(Player);
 	if (!Contact)
 	{
@@ -652,6 +675,12 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 		}
 	}
 	MissionObjects.Reset();
+	if (Hostage.IsValid() && !Hostage->IsSafe())
+	{
+		Hostage->Destroy();
+	}
+	Hostage = nullptr;
+	RescueGroup = nullptr;
 	// Later missions pay a good chunk of a level.
 	CurrentReward = (Done == 0 || !PS) ? MissionXPReward : FMath::Max(MissionXPReward, FMath::RoundToInt(PS->GetXPForNextLevel() * 0.6f));
 
@@ -699,6 +728,35 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 		}
 	}
 	const TArray<APWEnemySpawnGroup*>& Pool = Preferred.Num() > 0 ? Preferred : Groups;
+
+	// Rescue: every other "crate" slot from the seventh mission on, a gang has grabbed someone instead.
+	if (bForceRescueNext || (Turn == 0 && Done >= 6 && ((Done / 3) % 2) == 0))
+	{
+		bForceRescueNext = false;
+		static const TCHAR* const Citizens[] = {
+			TEXT("Dr. Imre Solace"), TEXT("Councilwoman Adaeze Roth"), TEXT("Mina Calder"), TEXT("Professor Wen Halloran"), TEXT("Officer Tobias Reyne"),
+		};
+		APWEnemySpawnGroup* Den = Pool[FMath::RandRange(0, Pool.Num() - 1)];
+		if (Den == EventGroup.Get() && Pool.Num() > 1)
+		{
+			Den = Pool[(Pool.IndexOfByKey(Den) + 1) % Pool.Num()];
+		}
+		if (APWHostage* Taken = GetWorld()->SpawnActor<APWHostage>(APWHostage::StaticClass(), Den->GetCentreSpot(88.f), FRotator::ZeroRotator))
+		{
+			Taken->Setup(Citizens[RescuesDone % UE_ARRAY_COUNT(Citizens)]);
+			// A hostage nobody is guarding is no rescue: if the hero already cleared this corner, the gang is back.
+			const bool bGuarded = Den->GetMembers().ContainsByPredicate([](const TWeakObjectPtr<APWEnemyCharacter>& M) { return M.IsValid() && !M->IsDead(); });
+			if (!bGuarded)
+			{
+				Den->SpawnGroup();
+			}
+			Hostage = Taken;
+			RescueGroup = Den;
+			MissionType = EPWMissionType::Rescue;
+			const FString Where = Den->GetLocationName().IsEmpty() ? TEXT("one of their hideouts") : Den->GetLocationName().ToString();
+			return FString::Printf(TEXT("A gang has grabbed %s and is holding them at %s. Deal with the captors, get them loose, and walk them back here to me."), *Taken->GetHostageName(), *Where);
+		}
+	}
 
 	// Recover / defuse: crates or bombs hidden at up to three different hideouts.
 	if ((Turn == 0 && Done > 0) || bWantDefuse)
@@ -776,7 +834,7 @@ void APWGameMode::AcceptMission(APWContactNPC* Contact)
 	}
 
 	// The no-contact fallback comes straight here.
-	if (!MissionGroup.IsValid() && SweepTarget == 0 && RecoverTarget == 0)
+	if (!MissionGroup.IsValid() && SweepTarget == 0 && RecoverTarget == 0 && !Hostage.IsValid())
 	{
 		PrepareNextMission(Contact);
 	}
@@ -862,6 +920,20 @@ FString APWGameMode::GetMissionObjectiveText() const
 		{
 			return FString::Printf(TEXT("Recover the stolen crates  (%d / %d)"), RecoverCount, RecoverTarget);
 		}
+		if (MissionType == EPWMissionType::Rescue)
+		{
+			if (!Hostage.IsValid())
+			{
+				return TEXT("Rescue the hostage");
+			}
+			if (Hostage->IsCaptive())
+			{
+				const int32 Captors = GetCaptorsLeft();
+				return Captors > 0 ? FString::Printf(TEXT("Rescue %s  (%d captor%s left)"), *Hostage->GetHostageName(), Captors, Captors == 1 ? TEXT("") : TEXT("s"))
+					: FString::Printf(TEXT("Free %s"), *Hostage->GetHostageName());
+			}
+			return FString::Printf(TEXT("Lead %s back to %s"), *Hostage->GetHostageName(), MissionContact.IsValid() ? *MissionContact->GetContactName().ToString() : TEXT("safety"));
+		}
 		if (MissionType == EPWMissionType::Defuse)
 		{
 			const int32 Seconds = FMath::CeilToInt(GetMissionTimeLeft());
@@ -894,6 +966,11 @@ AActor* APWGameMode::GetObjectiveActor() const
 		return It ? *It : nullptr;
 	}
 	case EPWMissionState::Active:
+		if (MissionType == EPWMissionType::Rescue)
+		{
+			// To the hostage first, then home.
+			return (Hostage.IsValid() && Hostage->IsCaptive()) ? static_cast<AActor*>(Hostage.Get()) : static_cast<AActor*>(MissionContact.Get());
+		}
 		if (IsObjectMission())
 		{
 			// The nearest crate or bomb still out there.
@@ -1114,8 +1191,61 @@ FString APWGameMode::GetEventText() const
 	return FString::Printf(TEXT("Stop the %s  %d:%02d"), *APWEnemyCharacter::GetFactionName(Group->GetFaction()), Seconds / 60, Seconds % 60);
 }
 
+void APWGameMode::AbandonMission()
+{
+	GetWorldTimerManager().ClearTimer(MissionTimer);
+	if (APWEnemySpawnGroup* Group = MissionGroup.Get())
+	{
+		Group->Retire();
+	}
+	MissionGroup = nullptr;
+	MissionState = EPWMissionState::NotStarted;
+}
+
+int32 APWGameMode::GetCaptorsLeft() const
+{
+	int32 Count = 0;
+	const APWEnemySpawnGroup* Den = RescueGroup.Get();
+	if (Den && Hostage.IsValid())
+	{
+		for (const TWeakObjectPtr<APWEnemyCharacter>& Member : Den->GetMembers())
+		{
+			// A captor that has chased the hero three blocks away is no longer guarding anyone.
+			if (Member.IsValid() && !Member->IsDead() && !Member->IsConfused()
+				&& FVector::DistSquared(Member->GetActorLocation(), Hostage->GetActorLocation()) < FMath::Square(2500.f))
+			{
+				++Count;
+			}
+		}
+	}
+	return Count;
+}
+
+void APWGameMode::UpdateRescue()
+{
+	if (MissionState != EPWMissionState::Active || MissionType != EPWMissionType::Rescue)
+	{
+		return;
+	}
+	if (!Hostage.IsValid())
+	{
+		// Nothing left to rescue (should not happen): do not leave the hero with a mission that cannot end.
+		ObjectiveDone(TEXT("The hostage got away on their own"));
+		return;
+	}
+	const APWContactNPC* Home = MissionContact.Get();
+	if (Hostage->IsFollowing() && Home && FVector::DistSquared(Hostage->GetActorLocation(), Home->GetActorLocation()) < FMath::Square(650.f))
+	{
+		ShowMessage(FString::Printf(TEXT("%s: \"I thought I would never get out of there. Thank you, hero.\""), *Hostage->GetHostageName()), FLinearColor(0.6f, 1.f, 0.7f), 6.f);
+		Hostage->MakeSafe();
+		++RescuesDone;
+		ObjectiveDone(TEXT("Hostage safe"));
+	}
+}
+
 void APWGameMode::UpdateStreetEvent()
 {
+	UpdateRescue();
 	const double Now = GetWorld()->GetTimeSeconds();
 	APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
 

@@ -1,4 +1,5 @@
 #include "Test/PWSelfTestSubsystem.h"
+#include "Actors/PWHostage.h"
 #include "Actors/PWExplorationMarker.h"
 #include "Actors/PWPowerVisual.h"
 #include "Actors/PWMissionObject.h"
@@ -2089,5 +2090,69 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(PS->HasBadge(8) == (PS->GetVillainsTurned() >= 10) && PS->GetVillainsTurned() >= 1, FString::Printf(TEXT("turned villains are counted towards Puppet Master (%d so far)"), PS->GetVillainsTurned()));
 	});
 
+	Add(TEXT("Rescue mission"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		TActorIterator<APWContactNPC> Contact(GetWorld());
+		if (!H || !GM() || !Contact) { return; }
+		if (GM()->GetMissionState() != EPWMissionState::Complete && GM()->GetMissionState() != EPWMissionState::NotStarted)
+		{
+			Note(FString::Printf(TEXT("dropping the mission in progress (%s)"), *GM()->GetMissionObjectiveText()));
+			GM()->AbandonMission();
+		}
+		RefillHero();
+		H->BreakFree(20.f);
+		TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 180.f);
+		GM()->bForceRescueNext = true;
+		GM()->TryInteract(H);
+		APWHostage* Taken = GM()->GetHostage();
+		Check(GM()->GetMissionType() == EPWMissionType::Rescue && GM()->GetMissionState() == EPWMissionState::Active && Taken && Taken->IsCaptive(),
+			FString::Printf(TEXT("the contact can send the hero to rescue a hostage (%s)"), *GM()->GetMissionObjectiveText()));
+		if (!Taken) { return; }
+		Check(GM()->GetObjectiveActor() == Taken, TEXT("the marker points at the hostage"));
+		Note(FString::Printf(TEXT("%s is held %.0f m from the contact with %d captors"), *Taken->GetHostageName(), FVector::Dist(Taken->GetActorLocation(), Contact->GetActorLocation()) / 100.f, GM()->GetCaptorsLeft()));
+		TeleportHero(Taken->GetActorLocation() + FVector(150.f, 0.f, 0.f));
+		Check(GM()->GetCaptorsLeft() > 0, FString::Printf(TEXT("the hostage is guarded (%d captors)"), GM()->GetCaptorsLeft()));
+		GM()->TryInteract(H);
+		Check(Taken->IsCaptive(), TEXT("the hostage cannot be freed while captors stand guard"));
+		Shot(TEXT("35_rescue_hostage"));
+	});
+	Add(TEXT("Rescue mission: free the hostage"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWHostage* Taken = GM() ? GM()->GetHostage() : nullptr;
+		if (!H || !Taken || GM()->GetMissionType() != EPWMissionType::Rescue) { return; }
+		for (APWEnemyCharacter* Captor : AliveMembers(GM()->GetRescueGroup()))
+		{
+			UPWCombatLibrary::ApplyDamage(H, Captor, 100000000.f);
+		}
+		Check(GM()->GetCaptorsLeft() == 0, TEXT("with the gang down there are no captors left"));
+		TeleportHero(Taken->GetActorLocation() + FVector(150.f, 0.f, 0.f));
+		GM()->TryInteract(H);
+		Check(Taken->IsFollowing(), FString::Printf(TEXT("E frees the hostage, who then follows (%s)"), *GM()->GetMissionObjectiveText()));
+		Check(GM()->GetObjectiveActor() && GM()->GetObjectiveActor()->IsA<APWContactNPC>(), TEXT("the marker now points home"));
+		// Walk off a little way: the hostage should come along on foot.
+		TeleportHero(H->GetActorLocation() + FVector(900.f, 0.f, 0.f));
+	});
+	Add(TEXT("Rescue mission: the walk home"), 2.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWHostage* Taken = GM() ? GM()->GetHostage() : nullptr;
+		TActorIterator<APWContactNPC> Contact(GetWorld());
+		if (!H || !Taken || !Contact || !Taken->IsFollowing()) { return; }
+		Check(Taken->GetDistanceWalked() > 300.f && FVector::Dist2D(Taken->GetActorLocation(), H->GetActorLocation()) < 500.f,
+			FString::Printf(TEXT("the hostage walks after the hero (%.0f cm covered, %.0f cm away)"), Taken->GetDistanceWalked(), FVector::Dist2D(Taken->GetActorLocation(), H->GetActorLocation())));
+		Shot(TEXT("36_rescue_following"));
+		TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 180.f);
+	});
+	Add(TEXT("Rescue mission: home safe"), 2.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM() || GM()->GetMissionType() != EPWMissionType::Rescue) { return; }
+		Check(GM()->GetMissionState() == EPWMissionState::ReturnToContact && GM()->GetRescuesDone() >= 1, FString::Printf(TEXT("bringing the hostage to the contact finishes the job (%s)"), *GM()->GetMissionObjectiveText()));
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionState() == EPWMissionState::Complete, TEXT("the contact pays out for the rescue"));
+		RefillHero();
+	});
 	Add(TEXT("Done"), 1.5f, [this]() {});
 }

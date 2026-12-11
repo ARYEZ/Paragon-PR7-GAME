@@ -1,0 +1,124 @@
+#include "Actors/PWHostage.h"
+#include "Core/PWAssetSettings.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
+
+APWHostage::APWHostage()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	// No collision: a hostage must never wall the hero in or get shoved around by a fight.
+	Capsule = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Capsule"));
+	Capsule->InitCapsuleSize(36.f, 88.f);
+	Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	RootComponent = Capsule;
+
+	Mesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Mesh"));
+	Mesh->SetupAttachment(Capsule);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	PlaceholderBody = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlaceholderBody"));
+	PlaceholderBody->SetupAttachment(Capsule);
+	PlaceholderBody->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PlaceholderBody->SetRelativeScale3D(FVector(0.7f, 0.7f, 1.76f));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	if (Cylinder.Succeeded())
+	{
+		PlaceholderBody->SetStaticMesh(Cylinder.Object);
+	}
+}
+
+void APWHostage::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// Placeholder look: the contact's model, a little smaller.
+	const FPWCharacterVisual& Visual = UPWAssetSettings::Get()->Contact;
+	if (USkeletalMesh* SkelMesh = Visual.Mesh.LoadSynchronous())
+	{
+		Mesh->SetSkeletalMeshAsset(SkelMesh);
+		if (UClass* AnimClass = Visual.AnimClass.LoadSynchronous())
+		{
+			Mesh->SetAnimInstanceClass(AnimClass);
+		}
+		Mesh->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -Capsule->GetUnscaledCapsuleHalfHeight() + Visual.ZOffset), FRotator(0.f, Visual.YawOffset, 0.f));
+		Mesh->SetRelativeScale3D(FVector(Visual.Scale * 0.92f));
+		PlaceholderBody->SetVisibility(false);
+	}
+	else if (UMaterialInstanceDynamic* MID = PlaceholderBody->CreateDynamicMaterialInstance(0))
+	{
+		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.3f, 0.7f, 1.f));
+	}
+	SetActorLocation(OnGround(GetActorLocation()));
+}
+
+bool APWHostage::IsInRange(const AActor* Other) const
+{
+	return Other && FVector::Dist(Other->GetActorLocation(), GetActorLocation()) <= 320.f;
+}
+
+void APWHostage::Free(AActor* InLeader)
+{
+	if (IsCaptive() && InLeader)
+	{
+		bFreed = true;
+		Leader = InLeader;
+	}
+}
+
+void APWHostage::MakeSafe()
+{
+	if (!bSafe)
+	{
+		bSafe = true;
+		Leader = nullptr;
+		SetLifeSpan(8.f);
+	}
+}
+
+FVector APWHostage::OnGround(const FVector& Location) const
+{
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(PWHostageGround), false, this);
+	const float HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Location + FVector(0.f, 0.f, 150.f), Location - FVector(0.f, 0.f, 3000.f), ECC_WorldStatic, Params))
+	{
+		return FVector(Location.X, Location.Y, Hit.ImpactPoint.Z + HalfHeight);
+	}
+	return Location;
+}
+
+void APWHostage::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	const AActor* Lead = Leader.Get();
+	if (!IsFollowing() || !Lead)
+	{
+		return;
+	}
+
+	FVector To = Lead->GetActorLocation() - GetActorLocation();
+	To.Z = 0.f;
+	const float Dist = To.Size();
+	if (Dist > CatchUpDistance)
+	{
+		// The hero flew, leapt or was carried off: catch up in one go rather than getting lost.
+		SetActorLocation(OnGround(Lead->GetActorLocation() - Lead->GetActorForwardVector() * FollowDistance));
+		return;
+	}
+	if (Dist > FollowDistance)
+	{
+		const FVector Dir = To / Dist;
+		const float Step = FMath::Min(FollowSpeed * DeltaSeconds, Dist - FollowDistance);
+		SetActorLocation(OnGround(GetActorLocation() + Dir * Step));
+		SetActorRotation(FRotator(0.f, Dir.Rotation().Yaw, 0.f));
+		DistanceWalked += Step;
+	}
+}

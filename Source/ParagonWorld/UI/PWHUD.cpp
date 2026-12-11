@@ -1,4 +1,5 @@
 #include "UI/PWHUD.h"
+#include "Actors/PWHostage.h"
 #include "GAS/PWPlayerPowers.h"
 #include "AI/PWEnemyAIController.h"
 #include "Actors/PWMissionObject.h"
@@ -613,6 +614,24 @@ void APWHUD::DrawInteractPrompt(const APWPlayerCharacter* Hero, const APWGameMod
 	if (!GM || Hero->IsDead())
 	{
 		return;
+	}
+	if (const APWHostage* Taken = GM->GetHostage())
+	{
+		// Name over the hostage's head, and the prompt when close enough to free them.
+		const FVector Screen = Project(Taken->GetActorLocation() + FVector(0.f, 0.f, 125.f), true);
+		if (Screen.Z > 0.f && FVector::DistSquared(Taken->GetActorLocation(), Hero->GetActorLocation()) < FMath::Square(6000.f))
+		{
+			const FLinearColor Friendly(0.5f, 0.85f, 1.f);
+			DrawTextCentered(Taken->GetHostageName(), Screen.X, Screen.Y - 18.f, Friendly, 1.f, SmallFont());
+			DrawTextCentered(Taken->IsCaptive() ? TEXT("(hostage)") : Taken->IsSafe() ? TEXT("(safe)") : TEXT("(following you)"), Screen.X, Screen.Y - 4.f, Friendly, 1.f, SmallFont());
+		}
+		if (Taken->IsCaptive() && Taken->IsInRange(Hero) && GM->GetMissionState() == EPWMissionState::Active)
+		{
+			const int32 Captors = GM->GetCaptorsLeft();
+			DrawTextCentered(Captors > 0 ? FString::Printf(TEXT("Defeat the captors first  (%d left)"), Captors) : FString::Printf(TEXT("[E] Free %s"), *Taken->GetHostageName()),
+				Canvas->ClipX * 0.5f, Canvas->ClipY * 0.62f, Captors > 0 ? FLinearColor(1.f, 0.7f, 0.4f) : FLinearColor(1.f, 0.85f, 0.2f), 1.f, MediumFont());
+			return;
+		}
 	}
 	if (const APWMissionObject* Crate = (GM->GetMissionState() == EPWMissionState::Active && GM->IsObjectMission()) ? GM->FindObjectInRange(Hero) : nullptr)
 	{

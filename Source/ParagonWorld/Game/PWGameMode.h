@@ -11,6 +11,7 @@ class APWEnemySpawnGroup;
 class APWContactNPC;
 class APWMissionObject;
 class APWExplorationMarker;
+class APWHostage;
 
 UENUM(BlueprintType)
 enum class EPWMissionState : uint8
@@ -33,7 +34,9 @@ enum class EPWMissionType : uint8
 	/** Generated: find and search glowing crates hidden at several gang hideouts. */
 	Recover,
 	/** Generated: defuse ticking bombs at several hideouts before the clock runs out. Can be failed. */
-	Defuse
+	Defuse,
+	/** Generated: a gang is holding a citizen. Defeat the captors, free the hostage, walk them back to the contact. */
+	Rescue
 };
 
 USTRUCT()
@@ -87,6 +90,17 @@ public:
 	APWMissionObject* FindObjectInRange(const AActor* Player) const;
 	void OnObjectRecovered(APWMissionObject* Object);
 	FString GetMissionObjectiveText() const;
+
+	// --- Rescue missions ---
+	APWHostage* GetHostage() const { return Hostage.Get(); }
+	APWEnemySpawnGroup* GetRescueGroup() const { return RescueGroup.Get(); }
+	/** Villains of the gang still standing near the hostage. */
+	int32 GetCaptorsLeft() const;
+	int32 GetRescuesDone() const { return RescuesDone; }
+	/** Drops the current mission with no reward; the contact offers a new one (used by the self-test). */
+	void AbandonMission();
+	/** The next mission the contact hands out is a rescue (used by the self-test). */
+	bool bForceRescueNext = false;
 	/** Where the HUD's objective marker points. */
 	AActor* GetObjectiveActor() const;
 
@@ -153,6 +167,10 @@ protected:
 	int32 RecoverTarget = 0;
 	int32 RecoverCount = 0;
 	TArray<TWeakObjectPtr<APWMissionObject>> MissionObjects;
+	TWeakObjectPtr<APWHostage> Hostage;
+	TWeakObjectPtr<APWEnemySpawnGroup> RescueGroup;
+	int32 RescuesDone = 0;
+	void UpdateRescue();
 	int32 CurrentReward = 0;
 
 	TWeakObjectPtr<APWContactNPC> MissionContact;
