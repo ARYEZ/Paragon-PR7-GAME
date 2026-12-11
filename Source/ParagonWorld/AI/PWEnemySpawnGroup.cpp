@@ -132,6 +132,23 @@ void APWEnemySpawnGroup::Retire()
 	}
 }
 
+void APWEnemySpawnGroup::CallReinforcements(APWCharacterBase* Target)
+{
+	const APWEnemyCharacter* Boss = GetBoss();
+	const int32 Level = Boss ? Boss->GetCharacterLevel() : FMath::Max(GroupLevel, GetHeroLevel());
+	const int32 First = Members.Num();
+	SpawnOne(EPWEnemyRank::MeleeMinion, Level, FindSpawnPoint(0, 3, 90.f), FText::GetEmpty());
+	SpawnOne(EPWEnemyRank::MeleeMinion, Level, FindSpawnPoint(1, 3, 90.f), FText::GetEmpty());
+	SpawnOne(EPWEnemyRank::RangedMinion, Level, FindSpawnPoint(2, 3, 90.f), FText::GetEmpty());
+	for (int32 i = First; i < Members.Num(); ++i)
+	{
+		if (APWEnemyAIController* AI = Members[i].IsValid() ? Cast<APWEnemyAIController>(Members[i]->GetController()) : nullptr)
+		{
+			AI->Aggro(Target, false);
+		}
+	}
+}
+
 APWEnemyCharacter* APWEnemySpawnGroup::GetBoss() const
 {
 	for (const TWeakObjectPtr<APWEnemyCharacter>& Member : Members)

@@ -70,6 +70,10 @@ public:
 	/** Where powers should be aimed. Player: crosshair; AI: focus actor. */
 	virtual FVector GetAimPoint() const;
 	/** Who single-target powers go to. Player: selected target (else crosshair); AI: focus actor. */
+	/** Ends any hold and shrugs off new ones for ImmunityDuration seconds. */
+	void BreakFree(float ImmunityDuration);
+	float GetStunImmunityRemaining() const;
+
 	virtual APWCharacterBase* GetPowerTarget() const;
 
 	/** Per-power multipliers from enhancements (heroes only; everyone else gets 1). */
@@ -117,6 +121,7 @@ protected:
 	FName MuzzleSocket;
 
 	double StunnedUntil = 0.0;
+	double StunImmuneUntil = 0.0;
 	double ResistanceUntil = 0.0;
 	float ResistanceFraction = 0.f;
 	double DamageBoostUntil = 0.0;

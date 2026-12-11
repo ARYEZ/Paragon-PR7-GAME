@@ -42,6 +42,7 @@ protected:
 	void DrawCrosshair(bool bOnEnemy);
 	void DrawHelp();
 	void DrawCombatLog();
+	void DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM);
 
 	struct FPWLogLine { FString Text; FLinearColor Color; double Time = 0.0; };
 	TArray<FPWLogLine> CombatLog;

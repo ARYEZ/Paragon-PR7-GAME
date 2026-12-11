@@ -37,6 +37,9 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Second villain faction, the Gilt Circle (Gilt Blade, Gilt Seer, Gilt Templar whose strike holds the hero); street groups and boss hunts alternate gangs | `Characters/PWEnemyCharacter`, `GAS/PWEnemyPowers`, `AI/PWEnemySpawnGroup` |
 | Travel powers: Flight, Super Jump, Super Speed (T switches, F toggles), choice saved | `GAS/PWPlayerPowers`, `Characters/PWPlayerCharacter` |
 | Combat log (bottom right) | `UI/PWHUD` |
+| Break Free (ends a hold, 30 s protection) and Awaken (automatic: get back up where you fell, no debt) inspirations | `Game/PWPlayerState`, `Game/PWGameMode` |
+| Bosses below half health call three reinforcements, once; five seconds of protection after respawn | `Characters/PWEnemyCharacter`, `AI/PWEnemySpawnGroup` |
+| Radar (top right): villains by con colour, contact, mission objective | `UI/PWHUD` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup

@@ -21,7 +21,9 @@ enum class EPWInspiration : uint8
 {
 	SecondWind,	// heal
 	ClearMind,	// endurance
-	Surge		// damage boost
+	Surge,		// damage boost
+	BreakFree,	// ends a hold, immunity for a while
+	Awaken		// used automatically on defeat: get back up where you fell
 };
 
 /**
@@ -94,6 +96,9 @@ public:
 	const TArray<EPWInspiration>& GetInspirations() const { return Inspirations; }
 	bool AddInspiration(EPWInspiration Type);
 	bool UseInspiration(int32 Slot);
+	/** Removes one inspiration of this type if there is one. */
+	bool ConsumeInspiration(EPWInspiration Type);
+	void ClearInspirations() { Inspirations.Reset(); }
 	static FString GetInspirationName(EPWInspiration Type);
 	static FString GetInspirationEffect(EPWInspiration Type);
 	static FLinearColor GetInspirationColor(EPWInspiration Type);

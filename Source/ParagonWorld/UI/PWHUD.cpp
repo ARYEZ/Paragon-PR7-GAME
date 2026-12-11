@@ -52,6 +52,7 @@ void APWHUD::DrawHUD()
 		DrawHotbar(Hero, PS);
 		DrawInspirations(PS);
 		DrawCombatLog();
+		DrawRadar(Hero, GM);
 		DrawInteractPrompt(Hero, GM);
 	}
 	if (GM)
@@ -157,6 +158,11 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 		DrawText(TEXT("HELD - you cannot move or act"), FLinearColor(1.f, 0.9f, 0.3f), X, Y, SmallFont());
 		Y += 18.f;
 	}
+	if (Hero->GetStunImmunityRemaining() > 0.f)
+	{
+		DrawText(FString::Printf(TEXT("BREAK FREE  hold protection  (%ds)"), FMath::CeilToInt(Hero->GetStunImmunityRemaining())), FLinearColor(1.f, 0.9f, 0.3f), X, Y, SmallFont());
+		Y += 18.f;
+	}
 	if (Hero->IsResting())
 	{
 		DrawText(TEXT("RESTING  (recovering - move or R to stop)"), FLinearColor(0.5f, 1.f, 0.6f), X, Y, SmallFont());
@@ -175,7 +181,10 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 	}
 	if (Hero->GetDamageResistance() > 0.f)
 	{
-		DrawText(FString::Printf(TEXT("PSI BARRIER  -%d%% damage  (%ds)"), FMath::RoundToInt(Hero->GetDamageResistance() * 100.f), FMath::CeilToInt(Hero->GetDamageResistanceRemaining())),
+		const bool bFull = Hero->GetDamageResistance() >= 0.99f;
+		DrawText(bFull
+				? FString::Printf(TEXT("PROTECTED  no damage  (%ds)"), FMath::CeilToInt(Hero->GetDamageResistanceRemaining()))
+				: FString::Printf(TEXT("PSI BARRIER  -%d%% damage  (%ds)"), FMath::RoundToInt(Hero->GetDamageResistance() * 100.f), FMath::CeilToInt(Hero->GetDamageResistanceRemaining())),
 			FLinearColor(0.3f, 0.9f, 0.9f), X, Y, SmallFont());
 	}
 }
@@ -796,4 +805,80 @@ void APWHUD::DrawCombatLog()
 		Color.A = FMath::Clamp(static_cast<float>(12.0 - (Now - CombatLog[i].Time)) / 3.f, 0.f, 1.f);
 		DrawText(CombatLog[i].Text, Color, X + 6.f, Y + 5.f + i * LineH, SmallFont());
 	}
+}
+
+void APWHUD::DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM)
+{
+	const APlayerController* PC = GetOwningPlayerController();
+	if (!PC || !Hero)
+	{
+		return;
+	}
+	const float R = 72.f;
+	const FVector2D Center(Canvas->ClipX - 24.f - R, 100.f + R);
+	const float Range = 4500.f; // world units from centre to rim
+	const float Yaw = FMath::DegreesToRadians(PC->GetControlRotation().Yaw);
+	const FVector Origin = Hero->GetActorLocation();
+
+	// World offset -> radar position, "up" on the radar = where the camera looks.
+	auto ToRadar = [&](const FVector& World, bool bClampToRim, bool& bOutInside)
+	{
+		const FVector D = World - Origin;
+		const float Fwd = D.X * FMath::Cos(Yaw) + D.Y * FMath::Sin(Yaw);
+		const float Right = -D.X * FMath::Sin(Yaw) + D.Y * FMath::Cos(Yaw);
+		FVector2D P(Right / Range * R, -Fwd / Range * R);
+		bOutInside = P.SizeSquared() <= FMath::Square(R - 3.f);
+		if (!bOutInside && bClampToRim)
+		{
+			P = P.GetSafeNormal() * (R - 3.f);
+		}
+		return Center + P;
+	};
+	auto Dot = [this](const FVector2D& P, float Size, const FLinearColor& Color)
+	{
+		DrawRect(Color, P.X - Size * 0.5f, P.Y - Size * 0.5f, Size, Size);
+	};
+
+	// Disc and rim.
+	const int32 Segments = 28;
+	for (int32 i = 0; i < Segments; ++i)
+	{
+		const float A0 = 2.f * PI * i / Segments, A1 = 2.f * PI * (i + 1) / Segments;
+		DrawLine(Center.X + FMath::Cos(A0) * R, Center.Y + FMath::Sin(A0) * R, Center.X + FMath::Cos(A1) * R, Center.Y + FMath::Sin(A1) * R, FLinearColor(1.f, 1.f, 1.f, 0.45f), 1.5f);
+	}
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.3f), Center.X - R * 0.7f, Center.Y - R * 0.7f, R * 1.4f, R * 1.4f);
+
+	bool bInside = false;
+	const int32 HeroLevel = Hero->GetCharacterLevel();
+	const APWCharacterBase* Target = Hero->GetCurrentTarget();
+	for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It)
+	{
+		if (It->IsDead())
+		{
+			continue;
+		}
+		const FVector2D P = ToRadar(It->GetActorLocation(), false, bInside);
+		if (bInside)
+		{
+			const bool bBig = It->GetRank() == EPWEnemyRank::Boss || It->GetRank() == EPWEnemyRank::Lieutenant;
+			Dot(P, bBig ? 7.f : 4.f, GetConColor(It->GetCharacterLevel(), HeroLevel));
+			if (*It == Target)
+			{
+				DrawFrame(P.X - 6.f, P.Y - 6.f, 12.f, 12.f, FLinearColor(1.f, 1.f, 0.4f), 1.f);
+			}
+		}
+	}
+	for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It)
+	{
+		Dot(ToRadar(It->GetActorLocation(), true, bInside), 6.f, FLinearColor(0.4f, 1.f, 0.5f));
+	}
+	if (const AActor* Objective = GM ? GM->GetObjectiveActor() : nullptr)
+	{
+		const FVector2D P = ToRadar(Objective->GetActorLocation(), true, bInside);
+		DrawFrame(P.X - 5.f, P.Y - 5.f, 10.f, 10.f, FLinearColor(1.f, 0.85f, 0.2f), 2.f);
+	}
+
+	// The hero: a small arrowhead pointing up.
+	DrawLine(Center.X, Center.Y - 6.f, Center.X - 4.f, Center.Y + 4.f, FLinearColor::White, 2.f);
+	DrawLine(Center.X, Center.Y - 6.f, Center.X + 4.f, Center.Y + 4.f, FLinearColor::White, 2.f);
 }

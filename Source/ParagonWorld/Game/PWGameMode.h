@@ -88,6 +88,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Rules")
 	float RespawnDelay = 4.f;
 
+	/** Time on the ground before an Awaken inspiration gets the hero back up. */
+	float AwakenDelay = 2.5f;
+
 	UPROPERTY(VisibleInstanceOnly, Category = "Mission")
 	EPWMissionState MissionState = EPWMissionState::NotStarted;
 

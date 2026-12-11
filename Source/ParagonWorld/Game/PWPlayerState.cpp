@@ -262,7 +262,7 @@ bool APWPlayerState::LoadProgress()
 	Inspirations.Reset();
 	for (const uint8 Raw : Save->Inspirations)
 	{
-		if (Raw <= static_cast<uint8>(EPWInspiration::Surge) && Inspirations.Num() < MaxInspirations)
+		if (Raw <= static_cast<uint8>(EPWInspiration::Awaken) && Inspirations.Num() < MaxInspirations)
 		{
 			Inspirations.Add(static_cast<EPWInspiration>(Raw));
 		}
@@ -394,6 +394,8 @@ FString APWPlayerState::GetInspirationName(EPWInspiration Type)
 	{
 	case EPWInspiration::SecondWind: return TEXT("Second Wind");
 	case EPWInspiration::ClearMind:  return TEXT("Clear Mind");
+	case EPWInspiration::BreakFree:  return TEXT("Break Free");
+	case EPWInspiration::Awaken:     return TEXT("Awaken");
 	default:                         return TEXT("Surge");
 	}
 }
@@ -404,6 +406,8 @@ FString APWPlayerState::GetInspirationEffect(EPWInspiration Type)
 	{
 	case EPWInspiration::SecondWind: return TEXT("restores a third of your health");
 	case EPWInspiration::ClearMind:  return TEXT("restores a third of your endurance");
+	case EPWInspiration::BreakFree:  return TEXT("ends a hold and blocks new ones for 30 seconds");
+	case EPWInspiration::Awaken:     return TEXT("works by itself when you are defeated: get back up where you fell");
 	default:                         return TEXT("+25% damage for 30 seconds");
 	}
 }
@@ -414,6 +418,8 @@ FLinearColor APWPlayerState::GetInspirationColor(EPWInspiration Type)
 	{
 	case EPWInspiration::SecondWind: return FLinearColor(0.3f, 0.9f, 0.35f);
 	case EPWInspiration::ClearMind:  return FLinearColor(0.35f, 0.6f, 1.f);
+	case EPWInspiration::BreakFree:  return FLinearColor(1.f, 0.9f, 0.3f);
+	case EPWInspiration::Awaken:     return FLinearColor(0.95f, 0.95f, 1.f);
 	default:                         return FLinearColor(1.f, 0.35f, 0.25f);
 	}
 }
@@ -435,6 +441,18 @@ bool APWPlayerState::AddInspiration(EPWInspiration Type)
 	return true;
 }
 
+bool APWPlayerState::ConsumeInspiration(EPWInspiration Type)
+{
+	const int32 Index = Inspirations.IndexOfByKey(Type);
+	if (Index == INDEX_NONE)
+	{
+		return false;
+	}
+	Inspirations.RemoveAt(Index);
+	SaveProgress();
+	return true;
+}
+
 bool APWPlayerState::UseInspiration(int32 Slot)
 {
 	APWPlayerCharacter* Hero = GetPawn<APWPlayerCharacter>();
@@ -443,6 +461,14 @@ bool APWPlayerState::UseInspiration(int32 Slot)
 		return false;
 	}
 	const EPWInspiration Type = Inspirations[Slot];
+	if (Type == EPWInspiration::Awaken)
+	{
+		if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+		{
+			GM->ShowMessage(TEXT("Awaken works by itself when you are defeated."), GetInspirationColor(Type), 3.f);
+		}
+		return false;
+	}
 	Inspirations.RemoveAt(Slot);
 
 	switch (Type)
@@ -455,6 +481,11 @@ bool APWPlayerState::UseInspiration(int32 Slot)
 		break;
 	case EPWInspiration::Surge:
 		Hero->AddDamageBoost(0.25f, 30.f);
+		break;
+	case EPWInspiration::BreakFree:
+		Hero->BreakFree(30.f);
+		break;
+	default:
 		break;
 	}
 	APWPowerVisual::SpawnPulse(Hero, Hero->GetActorLocation(), 120.f, GetInspirationColor(Type), 0.4f);

@@ -86,4 +86,5 @@ protected:
 
 	TWeakObjectPtr<APWEnemySpawnGroup> SpawnGroup;
 	float BaseMaxHealth = 70.f;
+	bool bCalledReinforcements = false;
 };

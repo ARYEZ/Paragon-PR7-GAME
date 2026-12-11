@@ -178,6 +178,17 @@ void APWEnemyCharacter::OnDamaged(float Amount, AActor* DamageInstigator)
 	{
 		AI->Aggro(DamageInstigator);
 	}
+
+	// A boss that is losing shouts for help, once.
+	if (Rank == EPWEnemyRank::Boss && !bCalledReinforcements && !IsDead() && SpawnGroup.IsValid() && GetHealth() <= GetMaxHealth() * 0.5f)
+	{
+		bCalledReinforcements = true;
+		if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+		{
+			GM->ShowMessage(FString::Printf(TEXT("%s calls for reinforcements!"), *GetCharacterName().ToString()), FLinearColor(1.f, 0.5f, 0.2f), 4.f);
+		}
+		SpawnGroup->CallReinforcements(Cast<APWCharacterBase>(DamageInstigator));
+	}
 }
 
 void APWEnemyCharacter::HandleDeath(AActor* Killer)

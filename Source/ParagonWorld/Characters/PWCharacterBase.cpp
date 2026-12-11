@@ -142,7 +142,7 @@ void APWCharacterBase::OnDamaged(float Amount, AActor* DamageInstigator)
 
 void APWCharacterBase::Stun(float Duration)
 {
-	if (bDead || Duration <= 0.f)
+	if (bDead || Duration <= 0.f || GetStunImmunityRemaining() > 0.f)
 	{
 		return;
 	}
@@ -156,6 +156,17 @@ void APWCharacterBase::Stun(float Duration)
 	APWHUD::AddFloatingText(this, Where, TEXT("HELD"), FLinearColor(0.7f, 0.5f, 1.f), 1.1f);
 }
 
+void APWCharacterBase::BreakFree(float ImmunityDuration)
+{
+	StunnedUntil = 0.0;
+	StunImmuneUntil = GetWorld()->GetTimeSeconds() + ImmunityDuration;
+}
+
+float APWCharacterBase::GetStunImmunityRemaining() const
+{
+	return GetWorld() ? FMath::Max(0.f, static_cast<float>(StunImmuneUntil - GetWorld()->GetTimeSeconds())) : 0.f;
+}
+
 bool APWCharacterBase::IsStunned() const
 {
 	return !bDead && GetWorld() && GetWorld()->GetTimeSeconds() < StunnedUntil;
@@ -163,7 +174,7 @@ bool APWCharacterBase::IsStunned() const
 
 void APWCharacterBase::AddDamageResistance(float Fraction, float Duration)
 {
-	ResistanceFraction = FMath::Clamp(Fraction, 0.f, 0.9f);
+	ResistanceFraction = FMath::Clamp(Fraction, 0.f, 1.f);
 	ResistanceUntil = GetWorld()->GetTimeSeconds() + Duration;
 }
 

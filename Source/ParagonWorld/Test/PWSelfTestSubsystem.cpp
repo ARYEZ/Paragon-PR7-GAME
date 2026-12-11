@@ -755,6 +755,15 @@ void UPWSelfTestSubsystem::BuildSteps()
 		{
 			if (AController* C = E->GetController()) { C->SetActorTickEnabled(true); }
 		}
+		if (APWEnemyCharacter* Boss = Cast<APWEnemyCharacter>(Victim.Get()))
+		{
+			const int32 Crew = AliveMembers(BossGroup.Get()).Num();
+			Boss->GetAbilitySystemComponent()->SetNumericAttributeBase(UPWAttributeSet::GetHealthAttribute(), Boss->GetMaxHealth() * 0.4f);
+			UPWCombatLibrary::ApplyDamage(H, Boss, 5.f);
+			Check(AliveMembers(BossGroup.Get()).Num() == Crew + 3, FString::Printf(TEXT("a boss below half health calls three reinforcements (%d -> %d)"), Crew, AliveMembers(BossGroup.Get()).Num()));
+			UPWCombatLibrary::ApplyDamage(H, Boss, 5.f);
+			Check(AliveMembers(BossGroup.Get()).Num() == Crew + 3, TEXT("reinforcements are called only once"));
+		}
 		const int32 InspBefore = PS->GetInspirations().Num();
 		if (Victim.IsValid()) { UPWCombatLibrary::ApplyDamage(H, Victim.Get(), 1000000.f); }
 		Check(GM()->GetMissionState() == EPWMissionState::ReturnToContact, TEXT("defeating the hunt boss finishes the objective"));
@@ -771,7 +780,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(GM()->GetMissionState() == EPWMissionState::Complete && PS->GetMissionsCompleted() == 3, FString::Printf(TEXT("three missions completed (%d)"), PS->GetMissionsCompleted()));
 
 		// Inspirations: fill the tray with one of each and use them.
-		while (PS->GetInspirations().Num() > 0) { PS->UseInspiration(0); }
+		PS->ClearInspirations();
 		PS->AddInspiration(EPWInspiration::SecondWind);
 		PS->AddInspiration(EPWInspiration::ClearMind);
 		PS->AddInspiration(EPWInspiration::Surge);
@@ -932,6 +941,15 @@ void UPWSelfTestSubsystem::BuildSteps()
 
 		H->Stun(0.3f);
 		Check(H->IsStunned() && !H->TryActivatePower(PS->GetPowers()[0]), TEXT("a held hero cannot use powers"));
+
+		PS->ClearInspirations();
+		PS->AddInspiration(EPWInspiration::BreakFree);
+		PS->AddInspiration(EPWInspiration::Awaken);
+		Check(PS->UseInspiration(0) && !H->IsStunned(), TEXT("Break Free ends the hold"));
+		H->Stun(2.f);
+		Check(!H->IsStunned(), TEXT("Break Free blocks new holds for a while"));
+		Check(!PS->UseInspiration(0) && PS->GetInspirations().Num() == 1, TEXT("Awaken cannot be used by hand"));
+		Shot(TEXT("14i_radar"));
 	});
 	Add(TEXT("Speed restored"), 0.6f, [this]()
 	{
@@ -946,6 +964,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWPlayerState* PS = HeroState();
 		if (!H || !PS) { return; }
 		while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); }
+		PS->ClearInspirations(); // an Awaken would change how this defeat plays out
 		SavedInt = PS->GetPowers().Num();
 		APWEnemyCharacter* Killer = nullptr;
 		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It)
@@ -981,5 +1000,40 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(FMath::IsNearlyEqual(H->GetHealth(), H->GetMaxHealth(), 5.f), TEXT("respawned at full health"));
 		Shot(TEXT("16_respawned"));
 	});
+	Add(TEXT("Awaken: defeat with the inspiration"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		APWEnemyCharacter* Killer = nullptr;
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It)
+		{
+			if (!It->IsDead()) { Killer = *It; break; }
+		}
+		Victim = nullptr;
+		if (!H || !PS || !Killer) { Note(TEXT("no living enemy - skipped")); return; }
+		PS->ClearInspirations();
+		PS->AddInspiration(EPWInspiration::Awaken);
+		SavedInt = PS->GetXPDebt();
+		TeleportHero(H->GetActorLocation() + H->GetActorForwardVector() * 1500.f);
+		SavedLoc = H->GetActorLocation();
+		Check(H->GetDamageResistance() >= 0.99f, TEXT("hero is protected for a few seconds after respawning"));
+		H->AddDamageResistance(0.f, 0.f); // end the protection so the scripted defeat lands
+		UPWCombatLibrary::ApplyDamage(Killer, H, 1000000.f);
+		Check(H->IsDead() && PS->GetInspirations().Num() == 0, TEXT("defeat uses up the Awaken"));
+		Victim = Killer; // marks that the next step should check
+	});
+	Add(TEXT("Awaken: back up in place"), 3.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!Victim.IsValid() || !PS) { return; }
+		Check(H && !H->IsDead(), TEXT("hero is back on their feet"));
+		if (!H) { return; }
+		Check(FVector::Dist2D(H->GetActorLocation(), SavedLoc) < 400.f, FString::Printf(TEXT("got up where they fell (%.0f cm away)"), FVector::Dist2D(H->GetActorLocation(), SavedLoc)));
+		Check(H->GetHealth() < H->GetMaxHealth() * 0.8f, FString::Printf(TEXT("revived at reduced health (%.0f / %.0f)"), H->GetHealth(), H->GetMaxHealth()));
+		Check(PS->GetXPDebt() == SavedInt, TEXT("no XP debt for an Awaken revive"));
+		Victim = nullptr;
+	});
+
 	Add(TEXT("Done"), 1.5f, [this]() {});
 }

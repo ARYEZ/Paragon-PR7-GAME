@@ -1,4 +1,7 @@
 #include "Game/PWGameMode.h"
+#include "Actors/PWPowerVisual.h"
+#include "AbilitySystemComponent.h"
+#include "GAS/PWAttributeSet.h"
 #include "ParagonWorld.h"
 #include "AI/PWEnemySpawnGroup.h"
 #include "Characters/PWEnemyCharacter.h"
@@ -158,7 +161,11 @@ void APWGameMode::MaybeDropInspiration(const APWEnemyCharacter* Enemy)
 	if (Enemy->GetRank() == EPWEnemyRank::Boss) { Chance = 1.f; }
 	if (FMath::FRand() <= Chance)
 	{
-		PS->AddInspiration(static_cast<EPWInspiration>(FMath::RandRange(0, 2)));
+		// Mostly the three basics; now and then one of the rarer two.
+		const float Roll = FMath::FRand();
+		const EPWInspiration Type = Roll < 0.10f ? EPWInspiration::Awaken
+			: (Roll < 0.25f ? EPWInspiration::BreakFree : static_cast<EPWInspiration>(FMath::RandRange(0, 2)));
+		PS->AddInspiration(Type);
 	}
 }
 
@@ -170,14 +177,25 @@ int32 APWGameMode::GetMissionsCompleted() const
 
 void APWGameMode::OnPlayerDied(APWPlayerCharacter* Player)
 {
-	ShowMessage(TEXT("You have been defeated. Respawning..."), FLinearColor(1.f, 0.3f, 0.3f), RespawnDelay);
-	if (APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0)))
+	APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	const bool bAwaken = PS && PS->ConsumeInspiration(EPWInspiration::Awaken);
+	const FVector DeathLocation = Player ? Player->GetActorLocation() : FVector::ZeroVector;
+
+	if (bAwaken)
 	{
-		const int32 Before = PS->GetXPDebt();
-		PS->AddDefeatDebt();
-		if (PS->GetXPDebt() > Before)
+		ShowMessage(TEXT("Defeated... but your Awaken inspiration is getting you back on your feet."), FLinearColor(0.95f, 0.95f, 1.f), AwakenDelay + 2.f);
+	}
+	else
+	{
+		ShowMessage(TEXT("You have been defeated. Respawning..."), FLinearColor(1.f, 0.3f, 0.3f), RespawnDelay);
+		if (PS)
 		{
-			ShowMessage(FString::Printf(TEXT("XP debt: %d (half of the XP you earn pays it off)."), PS->GetXPDebt()), FLinearColor(1.f, 0.5f, 0.3f), 6.f);
+			const int32 Before = PS->GetXPDebt();
+			PS->AddDefeatDebt();
+			if (PS->GetXPDebt() > Before)
+			{
+				ShowMessage(FString::Printf(TEXT("XP debt: %d (half of the XP you earn pays it off)."), PS->GetXPDebt()), FLinearColor(1.f, 0.5f, 0.3f), 6.f);
+			}
 		}
 	}
 
@@ -189,13 +207,25 @@ void APWGameMode::OnPlayerDied(APWPlayerCharacter* Player)
 
 	FTimerHandle Handle;
 	TWeakObjectPtr<AController> WeakController(Controller);
-	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, WeakController]()
+	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, WeakController, bAwaken, DeathLocation]()
 	{
-		if (AController* C = WeakController.Get())
+		AController* C = WeakController.Get();
+		if (!C)
 		{
-			RespawnPlayer(C);
+			return;
 		}
-	}), RespawnDelay, false);
+		RespawnPlayer(C);
+		APWPlayerCharacter* Hero = Cast<APWPlayerCharacter>(C->GetPawn());
+		if (bAwaken && Hero)
+		{
+			// Back up where you fell, at half strength, and briefly safe from holds.
+			Hero->SetActorLocation(DeathLocation + FVector(0.f, 0.f, 20.f), false, nullptr, ETeleportType::TeleportPhysics);
+			Hero->GetAbilitySystemComponent()->SetNumericAttributeBase(UPWAttributeSet::GetHealthAttribute(), Hero->GetMaxHealth() * 0.5f);
+			Hero->AddEndurance(-Hero->GetMaxEndurance() * 0.5f);
+			Hero->BreakFree(10.f);
+			APWPowerVisual::SpawnPulse(Hero, Hero->GetActorLocation(), 200.f, FLinearColor(0.95f, 0.95f, 1.f), 0.6f);
+		}
+	}), bAwaken ? AwakenDelay : RespawnDelay, false);
 }
 
 void APWGameMode::RespawnPlayer(AController* Controller)
@@ -206,6 +236,11 @@ void APWGameMode::RespawnPlayer(AController* Controller)
 		OldPawn->Destroy();
 	}
 	RestartPlayer(Controller);
+	// A few seconds of safety so nobody is shot the moment they are back.
+	if (APWCharacterBase* Hero = Cast<APWCharacterBase>(Controller->GetPawn()))
+	{
+		Hero->AddDamageResistance(1.f, 5.f);
+	}
 }
 
 // ---------------------------------------------------------------------------
