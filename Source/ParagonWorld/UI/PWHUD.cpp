@@ -248,6 +248,12 @@ void APWHUD::DrawPowerButton(const APWPlayerCharacter* Hero, TSubclassOf<UPWGame
 	}
 
 	DrawFrame(X, Y, Size, Size, bActive ? FLinearColor(0.4f, 1.f, 1.f) : FLinearColor(1.f, 1.f, 1.f, 0.4f), bActive ? 3.f : 1.5f);
+	const APWPlayerState* AutoPS = Hero->GetPlayerState<APWPlayerState>();
+	if (Hero->IsAutoAttacking() && AutoPS && AutoPS->GetPowers().Num() > 0 && AutoPS->GetPowers()[0] == Power)
+	{
+		DrawFrame(X - 3.f, Y - 3.f, Size + 6.f, Size + 6.f, FLinearColor(0.4f, 1.f, 0.4f), 2.f);
+		DrawTextCentered(TEXT("AUTO"), X + Size * 0.5f, Y + Size - 32.f, FLinearColor(0.6f, 1.f, 0.6f), 1.f, SmallFont());
+	}
 	if (Hero->GetQueuedPower() == Power)
 	{
 		// Queued: fires as soon as it has recharged.
@@ -458,8 +464,9 @@ void APWHUD::DrawPowerChoice(const APWPlayerState* PS)
 	const float W = 520.f;
 	const float RowH = 56.f;
 	const float H = 50.f + RowH * Choices.Num();
-	const float X = (Canvas->ClipX - W) * 0.5f;
-	const float Y = Canvas->ClipY * 0.5f + 60.f;
+	// Left side, under the status lines: the middle of the screen stays clear for the fight.
+	const float X = 24.f;
+	const float Y = FMath::Min(250.f, Canvas->ClipY - H - 170.f);
 
 	DrawRect(FLinearColor(0.02f, 0.02f, 0.08f, 0.85f), X, Y, W, H);
 	DrawFrame(X, Y, W, H, FLinearColor(1.f, 0.85f, 0.2f), 2.f);
@@ -590,6 +597,7 @@ void APWHUD::DrawHelp()
 		{ TEXT("P"), TEXT("Hero info: record, badges, notoriety") },
 		{ TEXT("O"), TEXT("Notoriety: make villains tougher (and worth more)") },
 		{ TEXT("N"), TEXT("Enhancements: spend influence to upgrade your powers") },
+		{ TEXT("G"), TEXT("Auto-attack: power 1 fires by itself at your target") },
 		{ TEXT("R"), TEXT("Rest: recover health and endurance while standing still") },
 		{ TEXT("1-9 (recharging)"), TEXT("Queue the power; press again to cancel") },
 		{ TEXT("Z X V B"), TEXT("Use an inspiration from the tray") },

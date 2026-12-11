@@ -1194,6 +1194,37 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(GM()->GetEventGroup() == nullptr && !GM()->IsMonsterEvent(), TEXT("defeating the monster ends the event"));
 		Check(PS->GetInfluence() > SavedInt + 800, FString::Printf(TEXT("monster event pays a big reward (%d -> %d influence)"), SavedInt, PS->GetInfluence()));
 		Victim = nullptr;
+	});
+	Add(TEXT("Auto-attack"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		APWEnemySpawnGroup* Group = StreetGroup.Get();
+		Victim = nullptr;
+		if (!H || !PS || !Group) { return; }
+		for (APWEnemyCharacter* E : AliveMembers(Group)) { E->Destroy(); }
+		Group->SpawnGroup();
+		const TArray<APWEnemyCharacter*> Crew = AliveMembers(Group);
+		if (Crew.Num() == 0) { Note(TEXT("nothing spawned - skipped")); return; }
+		RefillHero();
+		H->AddDamageResistance(1.f, 8.f);
+		H->SetCurrentTarget(Crew[0]);
+		AimTarget = Crew[0];
+		UPWCombatLibrary::bAlwaysHit = true;
+		H->SetAutoAttack(true);
+		Victim = Crew[0];
+		SavedA = Crew[0]->GetHealth();
+	});
+	Add(TEXT("Auto-attack result"), 3.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWCharacterBase* Prey = Cast<APWCharacterBase>(Victim.Get());
+		if (!H) { return; }
+		Shot(TEXT("20_auto_attack"));
+		Check(!Prey || Prey->IsDead() || Prey->GetHealth() < SavedA - 20.f, FString::Printf(TEXT("auto-attack keeps hitting the target with no key presses (%.0f -> %.0f)"), SavedA, Prey ? Prey->GetHealth() : 0.f));
+		H->SetAutoAttack(false);
+		AimTarget = nullptr;
+		Victim = nullptr;
 		Victim = nullptr;
 	});
 

@@ -272,6 +272,24 @@ void APWPlayerCharacter::Tick(float DeltaSeconds)
 		TryActivatePower(Power);
 	}
 
+	// Auto-attack: keep the first power going on the selected target.
+	if (bAutoAttack && !bDead && !bResting && !IsStunned() && !QueuedPower)
+	{
+		const APWPlayerState* AutoPS = GetPWPlayerState();
+		APWCharacterBase* AutoTarget = GetCurrentTarget();
+		if (AutoPS && AutoPS->GetPowers().Num() > 0 && AutoTarget && !AutoTarget->IsDead())
+		{
+			const TSubclassOf<UPWGameplayAbility> Power = AutoPS->GetPowers()[0];
+			const UPWGameplayAbility* CDO = Power->GetDefaultObject<UPWGameplayAbility>();
+			const bool bInRange = CDO->MaxTargetRange <= 0.f || FVector::DistSquared(AutoTarget->GetActorLocation(), GetActorLocation()) <= FMath::Square(CDO->MaxTargetRange);
+			// Checked here so a target that is too far or too costly does not spam "out of range" messages.
+			if (bInRange && GetCooldownRemaining(Power) <= 0.f && GetEndurance() >= CDO->EnduranceCost * GetPowerCostScale(Power))
+			{
+				TryActivatePower(Power);
+			}
+		}
+	}
+
 	// Rest.
 	if (bResting && !bDead)
 	{
@@ -373,6 +391,19 @@ void APWPlayerCharacter::OnToggleEnhance()
 {
 	bEnhanceScreen = !bEnhanceScreen;
 	bInfoScreen = false;
+}
+
+void APWPlayerCharacter::OnToggleAutoAttack()
+{
+	bAutoAttack = !bAutoAttack;
+	const APWPlayerState* PS = GetPWPlayerState();
+	if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+	{
+		const FString Name = (PS && PS->GetPowers().Num() > 0) ? PS->GetPowers()[0]->GetDefaultObject<UPWGameplayAbility>()->PowerName.ToString() : FString(TEXT("your first power"));
+		GM->ShowMessage(bAutoAttack
+			? FString::Printf(TEXT("Auto-attack on: %s fires by itself at your selected target."), *Name)
+			: FString(TEXT("Auto-attack off.")), FLinearColor(0.6f, 1.f, 0.6f), 3.f);
+	}
 }
 
 void APWPlayerCharacter::OnToggleInfo()
@@ -550,6 +581,8 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(FlightAction, EKeys::F);
 	InputContext->MapKey(InteractAction, EKeys::E);
 	InputContext->MapKey(HelpAction, EKeys::H);
+	AutoAttackAction = MakeAction(this, TEXT("IA_AutoAttack"), EInputActionValueType::Boolean);
+	InputContext->MapKey(AutoAttackAction, EKeys::G);
 	InfoAction = MakeAction(this, TEXT("IA_Info"), EInputActionValueType::Boolean);
 	InputContext->MapKey(InfoAction, EKeys::P);
 	NotorietyAction = MakeAction(this, TEXT("IA_Notoriety"), EInputActionValueType::Boolean);
@@ -629,6 +662,7 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(CycleTravelAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleTravel);
 	Input->BindAction(EnhanceAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleEnhance);
 	Input->BindAction(InfoAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleInfo);
+	Input->BindAction(AutoAttackAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleAutoAttack);
 	Input->BindAction(NotorietyAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleNotoriety);
 	for (int32 i = 0; i < InspirationActions.Num(); ++i)
 	{
