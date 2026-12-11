@@ -1168,7 +1168,7 @@ AActor* APWGameMode::GetObjectiveActor() const
 
 bool APWGameMode::StartStreetEvent(APWEnemySpawnGroup* Group, float Duration)
 {
-	if (!Group || EventGroup.IsValid() || Group == MissionGroup.Get() || Group->IsCleared())
+	if (!Group || EventGroup.IsValid() || bRiftOpen || Group == MissionGroup.Get() || Group->IsCleared())
 	{
 		return false;
 	}
@@ -1183,7 +1183,7 @@ bool APWGameMode::StartStreetEvent(APWEnemySpawnGroup* Group, float Duration)
 bool APWGameMode::StartMonsterEvent(APWEnemySpawnGroup* Group, float Duration)
 {
 	const APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
-	if (!Group || EventGroup.IsValid() || Group == MissionGroup.Get() || !PS)
+	if (!Group || EventGroup.IsValid() || bRiftOpen || Group == MissionGroup.Get() || !PS)
 	{
 		return false;
 	}
@@ -1202,8 +1202,142 @@ bool APWGameMode::StartMonsterEvent(APWEnemySpawnGroup* Group, float Duration)
 	return true;
 }
 
+void APWGameMode::SpawnRiftWave()
+{
+	const APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	// Each wave is nastier than the last: the second brings a second brute.
+	static const EPWEnemyRank First[] = { EPWEnemyRank::MeleeMinion, EPWEnemyRank::MeleeMinion, EPWEnemyRank::RangedMinion, EPWEnemyRank::Lieutenant };
+	static const EPWEnemyRank Later[] = { EPWEnemyRank::MeleeMinion, EPWEnemyRank::RangedMinion, EPWEnemyRank::RangedMinion, EPWEnemyRank::Lieutenant, EPWEnemyRank::Lieutenant };
+	const bool bFirst = RiftWave == 0;
+	const int32 Count = bFirst ? UE_ARRAY_COUNT(First) : UE_ARRAY_COUNT(Later);
+	++RiftWave;
+	for (int32 i = 0; i < Count; ++i)
+	{
+		FVector Where = RiftLocation + FRotator(0.f, 360.f * i / Count, 0.f).Vector() * 260.f;
+		FNavLocation OnNav;
+		if (Nav && Nav->ProjectPointToNavigation(Where, OnNav, FVector(200.f, 200.f, 400.f)))
+		{
+			Where = OnNav.Location;
+		}
+		Where.Z += 110.f;
+		const FRotator Facing = Hero ? FRotator(0.f, (Hero->GetActorLocation() - Where).Rotation().Yaw, 0.f) : FRotator::ZeroRotator;
+		const FTransform Transform(Facing, Where);
+		APWEnemyCharacter* Creature = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(
+			APWEnemyCharacter::StaticClass(), Transform, this, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		if (Creature)
+		{
+			Creature->SetupEnemy(bFirst ? First[i] : Later[i], PS ? PS->GetHeroLevel() : 1, nullptr, FText::GetEmpty(), EPWFaction::Hollow);
+			Creature->FinishSpawning(Transform);
+			RiftCreatures.Add(Creature);
+		}
+	}
+	APWPowerVisual::SpawnPulse(this, RiftLocation, 520.f, FLinearColor(0.5f, 1.f, 0.3f), 1.0f);
+}
+
+bool APWGameMode::StartRiftEvent(float Duration)
+{
+	const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	if (!Hero || !Nav || EventGroup.IsValid() || bRiftOpen)
+	{
+		return false;
+	}
+	// Somewhere the hero can walk to, a block or two away, and not on top of a gang or a contact.
+	bool bFound = false;
+	for (int32 Try = 0; Try < 12 && !bFound; ++Try)
+	{
+		FNavLocation Spot;
+		if (!Nav->GetRandomReachablePointInRadius(Hero->GetActorLocation(), 4500.f, Spot))
+		{
+			continue;
+		}
+		const float Dist = FVector::Dist2D(Spot.Location, Hero->GetActorLocation());
+		bool bClear = Dist > 1800.f && FMath::Abs(Spot.Location.Z - Hero->GetActorLocation().Z) < 400.f;
+		for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It && bClear; ++It)
+		{
+			bClear = FVector::Dist2D(It->GetActorLocation(), Spot.Location) > 1200.f;
+		}
+		for (TActorIterator<APWContactNPC> It(GetWorld()); It && bClear; ++It)
+		{
+			bClear = FVector::Dist2D(It->GetActorLocation(), Spot.Location) > 1500.f;
+		}
+		if (bClear)
+		{
+			RiftLocation = Spot.Location;
+			bFound = true;
+		}
+	}
+	if (!bFound)
+	{
+		return false;
+	}
+	bRiftOpen = true;
+	RiftWave = 0;
+	RiftEndTime = GetWorld()->GetTimeSeconds() + Duration;
+	RiftCreatures.Reset();
+	SpawnRiftWave();
+	ShowMessage(FString::Printf(TEXT("Police band: a rift has torn open %d m away and Hollow creatures are pouring out! Close it within %d seconds for a bonus. (orange marker on the radar)"),
+		FMath::RoundToInt(FVector::Dist(RiftLocation, Hero->GetActorLocation()) / 100.f), FMath::RoundToInt(Duration)), FLinearColor(0.5f, 1.f, 0.3f), 9.f);
+	return true;
+}
+
+bool APWGameMode::UpdateRift(double Now)
+{
+	if (!bRiftOpen)
+	{
+		return false;
+	}
+	APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	APWPowerVisual::SpawnPulse(this, RiftLocation, 220.f, FLinearColor(0.5f, 1.f, 0.3f), 0.9f); // the tear itself, shimmering
+	RiftCreatures.RemoveAll([](const TWeakObjectPtr<APWEnemyCharacter>& C) { return !C.IsValid() || C->IsDead(); });
+
+	if (RiftCreatures.Num() == 0)
+	{
+		if (RiftWave < RiftWaves)
+		{
+			SpawnRiftWave();
+			ShowMessage(TEXT("The rift widens - more of them are coming through!"), FLinearColor(0.5f, 1.f, 0.3f), 5.f);
+			return true;
+		}
+		bRiftOpen = false;
+		++RiftsClosed;
+		++EventsCompleted;
+		NextEventTime = Now + FMath::FRandRange(120.f, 180.f);
+		if (PS)
+		{
+			const int32 Influence = 2 * (100 + 40 * PS->GetHeroLevel());
+			const int32 XP = PS->IsMaxLevel() ? 0 : FMath::RoundToInt(PS->GetXPForNextLevel() * 0.35f);
+			ShowMessage(FString::Printf(TEXT("With nothing left to hold it open, the rift snaps shut! +%d XP, +%d influence"), XP, Influence), FLinearColor(0.5f, 1.f, 0.5f), 8.f);
+			PS->AddInfluence(Influence);
+			PS->AddXP(XP);
+			PS->AddInspiration(EPWInspiration::Purge);
+		}
+	}
+	else if (Now >= RiftEndTime)
+	{
+		for (const TWeakObjectPtr<APWEnemyCharacter>& C : RiftCreatures)
+		{
+			if (C.IsValid())
+			{
+				C->Destroy();
+			}
+		}
+		RiftCreatures.Reset();
+		bRiftOpen = false;
+		NextEventTime = Now + FMath::FRandRange(90.f, 150.f);
+		ShowMessage(TEXT("The rift drags its creatures back and seals itself. No bonus this time."), FLinearColor(1.f, 0.6f, 0.4f), 6.f);
+	}
+	return true;
+}
+
 FVector APWGameMode::GetEventLocation() const
 {
+	if (bRiftOpen)
+	{
+		return RiftLocation;
+	}
 	if (const APWEnemyCharacter* Monster = EventMonster.Get())
 	{
 		return Monster->GetActorLocation();
@@ -1331,11 +1465,22 @@ bool APWGameMode::StartAmbush(EPWFaction Faction)
 
 float APWGameMode::GetEventTimeRemaining() const
 {
+	if (bRiftOpen)
+	{
+		return FMath::Max(0.f, static_cast<float>(RiftEndTime - GetWorld()->GetTimeSeconds()));
+	}
 	return EventGroup.IsValid() ? FMath::Max(0.f, static_cast<float>(EventEndTime - GetWorld()->GetTimeSeconds())) : 0.f;
 }
 
 FString APWGameMode::GetEventText() const
 {
+	if (bRiftOpen)
+	{
+		const int32 Left = FMath::CeilToInt(GetEventTimeRemaining());
+		int32 Alive = 0;
+		for (const TWeakObjectPtr<APWEnemyCharacter>& C : RiftCreatures) { Alive += (C.IsValid() && !C->IsDead()) ? 1 : 0; }
+		return FString::Printf(TEXT("Close the rift: wave %d of %d, %d left  %d:%02d"), RiftWave, RiftWaves, Alive, Left / 60, Left % 60);
+	}
 	const APWEnemySpawnGroup* Group = EventGroup.Get();
 	if (!Group)
 	{
@@ -1415,6 +1560,7 @@ void APWGameMode::UpdateStreetEvent()
 	UpdateRescue();
 	const double Now = GetWorld()->GetTimeSeconds();
 	APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	const bool bRiftBusy = UpdateRift(Now);
 
 	// Ambushers who lost the hero do not hang around a random street corner forever.
 	if (Ambushers.Num() > 0 && Now >= AmbushEndTime)
@@ -1494,11 +1640,17 @@ void APWGameMode::UpdateStreetEvent()
 	// Time for a new one? (The self-test starts its own.)
 	static const bool bRandomEvents = PWRandomBehavioursEnabled();
 	const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
-	if (!bRandomEvents || Now < NextEventTime || !Hero)
+	if (!bRandomEvents || bRiftBusy || Now < NextEventTime || !Hero)
 	{
 		return;
 	}
 	NextEventTime = Now + 30.f; // try again soon if nothing suitable is found
+
+	// From level 4, one event in four is a rift.
+	if (PS && PS->GetHeroLevel() >= 4 && FMath::FRand() < 0.25f && StartRiftEvent())
+	{
+		return;
+	}
 
 	TArray<APWEnemySpawnGroup*> Candidates;
 	for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)

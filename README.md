@@ -80,6 +80,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Emotes on `J`: four gestures from the hero's asset pack, one after another on each press; walking off ends the gesture | `Characters/PWPlayerCharacter` |
 | Mission journal on `L`: the current objective and a saved line for each of the last 14 completed missions (what was done, and for which contact) | `Game/PWPlayerState`, `UI/PWHUD` |
 | Titles on `U`: seven titles earned by level (5, 10, 15, 20) or badges (Rescuer, Exterminator, Urban Explorer), worn after the hero's name on the HUD and info screen; saved | `Game/PWPlayerState` |
+| Rift events: from level 4, one street event in four is a rift a block or two away. Hollow creatures come through in two waves; defeat both before the clock runs out to close it for XP, influence and a Purge. Shown on the event panel, radar and map | `Game/PWGameMode` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup

@@ -120,6 +120,17 @@ public:
 	float GetEventTimeRemaining() const;
 	FString GetEventText() const;
 	int32 GetEventsCompleted() const { return EventsCompleted; }
+	// --- Rift: Hollow creatures pour out of a tear in the street, in waves. Defeat them all in time to close it. ---
+	bool StartRiftEvent(float Duration = 180.f);
+	bool IsRiftOpen() const { return bRiftOpen; }
+	FVector GetRiftLocation() const { return RiftLocation; }
+	const TArray<TWeakObjectPtr<APWEnemyCharacter>>& GetRiftCreatures() const { return RiftCreatures; }
+	int32 GetRiftWave() const { return RiftWave; }
+	int32 GetRiftsClosed() const { return RiftsClosed; }
+	static const int32 RiftWaves = 2;
+	/** Any event on: a street event, a giant monster or a rift. */
+	bool HasEvent() const { return EventGroup.IsValid() || bRiftOpen; }
+
 	// --- Ambush: a crew comes looking for the hero after a mission ---
 	bool StartAmbush(EPWFaction Faction);
 	const TArray<TWeakObjectPtr<APWEnemyCharacter>>& GetAmbushers() const { return Ambushers; }
@@ -189,6 +200,15 @@ protected:
 	int32 EventsCompleted = 0;
 	FTimerHandle EventTimer;
 	TArray<TWeakObjectPtr<APWEnemyCharacter>> Ambushers;
+	TArray<TWeakObjectPtr<APWEnemyCharacter>> RiftCreatures;
+	FVector RiftLocation = FVector::ZeroVector;
+	double RiftEndTime = 0.0;
+	bool bRiftOpen = false;
+	int32 RiftWave = 0;
+	int32 RiftsClosed = 0;
+	void SpawnRiftWave();
+	/** True while a rift is open (it then owns the event slot). */
+	bool UpdateRift(double Now);
 	TArray<TWeakObjectPtr<APWExplorationMarker>> ExplorationMarkers;
 	bool bPlacedExplorationMarkers = false;
 	double AmbushEndTime = 0.0;

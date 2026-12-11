@@ -556,14 +556,14 @@ void APWHUD::DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 	DrawText(Objective, bUrgent ? FLinearColor(1.f, 0.3f, 0.2f) : FLinearColor::White, X + 10.f, Y + 26.f, MediumFont());
 
 	// Street event, under the radar.
-	if (const APWEnemySpawnGroup* Event = GM->GetEventGroup())
+	if (GM->HasEvent())
 	{
-		const FLinearColor Orange = GM->IsMonsterEvent() ? FLinearColor(1.f, 0.35f, 0.15f) : FLinearColor(1.f, 0.6f, 0.2f);
+		const FLinearColor Orange = GM->IsRiftOpen() ? FLinearColor(0.5f, 1.f, 0.3f) : GM->IsMonsterEvent() ? FLinearColor(1.f, 0.35f, 0.15f) : FLinearColor(1.f, 0.6f, 0.2f);
 		const float EW = 300.f;
 		const float EX = Canvas->ClipX - EW - 24.f;
 		const float EY = 256.f;
 		DrawRect(PanelColor, EX, EY, EW, 46.f);
-		DrawText(GM->IsMonsterEvent() ? TEXT("CITY ALERT") : TEXT("STREET EVENT"), Orange, EX + 10.f, EY + 4.f, SmallFont());
+		DrawText(GM->IsRiftOpen() ? TEXT("RIFT") : GM->IsMonsterEvent() ? TEXT("CITY ALERT") : TEXT("STREET EVENT"), Orange, EX + 10.f, EY + 4.f, SmallFont());
 		FString Line = GM->GetEventText();
 		if (Hero)
 		{
@@ -1223,9 +1223,9 @@ void APWHUD::DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, cons
 	{
 		Pins.Add({ It->GetActorLocation(), It->GetContactName().ToString(), FLinearColor(0.3f, 1.f, 0.5f), 0 });
 	}
-	if (GM->GetEventGroup() || GM->GetEventMonster())
+	if (GM->HasEvent() || GM->GetEventMonster())
 	{
-		Pins.Add({ GM->GetEventLocation(), GM->IsMonsterEvent() ? TEXT("GIANT MONSTER") : TEXT("STREET EVENT"), FLinearColor(1.f, 0.55f, 0.15f), 2 });
+		Pins.Add({ GM->GetEventLocation(), GM->IsRiftOpen() ? TEXT("RIFT") : GM->IsMonsterEvent() ? TEXT("GIANT MONSTER") : TEXT("STREET EVENT"), FLinearColor(1.f, 0.55f, 0.15f), 2 });
 	}
 	if (const AActor* Objective = GM->GetObjectiveActor())
 	{
@@ -1418,7 +1418,7 @@ void APWHUD::DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 		DrawFrame(P.X - 5.f, P.Y - 5.f, 10.f, 10.f, FLinearColor(1.f, 0.85f, 0.2f), 2.f);
 	}
 
-	if (const APWEnemySpawnGroup* Event = GM ? GM->GetEventGroup() : nullptr)
+	if (GM && GM->HasEvent())
 	{
 		const FVector2D P = ToRadar(GM->GetEventLocation(), true, bInside);
 		DrawFrame(P.X - 6.f, P.Y - 6.f, 12.f, 12.f, GM->IsMonsterEvent() ? FLinearColor(1.f, 0.35f, 0.15f) : FLinearColor(1.f, 0.6f, 0.2f), 2.f);

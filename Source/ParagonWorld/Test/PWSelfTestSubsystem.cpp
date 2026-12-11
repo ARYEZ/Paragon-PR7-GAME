@@ -1631,6 +1631,13 @@ void UPWSelfTestSubsystem::BuildSteps()
 		H->AddDamageResistance(1.f, 8.f);
 		H->SetCurrentTarget(nullptr);
 		APWHUD* HUD = Cast<APWHUD>(GetWorld()->GetFirstPlayerController()->GetHUD());
+		// In soak mode a random ambush may already be on its way: send that crew home so this one can be tested.
+		{
+			const TArray<TWeakObjectPtr<APWEnemyCharacter>> Earlier = GM()->GetAmbushers();
+			int32 Removed = 0;
+			for (const TWeakObjectPtr<APWEnemyCharacter>& A : Earlier) { if (A.IsValid() && !A->IsDead()) { A->Destroy(); ++Removed; } }
+			if (Removed > 0) { Note(FString::Printf(TEXT("cleared %d ambushers from an earlier random ambush"), Removed)); }
+		}
 		Check(GM()->StartAmbush(EPWFaction::Gilt), TEXT("an ambush can be sprung on the hero"));
 		const TArray<TWeakObjectPtr<APWEnemyCharacter>>& Crew = GM()->GetAmbushers();
 		Check(Crew.Num() == 4, FString::Printf(TEXT("four ambushers arrive (%d)"), Crew.Num()));
@@ -2493,6 +2500,56 @@ void UPWSelfTestSubsystem::BuildSteps()
 	Add(TEXT("Titles: close"), 0.4f, [this]()
 	{
 		if (Hero()) { Hero()->SetInfoScreenOpen(false); }
+	});
+	Add(TEXT("Rift event"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || !GM()) { return; }
+		RefillHero();
+		H->BreakFree(30.f);
+		if (GM()->HasEvent()) { Note(TEXT("another event is running: skipping the rift")); return; }
+		Check(GM()->StartRiftEvent(120.f) && GM()->IsRiftOpen(), TEXT("a rift can open in the streets"));
+		if (!GM()->IsRiftOpen()) { return; }
+		const float Dist = FVector::Dist2D(GM()->GetRiftLocation(), H->GetActorLocation());
+		int32 Hollow = 0;
+		for (const TWeakObjectPtr<APWEnemyCharacter>& C : GM()->GetRiftCreatures()) { Hollow += (C.IsValid() && C->GetFaction() == EPWFaction::Hollow) ? 1 : 0; }
+		Check(Hollow == 4 && GM()->GetRiftWave() == 1 && Dist > 1800.f, FString::Printf(TEXT("the first wave of Hollow creatures comes through a block or two away (%d creatures, %.0f m)"), Hollow, Dist / 100.f));
+		Check(GM()->HasEvent() && GM()->GetEventLocation().Equals(GM()->GetRiftLocation()) && GM()->GetEventText().Contains(TEXT("rift")), FString::Printf(TEXT("the event panel and markers point at it (%s)"), *GM()->GetEventText()));
+		Check(!GM()->StartRiftEvent(), TEXT("only one rift at a time"));
+		SavedA = PS->GetInfluence();
+		SavedB = GM()->GetRiftsClosed();
+		TeleportHero(GM()->GetRiftLocation() + FVector(600.f, 0.f, 120.f));
+		for (const TWeakObjectPtr<APWEnemyCharacter>& C : GM()->GetRiftCreatures()) { if (C.IsValid()) { C->Stun(3.f); AimTarget = C.Get(); } }
+	});
+	Add(TEXT("Rift event: picture"), 1.0f, [this]()
+	{
+		if (GM() && GM()->IsRiftOpen()) { Shot(TEXT("46_rift")); }
+		AimTarget = nullptr;
+	});
+	Add(TEXT("Rift event: second wave"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM() || !GM()->IsRiftOpen()) { return; }
+		for (const TWeakObjectPtr<APWEnemyCharacter>& C : GM()->GetRiftCreatures()) { if (C.IsValid()) { UPWCombatLibrary::ApplyDamage(H, C.Get(), 100000000.f); } }
+		H->CurePoison(30.f);
+	});
+	Add(TEXT("Rift event: closing it"), 1.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM() || !GM()->IsRiftOpen()) { return; }
+		int32 Alive = 0;
+		for (const TWeakObjectPtr<APWEnemyCharacter>& C : GM()->GetRiftCreatures()) { Alive += (C.IsValid() && !C->IsDead()) ? 1 : 0; }
+		Check(GM()->GetRiftWave() == 2 && Alive == 5, FString::Printf(TEXT("clearing the first wave brings a bigger second one (wave %d, %d creatures)"), GM()->GetRiftWave(), Alive));
+		for (const TWeakObjectPtr<APWEnemyCharacter>& C : GM()->GetRiftCreatures()) { if (C.IsValid()) { UPWCombatLibrary::ApplyDamage(H, C.Get(), 100000000.f); } }
+	});
+	Add(TEXT("Rift event: closed"), 1.6f, [this]()
+	{
+		APWPlayerState* PS = HeroState();
+		if (!PS || !GM()) { return; }
+		Check(!GM()->IsRiftOpen() && GM()->GetRiftsClosed() == FMath::RoundToInt(SavedB) + 1, TEXT("with both waves down the rift closes"));
+		Check(PS->GetInfluence() > SavedA, FString::Printf(TEXT("closing it pays a bonus (influence %.0f -> %d)"), SavedA, PS->GetInfluence()));
+		RefillHero();
 	});
 	Add(TEXT("Done"), 1.5f, [this]() {});
 }
