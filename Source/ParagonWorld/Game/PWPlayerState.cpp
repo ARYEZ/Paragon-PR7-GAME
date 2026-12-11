@@ -212,6 +212,61 @@ int32 APWPlayerState::PatrolXPForHoursAway(double Hours, int32 XPForLevel)
 	return FMath::Clamp(FMath::RoundToInt32(FMath::Max(0.0, Hours) * 0.05 * XPForLevel), 0, FMath::Max(0, XPForLevel));
 }
 
+FString APWPlayerState::GetTitleName(int32 Index)
+{
+	static const TCHAR* const Names[NumTitles] = {
+		TEXT(""), TEXT("the Vigilant"), TEXT("the Unbreakable"), TEXT("the Renowned"), TEXT("Champion of the City"),
+		TEXT("the Protector"), TEXT("Bane of the Hollow"), TEXT("the Wanderer") };
+	return Index >= 0 && Index < NumTitles ? Names[Index] : FString();
+}
+
+FString APWPlayerState::GetTitleRequirement(int32 Index)
+{
+	static const TCHAR* const Text[NumTitles] = {
+		TEXT("always available"), TEXT("reach level 5"), TEXT("reach level 10"), TEXT("reach level 15"), TEXT("reach level 20"),
+		TEXT("earn the Rescuer badge"), TEXT("earn the Exterminator badge"), TEXT("earn the Urban Explorer badge") };
+	return Index >= 0 && Index < NumTitles ? Text[Index] : FString();
+}
+
+bool APWPlayerState::HasTitle(int32 Index) const
+{
+	switch (Index)
+	{
+	case 0: return true;
+	case 1: return HeroLevel >= 5;
+	case 2: return HeroLevel >= 10;
+	case 3: return HeroLevel >= 15;
+	case 4: return HeroLevel >= 20;
+	case 5: return HasBadge(12);
+	case 6: return HasBadge(14);
+	case 7: return HasBadge(11);
+	default: return false;
+	}
+}
+
+FString APWPlayerState::GetTitledName(const FString& HeroName) const
+{
+	return (Title > 0 && HasTitle(Title)) ? FString::Printf(TEXT("%s %s"), *HeroName, *GetTitleName(Title)) : HeroName;
+}
+
+void APWPlayerState::CycleTitle()
+{
+	for (int32 Step = 1; Step <= NumTitles; ++Step)
+	{
+		const int32 Next = (Title + Step) % NumTitles;
+		if (HasTitle(Next))
+		{
+			Title = Next;
+			break;
+		}
+	}
+	if (APWGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<APWGameMode>() : nullptr)
+	{
+		GM->ShowMessage(Title == 0 ? FString(TEXT("Title: none.")) : FString::Printf(TEXT("Title: %s."), *GetTitleName(Title)), FLinearColor(1.f, 0.85f, 0.2f), 3.f);
+	}
+	SaveProgress();
+}
+
 void APWPlayerState::AddJournalEntry(const FString& Line)
 {
 	if (Line.IsEmpty())
@@ -252,6 +307,7 @@ void APWPlayerState::SaveProgress() const
 	Save->Influence = Influence;
 	Save->TravelChoice = TravelChoice;
 	Save->Notoriety = Notoriety;
+	Save->Title = Title;
 	Save->FreeEnhancements = FreeEnhancements;
 	Save->Defeats = Defeats;
 	Save->BossDefeats = BossDefeats;
@@ -324,6 +380,7 @@ bool APWPlayerState::LoadProgress()
 	Influence = FMath::Max(0, Save->Influence);
 	TravelChoice = FMath::Clamp(Save->TravelChoice, 0, 2);
 	Notoriety = FMath::Clamp(Save->Notoriety, 0, NumNotorietyLevels - 1);
+	Title = FMath::Clamp(Save->Title, 0, NumTitles - 1);
 	FreeEnhancements = FMath::Max(0, Save->FreeEnhancements);
 	Defeats = FMath::Max(0, Save->Defeats);
 	BossDefeats = FMath::Max(0, Save->BossDefeats);

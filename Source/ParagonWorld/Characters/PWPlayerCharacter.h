@@ -136,6 +136,8 @@ protected:
 	void OnToggleEnhance();
 	void OnToggleMap();
 	void OnToggleJournal();
+	void OnCycleTitle();
+	UPROPERTY(Transient) TObjectPtr<UInputAction> TitleAction;
 	bool bJournalScreen = false;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> JournalAction;
 	void OnEmote();

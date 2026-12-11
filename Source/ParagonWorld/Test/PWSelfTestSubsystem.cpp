@@ -2464,5 +2464,35 @@ void UPWSelfTestSubsystem::BuildSteps()
 	{
 		if (Hero()) { Hero()->SetJournalOpen(false); }
 	});
+	Add(TEXT("Titles"), 0.4f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(PS->HasTitle(0) && PS->HasTitle(1) == (PS->GetHeroLevel() >= 5) && PS->HasTitle(4) == (PS->GetHeroLevel() >= 20), TEXT("titles are earned by level"));
+		Check(PS->HasTitle(5) == PS->HasBadge(12) && PS->HasTitle(6) == PS->HasBadge(14), TEXT("and by badges"));
+		const FString Plain = PS->GetTitledName(TEXT("Phase"));
+		PS->CycleTitle();
+		const FString Worn = PS->GetTitledName(TEXT("Phase"));
+		Check(PS->GetTitle() > 0 && PS->HasTitle(PS->GetTitle()) && Worn != Plain && Worn.StartsWith(TEXT("Phase ")), FString::Printf(TEXT("U puts on the next earned title (%s)"), *Worn));
+		// All the way round comes back to no title, and never lands on one that has not been earned.
+		bool bOnlyEarned = true;
+		for (int32 i = 0; i < APWPlayerState::NumTitles && PS->GetTitle() != 0; ++i)
+		{
+			PS->CycleTitle();
+			bOnlyEarned &= PS->HasTitle(PS->GetTitle());
+		}
+		Check(PS->GetTitle() == 0 && bOnlyEarned, TEXT("cycling skips unearned titles and comes back to none"));
+		PS->CycleTitle();
+		H->SetInfoScreenOpen(true);
+	});
+	Add(TEXT("Titles: picture"), 0.5f, [this]()
+	{
+		if (Hero()) { Shot(TEXT("45_titles")); }
+	});
+	Add(TEXT("Titles: close"), 0.4f, [this]()
+	{
+		if (Hero()) { Hero()->SetInfoScreenOpen(false); }
+	});
 	Add(TEXT("Done"), 1.5f, [this]() {});
 }

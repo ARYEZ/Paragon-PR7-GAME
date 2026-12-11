@@ -534,6 +534,14 @@ void APWPlayerCharacter::OnToggleInfo()
 	bJournalScreen = false;
 }
 
+void APWPlayerCharacter::OnCycleTitle()
+{
+	if (APWPlayerState* PS = GetPWPlayerState())
+	{
+		PS->CycleTitle();
+	}
+}
+
 void APWPlayerCharacter::OnCycleNotoriety()
 {
 	if (APWPlayerState* PS = GetPWPlayerState())
@@ -733,6 +741,8 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(AutoAttackAction, EKeys::G);
 	InfoAction = MakeAction(this, TEXT("IA_Info"), EInputActionValueType::Boolean);
 	InputContext->MapKey(InfoAction, EKeys::P);
+	TitleAction = MakeAction(this, TEXT("IA_Title"), EInputActionValueType::Boolean);
+	InputContext->MapKey(TitleAction, EKeys::U);
 	NotorietyAction = MakeAction(this, TEXT("IA_Notoriety"), EInputActionValueType::Boolean);
 	InputContext->MapKey(NotorietyAction, EKeys::O);
 	EnhanceAction = MakeAction(this, TEXT("IA_Enhance"), EInputActionValueType::Boolean);
@@ -828,6 +838,7 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(InfoAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleInfo);
 	Input->BindAction(AutoAttackAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleAutoAttack);
 	Input->BindAction(NotorietyAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleNotoriety);
+	Input->BindAction(TitleAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleTitle);
 	for (int32 i = 0; i < InspirationActions.Num(); ++i)
 	{
 		Input->BindAction(InspirationActions[i], ETriggerEvent::Started, this, &APWPlayerCharacter::OnUseInspiration, i);

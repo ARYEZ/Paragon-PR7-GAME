@@ -78,6 +78,19 @@ public:
 	 */
 	int32 GetPatrolXP() const { return PatrolXP; }
 
+	/**
+	 * Titles: worn after the hero's name. 0 is none; the others are earned by level or by a badge.
+	 * U (on the info screen or off it) moves to the next one the hero has earned.
+	 */
+	static const int32 NumTitles = 8;
+	static FString GetTitleName(int32 Index);
+	static FString GetTitleRequirement(int32 Index);
+	bool HasTitle(int32 Index) const;
+	int32 GetTitle() const { return Title; }
+	/** The hero's name with the chosen title after it. */
+	FString GetTitledName(const FString& HeroName) const;
+	void CycleTitle();
+
 	/** Mission journal: one line per completed job, newest last. Keeps the most recent MaxJournal. */
 	static const int32 MaxJournal = 14;
 	const TArray<FString>& GetJournal() const { return Journal; }
@@ -223,6 +236,7 @@ protected:
 	TMap<FName, TArray<EPWEnhancement>> Enhancements;
 	int32 TravelChoice = 0;
 	int32 Notoriety = 0;
+	int32 Title = 0;
 	int32 FreeEnhancements = 0;
 	int32 XPDebt = 0;
 	int32 PatrolXP = 0;

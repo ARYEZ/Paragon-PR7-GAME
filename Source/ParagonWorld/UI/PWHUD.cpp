@@ -162,13 +162,17 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 	float Y = 24.f;
 
 	const int32 Level = PS ? PS->GetHeroLevel() : 1;
-	DrawText(FString::Printf(TEXT("%s   Level %d"), *Hero->GetCharacterName().ToString(), Level), FLinearColor::White, X, Y, MediumFont());
+	const FString HeroName = PS ? PS->GetTitledName(Hero->GetCharacterName().ToString()) : Hero->GetCharacterName().ToString();
+	const FString NameLine = FString::Printf(TEXT("%s   Level %d"), *HeroName, Level);
+	DrawText(NameLine, FLinearColor::White, X, Y, MediumFont());
 	if (PS)
 	{
 		const FString Wealth = FString::Printf(TEXT("Influence %s   Badges %d/%d"), *FText::AsNumber(PS->GetInfluence()).ToString(), PS->GetBadgeCount(), APWPlayerState::NumBadges);
-		float TW = 0.f, TH = 0.f;
+		float TW = 0.f, TH = 0.f, NameW = 0.f, NameH = 0.f;
 		GetTextSize(Wealth, TW, TH, SmallFont());
-		DrawText(Wealth, FLinearColor(1.f, 0.85f, 0.4f), X + W - TW, Y + 4.f, SmallFont());
+		GetTextSize(NameLine, NameW, NameH, MediumFont());
+		// Right-aligned over the bars, unless a long title needs the room: then it follows the name.
+		DrawText(Wealth, FLinearColor(1.f, 0.85f, 0.4f), FMath::Max(X + W - TW, X + NameW + 18.f), Y + 4.f, SmallFont());
 	}
 	Y += 26.f;
 
@@ -825,6 +829,7 @@ void APWHUD::DrawHelp()
 		{ TEXT("Y"), TEXT("Swap power tray (once you know more than nine powers)") },
 		{ TEXT("M"), TEXT("City map") },
 		{ TEXT("L"), TEXT("Mission journal") },
+		{ TEXT("U"), TEXT("Change your title (earned by level and badges)") },
 		{ TEXT("J"), TEXT("Emote (press again for the next one)") },
 		{ TEXT("E"), TEXT("Talk to your contact / search a mission crate") },
 		{ TEXT("F1 F2 F3"), TEXT("Pick a new power when you level up") },
@@ -1427,7 +1432,7 @@ void APWHUD::DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 void APWHUD::DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
 {
 	const float W = 600.f;
-	const float H = 270.f + 20.f * APWPlayerState::NumBadges;
+	const float H = 290.f + 20.f * APWPlayerState::NumBadges;
 	const float X = (Canvas->ClipX - W) * 0.5f;
 	const float Y = FMath::Max(90.f, (Canvas->ClipY - H) * 0.5f - 20.f);
 	const FLinearColor Gold(1.f, 0.85f, 0.2f);
@@ -1435,7 +1440,7 @@ void APWHUD::DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
 
 	DrawRect(FLinearColor(0.02f, 0.02f, 0.08f, 0.92f), X, Y, W, H);
 	DrawFrame(X, Y, W, H, Gold, 2.f);
-	DrawTextCentered(FString::Printf(TEXT("%s  -  Level %d"), *Hero->GetCharacterName().ToString(), PS->GetHeroLevel()), X + W * 0.5f, Y + 10.f, Gold, 1.f, MediumFont());
+	DrawTextCentered(FString::Printf(TEXT("%s  -  Level %d"), *PS->GetTitledName(Hero->GetCharacterName().ToString()), PS->GetHeroLevel()), X + W * 0.5f, Y + 10.f, Gold, 1.f, MediumFont());
 
 	float RowY = Y + 46.f;
 	auto Row = [&](const FString& Label, const FString& Value)
@@ -1449,6 +1454,11 @@ void APWHUD::DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
 	Row(TEXT("Missions completed"), FString::FromInt(PS->GetMissionsCompleted()));
 	Row(TEXT("Influence"), FText::AsNumber(PS->GetInfluence()).ToString());
 	Row(TEXT("XP debt"), FString::FromInt(PS->GetXPDebt()));
+	{
+		int32 Earned = 0;
+		for (int32 i = 1; i < APWPlayerState::NumTitles; ++i) { Earned += PS->HasTitle(i) ? 1 : 0; }
+		Row(TEXT("Title  [U to change]"), FString::Printf(TEXT("%s   (%d of %d earned)"), PS->GetTitle() == 0 ? TEXT("none") : *APWPlayerState::GetTitleName(PS->GetTitle()), Earned, APWPlayerState::NumTitles - 1));
+	}
 	Row(TEXT("Patrol XP"), PS->GetPatrolXP() > 0 ? FString::Printf(TEXT("%d   (+50%% XP until used up)"), PS->GetPatrolXP()) : FString(TEXT("0   (builds while you are away)")));
 	{
 		const int32 N = PS->GetNotoriety();
