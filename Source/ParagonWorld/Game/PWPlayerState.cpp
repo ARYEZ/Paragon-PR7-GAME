@@ -438,6 +438,41 @@ FLinearColor APWPlayerState::GetInspirationColor(EPWInspiration Type)
 	}
 }
 
+int32 APWPlayerState::GetInspirationPrice(EPWInspiration Type)
+{
+	switch (Type)
+	{
+	case EPWInspiration::SecondWind: return 150;
+	case EPWInspiration::ClearMind:  return 150;
+	case EPWInspiration::Surge:      return 250;
+	case EPWInspiration::BreakFree:  return 300;
+	default:                         return 0; // Awaken only drops from villains
+	}
+}
+
+bool APWPlayerState::BuyInspiration(EPWInspiration Type)
+{
+	APWGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<APWGameMode>() : nullptr;
+	auto Tell = [GM](const FString& Text) { if (GM) { GM->ShowMessage(Text, FLinearColor(1.f, 0.6f, 0.4f), 3.f); } };
+	const int32 Price = GetInspirationPrice(Type);
+	if (Price <= 0)
+	{
+		return false;
+	}
+	if (Inspirations.Num() >= MaxInspirations)
+	{
+		Tell(TEXT("Your inspiration tray is full."));
+		return false;
+	}
+	if (Influence < Price)
+	{
+		Tell(FString::Printf(TEXT("Not enough influence (%d needed, you have %d)."), Price, Influence));
+		return false;
+	}
+	Influence -= Price;
+	return AddInspiration(Type);
+}
+
 bool APWPlayerState::AddInspiration(EPWInspiration Type)
 {
 	if (Inspirations.Num() >= MaxInspirations)

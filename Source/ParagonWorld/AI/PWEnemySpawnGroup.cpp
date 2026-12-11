@@ -1,4 +1,5 @@
 #include "AI/PWEnemySpawnGroup.h"
+#include "Game/PWGameMode.h"
 #include "AI/PWEnemyAIController.h"
 #include "ParagonWorld.h"
 #include "Components/BillboardComponent.h"
@@ -37,6 +38,63 @@ void APWEnemySpawnGroup::BeginPlay()
 	{
 		SpawnGroup();
 	}
+	if (PWRandomBehavioursEnabled())
+	{
+		GetWorldTimerManager().SetTimer(CatchUpTimer, this, &APWEnemySpawnGroup::CatchUpTick, 5.f, true, FMath::FRandRange(3.f, 8.f));
+	}
+}
+
+void APWEnemySpawnGroup::CatchUpTick()
+{
+	CatchUpToHero(false);
+}
+
+bool APWEnemySpawnGroup::CatchUpToHero(bool bForce)
+{
+	const APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>();
+	if (!bHasSpawned || MissionLevel > 0 || bMissionBoss || IsMissionTarget() || (GM && (GM->GetMissionGroup() == this || GM->GetEventGroup() == this)))
+	{
+		return false;
+	}
+	const APWPlayerState* HeroPS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!HeroPS || !Hero)
+	{
+		return false;
+	}
+	const int32 Wanted = FMath::Max(GroupLevel, HeroPS->GetHeroLevel()) + APWPlayerState::GetNotorietyLevelBonus(HeroPS->GetNotoriety());
+	bool bBehind = false;
+	TArray<APWEnemyCharacter*> Alive;
+	for (const TWeakObjectPtr<APWEnemyCharacter>& M : Members)
+	{
+		APWEnemyCharacter* E = M.Get();
+		if (!E || E->IsDead())
+		{
+			continue;
+		}
+		const APWEnemyAIController* AI = Cast<APWEnemyAIController>(E->GetController());
+		// Leave alone anyone who is fighting, hurt, or special.
+		if (!AI || AI->GetState() != EPWAIState::Idle || E->GetHealth() < E->GetMaxHealth() || E->GetRank() == EPWEnemyRank::Boss || E->GetRank() == EPWEnemyRank::Monster)
+		{
+			return false;
+		}
+		if (!bForce && FVector::DistSquared(E->GetActorLocation(), Hero->GetActorLocation()) < FMath::Square(4500.f))
+		{
+			return false;
+		}
+		bBehind |= E->GetCharacterLevel() < Wanted;
+		Alive.Add(E);
+	}
+	if (!bBehind || Alive.Num() == 0)
+	{
+		return false;
+	}
+	for (APWEnemyCharacter* E : Alive)
+	{
+		E->Destroy();
+	}
+	SpawnGroup();
+	return true;
 }
 
 int32 APWEnemySpawnGroup::GetHeroLevel() const

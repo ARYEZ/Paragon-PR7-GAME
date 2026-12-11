@@ -109,6 +109,9 @@ public:
 	static const int32 MaxInspirations = 4;
 	const TArray<EPWInspiration>& GetInspirations() const { return Inspirations; }
 	bool AddInspiration(EPWInspiration Type);
+	/** Influence price at the enhancement screen (0 = not for sale). */
+	static int32 GetInspirationPrice(EPWInspiration Type);
+	bool BuyInspiration(EPWInspiration Type);
 	bool UseInspiration(int32 Slot);
 	/** Removes one inspiration of this type if there is one. */
 	bool ConsumeInspiration(EPWInspiration Type);

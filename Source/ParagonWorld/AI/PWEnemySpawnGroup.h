@@ -42,6 +42,11 @@ public:
 	APWEnemyCharacter* SpawnMonster(int32 Level);
 	/** The boss is in trouble: a fresh wave arrives and goes straight for Target. Once per boss. */
 	void CallReinforcements(APWCharacterBase* Target);
+	/**
+	 * An idle street gang that is below the hero's level is swapped for a fresh one at the right level.
+	 * Only while the hero is too far away to see it happen, unless bForce.
+	 */
+	bool CatchUpToHero(bool bForce = false);
 	bool SpawnsOnMissionStart() const { return bSpawnOnMissionStart; }
 	const FText& GetLocationName() const { return LocationName; }
 	const FText& GetBossName() const { return BossName; }
@@ -128,4 +133,6 @@ protected:
 	int32 MissionLevel = 0;
 	FText MissionBossName;
 	FTimerHandle RespawnTimer;
+	FTimerHandle CatchUpTimer;
+	void CatchUpTick();
 };

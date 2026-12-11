@@ -889,6 +889,22 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(PS->GetEnhancements(Lance).Num() == 3 && PS->GetInfluence() == Before - 1400, TEXT("a full power takes no more enhancements"));
 		Check(FMath::IsNearlyEqual(H->GetPowerDamageScale(Lance), 1.2f, 0.001f) && FMath::IsNearlyEqual(H->GetPowerCostScale(Lance), 0.8f, 0.001f) && FMath::IsNearlyEqual(H->GetPowerRechargeScale(Lance), 0.8f, 0.001f),
 			TEXT("damage x1.2, cost x0.8, recharge x0.8"));
+		{
+			PS->ClearInspirations();
+			const int32 Inf = PS->GetInfluence();
+			PS->AddInfluence(FMath::Max(0, 1000 - Inf));
+			const int32 Start = PS->GetInfluence();
+			H->UseInspirationKey(0);
+			H->UseInspirationKey(3);
+			Check(PS->GetInspirations().Num() == 2 && PS->GetInspirations()[0] == EPWInspiration::SecondWind && PS->GetInspirations()[1] == EPWInspiration::BreakFree,
+				TEXT("Z and B buy a Second Wind and a Break Free on the enhancement screen"));
+			Check(PS->GetInfluence() == Start - 450, FString::Printf(TEXT("they cost 150 + 300 influence (%d -> %d)"), Start, PS->GetInfluence()));
+			H->UseInspirationKey(1);
+			H->UseInspirationKey(1);
+			const int32 Full = PS->GetInfluence();
+			H->UseInspirationKey(2);
+			Check(PS->GetInspirations().Num() == 4 && PS->GetInfluence() == Full, TEXT("a full tray buys nothing and charges nothing"));
+		}
 		Shot(TEXT("14g_enhancements"));
 		SavedA = CDO->EnduranceCost;
 		SavedB = CDO->CooldownDuration;
@@ -1263,6 +1279,28 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(Echo->GetTimeRemaining() > 20.f && Echo->GetTimeRemaining() < 30.f, FString::Printf(TEXT("the echo is on a timer (%.0f s left)"), Echo->GetTimeRemaining()));
 		Shot(TEXT("21_psionic_echo"));
 		Victim = nullptr;
+	});
+	Add(TEXT("Street gangs catch up with the hero"), 0.5f, [this]()
+	{
+		APWPlayerState* PS = HeroState();
+		if (!PS) { return; }
+		int32 Behind = 0, Raised = 0;
+		for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
+		{
+			int32 Lowest = MAX_int32;
+			for (APWEnemyCharacter* E : AliveMembers(*It)) { Lowest = FMath::Min(Lowest, E->GetCharacterLevel()); }
+			if (Lowest >= PS->GetHeroLevel()) { continue; }
+			++Behind;
+			if (It->CatchUpToHero(true))
+			{
+				++Raised;
+				Lowest = MAX_int32;
+				for (APWEnemyCharacter* E : AliveMembers(*It)) { Lowest = FMath::Min(Lowest, E->GetCharacterLevel()); }
+				Check(Lowest >= PS->GetHeroLevel() && Lowest != MAX_int32, FString::Printf(TEXT("an idle gang was replaced at level %d (hero is %d)"), Lowest, PS->GetHeroLevel()));
+			}
+		}
+		Note(FString::Printf(TEXT("%d gangs were below the hero's level, %d caught up"), Behind, Raised));
+		Check(Behind == 0 || Raised > 0, TEXT("gangs left behind by level-ups catch up"));
 	});
 
 	Add(TEXT("Done"), 1.5f, [this]() {});

@@ -784,7 +784,7 @@ void APWHUD::DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerSta
 {
 	const TArray<TSubclassOf<UPWGameplayAbility>>& Powers = PS->GetPowers();
 	const float W = 640.f, RowH = 30.f;
-	const float H = 150.f + RowH * Powers.Num();
+	const float H = 220.f + RowH * Powers.Num();
 	const float X = (Canvas->ClipX - W) * 0.5f;
 	const float Y = FMath::Max(90.f, (Canvas->ClipY - H) * 0.5f - 20.f);
 	const FLinearColor Gold(1.f, 0.85f, 0.2f);
@@ -843,6 +843,22 @@ void APWHUD::DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerSta
 		const EPWEnhancement Type = static_cast<EPWEnhancement>(t);
 		DrawTextCentered(FString::Printf(TEXT("[F%d] %s"), t + 1, *APWPlayerState::GetEnhancementName(Type)), X + ColW * (t + 0.5f), RowY, APWPlayerState::GetEnhancementColor(Type), 1.f, SmallFont());
 		DrawTextCentered(Effects[t], X + ColW * (t + 0.5f), RowY + 17.f, FLinearColor(0.8f, 0.8f, 0.8f), 1.f, SmallFont());
+	}
+
+	// Inspirations for sale.
+	RowY += 46.f;
+	DrawTextCentered(FString::Printf(TEXT("Buy inspirations (tray %d/%d):"), PS->GetInspirations().Num(), APWPlayerState::MaxInspirations), X + W * 0.5f, RowY, FLinearColor(0.8f, 0.8f, 0.8f), 1.f, SmallFont());
+	RowY += 20.f;
+	static const EPWInspiration ForSale[] = { EPWInspiration::SecondWind, EPWInspiration::ClearMind, EPWInspiration::Surge, EPWInspiration::BreakFree };
+	static const TCHAR* const SaleKeys[] = { TEXT("Z"), TEXT("X"), TEXT("V"), TEXT("B") };
+	const float SaleW = W / 4.f;
+	for (int32 t = 0; t < 4; ++t)
+	{
+		const int32 Price = APWPlayerState::GetInspirationPrice(ForSale[t]);
+		const bool bCan = PS->GetInfluence() >= Price && PS->GetInspirations().Num() < APWPlayerState::MaxInspirations;
+		FLinearColor Color = APWPlayerState::GetInspirationColor(ForSale[t]);
+		Color.A = bCan ? 1.f : 0.45f;
+		DrawTextCentered(FString::Printf(TEXT("[%s] %s  %d"), SaleKeys[t], *APWPlayerState::GetInspirationName(ForSale[t]), Price), X + SaleW * (t + 0.5f), RowY, Color, 1.f, SmallFont());
 	}
 	DrawTextCentered(TEXT("N - close"), X + W * 0.5f, Y + H - 20.f, FLinearColor(1.f, 1.f, 1.f, 0.6f), 1.f, SmallFont());
 }

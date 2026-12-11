@@ -476,10 +476,26 @@ void APWPlayerCharacter::OnToggleSprint()
 
 void APWPlayerCharacter::OnUseInspiration(int32 Slot)
 {
-	if (APWPlayerState* PS = GetPWPlayerState())
+	UseInspirationKey(Slot);
+}
+
+void APWPlayerCharacter::UseInspirationKey(int32 Slot)
+{
+	APWPlayerState* PS = GetPWPlayerState();
+	if (!PS)
 	{
-		PS->UseInspiration(Slot);
+		return;
 	}
+	if (IsEnhanceScreenOpen())
+	{
+		static const EPWInspiration ForSale[] = { EPWInspiration::SecondWind, EPWInspiration::ClearMind, EPWInspiration::Surge, EPWInspiration::BreakFree };
+		if (Slot >= 0 && Slot < UE_ARRAY_COUNT(ForSale))
+		{
+			PS->BuyInspiration(ForSale[Slot]);
+		}
+		return;
+	}
+	PS->UseInspiration(Slot);
 }
 
 void APWPlayerCharacter::OnNextTarget()

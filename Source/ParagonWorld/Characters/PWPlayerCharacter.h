@@ -54,6 +54,8 @@ public:
 
 	/** Same as pressing F1/F2/F3. */
 	void UseChoiceKey(int32 ChoiceIndex);
+	/** Z X V B: uses that tray slot, or buys an inspiration while the enhancement screen is open. */
+	void UseInspirationKey(int32 Slot);
 	APWCharacterBase* GetCurrentTarget() const;
 	void SetCurrentTarget(APWCharacterBase* NewTarget);
 	/** Selects the next enemy in front of the camera, nearest first. */
