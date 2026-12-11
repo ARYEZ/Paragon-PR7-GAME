@@ -92,6 +92,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual GiltLieutenant;
 
+	/** Giant monster for city events. Empty mesh = an oversized boss. */
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	FPWCharacterVisual Monster;
+
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual Boss;
 

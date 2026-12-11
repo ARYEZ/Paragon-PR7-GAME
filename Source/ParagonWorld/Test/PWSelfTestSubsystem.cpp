@@ -1153,6 +1153,47 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!PS || !GM() || !BossGroup.IsValid()) { return; }
 		Check(GM()->GetEventGroup() == nullptr && GM()->GetEventsCompleted() == 1, TEXT("clearing the group completes the event"));
 		Check(PS->GetInfluence() > SavedInt + 100, FString::Printf(TEXT("event pays a bonus on top of the defeats (%d -> %d influence)"), SavedInt, PS->GetInfluence()));
+	});
+	Add(TEXT("Giant monster event"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		APWEnemySpawnGroup* Group = StreetGroup.Get();
+		Victim = nullptr;
+		if (!H || !PS || !GM() || !Group) { return; }
+		if (GM()->GetEventGroup()) { Note(TEXT("another event is running - skipped")); return; }
+		Check(GM()->StartMonsterEvent(Group, 120.f) && GM()->IsMonsterEvent(), FString::Printf(TEXT("giant monster event starts (%s)"), *GM()->GetEventText()));
+		APWEnemyCharacter* Monster = GM()->GetEventMonster();
+		Check(Monster != nullptr, TEXT("a giant monster spawned"));
+		if (!Monster) { return; }
+		Note(Describe(Monster));
+		Check(Monster->GetRank() == EPWEnemyRank::Monster && Monster->GetCharacterLevel() == PS->GetHeroLevel() + 1, TEXT("it is one level above the hero"));
+		Check(!Monster->IsUsingPlaceholder(), TEXT("the monster has a real model"));
+		Check(Monster->GetMaxHealth() > 2000.f, FString::Printf(TEXT("it is far tougher than a boss (%.0f health)"), Monster->GetMaxHealth()));
+		if (AController* C = Monster->GetController()) { C->SetActorTickEnabled(false); }
+		RefillHero();
+		H->AddDamageResistance(1.f, 6.f);
+		TeleportHero(Monster->GetActorLocation() + Monster->GetActorForwardVector() * 750.f);
+		H->SetCurrentTarget(Monster);
+		AimTarget = Monster;
+		Victim = Monster;
+		SavedInt = PS->GetInfluence();
+	});
+	Add(TEXT("Giant monster screenshot, then defeat it"), 1.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !Victim.IsValid()) { return; }
+		Shot(TEXT("19_giant_monster"));
+		UPWCombatLibrary::ApplyDamage(H, Victim.Get(), 100000000.f);
+		AimTarget = nullptr;
+	});
+	Add(TEXT("Giant monster reward"), 1.5f, [this]()
+	{
+		APWPlayerState* PS = HeroState();
+		if (!PS || !GM() || !Victim.IsValid()) { return; }
+		Check(GM()->GetEventGroup() == nullptr && !GM()->IsMonsterEvent(), TEXT("defeating the monster ends the event"));
+		Check(PS->GetInfluence() > SavedInt + 800, FString::Printf(TEXT("monster event pays a big reward (%d -> %d influence)"), SavedInt, PS->GetInfluence()));
+		Victim = nullptr;
 		Victim = nullptr;
 	});
 

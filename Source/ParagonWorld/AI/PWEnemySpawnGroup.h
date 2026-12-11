@@ -38,6 +38,8 @@ public:
 	/** Mission over: becomes (or goes back to being) an ordinary respawning street group. */
 	void Retire();
 	APWEnemyCharacter* GetBoss() const;
+	/** Adds a giant monster at the group's centre (city event). */
+	APWEnemyCharacter* SpawnMonster(int32 Level);
 	/** The boss is in trouble: a fresh wave arrives and goes straight for Target. Once per boss. */
 	void CallReinforcements(APWCharacterBase* Target);
 	bool SpawnsOnMissionStart() const { return bSpawnOnMissionStart; }

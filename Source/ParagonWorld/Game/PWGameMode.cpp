@@ -116,7 +116,7 @@ void APWGameMode::OnEnemyKilled(APWEnemyCharacter* Enemy, AActor* Killer)
 	if (APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0)))
 	{
 		PS->AddInfluence(Enemy->GetXPReward());
-		PS->RecordDefeat(Enemy->GetRank() == EPWEnemyRank::Boss);
+		PS->RecordDefeat(Enemy->GetRank() == EPWEnemyRank::Boss || Enemy->GetRank() == EPWEnemyRank::Monster);
 		PS->AddXP(Enemy->GetXPReward());
 	}
 
@@ -162,7 +162,7 @@ void APWGameMode::MaybeDropInspiration(const APWEnemyCharacter* Enemy)
 	}
 	float Chance = 0.12f;
 	if (Enemy->GetRank() == EPWEnemyRank::Lieutenant) { Chance = 0.35f; }
-	if (Enemy->GetRank() == EPWEnemyRank::Boss) { Chance = 1.f; }
+	if (Enemy->GetRank() == EPWEnemyRank::Boss || Enemy->GetRank() == EPWEnemyRank::Monster) { Chance = 1.f; }
 	if (FMath::FRand() <= Chance)
 	{
 		// Mostly the three basics; now and then one of the rarer two.
@@ -540,6 +540,37 @@ bool APWGameMode::StartStreetEvent(APWEnemySpawnGroup* Group, float Duration)
 	return true;
 }
 
+bool APWGameMode::StartMonsterEvent(APWEnemySpawnGroup* Group, float Duration)
+{
+	const APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	if (!Group || EventGroup.IsValid() || Group == MissionGroup.Get() || !PS)
+	{
+		return false;
+	}
+	APWEnemyCharacter* Monster = Group->SpawnMonster(PS->GetHeroLevel() + 1);
+	if (!Monster)
+	{
+		return false;
+	}
+	EventGroup = Group;
+	EventMonster = Monster;
+	bMonsterEvent = true;
+	EventEndTime = GetWorld()->GetTimeSeconds() + Duration;
+	const FString Where = Group->GetLocationName().IsEmpty() ? FString(TEXT("in the city")) : FString::Printf(TEXT("at %s"), *Group->GetLocationName().ToString());
+	ShowMessage(FString::Printf(TEXT("ALERT: the giant monster %s is rampaging %s! Bring it down within %d minutes for a big reward."),
+		*Monster->GetCharacterName().ToString(), *Where, FMath::RoundToInt(Duration / 60.f)), FLinearColor(1.f, 0.35f, 0.15f), 10.f);
+	return true;
+}
+
+FVector APWGameMode::GetEventLocation() const
+{
+	if (const APWEnemyCharacter* Monster = EventMonster.Get())
+	{
+		return Monster->GetActorLocation();
+	}
+	return EventGroup.IsValid() ? EventGroup->GetActorLocation() : FVector::ZeroVector;
+}
+
 float APWGameMode::GetEventTimeRemaining() const
 {
 	return EventGroup.IsValid() ? FMath::Max(0.f, static_cast<float>(EventEndTime - GetWorld()->GetTimeSeconds())) : 0.f;
@@ -553,6 +584,10 @@ FString APWGameMode::GetEventText() const
 		return FString();
 	}
 	const int32 Seconds = FMath::CeilToInt(GetEventTimeRemaining());
+	if (bMonsterEvent)
+	{
+		return FString::Printf(TEXT("Giant monster: %s  %d:%02d"), EventMonster.IsValid() ? *EventMonster->GetCharacterName().ToString() : TEXT("?"), Seconds / 60, Seconds % 60);
+	}
 	return FString::Printf(TEXT("Stop the %s  %d:%02d"), *APWEnemyCharacter::GetFactionName(Group->GetFaction()), Seconds / 60, Seconds % 60);
 }
 
@@ -560,6 +595,37 @@ void APWGameMode::UpdateStreetEvent()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
 	APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+
+	if (bMonsterEvent && EventGroup.IsValid())
+	{
+		const APWEnemyCharacter* Monster = EventMonster.Get();
+		if (!Monster || Monster->IsDead())
+		{
+			EventGroup = nullptr;
+			EventMonster = nullptr;
+			bMonsterEvent = false;
+			++EventsCompleted;
+			NextEventTime = Now + FMath::FRandRange(120.f, 180.f);
+			if (PS)
+			{
+				const int32 Influence = 3 * (100 + 40 * PS->GetHeroLevel());
+				const int32 XP = PS->IsMaxLevel() ? 0 : FMath::RoundToInt(PS->GetXPForNextLevel() * 0.5f);
+				ShowMessage(FString::Printf(TEXT("The giant monster is down! +%d XP, +%d influence"), XP, Influence), FLinearColor(0.5f, 1.f, 0.5f), 8.f);
+				PS->AddInfluence(Influence);
+				PS->AddXP(XP);
+			}
+		}
+		else if (Now >= EventEndTime)
+		{
+			ShowMessage(FString::Printf(TEXT("%s has had its fill and burrows back underground."), *Monster->GetCharacterName().ToString()), FLinearColor(1.f, 0.6f, 0.4f), 6.f);
+			EventMonster->Destroy();
+			EventGroup = nullptr;
+			EventMonster = nullptr;
+			bMonsterEvent = false;
+			NextEventTime = Now + FMath::FRandRange(90.f, 150.f);
+		}
+		return;
+	}
 
 	if (APWEnemySpawnGroup* Group = EventGroup.Get())
 	{
@@ -606,7 +672,16 @@ void APWGameMode::UpdateStreetEvent()
 	}
 	if (Candidates.Num() > 0)
 	{
-		StartStreetEvent(Candidates[FMath::RandRange(0, Candidates.Num() - 1)]);
+		APWEnemySpawnGroup* Pick = Candidates[FMath::RandRange(0, Candidates.Num() - 1)];
+		// Now and then it is something much bigger than a gang.
+		if (EventsCompleted >= 1 && FMath::FRand() < 0.3f)
+		{
+			StartMonsterEvent(Pick);
+		}
+		else
+		{
+			StartStreetEvent(Pick);
+		}
 	}
 }
 

@@ -13,7 +13,9 @@ enum class EPWEnemyRank : uint8
 	MeleeMinion,
 	RangedMinion,
 	Boss,
-	Lieutenant
+	Lieutenant,
+	/** Giant monster: a city event, far tougher than a boss. */
+	Monster
 };
 
 /** Which gang a villain belongs to: decides names, look and attack style. */

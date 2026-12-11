@@ -148,7 +148,7 @@ void APWEnemyAIController::TickWander()
 	static const bool bAllowed = PWRandomBehavioursEnabled();
 	APWEnemyCharacter* Enemy = GetEnemy();
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (!bAllowed || Enemy->GetRank() == EPWEnemyRank::Boss)
+	if (!bAllowed || Enemy->GetRank() == EPWEnemyRank::Boss || Enemy->GetRank() == EPWEnemyRank::Monster)
 	{
 		return;
 	}

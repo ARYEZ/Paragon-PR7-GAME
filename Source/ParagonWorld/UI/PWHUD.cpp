@@ -414,16 +414,16 @@ void APWHUD::DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 	// Street event, under the radar.
 	if (const APWEnemySpawnGroup* Event = GM->GetEventGroup())
 	{
-		const FLinearColor Orange(1.f, 0.6f, 0.2f);
-		const float EW = 260.f;
+		const FLinearColor Orange = GM->IsMonsterEvent() ? FLinearColor(1.f, 0.35f, 0.15f) : FLinearColor(1.f, 0.6f, 0.2f);
+		const float EW = 300.f;
 		const float EX = Canvas->ClipX - EW - 24.f;
 		const float EY = 256.f;
 		DrawRect(PanelColor, EX, EY, EW, 46.f);
-		DrawText(TEXT("STREET EVENT"), Orange, EX + 10.f, EY + 4.f, SmallFont());
+		DrawText(GM->IsMonsterEvent() ? TEXT("CITY ALERT") : TEXT("STREET EVENT"), Orange, EX + 10.f, EY + 4.f, SmallFont());
 		FString Line = GM->GetEventText();
 		if (Hero)
 		{
-			Line += FString::Printf(TEXT("  (%dm)"), FMath::RoundToInt(FVector::Dist(Hero->GetActorLocation(), Event->GetActorLocation()) / 100.f));
+			Line += FString::Printf(TEXT("  (%dm)"), FMath::RoundToInt(FVector::Dist(Hero->GetActorLocation(), GM->GetEventLocation()) / 100.f));
 		}
 		DrawText(Line, FLinearColor::White, EX + 10.f, EY + 22.f, SmallFont());
 	}
@@ -894,7 +894,7 @@ void APWHUD::DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 		const FVector2D P = ToRadar(It->GetActorLocation(), false, bInside);
 		if (bInside)
 		{
-			const bool bBig = It->GetRank() == EPWEnemyRank::Boss || It->GetRank() == EPWEnemyRank::Lieutenant;
+			const bool bBig = It->GetRank() != EPWEnemyRank::MeleeMinion && It->GetRank() != EPWEnemyRank::RangedMinion;
 			Dot(P, bBig ? 7.f : 4.f, GetConColor(It->GetCharacterLevel(), HeroLevel));
 			if (*It == Target)
 			{
@@ -914,8 +914,8 @@ void APWHUD::DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 
 	if (const APWEnemySpawnGroup* Event = GM ? GM->GetEventGroup() : nullptr)
 	{
-		const FVector2D P = ToRadar(Event->GetActorLocation(), true, bInside);
-		DrawFrame(P.X - 6.f, P.Y - 6.f, 12.f, 12.f, FLinearColor(1.f, 0.6f, 0.2f), 2.f);
+		const FVector2D P = ToRadar(GM->GetEventLocation(), true, bInside);
+		DrawFrame(P.X - 6.f, P.Y - 6.f, 12.f, 12.f, GM->IsMonsterEvent() ? FLinearColor(1.f, 0.35f, 0.15f) : FLinearColor(1.f, 0.6f, 0.2f), 2.f);
 	}
 
 	// The hero: a small arrowhead pointing up.

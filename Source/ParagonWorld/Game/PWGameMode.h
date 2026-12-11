@@ -73,6 +73,11 @@ public:
 	// --- Street events: "villains spotted at X", clear them before the clock runs out for a bonus ---
 	bool StartStreetEvent(APWEnemySpawnGroup* Group, float Duration = 150.f);
 	APWEnemySpawnGroup* GetEventGroup() const { return EventGroup.Get(); }
+	/** Giant monster variant: a towering creature appears at the group; bring it down for a big reward. */
+	bool StartMonsterEvent(APWEnemySpawnGroup* Group, float Duration = 300.f);
+	APWEnemyCharacter* GetEventMonster() const { return EventMonster.Get(); }
+	bool IsMonsterEvent() const { return bMonsterEvent; }
+	FVector GetEventLocation() const;
 	float GetEventTimeRemaining() const;
 	FString GetEventText() const;
 	int32 GetEventsCompleted() const { return EventsCompleted; }
@@ -116,6 +121,8 @@ protected:
 	TWeakObjectPtr<APWContactNPC> MissionContact;
 
 	TWeakObjectPtr<APWEnemySpawnGroup> EventGroup;
+	TWeakObjectPtr<APWEnemyCharacter> EventMonster;
+	bool bMonsterEvent = false;
 	double EventEndTime = 0.0;
 	double NextEventTime = 0.0;
 	int32 EventsCompleted = 0;

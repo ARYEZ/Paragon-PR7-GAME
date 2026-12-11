@@ -45,6 +45,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Smarter villains: badly hurt minions may flee, gunners back away when crowded, idle groups wander their spot | `AI/PWEnemyAIController` |
 | Nine pool powers for six hotbar picks (adds Drain Psyche, Dread Wave, Focus), so builds differ; later level-ups grant a free enhancement | `GAS/PWPlayerPowers`, `Game/PWPlayerState` |
 | Street events: every couple of minutes a gang is called out on the police band; clear it before the timer ends for bonus XP and influence | `Game/PWGameMode` |
+| Giant monster city alert: Cinderback (far tougher than a boss) rampages somewhere with a five-minute timer and a big reward | `Game/PWGameMode`, `Characters/PWEnemyCharacter` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup

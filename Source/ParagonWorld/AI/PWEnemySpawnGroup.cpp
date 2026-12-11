@@ -151,6 +151,13 @@ void APWEnemySpawnGroup::CallReinforcements(APWCharacterBase* Target)
 	}
 }
 
+APWEnemyCharacter* APWEnemySpawnGroup::SpawnMonster(int32 Level)
+{
+	const int32 Before = Members.Num();
+	SpawnOne(EPWEnemyRank::Monster, FMath::Max(1, Level), FindSpawnPoint(-1, 1, 170.f), FText::GetEmpty());
+	return Members.Num() > Before ? Members.Last().Get() : nullptr;
+}
+
 APWEnemyCharacter* APWEnemySpawnGroup::GetBoss() const
 {
 	for (const TWeakObjectPtr<APWEnemyCharacter>& Member : Members)

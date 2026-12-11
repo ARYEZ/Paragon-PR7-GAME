@@ -124,6 +124,30 @@ void APWEnemyCharacter::ApplyRankDefaults()
 		break;
 	}
 
+	case EPWEnemyRank::Monster:
+	{
+		CharacterName = LOCTEXT("Monster", "Cinderback");
+		Capsule->SetCapsuleSize(95.f, 170.f);
+		BaseMaxHealth = 2400.f;
+		XPReward = 700;
+		PrimaryAttack = UPWAbility_BossMelee::StaticClass();
+		SecondaryAttack = UPWAbility_BossSlam::StaticClass();
+		AttackRange = 340.f;
+		SecondaryRange = GetDefault<UPWAbility_BossSlam>()->GetRadius() * 0.8f;
+		Move->MaxWalkSpeed = 430.f;
+		if (!Settings->Monster.Mesh.IsNull())
+		{
+			ApplyVisual(Settings->Monster, FLinearColor(0.9f, 0.3f, 0.1f));
+		}
+		else
+		{
+			FPWCharacterVisual Visual = Settings->Boss;
+			Visual.Scale *= 1.6f;
+			ApplyVisual(Visual, FLinearColor(0.9f, 0.3f, 0.1f));
+		}
+		break;
+	}
+
 	case EPWEnemyRank::Boss:
 		CharacterName = LOCTEXT("Boss", "Kragmaw the Crusher");
 		Capsule->SetCapsuleSize(70.f, 130.f);
@@ -160,6 +184,7 @@ FString APWEnemyCharacter::GetRankName() const
 	{
 	case EPWEnemyRank::Lieutenant: return TEXT("Lieutenant");
 	case EPWEnemyRank::Boss:       return TEXT("Boss");
+	case EPWEnemyRank::Monster:    return TEXT("Giant Monster");
 	default:                       return TEXT("Minion");
 	}
 }
