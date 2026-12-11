@@ -1574,120 +1574,6 @@ void UPWSelfTestSubsystem::BuildSteps()
 		for (APWEnemyCharacter* E : AliveMembers(Group)) { E->Destroy(); }
 		Group->SpawnGroup();
 	});
-	Add(TEXT("Power trays"), 0.4f, [this]()
-	{
-		APWPlayerCharacter* H = Hero();
-		APWPlayerState* PS = HeroState();
-		if (!H || !PS) { return; }
-		Note(FString::Printf(TEXT("the hero knows %d powers at this point"), PS->GetPowers().Num()));
-		if (PS->GetPowers().Num() <= APWPlayerCharacter::TraySize)
-		{
-			Check(H->GetTrayCount() == 1, TEXT("nine powers or fewer fit one tray"));
-			H->SwapTray();
-			Check(H->GetActiveTray() == 0, TEXT("with one tray, swapping changes nothing"));
-		}
-		// Learn the newest pool powers on top, enough to spill into a second tray.
-		for (const TSubclassOf<UPWGameplayAbility> Extra : { TSubclassOf<UPWGameplayAbility>(UPWAbility_Turncoat::StaticClass()), TSubclassOf<UPWGameplayAbility>(UPWAbility_Hush::StaticClass()),
-			TSubclassOf<UPWGameplayAbility>(UPWAbility_MindfireAura::StaticClass()), TSubclassOf<UPWGameplayAbility>(UPWAbility_PsionicEcho::StaticClass()), TSubclassOf<UPWGameplayAbility>(UPWAbility_Focus::StaticClass()) })
-		{
-			if (PS->GetPowers().Num() < 12) { PS->LearnPower(Extra); }
-		}
-		Check(PS->GetPowers().Num() > APWPlayerCharacter::TraySize && PS->GetPowers().Num() <= APWPlayerState::MaxPowers, FString::Printf(TEXT("a hero can know more than nine powers (%d now, %d at most)"), PS->GetPowers().Num(), APWPlayerState::MaxPowers));
-		Check(!PS->LearnPower(PS->GetPowers()[0]), TEXT("a power cannot be learned twice"));
-		Check(H->GetTrayCount() == 2 && H->GetActiveTray() == 0, FString::Printf(TEXT("%d powers need two trays"), PS->GetPowers().Num()));
-		H->SwapTray();
-		Check(H->GetActiveTray() == 1, TEXT("Y swaps to the second tray"));
-		// Key 1 now drives the tenth power: pick it by number on the enhancement screen, which shows the choice.
-		const TSubclassOf<UPWGameplayAbility> Tenth = PS->GetPowers()[APWPlayerCharacter::TraySize];
-		H->SetEnhanceScreenOpen(true);
-		H->PressPowerKey(0);
-		Check(H->GetEnhanceSelection() == APWPlayerCharacter::TraySize, FString::Printf(TEXT("key 1 on tray 2 is power 10 (%s)"), *Tenth->GetDefaultObject<UPWGameplayAbility>()->ShortName));
-		Shot(TEXT("32_power_trays"));
-	});
-	Add(TEXT("Power trays: picture"), 0.5f, [this]()
-	{
-		APWPlayerCharacter* H = Hero();
-		if (!H) { return; }
-		H->SetEnhanceScreenOpen(false);
-		Shot(TEXT("33_power_trays_hotbar"));
-	});
-	Add(TEXT("Power trays: back to the first"), 0.6f, [this]()
-	{
-		APWPlayerCharacter* H = Hero();
-		if (!H || H->GetTrayCount() < 2) { return; }
-		H->SwapTray();
-		Check(H->GetActiveTray() == 0, TEXT("Y again returns to the first tray"));
-	});
-	Add(TEXT("The Hollow"), 0.5f, [this]()
-	{
-		APWPlayerCharacter* H = Hero();
-		Victim = nullptr;
-		if (!H || !GM()) { return; }
-		RefillHero();
-		H->BreakFree(10.f);
-		Check(GM()->StartAmbush(EPWFaction::Hollow) && GM()->GetAmbushers().Num() == 4, TEXT("a pack of Hollow creatures can appear"));
-		APWEnemyCharacter* Biter = nullptr; APWEnemyCharacter* Wisp = nullptr; APWEnemyCharacter* Brute = nullptr;
-		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers())
-		{
-			if (!A.IsValid()) { continue; }
-			Note(Describe(A.Get()));
-			if (A->GetRank() == EPWEnemyRank::MeleeMinion) { Biter = A.Get(); }
-			if (A->GetRank() == EPWEnemyRank::RangedMinion) { Wisp = A.Get(); }
-			if (A->GetRank() == EPWEnemyRank::Lieutenant) { Brute = A.Get(); }
-		}
-		Check(Biter && Wisp && Brute && Biter->GetFaction() == EPWFaction::Hollow, TEXT("the pack has a biter, a wisp and a brute"));
-		if (!Biter || !Wisp || !Brute) { return; }
-		Check(Biter->GetCharacterName().ToString() == TEXT("Hollow Biter") && Wisp->GetCharacterName().ToString() == TEXT("Hollow Wisp") && Brute->GetCharacterName().ToString() == TEXT("Hollow Brute"), TEXT("they carry the Hollow names"));
-
-		// The wisp's gaze drinks endurance.
-		const float EndBefore = H->GetEndurance();
-		Wisp->SetActorLocation(H->GetActorLocation() + H->GetActorForwardVector() * 700.f, false, nullptr, ETeleportType::TeleportPhysics);
-		if (APWEnemyAIController* AI = Cast<APWEnemyAIController>(Wisp->GetController())) { AI->Aggro(H, false); }
-		Wisp->TryActivatePower(Wisp->GetPrimaryAttack());
-		Check(H->GetEndurance() < EndBefore - 5.f, FString::Printf(TEXT("a Hollow Wisp drains the hero's endurance (%.0f -> %.0f)"), EndBefore, H->GetEndurance()));
-
-		// Venom: a dose ticks once a second.
-		SavedA = APWCharacterBase::GetPoisonTicksDealt();
-		H->AddPoison(2.f, 3, Biter);
-		Check(H->IsPoisoned() && H->GetPoisonSecondsLeft() == 3, TEXT("a bite leaves the hero poisoned for a few seconds"));
-		Victim = Brute;
-		// Gather the pack in the open in front of the hero for the picture.
-		TeleportHero(Brute->GetActorLocation());
-		int32 Slot = 0;
-		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers())
-		{
-			if (A.IsValid())
-			{
-				A->SetActorLocation(H->GetActorLocation() + H->GetActorForwardVector() * 520.f + H->GetActorRightVector() * (Slot++ - 1.5f) * 230.f, false, nullptr, ETeleportType::TeleportPhysics);
-				A->Stun(4.f);
-			}
-		}
-	});
-	Add(TEXT("The Hollow: picture"), 1.2f, [this]()
-	{
-		if (Victim.IsValid()) { Shot(TEXT("34_hollow")); }
-	});
-	Add(TEXT("The Hollow: venom and spores"), 2.6f, [this]()
-	{
-		APWPlayerCharacter* H = Hero();
-		APWEnemyCharacter* Brute = Cast<APWEnemyCharacter>(Victim.Get());
-		Victim = nullptr;
-		if (!H || !GM()) { return; }
-		// (Not "and wore off": with live behaviours on, the rest of the pack may well have bitten the hero again.)
-		Check(APWCharacterBase::GetPoisonTicksDealt() >= SavedA + 3, FString::Printf(TEXT("the venom ticked once a second (%d ticks)"), APWCharacterBase::GetPoisonTicksDealt() - FMath::RoundToInt(SavedA)));
-		H->CurePoison(0.f);
-		if (Brute && !Brute->IsDead())
-		{
-			Brute->SetActorLocation(H->GetActorLocation() + H->GetActorRightVector() * 220.f, false, nullptr, ETeleportType::TeleportPhysics);
-			UPWCombatLibrary::ApplyDamage(H, Brute, 100000000.f);
-			Check(Brute->IsDead() && H->IsPoisoned(), TEXT("a Hollow Brute bursts into spores that poison a hero standing next to it"));
-		}
-		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers())
-		{
-			if (A.IsValid() && !A->IsDead()) { A->Destroy(); }
-		}
-		RefillHero();
-	});
 	Add(TEXT("Navigation coverage"), 0.3f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
@@ -1783,7 +1669,11 @@ void UPWSelfTestSubsystem::BuildSteps()
 			// they appeared (their speed at this one instant says little: they slow down for corners and each other).
 			const TWeakObjectPtr<APWEnemyCharacter>& A = GM()->GetAmbushers()[i];
 			const float Covered = (A.IsValid() && GAmbushStarts.IsValidIndex(i)) ? FVector::Dist2D(A->GetActorLocation(), GAmbushStarts[i]) : 0.f;
-			Moving += (A.IsValid() && (A->IsRanged() || Covered > 250.f || A->GetVelocity().Size() > 100.f || FVector::Dist(A->GetActorLocation(), H->GetActorLocation()) < 900.f)) ? 1 : 0;
+			// (One that is following a path but momentarily boxed in by the others is still on its way.)
+			const APWEnemyAIController* MoveAI = A.IsValid() ? Cast<APWEnemyAIController>(A->GetController()) : nullptr;
+			// So is one working its way round an obstacle (hopping or sidestepping), or in the air from a hop.
+			const bool bOnPath = MoveAI && (MoveAI->GetMoveStatus() == EPathFollowingStatus::Moving || MoveAI->GetSidesteps() > 0 || A->GetCharacterMovement()->IsFalling());
+			Moving += (A.IsValid() && (A->IsRanged() || bOnPath || Covered > 250.f || A->GetVelocity().Size() > 100.f || FVector::Dist(A->GetActorLocation(), H->GetActorLocation()) < 900.f)) ? 1 : 0;
 		}
 		int32 Pathing = 0;
 		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers())
@@ -2108,6 +1998,125 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(PS->HasBadge(8) == (PS->GetVillainsTurned() >= 10) && PS->GetVillainsTurned() >= 1, FString::Printf(TEXT("turned villains are counted towards Puppet Master (%d so far)"), PS->GetVillainsTurned()));
 	});
 
+	Add(TEXT("Power trays"), 0.4f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Note(FString::Printf(TEXT("the hero knows %d powers at this point"), PS->GetPowers().Num()));
+		if (PS->GetPowers().Num() <= APWPlayerCharacter::TraySize)
+		{
+			Check(H->GetTrayCount() == 1, TEXT("nine powers or fewer fit one tray"));
+			H->SwapTray();
+			Check(H->GetActiveTray() == 0, TEXT("with one tray, swapping changes nothing"));
+		}
+		// Learn the newest pool powers on top, enough to spill into a second tray.
+		for (const TSubclassOf<UPWGameplayAbility> Extra : { TSubclassOf<UPWGameplayAbility>(UPWAbility_Turncoat::StaticClass()), TSubclassOf<UPWGameplayAbility>(UPWAbility_Hush::StaticClass()),
+			TSubclassOf<UPWGameplayAbility>(UPWAbility_MindfireAura::StaticClass()), TSubclassOf<UPWGameplayAbility>(UPWAbility_PsionicEcho::StaticClass()), TSubclassOf<UPWGameplayAbility>(UPWAbility_Focus::StaticClass()) })
+		{
+			if (PS->GetPowers().Num() < 12) { PS->LearnPower(Extra); }
+		}
+		Check(PS->GetPowers().Num() > APWPlayerCharacter::TraySize && PS->GetPowers().Num() <= APWPlayerState::MaxPowers, FString::Printf(TEXT("a hero can know more than nine powers (%d now, %d at most)"), PS->GetPowers().Num(), APWPlayerState::MaxPowers));
+		Check(!PS->LearnPower(PS->GetPowers()[0]), TEXT("a power cannot be learned twice"));
+		Check(H->GetTrayCount() == 2 && H->GetActiveTray() == 0, FString::Printf(TEXT("%d powers need two trays"), PS->GetPowers().Num()));
+		H->SwapTray();
+		Check(H->GetActiveTray() == 1, TEXT("Y swaps to the second tray"));
+		// Key 1 now drives the tenth power: pick it by number on the enhancement screen, which shows the choice.
+		const TSubclassOf<UPWGameplayAbility> Tenth = PS->GetPowers()[APWPlayerCharacter::TraySize];
+		H->SetEnhanceScreenOpen(true);
+		H->PressPowerKey(0);
+		Check(H->GetEnhanceSelection() == APWPlayerCharacter::TraySize, FString::Printf(TEXT("key 1 on tray 2 is power 10 (%s)"), *Tenth->GetDefaultObject<UPWGameplayAbility>()->ShortName));
+		Shot(TEXT("32_power_trays"));
+	});
+	Add(TEXT("Power trays: picture"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		H->SetEnhanceScreenOpen(false);
+		Shot(TEXT("33_power_trays_hotbar"));
+	});
+	Add(TEXT("Power trays: back to the first"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || H->GetTrayCount() < 2) { return; }
+		H->SwapTray();
+		Check(H->GetActiveTray() == 0, TEXT("Y again returns to the first tray"));
+	});
+	Add(TEXT("The Hollow"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		Victim = nullptr;
+		if (!H || !GM()) { return; }
+		RefillHero();
+		H->BreakFree(10.f);
+		for (const TWeakObjectPtr<APWEnemyCharacter>& Old : GM()->GetAmbushers())
+		{
+			if (Old.IsValid()) { Old->Destroy(); }
+		}
+		Check(GM()->StartAmbush(EPWFaction::Hollow) && GM()->GetAmbushers().Num() == 4, TEXT("a pack of Hollow creatures can appear"));
+		APWEnemyCharacter* Biter = nullptr; APWEnemyCharacter* Wisp = nullptr; APWEnemyCharacter* Brute = nullptr;
+		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers())
+		{
+			if (!A.IsValid()) { continue; }
+			Note(Describe(A.Get()));
+			if (A->GetRank() == EPWEnemyRank::MeleeMinion) { Biter = A.Get(); }
+			if (A->GetRank() == EPWEnemyRank::RangedMinion) { Wisp = A.Get(); }
+			if (A->GetRank() == EPWEnemyRank::Lieutenant) { Brute = A.Get(); }
+		}
+		Check(Biter && Wisp && Brute && Biter->GetFaction() == EPWFaction::Hollow, TEXT("the pack has a biter, a wisp and a brute"));
+		if (!Biter || !Wisp || !Brute) { return; }
+		Check(Biter->GetCharacterName().ToString() == TEXT("Hollow Biter") && Wisp->GetCharacterName().ToString() == TEXT("Hollow Wisp") && Brute->GetCharacterName().ToString() == TEXT("Hollow Brute"), TEXT("they carry the Hollow names"));
+
+		// The wisp's gaze drinks endurance.
+		const float EndBefore = H->GetEndurance();
+		Wisp->SetActorLocation(H->GetActorLocation() + H->GetActorForwardVector() * 700.f, false, nullptr, ETeleportType::TeleportPhysics);
+		if (APWEnemyAIController* AI = Cast<APWEnemyAIController>(Wisp->GetController())) { AI->Aggro(H, false); }
+		Wisp->TryActivatePower(Wisp->GetPrimaryAttack());
+		Check(H->GetEndurance() < EndBefore - 5.f, FString::Printf(TEXT("a Hollow Wisp drains the hero's endurance (%.0f -> %.0f)"), EndBefore, H->GetEndurance()));
+
+		// Venom: a dose ticks once a second.
+		SavedA = APWCharacterBase::GetPoisonTicksDealt();
+		H->AddPoison(2.f, 3, Biter);
+		// (At least 3: with live behaviours on, the pack may already have landed a real bite.)
+		Check(H->IsPoisoned() && H->GetPoisonSecondsLeft() >= 3, FString::Printf(TEXT("a bite leaves the hero poisoned for a few seconds (%d)"), H->GetPoisonSecondsLeft()));
+		Victim = Brute;
+		// Gather the pack in the open in front of the hero for the picture.
+		TeleportHero(Brute->GetActorLocation());
+		int32 Slot = 0;
+		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers())
+		{
+			if (A.IsValid())
+			{
+				A->SetActorLocation(H->GetActorLocation() + H->GetActorForwardVector() * 520.f + H->GetActorRightVector() * (Slot++ - 1.5f) * 230.f, false, nullptr, ETeleportType::TeleportPhysics);
+				A->Stun(4.f);
+			}
+		}
+	});
+	Add(TEXT("The Hollow: picture"), 1.2f, [this]()
+	{
+		if (Victim.IsValid()) { Shot(TEXT("34_hollow")); }
+	});
+	Add(TEXT("The Hollow: venom and spores"), 2.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemyCharacter* Brute = Cast<APWEnemyCharacter>(Victim.Get());
+		Victim = nullptr;
+		if (!H || !GM()) { return; }
+		// (Not "and wore off": with live behaviours on, the rest of the pack may well have bitten the hero again.)
+		Check(APWCharacterBase::GetPoisonTicksDealt() >= SavedA + 3, FString::Printf(TEXT("the venom ticked once a second (%d ticks)"), APWCharacterBase::GetPoisonTicksDealt() - FMath::RoundToInt(SavedA)));
+		H->CurePoison(0.f);
+		if (Brute && !Brute->IsDead())
+		{
+			Brute->SetActorLocation(H->GetActorLocation() + H->GetActorRightVector() * 220.f, false, nullptr, ETeleportType::TeleportPhysics);
+			UPWCombatLibrary::ApplyDamage(H, Brute, 100000000.f);
+			Check(Brute->IsDead() && H->IsPoisoned(), TEXT("a Hollow Brute bursts into spores that poison a hero standing next to it"));
+		}
+		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers())
+		{
+			if (A.IsValid() && !A->IsDead()) { A->Destroy(); }
+		}
+		RefillHero();
+	});
 	Add(TEXT("Rescue mission"), 1.0f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
@@ -2332,6 +2341,31 @@ void UPWSelfTestSubsystem::BuildSteps()
 	Add(TEXT("Badges: close"), 0.4f, [this]()
 	{
 		if (Hero()) { Hero()->SetInfoScreenOpen(false); }
+	});
+	Add(TEXT("Patrol XP"), 0.4f, [this]()
+	{
+		APWPlayerState* PS = HeroState();
+		if (!PS) { return; }
+		Check(APWPlayerState::PatrolXPForHoursAway(10.0, 1000) == 500 && APWPlayerState::PatrolXPForHoursAway(48.0, 1000) == 1000 && APWPlayerState::PatrolXPForHoursAway(-3.0, 1000) == 0,
+			TEXT("time away earns 5% of a level per hour, capped at one level"));
+		if (PS->IsMaxLevel()) { Note(TEXT("hero is at the level cap: no XP to boost")); return; }
+		PS->AddPatrolXP(100000000);
+		Check(PS->GetPatrolXP() == PS->GetXPForNextLevel(), FString::Printf(TEXT("the pool holds at most one level's worth (%d)"), PS->GetPatrolXP()));
+		const int32 PoolBefore = PS->GetPatrolXP();
+		const int32 LevelBefore = PS->GetHeroLevel();
+		const int32 XPBefore = PS->GetXP();
+		const bool bDebt = PS->GetXPDebt() > 0;
+		PS->AddXP(40);
+		const int32 Used = PoolBefore - PS->GetPatrolXP();
+		Check(Used == (bDebt ? 10 : 20), FString::Printf(TEXT("earning 40 XP takes a 50%% bonus out of the pool (%d used)"), Used));
+		if (!bDebt && PS->GetHeroLevel() == LevelBefore)
+		{
+			Check(PS->GetXP() == XPBefore + 60, FString::Printf(TEXT("and is worth 60 (%d -> %d)"), XPBefore, PS->GetXP()));
+		}
+	});
+	Add(TEXT("Patrol XP: picture"), 0.5f, [this]()
+	{
+		if (HeroState() && HeroState()->GetPatrolXP() > 0) { Shot(TEXT("41_patrol_xp")); }
 	});
 	Add(TEXT("Done"), 1.5f, [this]() {});
 }

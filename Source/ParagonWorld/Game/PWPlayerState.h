@@ -71,6 +71,16 @@ public:
 
 	// --- XP debt: defeat adds debt, and half of all XP earned pays it off first ---
 	int32 GetXPDebt() const { return XPDebt; }
+
+	/**
+	 * Patrol XP: a pool earned while away from the game. While any is left, XP earned is worth half
+	 * as much again, paid out of the pool.
+	 */
+	int32 GetPatrolXP() const { return PatrolXP; }
+	/** Adds to the pool, which never holds more than one level's worth. */
+	void AddPatrolXP(int32 Amount);
+	/** 5% of a level per hour away, up to a whole level. */
+	static int32 PatrolXPForHoursAway(double Hours, int32 XPForLevel);
 	void AddDefeatDebt();
 
 	// --- Missions ---
@@ -210,6 +220,9 @@ protected:
 	int32 Notoriety = 0;
 	int32 FreeEnhancements = 0;
 	int32 XPDebt = 0;
+	int32 PatrolXP = 0;
+	int32 PatrolGainedOnLoad = 0;
+	double HoursAwayOnLoad = 0.0;
 	int32 Influence = 0;
 	int32 Defeats = 0;
 	int32 BossDefeats = 0;

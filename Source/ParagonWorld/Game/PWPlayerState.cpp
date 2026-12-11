@@ -57,6 +57,14 @@ void APWPlayerState::AddXP(int32 Amount)
 		Amount -= Pay;
 	}
 
+	// Patrol XP: half as much again, for as long as the pool lasts.
+	if (PatrolXP > 0)
+	{
+		const int32 Bonus = FMath::Min(PatrolXP, Amount / 2);
+		PatrolXP -= Bonus;
+		Amount += Bonus;
+	}
+
 	XP += Amount;
 	while (!IsMaxLevel() && XP >= GetXPForNextLevel())
 	{
@@ -199,6 +207,20 @@ bool APWPlayerState::IsSavingEnabled()
 	return !bSelfTest || bPWTestSlot;
 }
 
+int32 APWPlayerState::PatrolXPForHoursAway(double Hours, int32 XPForLevel)
+{
+	return FMath::Clamp(FMath::RoundToInt32(FMath::Max(0.0, Hours) * 0.05 * XPForLevel), 0, FMath::Max(0, XPForLevel));
+}
+
+void APWPlayerState::AddPatrolXP(int32 Amount)
+{
+	if (Amount > 0 && !IsMaxLevel())
+	{
+		PatrolXP = FMath::Min(PatrolXP + Amount, GetXPForNextLevel());
+		SaveProgress();
+	}
+}
+
 void APWPlayerState::SaveProgress() const
 {
 	if (!IsSavingEnabled())
@@ -210,6 +232,8 @@ void APWPlayerState::SaveProgress() const
 	Save->XP = XP;
 	Save->UnspentPicks = UnspentPicks;
 	Save->XPDebt = XPDebt;
+	Save->PatrolXP = PatrolXP;
+	Save->LastPlayedUnix = FDateTime::UtcNow().ToUnixTimestamp();
 	Save->Influence = Influence;
 	Save->TravelChoice = TravelChoice;
 	Save->Notoriety = Notoriety;
@@ -296,6 +320,13 @@ bool APWPlayerState::LoadProgress()
 	BombMissions = FMath::Max(0, Save->BombMissions);
 	VillainsTurned = FMath::Max(0, Save->VillainsTurned);
 	Rescues = FMath::Max(0, Save->Rescues);
+	PatrolXP = FMath::Max(0, Save->PatrolXP);
+	if (Save->LastPlayedUnix > 0)
+	{
+		// Time away from the city is not wasted: it comes back as Patrol XP.
+		HoursAwayOnLoad = (FDateTime::UtcNow().ToUnixTimestamp() - Save->LastPlayedUnix) / 3600.0;
+		PatrolGainedOnLoad = HoursAwayOnLoad >= 0.5 ? PatrolXPForHoursAway(HoursAwayOnLoad, 100 * Save->HeroLevel + 25 * Save->HeroLevel * (Save->HeroLevel - 1)) : 0;
+	}
 	HollowDefeats = FMath::Max(0, Save->HollowDefeats);
 	FamiliarDefeats = FMath::Max(0, Save->FamiliarDefeats);
 	MissionsCompleted = FMath::Max(0, Save->MissionsCompleted);
@@ -360,6 +391,14 @@ void APWPlayerState::BeginPlay()
 		if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
 		{
 			GM->ShowMessage(FString::Printf(TEXT("Welcome back. Level %d hero loaded. (F10 twice starts a new hero.)"), HeroLevel), FLinearColor(0.6f, 0.9f, 1.f), 6.f);
+			if (PatrolGainedOnLoad > 0 && !IsMaxLevel())
+			{
+				const int32 Before = PatrolXP;
+				PatrolXP = FMath::Min(PatrolXP + PatrolGainedOnLoad, GetXPForNextLevel());
+				GM->ShowMessage(FString::Printf(TEXT("You were away %.0f hours: +%d Patrol XP. XP you earn is worth half as much again until it runs out."),
+					HoursAwayOnLoad, PatrolXP - Before), FLinearColor(0.5f, 0.8f, 1.f), 9.f);
+				SaveProgress();
+			}
 		}
 	}
 }

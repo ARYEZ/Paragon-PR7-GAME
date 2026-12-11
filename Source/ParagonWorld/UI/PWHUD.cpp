@@ -184,7 +184,9 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 			bMax ? FString(TEXT("MAX LEVEL"))
 				: (PS->GetXPDebt() > 0
 					? FString::Printf(TEXT("XP %d / %d   (debt %d)"), PS->GetXP(), PS->GetXPForNextLevel(), PS->GetXPDebt())
-					: FString::Printf(TEXT("XP %d / %d"), PS->GetXP(), PS->GetXPForNextLevel())));
+					: PS->GetPatrolXP() > 0
+						? FString::Printf(TEXT("XP %d / %d   (patrol +%d)"), PS->GetXP(), PS->GetXPForNextLevel(), PS->GetPatrolXP())
+						: FString::Printf(TEXT("XP %d / %d"), PS->GetXP(), PS->GetXPForNextLevel())));
 	}
 
 	Y += 22.f;
@@ -1388,7 +1390,7 @@ void APWHUD::DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 void APWHUD::DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
 {
 	const float W = 600.f;
-	const float H = 250.f + 20.f * APWPlayerState::NumBadges;
+	const float H = 270.f + 20.f * APWPlayerState::NumBadges;
 	const float X = (Canvas->ClipX - W) * 0.5f;
 	const float Y = FMath::Max(90.f, (Canvas->ClipY - H) * 0.5f - 20.f);
 	const FLinearColor Gold(1.f, 0.85f, 0.2f);
@@ -1410,6 +1412,7 @@ void APWHUD::DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
 	Row(TEXT("Missions completed"), FString::FromInt(PS->GetMissionsCompleted()));
 	Row(TEXT("Influence"), FText::AsNumber(PS->GetInfluence()).ToString());
 	Row(TEXT("XP debt"), FString::FromInt(PS->GetXPDebt()));
+	Row(TEXT("Patrol XP"), PS->GetPatrolXP() > 0 ? FString::Printf(TEXT("%d   (+50%% XP until used up)"), PS->GetPatrolXP()) : FString(TEXT("0   (builds while you are away)")));
 	{
 		const int32 N = PS->GetNotoriety();
 		const int32 Lv = APWPlayerState::GetNotorietyLevelBonus(N), Ex = APWPlayerState::GetNotorietyExtraMinions(N);
