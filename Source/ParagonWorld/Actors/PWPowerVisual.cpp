@@ -1,4 +1,5 @@
 #include "Actors/PWPowerVisual.h"
+#include "Sound/SoundBase.h"
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Particles/ParticleSystemComponent.h"
@@ -160,8 +161,76 @@ UParticleSystemComponent* APWPowerVisual::SpawnEffect(const UObject* WorldContex
 	return Component;
 }
 
+namespace
+{
+	int32 GVoicesPlayed = 0;
+
+	const TMap<FName, const TCHAR*>& GetVoicePaths()
+	{
+		static const TMap<FName, const TCHAR*> Paths = {
+			{ TEXT("HeroCast"),      TEXT("/Game/ParagonPhase/Characters/Heroes/Phase/Sounds/SoundCues/Phase_Effort_Ability_Primary.Phase_Effort_Ability_Primary") },
+			{ TEXT("HeroPain"),      TEXT("/Game/ParagonPhase/Characters/Heroes/Phase/Sounds/SoundCues/Phase_Effort_Pain.Phase_Effort_Pain") },
+			{ TEXT("HeroPainHeavy"), TEXT("/Game/ParagonPhase/Characters/Heroes/Phase/Sounds/SoundCues/Phase_Effort_PainHeavy.Phase_Effort_PainHeavy") },
+			{ TEXT("HeroDeath"),     TEXT("/Game/ParagonPhase/Characters/Heroes/Phase/Sounds/SoundCues/Phase_Effort_Death.Phase_Effort_Death") },
+			{ TEXT("BossAttack"),    TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Sounds/SoundCues/Grux_Effort_Attack.Grux_Effort_Attack") },
+			{ TEXT("BossSlam"),      TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Sounds/SoundCues/Grux_Effort_Ability_Ultimate.Grux_Effort_Ability_Ultimate") },
+			{ TEXT("BossPain"),      TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Sounds/SoundCues/Grux_Effort_Pain.Grux_Effort_Pain") },
+			{ TEXT("BossDeath"),     TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Sounds/SoundCues/Grux_Effort_Death.Grux_Effort_Death") },
+		};
+		return Paths;
+	}
+
+	USoundBase* FindVoice(FName Key)
+	{
+		static TMap<FName, TWeakObjectPtr<USoundBase>> Loaded;
+		if (const TWeakObjectPtr<USoundBase>* Known = Loaded.Find(Key))
+		{
+			return Known->Get();
+		}
+		const TCHAR* const* Path = GetVoicePaths().Find(Key);
+		USoundBase* Sound = Path ? LoadObject<USoundBase>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+		if (Sound)
+		{
+			Sound->AddToRoot();
+		}
+		Loaded.Add(Key, Sound);
+		return Sound;
+	}
+}
+
+bool APWPowerVisual::PlayVoice(const AActor* Speaker, FName Key, float MinGap, float Pitch)
+{
+	UWorld* World = Speaker ? Speaker->GetWorld() : nullptr;
+	USoundBase* Sound = World ? FindVoice(Key) : nullptr;
+	if (!Sound)
+	{
+		return false;
+	}
+	// (World time restarts with each play session, so a timestamp from the future is stale.)
+	static TMap<FName, double> LastPlayed;
+	const double Now = World->GetTimeSeconds();
+	double& Last = LastPlayed.FindOrAdd(Key, -1000.0);
+	if (Now >= Last && Now - Last < MinGap)
+	{
+		return false;
+	}
+	Last = Now;
+	UGameplayStatics::PlaySoundAtLocation(World, Sound, Speaker->GetActorLocation(), 0.8f, Pitch);
+	++GVoicesPlayed;
+	return true;
+}
+
+int32 APWPowerVisual::GetVoicesPlayed()
+{
+	return GVoicesPlayed;
+}
+
 void APWPowerVisual::PreloadEffects()
 {
+	for (const TPair<FName, const TCHAR*>& Entry : GetVoicePaths())
+	{
+		FindVoice(Entry.Key);
+	}
 	for (const TPair<FName, const TCHAR*>& Entry : GetEffectPaths())
 	{
 		FindEffect(Entry.Key);

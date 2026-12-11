@@ -1,4 +1,5 @@
 #include "Characters/PWEnemyCharacter.h"
+#include "Actors/PWPowerVisual.h"
 #include "UI/PWHUD.h"
 #include "ParagonWorld.h"
 #include "AI/PWEnemyAIController.h"
@@ -237,6 +238,12 @@ void APWEnemyCharacter::ResetVitals()
 void APWEnemyCharacter::OnDamaged(float Amount, AActor* DamageInstigator)
 {
 	Super::OnDamaged(Amount, DamageInstigator);
+
+	const bool bBigOne = Rank == EPWEnemyRank::Boss || Rank == EPWEnemyRank::Monster;
+	if (bBigOne && Amount >= 1.f)
+	{
+		APWPowerVisual::PlayVoice(this, IsDead() ? FName(TEXT("BossDeath")) : FName(TEXT("BossPain")), IsDead() ? 0.f : 4.f, Rank == EPWEnemyRank::Monster ? 0.75f : 1.f);
+	}
 
 	if (APWEnemyAIController* AI = Cast<APWEnemyAIController>(GetController()))
 	{

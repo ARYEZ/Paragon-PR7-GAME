@@ -1424,6 +1424,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		}
 		Note(FString::Printf(TEXT("%d gangs were below the hero's level, %d caught up"), Behind, Raised));
 		Check(Behind == 0 || Raised > 0, TEXT("gangs left behind by level-ups catch up"));
+		Check(APWPowerVisual::GetVoicesPlayed() > 5, FString::Printf(TEXT("hero and boss voice sounds are triggered (%d so far; not audible in this silent run)"), APWPowerVisual::GetVoicesPlayed()));
 		Check(APWPowerVisual::GetEffectsPlayed() > 20, FString::Printf(TEXT("powers play the asset packs' particle effects (%d so far)"), APWPowerVisual::GetEffectsPlayed()));
 	});
 	Add(TEXT("Fourth mission: recover the crates"), 0.5f, [this]()

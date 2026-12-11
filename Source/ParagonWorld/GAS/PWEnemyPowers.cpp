@@ -210,6 +210,7 @@ bool UPWAbility_BossSlam::ExecutePower(APWCharacterBase* Character)
 {
 	const FVector Center = Character->GetActorLocation();
 	APWPowerVisual::SpawnPulse(Character, Center, Radius, FLinearColor(1.f, 0.1f, 0.05f), WindUp);
+	APWPowerVisual::PlayVoice(Character, TEXT("BossSlam"), 0.f, Character->GetSimpleCollisionHalfHeight() > 160.f ? 0.75f : 1.f);
 
 	TWeakObjectPtr<APWCharacterBase> WeakCharacter(Character);
 	const float HitDamage = Damage;

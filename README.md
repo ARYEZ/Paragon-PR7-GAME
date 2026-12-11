@@ -57,6 +57,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | City-wide navigation: at startup the level's nav bounds are stretched over every gang, contact and player start and the navmesh rebuilds (runtime generation is Dynamic), so villains path around buildings and fences | `Game/PWGameMode`, `Config/DefaultEngine.ini` |
 | Particle effects from the asset packs layered on the placeholder glows: bolt cast, trail and impact, beam impact, burst flash, buff and hold effects, villain hits, boss and monster slams. Missing packs are skipped silently | `Actors/PWPowerVisual` |
 | Gilt Seers heal: Gilded Mend restores 30% health to the most wounded Gilt ally within 11 m every 9 s, so Seers are the priority target | `GAS/PWEnemyPowers`, `AI/PWEnemyAIController` |
+| Voice sounds (wordless effort cues from the asset packs): hero cast, pain and defeat; boss and giant monster attack, slam, pain and defeat. Throttled; not yet checked by ear | `Actors/PWPowerVisual` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup

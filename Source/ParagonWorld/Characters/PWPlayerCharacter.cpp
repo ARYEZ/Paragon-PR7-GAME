@@ -1,4 +1,5 @@
 #include "Characters/PWPlayerCharacter.h"
+#include "Actors/PWPowerVisual.h"
 #include "ParagonWorld.h"
 #include "Kismet/GameplayStatics.h"
 #include "UI/PWHUD.h"
@@ -367,6 +368,14 @@ void APWPlayerCharacter::OnDamaged(float Amount, AActor* DamageInstigator)
 	{
 		SetResting(false);
 	}
+	if (!bDead && Amount >= GetMaxHealth() * 0.1f)
+	{
+		APWPowerVisual::PlayVoice(this, TEXT("HeroPainHeavy"), 2.f);
+	}
+	else if (!bDead && Amount >= GetMaxHealth() * 0.03f)
+	{
+		APWPowerVisual::PlayVoice(this, TEXT("HeroPain"), 3.f);
+	}
 }
 
 float APWPlayerCharacter::GetPowerDamageScale(const UClass* AbilityClass) const
@@ -527,6 +536,7 @@ void APWPlayerCharacter::HandleDeath(AActor* Killer)
 	Super::HandleDeath(Killer);
 	bResting = false;
 	QueuedPower = nullptr;
+	APWPowerVisual::PlayVoice(this, TEXT("HeroDeath"));
 
 	if (APlayerController* PC = Cast<APlayerController>(GetController()))
 	{

@@ -1,4 +1,5 @@
 #include "GAS/PWGameplayAbility.h"
+#include "Actors/PWPowerVisual.h"
 #include "Engine/World.h"
 #include "Game/PWGameMode.h"
 #include "ParagonWorld.h"
@@ -71,6 +72,19 @@ void UPWGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle
 	if (!MontageKey.IsNone())
 	{
 		Character->PlayMontageByKey(MontageKey);
+	}
+
+	// A little voice: the hero's effort on a cast, a big villain's grunt on a swing.
+	if (Character->IsPlayerHero())
+	{
+		if (EnduranceCost > 0.f)
+		{
+			APWPowerVisual::PlayVoice(Character, TEXT("HeroCast"), 2.5f);
+		}
+	}
+	else if (Character->GetSimpleCollisionHalfHeight() > 120.f && Character->GetTeamId() != PWTeam::Heroes)
+	{
+		APWPowerVisual::PlayVoice(Character, TEXT("BossAttack"), 3.f, Character->GetSimpleCollisionHalfHeight() > 160.f ? 0.75f : 1.f);
 	}
 
 	if (!ExecutePower(Character))

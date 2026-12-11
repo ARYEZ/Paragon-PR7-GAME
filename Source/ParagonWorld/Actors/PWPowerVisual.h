@@ -33,6 +33,13 @@ public:
 	static class UParticleSystemComponent* SpawnEffect(const UObject* WorldContext, FName Key, const FVector& Location,
 		const FRotator& Rotation = FRotator::ZeroRotator, float Scale = 1.f, USceneComponent* AttachTo = nullptr);
 	static int32 GetEffectsPlayed();
+
+	/**
+	 * Plays one of the asset packs' voice sounds by short name ("HeroPain", "BossDeath", ...), at most once
+	 * every MinGap seconds per name. Only wordless effort sounds are used. Missing assets do nothing.
+	 */
+	static bool PlayVoice(const AActor* Speaker, FName Key, float MinGap = 0.f, float Pitch = 1.f);
+	static int32 GetVoicesPlayed();
 	/** Loads every effect up front so the first use in a fight does not hitch. */
 	static void PreloadEffects();
 
