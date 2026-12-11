@@ -111,7 +111,23 @@ Press Play in the editor (or Alt+P) on `Lvl_City`, click in the viewport, then:
 4. Defeating a group levels you up: press `F1` or `F2` to pick a new power (it lands on key `4`).
 5. Follow the mission tracker to Agent Veyra Holt, press `E`. The boss group appears; defeat the boss.
 6. Return to the agent and press `E` to complete the mission (+400 XP).
-7. If you are defeated you respawn after 4 seconds with your level and powers.
+7. If you are defeated you respawn after 4 seconds with your level and powers, and five seconds of protection.
+
+Then the City of Heroes-style systems, roughly in the order you will meet them:
+
+8. `Tab` or left click selects a villain. Its name appears top-centre, coloured by level (grey/green/blue =
+   easy, white = even, yellow/orange/red/purple = dangerous). Powers now go to that target; some attacks MISS.
+9. Press a power while it is recharging: it gets a red "QUEUED" ring and fires by itself when ready.
+10. `Shift` toggles sprint. `R` rests (stand still to recover fast). `T` switches the travel power that `F`
+    toggles: Flight, Super Jump, Super Speed.
+11. Villains drop inspirations into the tray bottom-left; use them with `Z` `X` `V` `B`.
+12. After the first mission talk to the agent again: you get street sweeps and boss hunts in turn. Follow the
+    yellow arrow / radar square. A boss below half health calls reinforcements.
+13. `N` opens Enhancements: number key picks a power, `F1`/`F2`/`F3` buys Damage/Recharge/Endurance with influence.
+14. `P` shows your record and badges. `O` raises notoriety (tougher, bigger groups) for groups that spawn afterwards.
+15. From level 3, being defeated adds XP debt (shown on the XP bar). Gold-armoured Gilt Circle villains appear
+    on the streets; their Templars can hold you for a moment ("HELD").
+16. `H` lists every key. `F10` twice starts a new hero.
 
 ## Git
 

@@ -165,30 +165,53 @@ APWEnemyCharacter* APWEnemySpawnGroup::GetBoss() const
 
 FVector APWEnemySpawnGroup::FindSpawnPoint(int32 Index, int32 Count, float HalfHeight) const
 {
-	FVector Point = GetActorLocation();
-	if (Index >= 0)
-	{
-		const float Angle = (2.f * PI * Index) / FMath::Max(1, Count);
-		Point += FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.f) * SpawnRadius;
-	}
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	FCollisionObjectQueryParams Scenery;
+	Scenery.AddObjectTypesToQuery(ECC_WorldStatic);
+	Scenery.AddObjectTypesToQuery(ECC_WorldDynamic);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(SpawnGround), false, this);
+	const FCollisionShape Body = FCollisionShape::MakeCapsule(55.f, HalfHeight);
 
-	// Snap to the navmesh if one exists, else to the ground below.
-	if (UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))
+	// Try the ring position first; if a bench, kiosk or wall is in the way, pull in towards the centre.
+	FVector Best = GetActorLocation() + FVector(0.f, 0.f, HalfHeight);
+	static const float RadiusScales[] = { 1.f, 0.7f, 1.35f, 0.4f, 0.f };
+	for (int32 Try = 0; Try < UE_ARRAY_COUNT(RadiusScales); ++Try)
 	{
-		FNavLocation NavLocation;
-		if (Nav->ProjectPointToNavigation(Point, NavLocation, FVector(200.f, 200.f, 500.f)))
+		FVector Point = GetActorLocation();
+		if (Index >= 0)
 		{
-			return NavLocation.Location + FVector(0.f, 0.f, HalfHeight + 10.f);
+			const float Angle = (2.f * PI * Index) / FMath::Max(1, Count);
+			Point += FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.f) * SpawnRadius * RadiusScales[Try];
+		}
+
+		// Snap to the navmesh if one exists, else to the ground below.
+		FVector Candidate = Point + FVector(0.f, 0.f, HalfHeight);
+		FNavLocation NavLocation;
+		FHitResult Hit;
+		if (Nav && Nav->ProjectPointToNavigation(Point, NavLocation, FVector(200.f, 200.f, 500.f)))
+		{
+			Candidate = NavLocation.Location + FVector(0.f, 0.f, HalfHeight + 10.f);
+		}
+		else if (GetWorld()->LineTraceSingleByChannel(Hit, Point + FVector(0, 0, 300.f), Point - FVector(0, 0, 2000.f), ECC_Visibility, Params))
+		{
+			Candidate = Hit.ImpactPoint + FVector(0.f, 0.f, HalfHeight + 10.f);
+		}
+
+		if (Try == 0)
+		{
+			Best = Candidate;
+		}
+		// Lifted a little so the floor itself does not count as an obstacle.
+		if (!GetWorld()->OverlapAnyTestByObjectType(Candidate + FVector(0.f, 0.f, 25.f), FQuat::Identity, Scenery, Body, Params))
+		{
+			return Candidate;
+		}
+		if (Index < 0)
+		{
+			break; // the centre has no ring to shrink
 		}
 	}
-
-	FHitResult Hit;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(SpawnGround), false, this);
-	if (GetWorld()->LineTraceSingleByChannel(Hit, Point + FVector(0, 0, 300.f), Point - FVector(0, 0, 2000.f), ECC_Visibility, Params))
-	{
-		return Hit.ImpactPoint + FVector(0.f, 0.f, HalfHeight + 10.f);
-	}
-	return Point + FVector(0.f, 0.f, HalfHeight);
+	return Best;
 }
 
 void APWEnemySpawnGroup::SpawnOne(EPWEnemyRank Rank, int32 Level, const FVector& Location, const FText& NameOverride)
