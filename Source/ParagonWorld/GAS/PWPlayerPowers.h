@@ -338,3 +338,23 @@ protected:
 
 	FTimerHandle AuraTimer;
 };
+
+/** Level-up pool control: the target villain fights its own gang for a while. Bosses are only dazed. */
+UCLASS()
+class UPWAbility_Turncoat : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_Turncoat();
+
+	float GetConfuseSeconds() const { return ConfuseSeconds; }
+
+protected:
+	virtual bool CanExecutePower(APWCharacterBase* Character) const override;
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Range = 2500.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float ConfuseSeconds = 15.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float BossDazeSeconds = 2.f;
+};

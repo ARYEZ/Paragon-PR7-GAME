@@ -47,6 +47,15 @@ public:
 
 	EPWEnemyRank GetRank() const { return Rank; }
 	FString GetRankName() const;
+	/**
+	 * Mind-turned: for Duration seconds this villain is on the hero's side and attacks its own gang.
+	 * Bosses and giant monsters cannot be turned (returns false).
+	 */
+	bool Confuse(float Duration);
+	void EndConfuse();
+	bool IsConfused() const { return ConfusedUntil > 0.0; }
+	float GetConfuseRemaining() const;
+
 	/** Scrap Enforcers fly into a rage when badly hurt: more damage for a while. */
 	bool IsEnraged() const { return bEnraged && GetDamageBoostRemaining() > 0.f; }
 
@@ -100,4 +109,6 @@ protected:
 	float BaseMaxHealth = 70.f;
 	bool bCalledReinforcements = false;
 	bool bEnraged = false;
+	double ConfusedUntil = 0.0;
+	FTimerHandle ConfuseTimer;
 };

@@ -424,6 +424,11 @@ void APWHUD::DrawNameplates(const APWPlayerCharacter* Hero)
 			Label += TEXT("  (held)");
 			NameColor = FLinearColor(0.75f, 0.6f, 1.f);
 		}
+		if (Enemy->IsConfused())
+		{
+			Label += TEXT("  (confused - on your side)");
+			NameColor = FLinearColor(0.6f, 1.f, 0.7f);
+		}
 		if (bAimed)
 		{
 			DrawFrame(X - W * 0.5f - 3.f, Y - 3.f, W + 6.f, H + 6.f, FLinearColor(1.f, 0.9f, 0.3f), 1.f);
@@ -775,6 +780,7 @@ void APWHUD::DrawTargetWindow(const APWPlayerCharacter* Hero)
 	TArray<TPair<FString, FLinearColor>> StatusTags;
 	if (Target->IsStunned())            { StatusTags.Emplace(TEXT("HELD"), FLinearColor(0.7f, 0.6f, 1.f)); }
 	if (Target->GetSlowRemaining() > 0.f) { StatusTags.Emplace(TEXT("SLOWED"), FLinearColor(1.f, 0.9f, 0.3f)); }
+	if (Enemy && Enemy->IsConfused())   { StatusTags.Emplace(FString::Printf(TEXT("CONFUSED %.0fs"), Enemy->GetConfuseRemaining()), FLinearColor(0.85f, 0.55f, 1.f)); }
 	if (Enemy && Enemy->IsEnraged())    { StatusTags.Emplace(TEXT("ENRAGED +50% damage"), FLinearColor(1.f, 0.3f, 0.2f)); }
 	if (Enemy && Enemy->GetSupportPower()) { StatusTags.Emplace(TEXT("HEALER"), FLinearColor(0.75f, 1.f, 0.45f)); }
 	if (const APWEnemyAIController* AI = Enemy ? Cast<APWEnemyAIController>(Enemy->GetController()) : nullptr)

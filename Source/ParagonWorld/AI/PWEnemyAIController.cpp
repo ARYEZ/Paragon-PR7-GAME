@@ -1,4 +1,5 @@
 #include "AI/PWEnemyAIController.h"
+#include "EngineUtils.h"
 #include "GAS/PWEnemyPowers.h"
 #include "ParagonWorld.h"
 #include "NavigationSystem.h"
@@ -36,6 +37,49 @@ APWCharacterBase* APWEnemyAIController::FindPlayerTarget() const
 {
 	APWCharacterBase* Player = Cast<APWCharacterBase>(UGameplayStatics::GetPlayerPawn(this, 0));
 	return (Player && !Player->IsDead()) ? Player : nullptr;
+}
+
+APWCharacterBase* APWEnemyAIController::FindVillainTarget(float Radius) const
+{
+	const APWEnemyCharacter* Enemy = GetEnemy();
+	APWCharacterBase* Best = nullptr;
+	float BestSq = FMath::Square(Radius);
+	for (TActorIterator<APWEnemyCharacter> It(GetWorld()); Enemy && It; ++It)
+	{
+		const float DistSq = FVector::DistSquared(It->GetActorLocation(), Enemy->GetActorLocation());
+		if (!It->IsDead() && DistSq < BestSq && UPWCombatLibrary::AreHostile(Enemy, *It))
+		{
+			BestSq = DistSq;
+			Best = *It;
+		}
+	}
+	return Best;
+}
+
+void APWEnemyAIController::OnAllegianceChanged()
+{
+	APWEnemyCharacter* Enemy = GetEnemy();
+	if (!Enemy || Enemy->IsDead())
+	{
+		return;
+	}
+	Target.Reset();
+	ClearFocus(EAIFocusPriority::Gameplay);
+	StopMovement();
+	RepathTimer = 0.f;
+	FleeUntil = 0.0;
+	KiteUntil = 0.0;
+	RestoreSpeed();
+
+	APWCharacterBase* Next = Enemy->IsConfused() ? FindVillainTarget(3000.f) : FindPlayerTarget();
+	if (Next && FVector::Dist(Next->GetActorLocation(), Enemy->GetActorLocation()) < 3000.f)
+	{
+		Aggro(Next, false);
+	}
+	else
+	{
+		State = EPWAIState::Returning;
+	}
 }
 
 void APWEnemyAIController::Aggro(AActor* Attacker, bool bAlertGroup)
@@ -131,6 +175,15 @@ void APWEnemyAIController::Tick(float DeltaSeconds)
 void APWEnemyAIController::TickIdle()
 {
 	APWEnemyCharacter* Enemy = GetEnemy();
+	if (Enemy->IsConfused())
+	{
+		// Turned against its own: it goes looking for villains, not for the hero.
+		if (APWCharacterBase* Villain = FindVillainTarget(AggroRadius * 1.5f))
+		{
+			Aggro(Villain, false);
+		}
+		return;
+	}
 	APWCharacterBase* Player = FindPlayerTarget();
 	if (!Player)
 	{
@@ -256,8 +309,23 @@ void APWEnemyAIController::TickCombat(float DeltaSeconds)
 	APWEnemyCharacter* Enemy = GetEnemy();
 	APWCharacterBase* Victim = Target.Get();
 
-	const bool bTargetGone = !Victim || Victim->IsDead();
+	// (A target that changed sides - a villain confused, or one that came round - is no longer a target.)
+	const bool bTargetGone = !Victim || Victim->IsDead() || !UPWCombatLibrary::AreHostile(Enemy, Victim);
 	const bool bTooFarFromHome = FVector::Dist(Enemy->GetActorLocation(), HomeLocation) > LeashRadius;
+	if (bTargetGone && !bTooFarFromHome)
+	{
+		// Something else to fight? A confused villain picks its next victim; the others go back to the hero
+		// once the turncoat or the hero's pet is out of the picture.
+		APWCharacterBase* Next = Enemy->IsConfused() ? FindVillainTarget(3000.f)
+			: ((Victim && Victim->IsPlayerHero()) ? nullptr : FindPlayerTarget());
+		if (Next && UPWCombatLibrary::AreHostile(Enemy, Next) && FVector::Dist(Next->GetActorLocation(), Enemy->GetActorLocation()) < LeashRadius)
+		{
+			Target = Next;
+			SetFocus(Next);
+			RepathTimer = 0.f;
+			return;
+		}
+	}
 	if (bTargetGone || bTooFarFromHome)
 	{
 		Target.Reset();

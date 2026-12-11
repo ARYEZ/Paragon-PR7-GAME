@@ -1416,6 +1416,82 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Victim = nullptr;
 		if (APWEnemySpawnGroup* Group = StreetGroup.Get()) { Group->SpawnGroup(); }
 	});
+	Add(TEXT("Turncoat"), 0.4f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemySpawnGroup* Group = StreetGroup.Get();
+		Victim = nullptr;
+		if (!H || !Group) { return; }
+		for (APWEnemyCharacter* E : AliveMembers(Group)) { E->Destroy(); }
+		Group->SpawnGroup();
+		APWEnemyCharacter* Enforcer = nullptr;
+		SavedA = 0.f;
+		for (APWEnemyCharacter* E : AliveMembers(Group))
+		{
+			if (!Enforcer && E->GetRank() == EPWEnemyRank::Lieutenant) { Enforcer = E; } else { SavedA += E->GetHealth(); }
+		}
+		if (!Enforcer) { Note(TEXT("no lieutenant in the gang - skipped")); return; }
+		H->GrantAbility(UPWAbility_Turncoat::StaticClass());
+		RefillHero();
+		H->AddDamageResistance(1.f, 10.f);
+		H->SetCurrentTarget(Enforcer);
+		AimTarget = Enforcer;
+		Check(UPWCombatLibrary::AreHostile(H, Enforcer), TEXT("before: the Enforcer is the hero's enemy"));
+		Check(H->TryActivatePower(UPWAbility_Turncoat::StaticClass()), TEXT("Turncoat can be used on a lieutenant"));
+		Check(Enforcer->IsConfused() && !UPWCombatLibrary::AreHostile(H, Enforcer), FString::Printf(TEXT("the Enforcer is confused and no longer the hero's enemy (%.0f s)"), Enforcer->GetConfuseRemaining()));
+		const APWEnemyAIController* AI = Cast<APWEnemyAIController>(Enforcer->GetController());
+		const APWEnemyCharacter* Prey = AI ? Cast<APWEnemyCharacter>(AI->GetCombatTarget()) : nullptr;
+		Check(Prey && Prey != Enforcer && !Prey->IsConfused(), FString::Printf(TEXT("it picks one of its own gang as a target (%s)"), Prey ? *Prey->GetCharacterName().ToString() : TEXT("nobody")));
+		Victim = Enforcer;
+	});
+	Add(TEXT("Turncoat fights its gang"), 5.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemySpawnGroup* Group = StreetGroup.Get();
+		APWEnemyCharacter* Enforcer = Cast<APWEnemyCharacter>(Victim.Get());
+		if (!H || !Group || !Enforcer) { return; }
+		float Now = 0.f;
+		int32 Avengers = 0;
+		for (APWEnemyCharacter* E : AliveMembers(Group))
+		{
+			if (E == Enforcer) { continue; }
+			Now += E->GetHealth();
+			const APWEnemyAIController* AI = Cast<APWEnemyAIController>(E->GetController());
+			Avengers += (AI && AI->GetCombatTarget() == Enforcer) ? 1 : 0;
+		}
+		Check(Now < SavedA - 5.f, FString::Printf(TEXT("the turncoat hurts its own gang (their health %.0f -> %.0f)"), SavedA, Now));
+		Note(FString::Printf(TEXT("%d gang members have turned on the turncoat; its health is %.0f / %.0f"), Avengers, Enforcer->GetHealth(), Enforcer->GetMaxHealth()));
+		Shot(TEXT("28_turncoat"));
+	});
+	Add(TEXT("Turncoat wears off"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemyCharacter* Enforcer = Cast<APWEnemyCharacter>(Victim.Get());
+		if (!H || !Enforcer || Enforcer->IsDead()) { Note(TEXT("the turncoat did not survive its gang - skipped")); Victim = nullptr; return; }
+		Enforcer->EndConfuse();
+		Check(!Enforcer->IsConfused() && UPWCombatLibrary::AreHostile(H, Enforcer), TEXT("when it wears off the Enforcer is the hero's enemy again"));
+		const APWEnemyAIController* AI = Cast<APWEnemyAIController>(Enforcer->GetController());
+		Check(AI && AI->GetCombatTarget() == H, TEXT("and it comes for the hero"));
+	});
+	Add(TEXT("Turncoat: gang forgets the grudge"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemySpawnGroup* Group = StreetGroup.Get();
+		APWEnemyCharacter* Enforcer = Cast<APWEnemyCharacter>(Victim.Get());
+		AimTarget = nullptr;
+		Victim = nullptr;
+		if (!H || !Group || !Enforcer) { return; }
+		int32 StillAngry = 0;
+		for (APWEnemyCharacter* E : AliveMembers(Group))
+		{
+			const APWEnemyAIController* AI = Cast<APWEnemyAIController>(E->GetController());
+			StillAngry += (E != Enforcer && AI && AI->GetCombatTarget() == Enforcer) ? 1 : 0;
+		}
+		Check(StillAngry == 0, FString::Printf(TEXT("nobody keeps attacking the former turncoat (%d still on it)"), StillAngry));
+		Check(UPWAbility_Turncoat::StaticClass()->GetDefaultObject<UPWAbility_Turncoat>()->GetConfuseSeconds() >= 10.f, TEXT("Turncoat lasts at least 10 seconds"));
+		for (APWEnemyCharacter* E : AliveMembers(Group)) { E->Destroy(); }
+		Group->SpawnGroup();
+	});
 	Add(TEXT("Navigation coverage"), 0.3f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();

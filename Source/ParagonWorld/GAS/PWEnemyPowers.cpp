@@ -289,7 +289,10 @@ bool UPWAbility_MortarShell::ExecutePower(APWCharacterBase* Character)
 	++GShellsFired;
 	APWPowerVisual::SpawnBeam(Character, Muzzle, Apex, 14.f, PowerColor, 0.35f);
 	APWPowerVisual::SpawnPulse(Character, Center, Radius, FLinearColor(1.f, 0.15f, 0.05f), FlightTime);
-	APWHUD::AddCombatLog(Character, FString::Printf(TEXT("%s fires a shell - get out of the ring!"), *Character->GetCharacterName().ToString()), PowerColor);
+	if (Target->IsPlayerHero())
+	{
+		APWHUD::AddCombatLog(Character, FString::Printf(TEXT("%s fires a shell - move!"), *Character->GetCharacterName().ToString()), PowerColor);
+	}
 
 	TWeakObjectPtr<APWCharacterBase> WeakShooter(Character);
 	const float HitDamage = Damage;

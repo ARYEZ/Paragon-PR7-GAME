@@ -62,6 +62,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Mindfire Aura (pool power, toggle): burns every villain within 4 m once a second while draining endurance | `GAS/PWPlayerPowers` |
 | Artillery villains (Scrap Mortar / Gilt Bombard) join street gangs from level 5: slow, long range, shells land 1.5 s after a red warning ring appears | `GAS/PWEnemyPowers`, `AI/PWEnemySpawnGroup` |
 | Timed "defuse the bombs" missions (the fifth mission, then every sixth): a clock on the mission panel, and the first mission that can be failed. A failed mission pays nothing and the contact offers a different job | `Game/PWGameMode`, `Actors/PWMissionObject` |
+| Turncoat (pool power): the target villain is confused for 15 s and fights its own gang, which fights back; the gang does not notice the hero. Bosses and giant monsters are only dazed | `GAS/PWPlayerPowers`, `Characters/PWEnemyCharacter`, `AI/PWEnemyAIController` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -164,6 +165,8 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
 21. After some missions an "AMBUSH!" message appears and a crew of four charges you from behind.
 22. Now and then a "CITY ALERT" street event is a giant monster, Cinderback. It is far tougher than a boss.
 23. "Mindfire Aura" from a level-up choice is a toggle: press it once to burn villains around you, again to stop.
+    "Turncoat" confuses one villain: it attacks its own gang for 15 seconds and its name turns green. You cannot
+    hurt it while it is on your side. Try it on a lieutenant before the gang has seen you.
     Take "Psionic Echo" from a level-up choice: it summons a copy of the hero that fights beside you for 30 seconds.
 24. Villains shout when they spot you (speech bubble and combat log), and should now walk around fences and
     buildings to reach you instead of getting stuck on them.

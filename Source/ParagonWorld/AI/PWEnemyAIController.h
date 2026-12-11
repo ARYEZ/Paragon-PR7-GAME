@@ -39,6 +39,10 @@ public:
 	void StartFleeing(float Duration);
 	bool IsFleeing() const;
 
+	/** The pawn changed sides (confused, or back to normal): drop the old target and pick a fitting one. */
+	void OnAllegianceChanged();
+	APWCharacterBase* GetCombatTarget() const { return Target.Get(); }
+
 protected:
 	virtual void OnPossess(APawn* InPawn) override;
 
@@ -49,6 +53,8 @@ protected:
 
 	APWEnemyCharacter* GetEnemy() const;
 	APWCharacterBase* FindPlayerTarget() const;
+	/** Nearest living villain this pawn is currently hostile to (only a confused villain has any). */
+	APWCharacterBase* FindVillainTarget(float Radius) const;
 
 	UPROPERTY(EditAnywhere, Category = "AI")
 	float AggroRadius = 1600.f;

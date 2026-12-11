@@ -29,6 +29,7 @@ APWPlayerState::APWPlayerState()
 		UPWAbility_Focus::StaticClass(),
 		UPWAbility_PsionicEcho::StaticClass(),
 		UPWAbility_MindfireAura::StaticClass(),
+		UPWAbility_Turncoat::StaticClass(),
 	};
 }
 

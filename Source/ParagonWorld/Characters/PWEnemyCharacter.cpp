@@ -1,4 +1,5 @@
 #include "Characters/PWEnemyCharacter.h"
+#include "TimerManager.h"
 #include "Actors/PWPowerVisual.h"
 #include "UI/PWHUD.h"
 #include "ParagonWorld.h"
@@ -297,6 +298,54 @@ void APWEnemyCharacter::OnDamaged(float Amount, AActor* DamageInstigator)
 		}
 		SpawnGroup->CallReinforcements(Cast<APWCharacterBase>(DamageInstigator));
 	}
+}
+
+bool APWEnemyCharacter::Confuse(float Duration)
+{
+	if (IsDead() || Duration <= 0.f || Rank == EPWEnemyRank::Boss || Rank == EPWEnemyRank::Monster)
+	{
+		return false;
+	}
+	const bool bAlready = IsConfused();
+	TeamId = PWTeam::Heroes;
+	ConfusedUntil = GetWorld()->GetTimeSeconds() + Duration;
+	GetWorldTimerManager().SetTimer(ConfuseTimer, this, &APWEnemyCharacter::EndConfuse, Duration, false);
+	if (!bAlready)
+	{
+		const FLinearColor Color(0.85f, 0.55f, 1.f);
+		APWHUD::AddFloatingText(this, GetActorLocation() + FVector(0.f, 0.f, GetSimpleCollisionHalfHeight() + 40.f), TEXT("CONFUSED"), Color, 1.2f);
+		APWHUD::AddCombatLog(this, FString::Printf(TEXT("%s is CONFUSED: fights its own gang (%.0fs)."), *GetCharacterName().ToString(), Duration), Color);
+	}
+	if (APWEnemyAIController* AI = Cast<APWEnemyAIController>(GetController()))
+	{
+		AI->OnAllegianceChanged();
+	}
+	return true;
+}
+
+void APWEnemyCharacter::EndConfuse()
+{
+	if (!IsConfused())
+	{
+		return;
+	}
+	GetWorldTimerManager().ClearTimer(ConfuseTimer);
+	ConfusedUntil = 0.0;
+	TeamId = PWTeam::Villains;
+	if (IsDead())
+	{
+		return;
+	}
+	APWHUD::AddCombatLog(this, FString::Printf(TEXT("%s comes to its senses."), *GetCharacterName().ToString()), FLinearColor(0.8f, 0.8f, 0.8f));
+	if (APWEnemyAIController* AI = Cast<APWEnemyAIController>(GetController()))
+	{
+		AI->OnAllegianceChanged();
+	}
+}
+
+float APWEnemyCharacter::GetConfuseRemaining() const
+{
+	return IsConfused() && GetWorld() ? FMath::Max(0.f, static_cast<float>(ConfusedUntil - GetWorld()->GetTimeSeconds())) : 0.f;
 }
 
 void APWEnemyCharacter::HandleDeath(AActor* Killer)

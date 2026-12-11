@@ -662,4 +662,43 @@ void UPWAbility_MindfireAura::EndAbility(const FGameplayAbilitySpecHandle Handle
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
 
+// ---------------------------------------------------------------------------
+// Turncoat (confuse)
+// ---------------------------------------------------------------------------
+
+UPWAbility_Turncoat::UPWAbility_Turncoat()
+{
+	PowerName = LOCTEXT("TurncoatName", "Turncoat");
+	ShortName = TEXT("Turn");
+	Description = LOCTEXT("TurncoatDesc", "Twist your target's loyalties: it fights its own gang for 15 seconds. The rest do not notice you. Bosses are only dazed.");
+	EnduranceCost = 20.f;
+	CooldownDuration = 40.f;
+	MontageKey = TEXT("TelekineticSlam");
+	PowerColor = FLinearColor(0.85f, 0.55f, 1.f);
+	bRequiresTarget = true;
+	MaxTargetRange = Range;
+}
+
+bool UPWAbility_Turncoat::CanExecutePower(APWCharacterBase* Character) const
+{
+	return FindAimedHostile(Character, Range) != nullptr;
+}
+
+bool UPWAbility_Turncoat::ExecutePower(APWCharacterBase* Character)
+{
+	if (APWCharacterBase* Target = FindAimedHostile(Character, Range))
+	{
+		Character->FaceTowards(Target->GetActorLocation());
+		APWEnemyCharacter* Enemy = Cast<APWEnemyCharacter>(Target);
+		if (!Enemy || !Enemy->Confuse(ConfuseSeconds))
+		{
+			Target->Stun(BossDazeSeconds); // too strong-willed to turn
+		}
+		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Target->GetActorLocation(), 8.f, PowerColor, 0.35f);
+		APWPowerVisual::SpawnPulse(Character, Target->GetActorLocation(), 130.f, PowerColor, 0.5f);
+		APWPowerVisual::SpawnEffect(Character, TEXT("TargetHit"), Target->GetActorLocation());
+	}
+	return false;
+}
+
 #undef LOCTEXT_NAMESPACE
