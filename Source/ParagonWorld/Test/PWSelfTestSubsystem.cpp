@@ -1109,7 +1109,9 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWEnemyCharacter* Runner = nullptr;
 		for (APWEnemyCharacter* E : AliveMembers(Group))
 		{
-			if (E->GetRank() == EPWEnemyRank::MeleeMinion) { Runner = E; break; }
+			// The hero is about to be dropped in the middle of the gang, which is where its mortar stands.
+			if (E->GetRank() == EPWEnemyRank::Siege) { E->Destroy(); }
+			else if (!Runner && E->GetRank() == EPWEnemyRank::MeleeMinion) { Runner = E; }
 		}
 		APWEnemyAIController* AI = Runner ? Cast<APWEnemyAIController>(Runner->GetController()) : nullptr;
 		if (!AI) { Note(TEXT("no melee minion spawned - skipped")); return; }
@@ -1633,6 +1635,72 @@ void UPWSelfTestSubsystem::BuildSteps()
 		H->SetActorLocation(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 150.f, false, nullptr, ETeleportType::TeleportPhysics);
 		GM()->TryInteract(H);
 		Check(GM()->GetMissionState() == EPWMissionState::Complete && PS->GetMissionsCompleted() == 4, FString::Printf(TEXT("four missions completed (%d)"), PS->GetMissionsCompleted()));
+	});
+
+	Add(TEXT("Defuse mission"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM() || GM()->GetMissionState() != EPWMissionState::Complete) { return; }
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionType() == EPWMissionType::Defuse && GM()->GetMissionState() == EPWMissionState::Active, FString::Printf(TEXT("fifth mission is a bomb scare (%s)"), *GM()->GetMissionObjectiveText()));
+		if (GM()->GetMissionType() != EPWMissionType::Defuse) { return; }
+		int32 Bombs = 0;
+		for (const TWeakObjectPtr<APWMissionObject>& O : GM()->GetMissionObjects()) { Bombs += (O.IsValid() && O->IsBomb()) ? 1 : 0; }
+		Check(Bombs >= 1 && Bombs == GM()->GetRecoverTarget(), FString::Printf(TEXT("%d ticking bombs are planted in the city"), Bombs));
+		Check(GM()->GetMissionTimeLeft() > 60.f, FString::Printf(TEXT("the clock is running (%.0f seconds left)"), GM()->GetMissionTimeLeft()));
+		Check(GM()->GetObjectiveActor() != nullptr, TEXT("the marker points at a bomb"));
+		// Stand next to the first bomb and start on it, shielded so a guard's hit cannot interrupt.
+		if (APWMissionObject* Bomb = Cast<APWMissionObject>(GM()->GetObjectiveActor()))
+		{
+			// The guards are a separate matter (a hit or a mortar shell interrupts): send them home for this check.
+			for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It)
+			{
+				if (!It->IsDead() && FVector::Dist2D(It->GetActorLocation(), Bomb->GetActorLocation()) < 3500.f) { It->Destroy(); }
+			}
+			RefillHero();
+			H->AddDamageResistance(1.f, 8.f);
+			H->GetCharacterMovement()->StopMovementImmediately();
+			H->SetActorLocation(Bomb->GetActorLocation() + FVector(150.f, 0.f, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
+			SavedA = GM()->GetRecoverTarget();
+			if (SavedA >= 2.f)
+			{
+				GM()->TryInteract(H);
+				Check(Bomb->IsBeingSearched(), TEXT("E next to a bomb starts defusing it"));
+			}
+			else
+			{
+				Note(TEXT("only one bomb in this map: skipping the defuse step so the failure can be tested"));
+			}
+		}
+	});
+	Add(TEXT("Defusing"), 1.2f, [this]()
+	{
+		if (GM() && GM()->GetMissionType() == EPWMissionType::Defuse) { Shot(TEXT("27_defuse_bomb")); }
+	});
+	Add(TEXT("Bomb defused"), 2.2f, [this]()
+	{
+		if (!GM() || GM()->GetMissionType() != EPWMissionType::Defuse || SavedA < 2.f) { return; }
+		Check(GM()->GetRecoverCount() == 1 && GM()->GetMissionState() == EPWMissionState::Active, FString::Printf(TEXT("one bomb defused, the rest still ticking (%s)"), *GM()->GetMissionObjectiveText()));
+	});
+	Add(TEXT("Clock runs out"), 0.3f, [this]()
+	{
+		APWPlayerState* PS = HeroState();
+		if (!GM() || !PS || GM()->GetMissionType() != EPWMissionType::Defuse || GM()->GetMissionState() != EPWMissionState::Active) { return; }
+		const int32 DoneBefore = PS->GetMissionsCompleted();
+		GM()->ExpireMissionTimer();
+		Check(GM()->HasMissionFailed() && GM()->GetMissionState() == EPWMissionState::NotStarted, FString::Printf(TEXT("when the clock runs out the mission fails (%s)"), *GM()->GetMissionObjectiveText()));
+		Check(GM()->GetMissionObjects().Num() == 0 && GM()->GetMissionTimeLeft() <= 0.f, TEXT("the bombs are gone and the clock has stopped"));
+		Check(PS->GetMissionsCompleted() == DoneBefore, TEXT("a failed mission pays nothing and does not count as completed"));
+	});
+	Add(TEXT("After a failure"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		TActorIterator<APWContactNPC> Contact(GetWorld());
+		if (!H || !GM() || !Contact || !GM()->HasMissionFailed()) { return; }
+		H->SetActorLocation(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 150.f, false, nullptr, ETeleportType::TeleportPhysics);
+		GM()->TryInteract(H);
+		Check(!GM()->HasMissionFailed() && GM()->GetMissionState() == EPWMissionState::Active && GM()->GetMissionType() == EPWMissionType::Sweep,
+			FString::Printf(TEXT("the contact has a different job after a failure (%s)"), *GM()->GetMissionObjectiveText()));
 	});
 
 	Add(TEXT("Done"), 1.5f, [this]() {});

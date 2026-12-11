@@ -61,6 +61,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Scrap Enforcers enrage below 40% health: +50% damage for 12 s, once (the Scrap answer to the Gilt healers) | `Characters/PWEnemyCharacter` |
 | Mindfire Aura (pool power, toggle): burns every villain within 4 m once a second while draining endurance | `GAS/PWPlayerPowers` |
 | Artillery villains (Scrap Mortar / Gilt Bombard) join street gangs from level 5: slow, long range, shells land 1.5 s after a red warning ring appears | `GAS/PWEnemyPowers`, `AI/PWEnemySpawnGroup` |
+| Timed "defuse the bombs" missions (the fifth mission, then every sixth): a clock on the mission panel, and the first mission that can be failed. A failed mission pays nothing and the contact offers a different job | `Game/PWGameMode`, `Actors/PWMissionObject` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -154,6 +155,8 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
 18. On the Enhancements screen (`N`), `Z` `X` `V` `B` buy inspirations with influence.
 19. The fourth mission (and every third after it) is "Recover the stolen crates": follow the arrow to a glowing
     gold crate, stand next to it and press `E`. Searching takes a moment and stops if you are hit or walk away.
+    The fifth mission is a bomb scare: red bombs instead of crates, and a countdown on the mission panel. Defuse
+    them all with `E` before it reaches zero, or the mission fails (talk to the agent for another job).
 20. Gilt Seers heal their allies (a green beam) and their bolts slow you ("SLOWED"). Take the Seers down first.
     Scrap Enforcers instead get angry when badly hurt ("ENRAGED" in the combat log): finish them quickly.
     From level 5 a gang also brings a Scrap Mortar (or Gilt Bombard). A red ring on the ground means a shell is

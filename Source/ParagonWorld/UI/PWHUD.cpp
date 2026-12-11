@@ -463,7 +463,10 @@ void APWHUD::DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 			DrawObjectiveArrow(MarkerLoc);
 		}
 	}
-	DrawText(Objective, FLinearColor::White, X + 10.f, Y + 26.f, MediumFont());
+	// A running clock turns the objective red for its last half minute.
+	const float TimeLeft = GM->GetMissionTimeLeft();
+	const bool bUrgent = TimeLeft > 0.f && TimeLeft < 30.f && FMath::Fmod(TimeLeft, 1.f) > 0.4f;
+	DrawText(Objective, bUrgent ? FLinearColor(1.f, 0.3f, 0.2f) : FLinearColor::White, X + 10.f, Y + 26.f, MediumFont());
 
 	// Street event, under the radar.
 	if (const APWEnemySpawnGroup* Event = GM->GetEventGroup())
@@ -541,19 +544,19 @@ void APWHUD::DrawInteractPrompt(const APWPlayerCharacter* Hero, const APWGameMod
 	{
 		return;
 	}
-	if (const APWMissionObject* Crate = (GM->GetMissionState() == EPWMissionState::Active && GM->GetMissionType() == EPWMissionType::Recover) ? GM->FindObjectInRange(Hero) : nullptr)
+	if (const APWMissionObject* Crate = (GM->GetMissionState() == EPWMissionState::Active && GM->IsObjectMission()) ? GM->FindObjectInRange(Hero) : nullptr)
 	{
 		const float CX = Canvas->ClipX * 0.5f, CY = Canvas->ClipY * 0.62f;
-		const FLinearColor Gold(1.f, 0.85f, 0.2f);
+		const FLinearColor Gold = Crate->IsBomb() ? FLinearColor(1.f, 0.4f, 0.3f) : FLinearColor(1.f, 0.85f, 0.2f);
 		if (Crate->IsBeingSearched())
 		{
-			DrawTextCentered(TEXT("Searching..."), CX, CY, Gold, 1.f, MediumFont());
+			DrawTextCentered(Crate->IsBomb() ? TEXT("Defusing...") : TEXT("Searching..."), CX, CY, Gold, 1.f, MediumFont());
 			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), CX - 110.f, CY + 30.f, 220.f, 12.f);
 			DrawRect(Gold, CX - 108.f, CY + 32.f, 216.f * Crate->GetSearchProgress(), 8.f);
 		}
 		else
 		{
-			DrawTextCentered(TEXT("[E] Search the stolen crate"), CX, CY, Gold, 1.f, MediumFont());
+			DrawTextCentered(Crate->IsBomb() ? TEXT("[E] Defuse the bomb") : TEXT("[E] Search the stolen crate"), CX, CY, Gold, 1.f, MediumFont());
 		}
 		return;
 	}

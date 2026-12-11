@@ -363,14 +363,19 @@ APWMissionObject* APWGameMode::FindObjectInRange(const AActor* Player) const
 void APWGameMode::OnObjectRecovered(APWMissionObject* Object)
 {
 	MissionObjects.RemoveAll([Object](const TWeakObjectPtr<APWMissionObject>& O) { return !O.IsValid() || O.Get() == Object; });
-	if (MissionType != EPWMissionType::Recover || MissionState != EPWMissionState::Active)
+	if (!IsObjectMission() || MissionState != EPWMissionState::Active)
 	{
 		return;
 	}
 	++RecoverCount;
 	if (RecoverCount >= RecoverTarget)
 	{
-		ObjectiveDone(TEXT("All crates recovered"));
+		GetWorldTimerManager().ClearTimer(MissionTimer);
+		ObjectiveDone(MissionType == EPWMissionType::Defuse ? TEXT("All bombs defused") : TEXT("All crates recovered"));
+	}
+	else if (MissionType == EPWMissionType::Defuse)
+	{
+		ShowMessage(FString::Printf(TEXT("Bomb defused (%d / %d). Hurry to the next one!"), RecoverCount, RecoverTarget), FLinearColor(0.5f, 1.f, 0.6f), 5.f);
 	}
 	else
 	{
@@ -378,9 +383,41 @@ void APWGameMode::OnObjectRecovered(APWMissionObject* Object)
 	}
 }
 
+float APWGameMode::GetMissionTimeLeft() const
+{
+	return FMath::Max(0.f, GetWorldTimerManager().GetTimerRemaining(MissionTimer));
+}
+
+void APWGameMode::ExpireMissionTimer()
+{
+	GetWorldTimerManager().ClearTimer(MissionTimer);
+	if (MissionState != EPWMissionState::Active || MissionType != EPWMissionType::Defuse)
+	{
+		return;
+	}
+	// Boom. (The blast is for show: failing the mission is punishment enough.)
+	for (const TWeakObjectPtr<APWMissionObject>& Bomb : MissionObjects)
+	{
+		if (Bomb.IsValid())
+		{
+			APWPowerVisual::SpawnPulse(this, Bomb->GetActorLocation(), 700.f, FLinearColor(1.f, 0.35f, 0.05f), 0.8f);
+			APWPowerVisual::SpawnEffect(this, TEXT("MonsterSlam"), Bomb->GetActorLocation() - FVector(0.f, 0.f, 40.f));
+			Bomb->Destroy();
+		}
+	}
+	MissionObjects.Reset();
+	RecoverTarget = 0;
+	RecoverCount = 0;
+	MissionState = EPWMissionState::NotStarted;
+	bMissionFailed = true;
+	ShowMessage(MissionContact.IsValid()
+		? FString::Printf(TEXT("MISSION FAILED - the bombs went off. Talk to %s for another job."), *MissionContact->GetContactName().ToString())
+		: FString(TEXT("MISSION FAILED - the bombs went off.")), FLinearColor(1.f, 0.3f, 0.2f), 8.f);
+}
+
 void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 {
-	if (MissionState == EPWMissionState::Active && MissionType == EPWMissionType::Recover)
+	if (MissionState == EPWMissionState::Active && IsObjectMission())
 	{
 		if (APWMissionObject* Object = FindObjectInRange(Player))
 		{
@@ -415,8 +452,9 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 	{
 		// Finished one? The contact always has another job.
 		MissionState = EPWMissionState::NotStarted;
+		const FString Opening = bMissionFailed ? TEXT("We lost that one. Shake it off, hero - the city still needs you. ") : TEXT("");
 		const FString Briefing = PrepareNextMission(Contact);
-		Say(MissionType == EPWMissionType::Authored ? FText::Format(Contact->MissionBriefing, LineArgs).ToString() : Briefing);
+		Say(Opening + (MissionType == EPWMissionType::Authored ? FText::Format(Contact->MissionBriefing, LineArgs).ToString() : Briefing));
 		AcceptMission(Contact);
 		break;
 	}
@@ -428,6 +466,10 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 		else if (MissionType == EPWMissionType::BossHunt)
 		{
 			Say(FString::Printf(TEXT("%s is still out there. Follow the marker."), *MissionBossName));
+		}
+		else if (MissionType == EPWMissionType::Defuse)
+		{
+			Say(FString::Printf(TEXT("%d bombs are still ticking. Why are you talking to me? GO!"), FMath::Max(0, RecoverTarget - RecoverCount)));
 		}
 		else if (MissionType == EPWMissionType::Recover)
 		{
@@ -446,6 +488,10 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 		else if (MissionType == EPWMissionType::Recover)
 		{
 			Say(TEXT("Every core accounted for. The lab owes you one, hero."));
+		}
+		else if (MissionType == EPWMissionType::Defuse)
+		{
+			Say(TEXT("Not one of them went off. Whole blocks owe you their lives tonight, hero."));
 		}
 		else
 		{
@@ -498,12 +544,18 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	}
 
 	const int32 Turn = Done % 3;
-	const bool bWantSweep = Turn == 1;
-	if (bWantSweep || Groups.Num() == 0)
+	// Every other sweep slot is a bomb scare instead (but never straight after failing one).
+	const bool bWantDefuse = Turn == 1 && ((Done / 3) % 2) == 1 && !bMissionFailed && Groups.Num() > 0;
+	const bool bWantSweep = Turn == 1 && !bWantDefuse;
+	auto MakeSweep = [this, Done]()
 	{
 		MissionType = EPWMissionType::Sweep;
 		SweepTarget = FMath::Min(6 + 2 * (Done / 3), 20);
 		return FString::Printf(TEXT("The scrap gangs are getting bold. Thin them out: defeat %d of them, anywhere in the city."), SweepTarget);
+	};
+	if (bWantSweep || Groups.Num() == 0)
+	{
+		return MakeSweep();
 	}
 
 	// Boss hunt: prefer a group that is not on the contact's doorstep and was not just used.
@@ -518,8 +570,8 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	}
 	const TArray<APWEnemySpawnGroup*>& Pool = Preferred.Num() > 0 ? Preferred : Groups;
 
-	// Recover: crates hidden at up to three different hideouts.
-	if (Turn == 0 && Done > 0)
+	// Recover / defuse: crates or bombs hidden at up to three different hideouts.
+	if ((Turn == 0 && Done > 0) || bWantDefuse)
 	{
 		TArray<APWEnemySpawnGroup*> Hideouts = Pool;
 		for (int32 i = Hideouts.Num() - 1; i > 0; --i)
@@ -535,8 +587,23 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 			}
 			if (APWMissionObject* Crate = GetWorld()->SpawnActor<APWMissionObject>(APWMissionObject::StaticClass(), Hideout->GetCentreSpot(50.f), FRotator::ZeroRotator))
 			{
+				if (bWantDefuse)
+				{
+					Crate->MakeBomb();
+				}
 				MissionObjects.Add(Crate);
 			}
+		}
+		if (bWantDefuse)
+		{
+			if (MissionObjects.Num() == 0)
+			{
+				return MakeSweep();
+			}
+			MissionType = EPWMissionType::Defuse;
+			RecoverTarget = MissionObjects.Num();
+			return FString::Printf(TEXT("No time for a briefing! The gangs have planted %s around the city and the clock is already running. Get to each one and defuse it before it blows."),
+				RecoverTarget == 1 ? TEXT("a bomb") : *FString::Printf(TEXT("%d bombs"), RecoverTarget));
 		}
 		if (MissionObjects.Num() > 0)
 		{
@@ -586,6 +653,12 @@ void APWGameMode::AcceptMission(APWContactNPC* Contact)
 
 	MissionContact = Contact;
 	MissionState = EPWMissionState::Active;
+	bMissionFailed = false;
+	GetWorldTimerManager().ClearTimer(MissionTimer);
+	if (MissionType == EPWMissionType::Defuse)
+	{
+		GetWorldTimerManager().SetTimer(MissionTimer, this, &APWGameMode::ExpireMissionTimer, 45.f + 60.f * RecoverTarget, false);
+	}
 
 	if (MissionType == EPWMissionType::Authored)
 	{
@@ -635,7 +708,7 @@ FString APWGameMode::GetMissionObjectiveText() const
 	switch (MissionState)
 	{
 	case EPWMissionState::NotStarted:
-		return TEXT("Talk to your contact");
+		return bMissionFailed ? TEXT("Mission failed - talk to your contact") : TEXT("Talk to your contact");
 	case EPWMissionState::Active:
 		if (MissionType == EPWMissionType::Sweep)
 		{
@@ -648,6 +721,11 @@ FString APWGameMode::GetMissionObjectiveText() const
 		if (MissionType == EPWMissionType::Recover)
 		{
 			return FString::Printf(TEXT("Recover the stolen crates  (%d / %d)"), RecoverCount, RecoverTarget);
+		}
+		if (MissionType == EPWMissionType::Defuse)
+		{
+			const int32 Seconds = FMath::CeilToInt(GetMissionTimeLeft());
+			return FString::Printf(TEXT("Defuse the bombs  (%d / %d)   %d:%02d left"), RecoverCount, RecoverTarget, Seconds / 60, Seconds % 60);
 		}
 		else
 		{
@@ -676,9 +754,9 @@ AActor* APWGameMode::GetObjectiveActor() const
 		return It ? *It : nullptr;
 	}
 	case EPWMissionState::Active:
-		if (MissionType == EPWMissionType::Recover)
+		if (IsObjectMission())
 		{
-			// The nearest crate still out there.
+			// The nearest crate or bomb still out there.
 			const APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0);
 			AActor* Nearest = nullptr;
 			float BestSq = TNumericLimits<float>::Max();

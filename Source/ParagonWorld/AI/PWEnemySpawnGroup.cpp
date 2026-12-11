@@ -140,7 +140,10 @@ void APWEnemySpawnGroup::SpawnGroup()
 		--Melee;
 	}
 
-	const int32 Ring = Melee + Lieutenants + NumRangedMinions;
+	// From level 5 the gangs bring artillery. It stands in the ring with the rest: the middle of a
+	// hideout is where mission crates and bombs go.
+	const bool bSiege = Level >= 5 && !bBoss && Melee + Lieutenants + NumRangedMinions >= 3;
+	const int32 Ring = Melee + Lieutenants + NumRangedMinions + (bSiege ? 1 : 0);
 	int32 Index = 0;
 
 	if (bBoss)
@@ -160,10 +163,9 @@ void APWEnemySpawnGroup::SpawnGroup()
 	{
 		SpawnOne(EPWEnemyRank::RangedMinion, Level, FindSpawnPoint(Index++, Ring, 90.f), FText::GetEmpty());
 	}
-	// From level 5 the gangs bring artillery, set up in the middle of the group.
-	if (Level >= 5 && !bBoss && Ring >= 3)
+	if (bSiege)
 	{
-		SpawnOne(EPWEnemyRank::Siege, Level, FindSpawnPoint(-1, Ring, 90.f), FText::GetEmpty());
+		SpawnOne(EPWEnemyRank::Siege, Level, FindSpawnPoint(Index++, Ring, 90.f), FText::GetEmpty());
 	}
 }
 

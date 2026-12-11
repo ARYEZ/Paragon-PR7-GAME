@@ -30,7 +30,9 @@ enum class EPWMissionType : uint8
 	/** Generated: defeat a number of villains anywhere in the city. */
 	Sweep,
 	/** Generated: find and search glowing crates hidden at several gang hideouts. */
-	Recover
+	Recover,
+	/** Generated: defuse ticking bombs at several hideouts before the clock runs out. Can be failed. */
+	Defuse
 };
 
 USTRUCT()
@@ -70,6 +72,14 @@ public:
 	APWEnemySpawnGroup* GetMissionGroup() const { return MissionGroup.Get(); }
 	int32 GetSweepTarget() const { return SweepTarget; }
 	int32 GetSweepCount() const { return SweepCount; }
+	/** Recover and Defuse missions both send the hero to objects in the city. */
+	bool IsObjectMission() const { return MissionType == EPWMissionType::Recover || MissionType == EPWMissionType::Defuse; }
+	/** Seconds left on a timed mission, 0 when there is no clock running. */
+	float GetMissionTimeLeft() const;
+	/** True from the moment a mission is failed until the next one is accepted. */
+	bool HasMissionFailed() const { return bMissionFailed; }
+	/** The clock ran out (also called by the self-test). */
+	void ExpireMissionTimer();
 	int32 GetRecoverTarget() const { return RecoverTarget; }
 	int32 GetRecoverCount() const { return RecoverCount; }
 	const TArray<TWeakObjectPtr<APWMissionObject>>& GetMissionObjects() const { return MissionObjects; }
@@ -153,6 +163,8 @@ protected:
 	int32 AmbushesSprung = 0;
 	EPWFaction LastMissionFaction = EPWFaction::Scrap;
 	FTimerHandle AmbushTimer;
+	FTimerHandle MissionTimer;
+	bool bMissionFailed = false;
 	void SpringPendingAmbush();
 	TArray<FPWHudMessage> Messages;
 

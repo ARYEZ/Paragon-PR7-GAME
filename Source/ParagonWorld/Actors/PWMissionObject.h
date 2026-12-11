@@ -25,6 +25,10 @@ public:
 	bool IsInRange(const AActor* Player) const;
 	bool BeginSearch(APWCharacterBase* InSearcher);
 	bool IsBeingSearched() const { return Searcher.IsValid(); }
+
+	/** Turns the crate into a ticking bomb for "defuse" missions: red, urgent, and slower to deal with. */
+	void MakeBomb();
+	bool IsBomb() const { return bBomb; }
 	float GetSearchProgress() const { return SearchTime > 0.f ? FMath::Clamp(Elapsed / SearchTime, 0.f, 1.f) : 0.f; }
 
 protected:
@@ -41,4 +45,5 @@ protected:
 	float Elapsed = 0.f;
 	float SearcherHealth = 0.f;
 	float Age = 0.f;
+	bool bBomb = false;
 };

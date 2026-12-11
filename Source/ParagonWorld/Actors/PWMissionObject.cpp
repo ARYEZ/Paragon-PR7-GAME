@@ -41,6 +41,14 @@ void APWMissionObject::BeginPlay()
 	APWPowerVisual::ApplyGlow(Mesh, FLinearColor(0.3f, 0.2f, 0.04f), 0.8f);
 }
 
+void APWMissionObject::MakeBomb()
+{
+	bBomb = true;
+	SearchTime = 2.5f;
+	Light->SetLightColor(FLinearColor(1.f, 0.15f, 0.1f));
+	APWPowerVisual::ApplyGlow(Mesh, FLinearColor(0.35f, 0.03f, 0.02f), 0.8f);
+}
+
 bool APWMissionObject::IsInRange(const AActor* Player) const
 {
 	return Player && FVector::DistSquared(Player->GetActorLocation(), GetActorLocation()) <= FMath::Square(InteractRange);
@@ -75,7 +83,7 @@ void APWMissionObject::Tick(float DeltaSeconds)
 	// Slow spin and a heartbeat glow so it catches the eye from across the street.
 	Age += DeltaSeconds;
 	AddActorWorldRotation(FRotator(0.f, 40.f * DeltaSeconds, 0.f));
-	Light->SetIntensity(3000.f * (0.7f + 0.3f * FMath::Sin(Age * 4.f)));
+	Light->SetIntensity(3000.f * (0.7f + 0.3f * FMath::Sin(Age * (bBomb ? 10.f : 4.f))));
 
 	APWCharacterBase* Who = Searcher.Get();
 	if (!Who)
@@ -84,19 +92,19 @@ void APWMissionObject::Tick(float DeltaSeconds)
 	}
 	if (Who->IsDead() || !IsInRange(Who))
 	{
-		Interrupt(TEXT("Search interrupted - you moved away."));
+		Interrupt(bBomb ? TEXT("Defusing interrupted - you moved away.") : TEXT("Search interrupted - you moved away."));
 		return;
 	}
 	if (Who->GetHealth() < SearcherHealth - 0.5f)
 	{
-		Interrupt(TEXT("Search interrupted - you were hit! Deal with the guards first."));
+		Interrupt(bBomb ? TEXT("Defusing interrupted - you were hit! Deal with the guards first.") : TEXT("Search interrupted - you were hit! Deal with the guards first."));
 		return;
 	}
 	SearcherHealth = Who->GetHealth();
 	Elapsed += DeltaSeconds;
 	if (Elapsed >= SearchTime)
 	{
-		APWPowerVisual::SpawnPulse(this, GetActorLocation(), 220.f, ObjectColor, 0.5f);
+		APWPowerVisual::SpawnPulse(this, GetActorLocation(), 220.f, bBomb ? FLinearColor(0.4f, 1.f, 0.5f) : ObjectColor, 0.5f);
 		if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
 		{
 			GM->OnObjectRecovered(this);
