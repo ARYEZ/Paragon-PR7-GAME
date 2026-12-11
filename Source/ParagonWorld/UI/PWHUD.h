@@ -38,6 +38,7 @@ protected:
 	void DrawPowerButton(const APWPlayerCharacter* Hero, TSubclassOf<UPWGameplayAbility> Power, const FString& Key, float X, float Y, float Size);
 	void DrawCrosshair(bool bOnEnemy);
 	void DrawHelp();
+	void DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerState* PS);
 	void DrawInspirations(const APWPlayerState* PS);
 	void DrawObjectiveArrow(const FVector& WorldLocation);
 	void DrawTargetWindow(const APWPlayerCharacter* Hero);

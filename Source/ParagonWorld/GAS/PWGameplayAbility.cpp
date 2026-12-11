@@ -17,14 +17,14 @@ APWCharacterBase* UPWGameplayAbility::GetPWCharacter(const FGameplayAbilityActor
 bool UPWGameplayAbility::CheckCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, FGameplayTagContainer* OptionalRelevantTags) const
 {
 	const APWCharacterBase* Character = GetPWCharacter(ActorInfo);
-	return Character && !Character->IsDead() && Character->GetEndurance() >= EnduranceCost;
+	return Character && !Character->IsDead() && Character->GetEndurance() >= EnduranceCost * Character->GetPowerCostScale(GetClass());
 }
 
 void UPWGameplayAbility::ApplyCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo) const
 {
 	if (APWCharacterBase* Character = GetPWCharacter(ActorInfo))
 	{
-		Character->AddEndurance(-EnduranceCost);
+		Character->AddEndurance(-EnduranceCost * Character->GetPowerCostScale(GetClass()));
 	}
 }
 
@@ -42,7 +42,7 @@ void UPWGameplayAbility::ApplyCooldown(const FGameplayAbilitySpecHandle Handle, 
 	}
 	if (APWCharacterBase* Character = GetPWCharacter(ActorInfo))
 	{
-		Character->StartCooldown(GetClass(), CooldownDuration);
+		Character->StartCooldown(GetClass(), CooldownDuration * Character->GetPowerRechargeScale(GetClass()));
 	}
 }
 
@@ -65,6 +65,8 @@ void UPWGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
 		return;
 	}
+
+	ApplyEnhancements(Character);
 
 	if (!MontageKey.IsNone())
 	{
@@ -94,6 +96,33 @@ bool UPWGameplayAbility::CheckTargeting(APWCharacterBase* Character) const
 		return false;
 	}
 	return true;
+}
+
+static const FName PWScalableProps[] = { TEXT("Damage"), TEXT("HealFraction") };
+
+bool UPWGameplayAbility::HasScalableEffect(const UClass* AbilityClass)
+{
+	for (const FName& Name : PWScalableProps)
+	{
+		if (AbilityClass && FindFProperty<FFloatProperty>(AbilityClass, Name))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void UPWGameplayAbility::ApplyEnhancements(APWCharacterBase* Character)
+{
+	const float Scale = Character->GetPowerDamageScale(GetClass());
+	const UObject* CDO = GetClass()->GetDefaultObject();
+	for (const FName& Name : PWScalableProps)
+	{
+		if (const FFloatProperty* Prop = FindFProperty<FFloatProperty>(GetClass(), Name))
+		{
+			Prop->SetPropertyValue_InContainer(this, Prop->GetPropertyValue_InContainer(CDO) * Scale);
+		}
+	}
 }
 
 void UPWGameplayAbility::EndSelf(bool bWasCancelled)

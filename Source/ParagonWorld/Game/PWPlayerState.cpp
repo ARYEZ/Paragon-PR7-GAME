@@ -188,6 +188,16 @@ void APWPlayerState::SaveProgress() const
 	{
 		Save->Inspirations.Add(static_cast<uint8>(Type));
 	}
+	for (const TPair<FName, TArray<EPWEnhancement>>& Pair : Enhancements)
+	{
+		FString Digits;
+		for (const EPWEnhancement Type : Pair.Value)
+		{
+			Digits.AppendInt(static_cast<int32>(Type));
+		}
+		Save->EnhancedPowers.Add(Pair.Key.ToString());
+		Save->EnhancementSlots.Add(Digits);
+	}
 	for (const TSubclassOf<UPWGameplayAbility>& Power : Powers)
 	{
 		if (Power)
@@ -234,6 +244,19 @@ bool APWPlayerState::LoadProgress()
 	BossDefeats = FMath::Max(0, Save->BossDefeats);
 	Badges = Save->Badges;
 	MissionsCompleted = FMath::Max(0, Save->MissionsCompleted);
+	Enhancements.Reset();
+	for (int32 i = 0; i < Save->EnhancedPowers.Num() && i < Save->EnhancementSlots.Num(); ++i)
+	{
+		TArray<EPWEnhancement>& Slots = Enhancements.FindOrAdd(FName(*Save->EnhancedPowers[i]));
+		for (const TCHAR Ch : Save->EnhancementSlots[i])
+		{
+			const int32 Raw = Ch - TEXT('0');
+			if (Raw >= 0 && Raw <= static_cast<int32>(EPWEnhancement::Endurance) && Slots.Num() < MaxEnhancementSlots)
+			{
+				Slots.Add(static_cast<EPWEnhancement>(Raw));
+			}
+		}
+	}
 	Inspirations.Reset();
 	for (const uint8 Raw : Save->Inspirations)
 	{
@@ -433,6 +456,85 @@ bool APWPlayerState::UseInspiration(int32 Slot)
 		break;
 	}
 	APWPowerVisual::SpawnPulse(Hero, Hero->GetActorLocation(), 120.f, GetInspirationColor(Type), 0.4f);
+	SaveProgress();
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Enhancements
+// ---------------------------------------------------------------------------
+
+FString APWPlayerState::GetEnhancementName(EPWEnhancement Type)
+{
+	switch (Type)
+	{
+	case EPWEnhancement::Damage:   return TEXT("Damage");
+	case EPWEnhancement::Recharge: return TEXT("Recharge");
+	default:                       return TEXT("Endurance");
+	}
+}
+
+FLinearColor APWPlayerState::GetEnhancementColor(EPWEnhancement Type)
+{
+	switch (Type)
+	{
+	case EPWEnhancement::Damage:   return FLinearColor(1.f, 0.35f, 0.25f);
+	case EPWEnhancement::Recharge: return FLinearColor(1.f, 0.85f, 0.3f);
+	default:                       return FLinearColor(0.35f, 0.6f, 1.f);
+	}
+}
+
+const TArray<EPWEnhancement>& APWPlayerState::GetEnhancements(const UClass* Power) const
+{
+	static const TArray<EPWEnhancement> None;
+	const TArray<EPWEnhancement>* Found = Power ? Enhancements.Find(Power->GetFName()) : nullptr;
+	return Found ? *Found : None;
+}
+
+int32 APWPlayerState::CountEnhancements(const UClass* Power, EPWEnhancement Type) const
+{
+	int32 Count = 0;
+	for (const EPWEnhancement Slot : GetEnhancements(Power))
+	{
+		Count += (Slot == Type) ? 1 : 0;
+	}
+	return Count;
+}
+
+int32 APWPlayerState::GetEnhancementCost(const UClass* Power) const
+{
+	const int32 Used = GetEnhancements(Power).Num();
+	return Used >= MaxEnhancementSlots ? 0 : 200 << Used; // 200, 400, 800
+}
+
+bool APWPlayerState::BuyEnhancement(TSubclassOf<UPWGameplayAbility> Power, EPWEnhancement Type)
+{
+	APWGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<APWGameMode>() : nullptr;
+	auto Tell = [GM](const FString& Text, const FLinearColor& Color) { if (GM) { GM->ShowMessage(Text, Color, 3.f); } };
+	if (!Power)
+	{
+		return false;
+	}
+	const FString PowerName = Power->GetDefaultObject<UPWGameplayAbility>()->PowerName.ToString();
+	const int32 Cost = GetEnhancementCost(Power);
+	if (Cost == 0)
+	{
+		Tell(FString::Printf(TEXT("%s has no free enhancement slots."), *PowerName), FLinearColor(1.f, 0.6f, 0.4f));
+		return false;
+	}
+	if (Type == EPWEnhancement::Damage && !UPWGameplayAbility::HasScalableEffect(Power))
+	{
+		Tell(FString::Printf(TEXT("%s does not deal damage or heal."), *PowerName), FLinearColor(1.f, 0.6f, 0.4f));
+		return false;
+	}
+	if (Influence < Cost)
+	{
+		Tell(FString::Printf(TEXT("Not enough influence (%d needed, you have %d)."), Cost, Influence), FLinearColor(1.f, 0.6f, 0.4f));
+		return false;
+	}
+	Influence -= Cost;
+	Enhancements.FindOrAdd(Power->GetFName()).Add(Type);
+	Tell(FString::Printf(TEXT("%s enhancement slotted into %s."), *GetEnhancementName(Type), *PowerName), GetEnhancementColor(Type));
 	SaveProgress();
 	return true;
 }

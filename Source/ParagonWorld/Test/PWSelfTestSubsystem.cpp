@@ -850,6 +850,47 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(!H->IsResting(), TEXT("being hit ends rest"));
 	});
 
+	Add(TEXT("Enhancements"), 2.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || PS->GetPowers().Num() < 2) { return; }
+		while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); }
+		const TSubclassOf<UPWGameplayAbility> Lance = PS->GetPowers()[1];
+		const UPWGameplayAbility* CDO = Lance->GetDefaultObject<UPWGameplayAbility>();
+		PS->AddInfluence(5000);
+		const int32 Before = PS->GetInfluence();
+
+		H->SetEnhanceScreenOpen(true);
+		H->UsePowerSlot(1);
+		Check(H->GetEnhanceSelection() == 1 && H->GetCooldownRemaining(Lance) <= 0.f, TEXT("number keys pick a power on the enhancement screen instead of firing it"));
+		H->UseChoiceKey(0);
+		H->UseChoiceKey(1);
+		H->UseChoiceKey(2);
+		Check(PS->GetEnhancements(Lance).Num() == 3, TEXT("three enhancements slotted"));
+		Check(PS->GetInfluence() == Before - 1400, FString::Printf(TEXT("slots cost 200 + 400 + 800 influence (%d -> %d)"), Before, PS->GetInfluence()));
+		H->UseChoiceKey(0);
+		Check(PS->GetEnhancements(Lance).Num() == 3 && PS->GetInfluence() == Before - 1400, TEXT("a full power takes no more enhancements"));
+		Check(FMath::IsNearlyEqual(H->GetPowerDamageScale(Lance), 1.2f, 0.001f) && FMath::IsNearlyEqual(H->GetPowerCostScale(Lance), 0.8f, 0.001f) && FMath::IsNearlyEqual(H->GetPowerRechargeScale(Lance), 0.8f, 0.001f),
+			TEXT("damage x1.2, cost x0.8, recharge x0.8"));
+		Shot(TEXT("14g_enhancements"));
+		SavedA = CDO->EnduranceCost;
+		SavedB = CDO->CooldownDuration;
+	});
+	Add(TEXT("Enhanced power in use"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || PS->GetPowers().Num() < 2) { return; }
+		H->SetEnhanceScreenOpen(false);
+		RefillHero();
+		const TSubclassOf<UPWGameplayAbility> Lance = PS->GetPowers()[1];
+		const float End = H->GetEndurance();
+		H->UsePowerSlot(1);
+		Check(FMath::IsNearlyEqual(End - H->GetEndurance(), SavedA * 0.8f, 1.0f), FString::Printf(TEXT("enhanced power costs less endurance (%.1f, was %.0f)"), End - H->GetEndurance(), SavedA));
+		Check(FMath::IsNearlyEqual(H->GetCooldownRemaining(Lance), SavedB * 0.8f, 0.3f), FString::Printf(TEXT("enhanced power recharges faster (%.1fs, was %.0fs)"), H->GetCooldownRemaining(Lance), SavedB));
+	});
+
 	Add(TEXT("Hero defeat"), 0.5f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();

@@ -317,11 +317,57 @@ void APWPlayerCharacter::OnDamaged(float Amount, AActor* DamageInstigator)
 	}
 }
 
+float APWPlayerCharacter::GetPowerDamageScale(const UClass* AbilityClass) const
+{
+	const APWPlayerState* PS = GetPWPlayerState();
+	return PS ? PS->GetDamageScale(AbilityClass) : 1.f;
+}
+
+float APWPlayerCharacter::GetPowerCostScale(const UClass* AbilityClass) const
+{
+	const APWPlayerState* PS = GetPWPlayerState();
+	return PS ? PS->GetCostScale(AbilityClass) : 1.f;
+}
+
+float APWPlayerCharacter::GetPowerRechargeScale(const UClass* AbilityClass) const
+{
+	const APWPlayerState* PS = GetPWPlayerState();
+	return PS ? PS->GetRechargeScale(AbilityClass) : 1.f;
+}
+
+void APWPlayerCharacter::OnToggleEnhance()
+{
+	bEnhanceScreen = !bEnhanceScreen;
+}
+
+void APWPlayerCharacter::UseChoiceKey(int32 ChoiceIndex)
+{
+	APWPlayerState* PS = GetPWPlayerState();
+	if (!PS)
+	{
+		return;
+	}
+	if (bEnhanceScreen)
+	{
+		if (PS->GetPowers().IsValidIndex(EnhanceSelection) && ChoiceIndex <= static_cast<int32>(EPWEnhancement::Endurance))
+		{
+			PS->BuyEnhancement(PS->GetPowers()[EnhanceSelection], static_cast<EPWEnhancement>(ChoiceIndex));
+		}
+		return;
+	}
+	PS->ChoosePower(ChoiceIndex);
+}
+
 void APWPlayerCharacter::UsePowerSlot(int32 SlotIndex)
 {
 	const APWPlayerState* PS = GetPWPlayerState();
 	if (!PS || !PS->GetPowers().IsValidIndex(SlotIndex) || bDead)
 	{
+		return;
+	}
+	if (bEnhanceScreen)
+	{
+		EnhanceSelection = SlotIndex; // the screen borrows the number keys
 		return;
 	}
 	SetResting(false);
@@ -455,6 +501,8 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(FlightAction, EKeys::F);
 	InputContext->MapKey(InteractAction, EKeys::E);
 	InputContext->MapKey(HelpAction, EKeys::H);
+	EnhanceAction = MakeAction(this, TEXT("IA_Enhance"), EInputActionValueType::Boolean);
+	InputContext->MapKey(EnhanceAction, EKeys::N);
 	RestAction = MakeAction(this, TEXT("IA_Rest"), EInputActionValueType::Boolean);
 	InputContext->MapKey(RestAction, EKeys::R);
 	SprintAction = MakeAction(this, TEXT("IA_Sprint"), EInputActionValueType::Boolean);
@@ -523,6 +571,7 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(HelpAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleHelp);
 	Input->BindAction(SprintAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleSprint);
 	Input->BindAction(RestAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleRest);
+	Input->BindAction(EnhanceAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleEnhance);
 	for (int32 i = 0; i < InspirationActions.Num(); ++i)
 	{
 		Input->BindAction(InspirationActions[i], ETriggerEvent::Started, this, &APWPlayerCharacter::OnUseInspiration, i);
@@ -615,10 +664,7 @@ void APWPlayerCharacter::OnInteract()
 
 void APWPlayerCharacter::OnChoosePower(int32 ChoiceIndex)
 {
-	if (APWPlayerState* PS = GetPWPlayerState())
-	{
-		PS->ChoosePower(ChoiceIndex);
-	}
+	UseChoiceKey(ChoiceIndex);
 }
 
 void APWPlayerCharacter::OnToggleHelp()

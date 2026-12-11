@@ -6,6 +6,15 @@
 
 class UPWGameplayAbility;
 
+/** Permanent upgrades bought with influence and slotted into a power (three slots each). */
+UENUM(BlueprintType)
+enum class EPWEnhancement : uint8
+{
+	Damage,		// +20% damage / healing each
+	Recharge,	// recharges 25% faster each
+	Endurance	// costs 25% less to use each
+};
+
 /** One-use boosts that drop from defeated villains and sit in a small tray (keys Z X V B). */
 UENUM(BlueprintType)
 enum class EPWInspiration : uint8
@@ -63,6 +72,19 @@ public:
 	/** Awards any badge whose requirement is now met. */
 	void CheckBadges();
 
+	// --- Enhancements ---
+	static const int32 MaxEnhancementSlots = 3;
+	static FString GetEnhancementName(EPWEnhancement Type);
+	static FLinearColor GetEnhancementColor(EPWEnhancement Type);
+	const TArray<EPWEnhancement>& GetEnhancements(const UClass* Power) const;
+	int32 CountEnhancements(const UClass* Power, EPWEnhancement Type) const;
+	/** Price of the next slot for this power, or 0 when it is full. */
+	int32 GetEnhancementCost(const UClass* Power) const;
+	bool BuyEnhancement(TSubclassOf<UPWGameplayAbility> Power, EPWEnhancement Type);
+	float GetDamageScale(const UClass* Power) const { return 1.f + 0.20f * CountEnhancements(Power, EPWEnhancement::Damage); }
+	float GetRechargeScale(const UClass* Power) const { return 1.f / (1.f + 0.25f * CountEnhancements(Power, EPWEnhancement::Recharge)); }
+	float GetCostScale(const UClass* Power) const { return 1.f / (1.f + 0.25f * CountEnhancements(Power, EPWEnhancement::Endurance)); }
+
 	// --- Inspirations ---
 	static const int32 MaxInspirations = 4;
 	const TArray<EPWInspiration>& GetInspirations() const { return Inspirations; }
@@ -113,6 +135,7 @@ protected:
 
 	bool bLoadedFromSave = false;
 
+	TMap<FName, TArray<EPWEnhancement>> Enhancements;
 	int32 XPDebt = 0;
 	int32 Influence = 0;
 	int32 Defeats = 0;

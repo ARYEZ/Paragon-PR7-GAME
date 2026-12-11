@@ -23,4 +23,7 @@ public:
 	UPROPERTY() int32 BossDefeats = 0;
 	UPROPERTY() int32 Badges = 0;
 	UPROPERTY() TArray<uint8> Inspirations;
+	/** Parallel arrays: power class name, and its slotted enhancements as digits ("012"). */
+	UPROPERTY() TArray<FString> EnhancedPowers;
+	UPROPERTY() TArray<FString> EnhancementSlots;
 };

@@ -58,7 +58,11 @@ void APWHUD::DrawHUD()
 		DrawMission(Hero, GM);
 		DrawMessages(GM);
 	}
-	if (PS)
+	if (Hero && PS && Hero->IsEnhanceScreenOpen())
+	{
+		DrawEnhancements(Hero, PS);
+	}
+	else if (PS)
 	{
 		DrawPowerChoice(PS);
 	}
@@ -204,7 +208,8 @@ void APWHUD::DrawPowerButton(const APWPlayerCharacter* Hero, TSubclassOf<UPWGame
 	const float Remaining = Hero->GetCooldownRemaining(Power);
 	const float Duration = Hero->GetCooldownDuration(Power);
 	const bool bActive = Hero->IsPowerActive(Power);
-	const bool bCanAfford = Hero->GetEndurance() >= CDO->EnduranceCost;
+	const float PowerCost = CDO->EnduranceCost * Hero->GetPowerCostScale(Power);
+	const bool bCanAfford = Hero->GetEndurance() >= PowerCost;
 
 	FLinearColor Base = CDO->PowerColor * 0.55f;
 	Base.A = 0.9f;
@@ -233,12 +238,22 @@ void APWHUD::DrawPowerButton(const APWPlayerCharacter* Hero, TSubclassOf<UPWGame
 	DrawText(Key, FLinearColor(1.f, 0.9f, 0.4f), X + 4.f, Y + 2.f, SmallFont());
 	if (CDO->EnduranceCost > 0.f)
 	{
-		const FString Cost = FString::Printf(TEXT("%d"), FMath::RoundToInt(CDO->EnduranceCost));
+		const FString Cost = FString::Printf(TEXT("%d"), FMath::RoundToInt(PowerCost));
 		float W = 0.f, H = 0.f;
 		GetTextSize(Cost, W, H, SmallFont());
 		DrawText(Cost, bCanAfford ? EnduranceColor * 1.4f : FLinearColor(1.f, 0.3f, 0.3f), X + Size - W - 4.f, Y + 2.f, SmallFont());
 	}
 	DrawTextCentered(CDO->ShortName, X + Size * 0.5f, Y + Size + 2.f, FLinearColor::White, 1.f, SmallFont());
+
+	// Slotted enhancements as small pips along the bottom edge.
+	if (const APWPlayerState* PS = Hero->GetPlayerState<APWPlayerState>())
+	{
+		const TArray<EPWEnhancement>& Slots = PS->GetEnhancements(Power);
+		for (int32 i = 0; i < Slots.Num(); ++i)
+		{
+			DrawRect(APWPlayerState::GetEnhancementColor(Slots[i]), X + 4.f + i * 10.f, Y + Size - 10.f, 7.f, 7.f);
+		}
+	}
 }
 
 void APWHUD::DrawCrosshair(bool bOnEnemy)
@@ -534,6 +549,7 @@ void APWHUD::DrawHelp()
 		{ TEXT("C / Ctrl"), TEXT("Fly down") },
 		{ TEXT("F"), TEXT("Toggle Flight") },
 		{ TEXT("Shift"), TEXT("Toggle Sprint") },
+		{ TEXT("N"), TEXT("Enhancements: spend influence to upgrade your powers") },
 		{ TEXT("R"), TEXT("Rest: recover health and endurance while standing still") },
 		{ TEXT("1-9 (recharging)"), TEXT("Queue the power; press again to cancel") },
 		{ TEXT("Z X V B"), TEXT("Use an inspiration from the tray") },
@@ -667,4 +683,68 @@ void APWHUD::DrawObjectiveArrow(const FVector& WorldLocation)
 	DrawLine(Tip.X, Tip.Y, BaseA.X, BaseA.Y, Color, 3.f);
 	DrawLine(Tip.X, Tip.Y, BaseB.X, BaseB.Y, Color, 3.f);
 	DrawLine(BaseA.X, BaseA.Y, BaseB.X, BaseB.Y, Color, 3.f);
+}
+
+void APWHUD::DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
+{
+	const TArray<TSubclassOf<UPWGameplayAbility>>& Powers = PS->GetPowers();
+	const float W = 640.f, RowH = 30.f;
+	const float H = 150.f + RowH * Powers.Num();
+	const float X = (Canvas->ClipX - W) * 0.5f;
+	const float Y = FMath::Max(90.f, (Canvas->ClipY - H) * 0.5f - 20.f);
+	const FLinearColor Gold(1.f, 0.85f, 0.2f);
+
+	DrawRect(FLinearColor(0.02f, 0.02f, 0.08f, 0.92f), X, Y, W, H);
+	DrawFrame(X, Y, W, H, Gold, 2.f);
+	DrawTextCentered(TEXT("ENHANCEMENTS"), X + W * 0.5f, Y + 10.f, Gold, 1.f, MediumFont());
+	DrawTextCentered(FString::Printf(TEXT("Influence: %s"), *FText::AsNumber(PS->GetInfluence()).ToString()), X + W * 0.5f, Y + 34.f, FLinearColor::White, 1.f, SmallFont());
+
+	const int32 Selected = FMath::Clamp(Hero->GetEnhanceSelection(), 0, FMath::Max(0, Powers.Num() - 1));
+	float RowY = Y + 62.f;
+	for (int32 i = 0; i < Powers.Num(); ++i, RowY += RowH)
+	{
+		if (!Powers[i])
+		{
+			continue;
+		}
+		const UPWGameplayAbility* CDO = Powers[i]->GetDefaultObject<UPWGameplayAbility>();
+		if (i == Selected)
+		{
+			DrawRect(FLinearColor(1.f, 0.85f, 0.2f, 0.18f), X + 8.f, RowY - 3.f, W - 16.f, RowH - 2.f);
+		}
+		DrawText(FString::Printf(TEXT("[%d]  %s"), i + 1, *CDO->PowerName.ToString()), i == Selected ? Gold : FLinearColor::White, X + 18.f, RowY, SmallFont());
+
+		// Three slots.
+		const TArray<EPWEnhancement>& Slots = PS->GetEnhancements(Powers[i]);
+		for (int32 k = 0; k < APWPlayerState::MaxEnhancementSlots; ++k)
+		{
+			const float SX = X + 250.f + k * 26.f;
+			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), SX, RowY, 20.f, 20.f);
+			if (Slots.IsValidIndex(k))
+			{
+				DrawRect(APWPlayerState::GetEnhancementColor(Slots[k]), SX + 2.f, RowY + 2.f, 16.f, 16.f);
+				DrawTextCentered(APWPlayerState::GetEnhancementName(Slots[k]).Left(1), SX + 10.f, RowY + 1.f, FLinearColor::Black, 1.f, SmallFont());
+			}
+			DrawFrame(SX, RowY, 20.f, 20.f, FLinearColor(1.f, 1.f, 1.f, 0.35f), 1.f);
+		}
+
+		const int32 Cost = PS->GetEnhancementCost(Powers[i]);
+		DrawText(FString::Printf(TEXT("dmg x%.2f   end %d   rech %.1fs   %s"),
+				PS->GetDamageScale(Powers[i]), FMath::RoundToInt(CDO->EnduranceCost * PS->GetCostScale(Powers[i])), CDO->CooldownDuration * PS->GetRechargeScale(Powers[i]),
+				Cost > 0 ? *FString::Printf(TEXT("next: %d"), Cost) : TEXT("full")),
+			FLinearColor(0.8f, 0.8f, 0.8f), X + 340.f, RowY, SmallFont());
+	}
+
+	RowY += 10.f;
+	DrawTextCentered(TEXT("Number keys pick a power, then buy into its next free slot:"), X + W * 0.5f, RowY, FLinearColor(0.8f, 0.8f, 0.8f), 1.f, SmallFont());
+	RowY += 22.f;
+	const float ColW = W / 3.f;
+	static const TCHAR* const Effects[] = { TEXT("+20% damage / healing"), TEXT("recharges 25% faster"), TEXT("costs 25% less endurance") };
+	for (int32 t = 0; t < 3; ++t)
+	{
+		const EPWEnhancement Type = static_cast<EPWEnhancement>(t);
+		DrawTextCentered(FString::Printf(TEXT("[F%d] %s"), t + 1, *APWPlayerState::GetEnhancementName(Type)), X + ColW * (t + 0.5f), RowY, APWPlayerState::GetEnhancementColor(Type), 1.f, SmallFont());
+		DrawTextCentered(Effects[t], X + ColW * (t + 0.5f), RowY + 17.f, FLinearColor(0.8f, 0.8f, 0.8f), 1.f, SmallFont());
+	}
+	DrawTextCentered(TEXT("N - close"), X + W * 0.5f, Y + H - 20.f, FLinearColor(1.f, 1.f, 1.f, 0.6f), 1.f, SmallFont());
 }

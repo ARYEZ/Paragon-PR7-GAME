@@ -57,6 +57,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Power")
 	FLinearColor PowerColor = FLinearColor(0.6f, 0.3f, 1.f);
 
+	/** True when the power deals damage or heals, i.e. a Damage enhancement does something. */
+	static bool HasScalableEffect(const UClass* AbilityClass);
+
 	// UGameplayAbility
 	virtual bool CheckCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
 	virtual void ApplyCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo) const override;
@@ -74,6 +77,9 @@ protected:
 
 	/** Target/range rules shared by every power; tells the player why a power did not fire. */
 	bool CheckTargeting(APWCharacterBase* Character) const;
+
+	/** Copies the class defaults of "Damage" / "HealFraction" onto this instance, scaled by the owner's enhancements. */
+	void ApplyEnhancements(APWCharacterBase* Character);
 
 	APWCharacterBase* GetPWCharacter(const FGameplayAbilityActorInfo* ActorInfo) const;
 	void EndSelf(bool bWasCancelled);

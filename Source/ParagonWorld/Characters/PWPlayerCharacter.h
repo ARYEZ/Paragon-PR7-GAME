@@ -16,7 +16,7 @@ class APWPlayerState;
  * The hero. Input is built in C++ at runtime (no input assets):
  *   WASD move, mouse look, Space jump / fly up, C or Ctrl fly down,
  *   1-9 hotbar powers, F flight, E talk to contact, F1-F3 pick level-up power,
- *   Tab / left click target, Shift sprint toggle, R rest, Z X V B inspirations,
+ *   Tab / left click target, Shift sprint toggle, R rest, N enhancements, Z X V B inspirations,
  *   H controls help, F10 twice to start a new hero.
  */
 UCLASS()
@@ -35,6 +35,16 @@ public:
 
 	// --- Target selection (Tab cycles, left click picks the enemy under the crosshair) ---
 	virtual APWCharacterBase* GetPowerTarget() const override;
+	virtual float GetPowerDamageScale(const UClass* AbilityClass) const override;
+	virtual float GetPowerCostScale(const UClass* AbilityClass) const override;
+	virtual float GetPowerRechargeScale(const UClass* AbilityClass) const override;
+
+	/** Enhancement screen (N): number keys pick a power, F1/F2/F3 buy Damage/Recharge/Endurance. */
+	bool IsEnhanceScreenOpen() const { return bEnhanceScreen; }
+	int32 GetEnhanceSelection() const { return EnhanceSelection; }
+	void SetEnhanceScreenOpen(bool bOpen) { bEnhanceScreen = bOpen; }
+	/** Same as pressing F1/F2/F3. */
+	void UseChoiceKey(int32 ChoiceIndex);
 	APWCharacterBase* GetCurrentTarget() const;
 	void SetCurrentTarget(APWCharacterBase* NewTarget);
 	/** Selects the next enemy in front of the camera, nearest first. */
@@ -84,6 +94,7 @@ protected:
 	void OnInteract();
 	void OnChoosePower(int32 ChoiceIndex);
 	void OnToggleHelp();
+	void OnToggleEnhance();
 	void OnNextTarget();
 	void OnToggleSprint();
 	void OnToggleRest();
@@ -121,6 +132,9 @@ protected:
 
 	UPROPERTY(Transient) TSubclassOf<UPWGameplayAbility> QueuedPower;
 	bool bResting = false;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> EnhanceAction;
+	bool bEnhanceScreen = false;
+	int32 EnhanceSelection = 0;
 	/** Fraction of maximum health / endurance recovered per second while resting. */
 	UPROPERTY(EditDefaultsOnly, Category = "Rest") float RestHealthPerSecond = 0.06f;
 	UPROPERTY(EditDefaultsOnly, Category = "Rest") float RestEndurancePerSecond = 0.08f;

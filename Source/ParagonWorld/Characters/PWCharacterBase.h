@@ -71,6 +71,11 @@ public:
 	virtual FVector GetAimPoint() const;
 	/** Who single-target powers go to. Player: selected target (else crosshair); AI: focus actor. */
 	virtual APWCharacterBase* GetPowerTarget() const;
+
+	/** Per-power multipliers from enhancements (heroes only; everyone else gets 1). */
+	virtual float GetPowerDamageScale(const UClass* AbilityClass) const { return 1.f; }
+	virtual float GetPowerCostScale(const UClass* AbilityClass) const { return 1.f; }
+	virtual float GetPowerRechargeScale(const UClass* AbilityClass) const { return 1.f; }
 	FVector GetMuzzleLocation() const;
 	void FaceTowards(const FVector& Point);
 	void PlayMontageByKey(FName Key);
