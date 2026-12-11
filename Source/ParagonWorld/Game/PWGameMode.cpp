@@ -587,7 +587,7 @@ void APWGameMode::UpdateStreetEvent()
 	}
 
 	// Time for a new one? (The self-test starts its own.)
-	static const bool bRandomEvents = !FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest"));
+	static const bool bRandomEvents = PWRandomBehavioursEnabled();
 	const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
 	if (!bRandomEvents || Now < NextEventTime || !Hero)
 	{

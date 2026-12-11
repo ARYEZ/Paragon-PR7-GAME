@@ -1128,7 +1128,12 @@ void UPWSelfTestSubsystem::BuildSteps()
 
 		// Street event on the group that is standing here.
 		APWEnemySpawnGroup* Group = StreetGroup.Get();
-		if (Group && GM())
+		BossGroup = nullptr;
+		if (Group && GM() && GM()->GetEventGroup())
+		{
+			Note(FString::Printf(TEXT("a random street event is already running (%s) - scripted one skipped"), *GM()->GetEventText()));
+		}
+		else if (Group && GM())
 		{
 			Check(GM()->StartStreetEvent(Group, 60.f) && GM()->GetEventGroup() == Group && GM()->GetEventTimeRemaining() > 50.f, FString::Printf(TEXT("street event starts (%s)"), *GM()->GetEventText()));
 			SavedInt = PS->GetInfluence();

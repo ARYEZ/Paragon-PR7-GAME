@@ -65,7 +65,7 @@ void APWEnemySpawnGroup::SpawnGroup()
 	{
 		CurrentFaction = MissionFaction;
 	}
-	else if (bRandomFaction && !bBoss && !FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest")))
+	else if (bRandomFaction && !bBoss && PWRandomBehavioursEnabled())
 	{
 		CurrentFaction = FMath::FRand() < 0.4f ? EPWFaction::Gilt : EPWFaction::Scrap;
 	}

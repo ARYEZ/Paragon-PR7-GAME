@@ -1,4 +1,5 @@
 #include "AI/PWEnemyAIController.h"
+#include "ParagonWorld.h"
 #include "NavigationSystem.h"
 #include "Misc/CommandLine.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -144,7 +145,7 @@ void APWEnemyAIController::TickIdle()
 void APWEnemyAIController::TickWander()
 {
 	// Idle villains shuffle about their spot instead of standing like statues.
-	static const bool bAllowed = !FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest"));
+	static const bool bAllowed = PWRandomBehavioursEnabled();
 	APWEnemyCharacter* Enemy = GetEnemy();
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (!bAllowed || Enemy->GetRank() == EPWEnemyRank::Boss)
@@ -269,7 +270,7 @@ void APWEnemyAIController::TickCombat(float DeltaSeconds)
 	if (bMinion && !bFleeRolled && Enemy->GetHealth() <= Enemy->GetMaxHealth() * FleeHealthFraction)
 	{
 		bFleeRolled = true;
-		static const bool bRandomFlee = !FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest"));
+		static const bool bRandomFlee = PWRandomBehavioursEnabled();
 		if (bRandomFlee && FMath::FRand() < FleeChance)
 		{
 			StartFleeing(4.f);

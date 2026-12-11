@@ -102,6 +102,10 @@ mission, boss, defeat and respawn), then quits. Results land in `Saved/SelfTest/
 (PASS/FAIL per check) and numbered screenshots. The code is in `Source/ParagonWorld/Test/` and only
 activates with the `-PWSelfTest` flag. It never reads or writes your saved hero.
 
+The scripted run switches random world behaviour off (wandering, fleeing dice, random gangs, street
+events) so its checks are repeatable. Add `-PWLiveBehaviours` to the same command line to soak-test with
+everything on; a couple of scripted checks may then skip themselves.
+
 ## Play-test checklist
 
 Press Play in the editor (or Alt+P) on `Lvl_City`, click in the viewport, then:
