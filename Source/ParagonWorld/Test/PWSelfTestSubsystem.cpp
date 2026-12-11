@@ -1673,7 +1673,9 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWEnemyCharacter* Brute = Cast<APWEnemyCharacter>(Victim.Get());
 		Victim = nullptr;
 		if (!H || !GM()) { return; }
-		Check(APWCharacterBase::GetPoisonTicksDealt() >= SavedA + 3 && !H->IsPoisoned(), FString::Printf(TEXT("the venom ticked and wore off (%d ticks)"), APWCharacterBase::GetPoisonTicksDealt() - FMath::RoundToInt(SavedA)));
+		// (Not "and wore off": with live behaviours on, the rest of the pack may well have bitten the hero again.)
+		Check(APWCharacterBase::GetPoisonTicksDealt() >= SavedA + 3, FString::Printf(TEXT("the venom ticked once a second (%d ticks)"), APWCharacterBase::GetPoisonTicksDealt() - FMath::RoundToInt(SavedA)));
+		H->CurePoison(0.f);
 		if (Brute && !Brute->IsDead())
 		{
 			Brute->SetActorLocation(H->GetActorLocation() + H->GetActorRightVector() * 220.f, false, nullptr, ETeleportType::TeleportPhysics);
@@ -1722,7 +1724,10 @@ void UPWSelfTestSubsystem::BuildSteps()
 			++GroupCount;
 			FNavLocation From;
 			const bool bOn = Nav->ProjectPointToNavigation(It->GetActorLocation(), From, FVector(200.f, 200.f, 400.f));
-			const UNavigationPath* Path = bOn ? UNavigationSystemV1::FindPathToLocationSynchronously(GetWorld(), From.Location, H->GetActorLocation()) : nullptr;
+			// To the walkable ground under the hero, as the villains' own movement does: the hero may be up on a car or a planter.
+			FNavLocation HeroGround;
+			const FVector Goal = Nav->ProjectPointToNavigation(H->GetActorLocation(), HeroGround, FVector(150.f, 150.f, 300.f)) ? HeroGround.Location : H->GetActorLocation();
+			const UNavigationPath* Path = bOn ? UNavigationSystemV1::FindPathToLocationSynchronously(GetWorld(), From.Location, Goal) : nullptr;
 			const bool bPath = Path && Path->IsValid() && !Path->IsPartial();
 			Reachable += bPath ? 1 : 0;
 			Note(FString::Printf(TEXT("group at %s: on navmesh=%d, path to hero=%d partial=%d (%.0f cm, straight %.0f)"), *It->GetActorLocation().ToCompactString(), bOn ? 1 : 0, bPath ? 1 : 0,
@@ -2220,6 +2225,31 @@ void UPWSelfTestSubsystem::BuildSteps()
 		UPWCombatLibrary::ApplyDamage(H, Boss, 100000000.f);
 		StreetGroup->Retire();
 		RefillHero();
+	});
+	Add(TEXT("City map"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		H->SetEnhanceScreenOpen(true);
+		H->SetMapOpen(true);
+		Check(H->IsMapOpen() && !H->IsEnhanceScreenOpen(), TEXT("M opens the city map and closes other screens"));
+	});
+	Add(TEXT("City map: picture"), 0.5f, [this]()
+	{
+		if (Hero() && Hero()->IsMapOpen()) { Shot(TEXT("38_city_map")); }
+	});
+	Add(TEXT("City map: contents"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		const APlayerController* PC = H ? Cast<APlayerController>(H->GetController()) : nullptr;
+		const APWHUD* HUD = PC ? Cast<APWHUD>(PC->GetHUD()) : nullptr;
+		if (!H || !HUD) { return; }
+		int32 Groups = 0;
+		for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It) { Groups += It->HasSpawned() ? 1 : 0; }
+		Check(HUD->GetLastMapMarkers() >= Groups + 1 + GM()->GetExplorationMarkers().Num(),
+			FString::Printf(TEXT("the map shows the gangs, the contact and the places to find (%d markers for %d gangs)"), HUD->GetLastMapMarkers(), Groups));
+		H->SetMapOpen(false);
+		Check(!H->IsMapOpen(), TEXT("M again closes it"));
 	});
 	Add(TEXT("Done"), 1.5f, [this]() {});
 }

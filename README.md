@@ -72,6 +72,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Third villain faction, the Hollow (rift creatures): Hollow Biters poison with their bite, Hollow Wisps drain endurance from range, and a Hollow Brute bursts into poisonous spores when defeated. Poison shows on the HUD and the target window | `Characters/PWEnemyCharacter`, `GAS/PWEnemyPowers`, `Characters/PWCharacterBase` |
 | Rescue missions: a gang holds a named citizen at a hideout. Defeat the captors, free the hostage with `E`, and they follow you on foot back to the contact. Offered from the seventh mission on, in place of every other crate hunt. The hostage is a blue placeholder pillar, like the contact | `Actors/PWHostage`, `Game/PWGameMode` |
 | Hollow boss hunts: boss hunts now go round all three factions, and the Hollow's is a rift beast ("The Maw" and others) whose claws poison. Purge, a new inspiration dropped mostly by Hollow creatures, cures poison and blocks it for 30 s | `Game/PWGameMode`, `Game/PWPlayerState`, `Characters/PWEnemyCharacter` |
+| City map on `M`: gang hangouts coloured by faction (grey when cleared), the contact, exploration places (named once found), street events, the mission objective and the hero's position and facing, north up with a 20 m grid | `UI/PWHUD` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -110,7 +111,7 @@ If the level has no contact, the mission is handed out automatically after 2 sec
 
 WASD move · Mouse aim · Space jump / fly up · C or Ctrl fly down · 1–9 powers · F flight ·
 Tab next target · Left click target the enemy under the crosshair · Shift sprint on/off ·
-Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · Y swap power tray · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
+Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · M city map · Y swap power tray · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
 F10 twice erases the saved hero and starts over at level 1
 
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With

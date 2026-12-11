@@ -44,6 +44,9 @@ public:
 	bool IsEnhanceScreenOpen() const { return bEnhanceScreen; }
 	int32 GetEnhanceSelection() const { return EnhanceSelection; }
 	void SetEnhanceScreenOpen(bool bOpen) { bEnhanceScreen = bOpen; }
+	/** City map (M). */
+	bool IsMapOpen() const { return bMapScreen; }
+	void SetMapOpen(bool bOpen);
 	/** Auto-attack (G): the first hotbar power fires by itself on your selected target whenever it is ready. */
 	bool IsAutoAttacking() const { return bAutoAttack; }
 
@@ -121,6 +124,9 @@ protected:
 	void OnChoosePower(int32 ChoiceIndex);
 	void OnToggleHelp();
 	void OnToggleEnhance();
+	void OnToggleMap();
+	bool bMapScreen = false;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> MapAction;
 	void OnToggleInfo();
 	void OnToggleAutoAttack();
 	void OnCycleNotoriety();

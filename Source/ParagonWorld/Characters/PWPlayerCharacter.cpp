@@ -400,6 +400,22 @@ void APWPlayerCharacter::OnToggleEnhance()
 {
 	bEnhanceScreen = !bEnhanceScreen;
 	bInfoScreen = false;
+	bMapScreen = false;
+}
+
+void APWPlayerCharacter::SetMapOpen(bool bOpen)
+{
+	bMapScreen = bOpen;
+	if (bOpen)
+	{
+		bEnhanceScreen = false;
+		bInfoScreen = false;
+	}
+}
+
+void APWPlayerCharacter::OnToggleMap()
+{
+	SetMapOpen(!bMapScreen);
 }
 
 void APWPlayerCharacter::OnToggleAutoAttack()
@@ -419,6 +435,7 @@ void APWPlayerCharacter::OnToggleInfo()
 {
 	bInfoScreen = !bInfoScreen;
 	bEnhanceScreen = false;
+	bMapScreen = false;
 }
 
 void APWPlayerCharacter::OnCycleNotoriety()
@@ -624,6 +641,8 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(NotorietyAction, EKeys::O);
 	EnhanceAction = MakeAction(this, TEXT("IA_Enhance"), EInputActionValueType::Boolean);
 	InputContext->MapKey(EnhanceAction, EKeys::N);
+	MapAction = MakeAction(this, TEXT("IA_Map"), EInputActionValueType::Boolean);
+	InputContext->MapKey(MapAction, EKeys::M);
 	CycleTravelAction = MakeAction(this, TEXT("IA_CycleTravel"), EInputActionValueType::Boolean);
 	InputContext->MapKey(CycleTravelAction, EKeys::T);
 	SwapTrayAction = MakeAction(this, TEXT("IA_SwapTray"), EInputActionValueType::Boolean);
@@ -703,6 +722,7 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(CycleTravelAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleTravel);
 	Input->BindAction(SwapTrayAction, ETriggerEvent::Started, this, &APWPlayerCharacter::SwapTray);
 	Input->BindAction(EnhanceAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleEnhance);
+	Input->BindAction(MapAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleMap);
 	Input->BindAction(InfoAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleInfo);
 	Input->BindAction(AutoAttackAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleAutoAttack);
 	Input->BindAction(NotorietyAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleNotoriety);

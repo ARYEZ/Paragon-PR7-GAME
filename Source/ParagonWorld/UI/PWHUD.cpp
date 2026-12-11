@@ -93,6 +93,10 @@ void APWHUD::DrawHUD()
 	{
 		DrawInfo(Hero, PS);
 	}
+	else if (Hero && GM && Hero->IsMapOpen())
+	{
+		DrawMap(Hero, GM, PS);
+	}
 	else if (PS)
 	{
 		DrawPowerChoice(PS);
@@ -808,6 +812,7 @@ void APWHUD::DrawHelp()
 		{ TEXT("Q"), TEXT("Use your temporary power (earned from some missions)") },
 		{ TEXT("1 - 9"), TEXT("Use that power on your target") },
 		{ TEXT("Y"), TEXT("Swap power tray (once you know more than nine powers)") },
+		{ TEXT("M"), TEXT("City map") },
 		{ TEXT("E"), TEXT("Talk to your contact / search a mission crate") },
 		{ TEXT("F1 F2 F3"), TEXT("Pick a new power when you level up") },
 		{ TEXT("F10 twice"), TEXT("Erase your saved hero and start over") },
@@ -1122,6 +1127,174 @@ void APWHUD::DrawCombatLog()
 		Color.A = FMath::Clamp(static_cast<float>(12.0 - (Now - CombatLog[i].Time)) / 3.f, 0.f, 1.f);
 		DrawText(CombatLog[i].Text, Color, X + 6.f, Y + 5.f + i * LineH, SmallFont());
 	}
+}
+
+void APWHUD::DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, const APWPlayerState* PS)
+{
+	// What goes on the map: where the gangs hang out, the contact, the places to find, the mission, the hero.
+	struct FPin
+	{
+		FVector Where;
+		FString Label;
+		FLinearColor Color;
+		int32 Shape; // 0 square, 1 diamond, 2 ring
+	};
+	TArray<FPin> Pins;
+	const FLinearColor ScrapRed(0.95f, 0.3f, 0.25f), GiltGold(1.f, 0.82f, 0.25f), HollowGreen(0.5f, 1.f, 0.3f), Quiet(0.6f, 0.6f, 0.6f);
+	const FLinearColor Gold(1.f, 0.85f, 0.2f);
+
+	for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
+	{
+		if (!It->HasSpawned())
+		{
+			continue;
+		}
+		FLinearColor Color = Quiet;
+		int32 Alive = 0;
+		for (const TWeakObjectPtr<APWEnemyCharacter>& M : It->GetMembers())
+		{
+			if (M.IsValid() && !M->IsDead())
+			{
+				++Alive;
+				Color = M->GetFaction() == EPWFaction::Hollow ? HollowGreen : M->GetFaction() == EPWFaction::Gilt ? GiltGold : ScrapRed;
+			}
+		}
+		const FString Place = It->GetLocationName().ToString();
+		Pins.Add({ It->GetActorLocation(), Alive > 0 ? Place : (Place.IsEmpty() ? FString() : Place + TEXT(" (quiet)")), Color, 1 });
+	}
+	for (const TWeakObjectPtr<APWExplorationMarker>& Marker : GM->GetExplorationMarkers())
+	{
+		if (Marker.IsValid())
+		{
+			const bool bFound = PS && PS->HasPlace(Marker->GetPlaceIndex());
+			Pins.Add({ Marker->GetFootLocation(), bFound ? Marker->GetPlaceName() : FString(TEXT("?")), bFound ? FLinearColor(0.4f, 0.9f, 1.f) : FLinearColor(0.4f, 0.9f, 1.f, 0.55f), 0 });
+		}
+	}
+	for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It)
+	{
+		Pins.Add({ It->GetActorLocation(), It->GetContactName().ToString(), FLinearColor(0.3f, 1.f, 0.5f), 0 });
+	}
+	if (GM->GetEventGroup() || GM->GetEventMonster())
+	{
+		Pins.Add({ GM->GetEventLocation(), GM->IsMonsterEvent() ? TEXT("GIANT MONSTER") : TEXT("STREET EVENT"), FLinearColor(1.f, 0.55f, 0.15f), 2 });
+	}
+	if (const AActor* Objective = GM->GetObjectiveActor())
+	{
+		Pins.Add({ Objective->GetActorLocation(), TEXT("MISSION"), Gold, 2 });
+	}
+	LastMapMarkers = Pins.Num();
+
+	// Fit everything, and the hero, in a square with some air around it. North (world +X) is up.
+	FBox2D Bounds(ForceInit);
+	Bounds += FVector2D(Hero->GetActorLocation());
+	for (const FPin& Pin : Pins)
+	{
+		Bounds += FVector2D(Pin.Where);
+	}
+	const FVector2D Mid = Bounds.GetCenter();
+	const float HalfSpan = FMath::Max3(static_cast<float>(Bounds.GetExtent().X), static_cast<float>(Bounds.GetExtent().Y), 2000.f) + 1200.f;
+
+	const float Size = FMath::Min(Canvas->ClipY - 170.f, 480.f);
+	const float X = (Canvas->ClipX - Size) * 0.5f, Y = 70.f;
+	DrawRect(FLinearColor(0.02f, 0.03f, 0.08f, 0.93f), X - 12.f, Y - 34.f, Size + 24.f, Size + 78.f);
+	DrawFrame(X - 12.f, Y - 34.f, Size + 24.f, Size + 78.f, Gold, 2.f);
+	DrawTextCentered(TEXT("CITY MAP"), X + Size * 0.5f, Y - 28.f, Gold, 1.f, MediumFont());
+	DrawRect(FLinearColor(0.08f, 0.1f, 0.16f, 1.f), X, Y, Size, Size);
+
+	// A faint grid every 20 m, so distances can be judged.
+	const float Scale = Size / (HalfSpan * 2.f); // pixels per world unit
+	for (float G = FMath::CeilToFloat((Mid.X - HalfSpan) / 2000.f) * 2000.f; G < Mid.X + HalfSpan; G += 2000.f)
+	{
+		const float LY = Y + Size * 0.5f - (G - Mid.X) * Scale;
+		DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.07f), X, LY, Size, 1.f);
+	}
+	for (float G = FMath::CeilToFloat((Mid.Y - HalfSpan) / 2000.f) * 2000.f; G < Mid.Y + HalfSpan; G += 2000.f)
+	{
+		const float LX = X + Size * 0.5f + (G - Mid.Y) * Scale;
+		DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.07f), LX, Y, 1.f, Size);
+	}
+	DrawText(TEXT("N"), FLinearColor(1.f, 1.f, 1.f, 0.7f), X + Size - 16.f, Y + 4.f, SmallFont());
+	DrawText(TEXT("grid: 20 m"), FLinearColor(1.f, 1.f, 1.f, 0.5f), X + 6.f, Y + Size - 18.f, SmallFont());
+
+	auto ToMap = [&](const FVector& World)
+	{
+		return FVector2D(X + Size * 0.5f + (World.Y - Mid.Y) * Scale, Y + Size * 0.5f - (World.X - Mid.X) * Scale);
+	};
+	// Labels step down a line at a time until they are clear of the ones already placed.
+	TArray<FBox2D> Taken;
+	auto Label = [&](const FString& Text, float CX, float LabelY, const FLinearColor& Color)
+	{
+		const float HalfW = Text.Len() * 3.4f + 2.f;
+		for (int32 Try = 0; Try < 5; ++Try, LabelY += 13.f)
+		{
+			const FBox2D Box(FVector2D(CX - HalfW, LabelY), FVector2D(CX + HalfW, LabelY + 12.f));
+			if (!Taken.ContainsByPredicate([&Box](const FBox2D& Other) { return Other.Intersect(Box); }))
+			{
+				Taken.Add(Box);
+				break;
+			}
+		}
+		DrawTextCentered(Text, CX, LabelY, Color, 1.f, SmallFont());
+	};
+	for (const FPin& Pin : Pins)
+	{
+		const FVector2D P = ToMap(Pin.Where);
+		if (Pin.Shape == 2)
+		{
+			const float R = 11.f;
+			for (int32 i = 0; i < 16; ++i)
+			{
+				const float A0 = 2.f * PI * i / 16, A1 = 2.f * PI * (i + 1) / 16;
+				DrawLine(P.X + FMath::Cos(A0) * R, P.Y + FMath::Sin(A0) * R, P.X + FMath::Cos(A1) * R, P.Y + FMath::Sin(A1) * R, Pin.Color, 2.f);
+			}
+		}
+		else if (Pin.Shape == 1)
+		{
+			const float R = 6.f;
+			DrawLine(P.X, P.Y - R, P.X + R, P.Y, Pin.Color, 2.f);
+			DrawLine(P.X + R, P.Y, P.X, P.Y + R, Pin.Color, 2.f);
+			DrawLine(P.X, P.Y + R, P.X - R, P.Y, Pin.Color, 2.f);
+			DrawLine(P.X - R, P.Y, P.X, P.Y - R, Pin.Color, 2.f);
+		}
+		else
+		{
+			DrawRect(Pin.Color, P.X - 4.f, P.Y - 4.f, 8.f, 8.f);
+		}
+		if (!Pin.Label.IsEmpty())
+		{
+			Label(Pin.Label, P.X, P.Y + (Pin.Shape == 2 ? 14.f : 8.f), Pin.Color);
+		}
+	}
+
+	// The hero: an arrowhead pointing the way they face.
+	{
+		const FVector2D P = ToMap(Hero->GetActorLocation());
+		const float Yaw = FMath::DegreesToRadians(Hero->GetActorRotation().Yaw);
+		const FVector2D Fwd(FMath::Sin(Yaw), -FMath::Cos(Yaw)); // world +X is up on the map
+		const FVector2D Side(-Fwd.Y, Fwd.X);
+		const FVector2D Tip = P + Fwd * 11.f, L = P - Fwd * 7.f + Side * 7.f, Rr = P - Fwd * 7.f - Side * 7.f;
+		DrawLine(Tip.X, Tip.Y, L.X, L.Y, FLinearColor::White, 2.5f);
+		DrawLine(Tip.X, Tip.Y, Rr.X, Rr.Y, FLinearColor::White, 2.5f);
+		DrawLine(L.X, L.Y, Rr.X, Rr.Y, FLinearColor::White, 2.5f);
+		Label(TEXT("YOU"), P.X, P.Y + 12.f, FLinearColor::White);
+	}
+
+	// Legend.
+	const float LY = Y + Size + 8.f;
+	float LX = X;
+	auto Legend = [&](const FString& Text, const FLinearColor& Color)
+	{
+		DrawRect(Color, LX, LY + 4.f, 8.f, 8.f);
+		DrawText(Text, FLinearColor(0.85f, 0.85f, 0.85f), LX + 12.f, LY, SmallFont());
+		LX += 22.f + Text.Len() * 6.6f;
+	};
+	Legend(TEXT("Scrap Gang"), ScrapRed);
+	Legend(TEXT("Gilt Circle"), GiltGold);
+	Legend(TEXT("Hollow"), HollowGreen);
+	Legend(TEXT("Contact"), FLinearColor(0.3f, 1.f, 0.5f));
+	Legend(TEXT("Place"), FLinearColor(0.4f, 0.9f, 1.f));
+	Legend(TEXT("Mission"), Gold);
+	DrawTextCentered(TEXT("M - close"), X + Size * 0.5f, LY + 20.f, FLinearColor(1.f, 1.f, 1.f, 0.6f), 1.f, SmallFont());
 }
 
 void APWHUD::DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM)
