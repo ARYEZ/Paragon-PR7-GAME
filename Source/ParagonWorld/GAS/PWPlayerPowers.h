@@ -272,3 +272,30 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float DamageBonus = 0.4f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float Duration = 10.f;
 };
+
+/** The Psionic Echo's own attack: a weaker Mind Bolt that costs nothing. */
+UCLASS()
+class UPWAbility_EchoBolt : public UPWAbility_MindBolt
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_EchoBolt();
+};
+
+/** Level-up pool: summon a psionic copy of yourself that fights beside you for a while. */
+UCLASS()
+class UPWAbility_PsionicEcho : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_PsionicEcho();
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Lifetime = 30.f;
+
+	TWeakObjectPtr<class APWAllyCharacter> Echo;
+};

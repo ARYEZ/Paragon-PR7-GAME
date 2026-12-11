@@ -82,7 +82,7 @@ void UPWGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle
 bool UPWGameplayAbility::CheckTargeting(APWCharacterBase* Character) const
 {
 	const APWCharacterBase* Target = Character->GetPowerTarget();
-	const bool bIsHero = Character->GetTeamId() == PWTeam::Heroes;
+	const bool bIsHero = Character->IsPlayerHero();
 	APWGameMode* GM = bIsHero ? Character->GetWorld()->GetAuthGameMode<APWGameMode>() : nullptr;
 
 	if (bRequiresTarget && !Target)

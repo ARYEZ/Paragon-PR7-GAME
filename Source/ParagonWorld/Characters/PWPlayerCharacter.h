@@ -35,6 +35,7 @@ public:
 
 	// --- Target selection (Tab cycles, left click picks the enemy under the crosshair) ---
 	virtual APWCharacterBase* GetPowerTarget() const override;
+	virtual bool IsPlayerHero() const override { return true; }
 	virtual float GetPowerDamageScale(const UClass* AbilityClass) const override;
 	virtual float GetPowerCostScale(const UClass* AbilityClass) const override;
 	virtual float GetPowerRechargeScale(const UClass* AbilityClass) const override;

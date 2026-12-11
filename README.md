@@ -47,6 +47,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Street events: every couple of minutes a gang is called out on the police band; clear it before the timer ends for bonus XP and influence | `Game/PWGameMode` |
 | Giant monster city alert: Cinderback (far tougher than a boss) rampages somewhere with a five-minute timer and a big reward | `Game/PWGameMode`, `Characters/PWEnemyCharacter` |
 | Auto-attack (G): power 1 fires by itself at the selected target whenever it is ready | `Characters/PWPlayerCharacter` |
+| Psionic Echo (pool power): summons a copy of the hero that follows, attacks your target and fades after 30 s | `Characters/PWAllyCharacter`, `GAS/PWPlayerPowers` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup

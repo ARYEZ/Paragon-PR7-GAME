@@ -1,4 +1,5 @@
 #include "UI/PWHUD.h"
+#include "Characters/PWAllyCharacter.h"
 #include "CanvasTypes.h"
 #include "Engine/Canvas.h"
 #include "AI/PWEnemySpawnGroup.h"
@@ -192,6 +193,15 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 	{
 		DrawText(FString::Printf(TEXT("BREAK FREE  hold protection  (%ds)"), FMath::CeilToInt(Hero->GetStunImmunityRemaining())), FLinearColor(1.f, 0.9f, 0.3f), X, Y, SmallFont());
 		Y += 18.f;
+	}
+	for (TActorIterator<APWAllyCharacter> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsDead() && It->GetAllyOwner() == Hero)
+		{
+			DrawText(FString::Printf(TEXT("PSIONIC ECHO  %d%% health  (%ds)"), FMath::RoundToInt(100.f * It->GetHealth() / FMath::Max(1.f, It->GetMaxHealth())), FMath::CeilToInt(It->GetTimeRemaining())),
+				FLinearColor(0.6f, 0.5f, 1.f), X, Y, SmallFont());
+			Y += 18.f;
+		}
 	}
 	if (Hero->IsResting())
 	{

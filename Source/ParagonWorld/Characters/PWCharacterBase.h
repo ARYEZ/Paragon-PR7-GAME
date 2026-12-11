@@ -76,6 +76,9 @@ public:
 
 	virtual APWCharacterBase* GetPowerTarget() const;
 
+	/** True only for the player's own hero (allies and pets are on the hero team but are not "you"). */
+	virtual bool IsPlayerHero() const { return false; }
+
 	/** Per-power multipliers from enhancements (heroes only; everyone else gets 1). */
 	virtual float GetPowerDamageScale(const UClass* AbilityClass) const { return 1.f; }
 	virtual float GetPowerCostScale(const UClass* AbilityClass) const { return 1.f; }

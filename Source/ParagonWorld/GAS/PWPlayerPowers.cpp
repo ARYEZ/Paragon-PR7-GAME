@@ -1,4 +1,5 @@
 #include "GAS/PWPlayerPowers.h"
+#include "Characters/PWAllyCharacter.h"
 #include "Characters/PWPlayerCharacter.h"
 #include "GAS/PWCombatLibrary.h"
 #include "Actors/PWProjectile.h"
@@ -550,6 +551,49 @@ bool UPWAbility_Focus::ExecutePower(APWCharacterBase* Character)
 {
 	Character->AddDamageBoost(DamageBonus, Duration);
 	APWPowerVisual::SpawnPulse(Character, Character->GetActorLocation(), 130.f, PowerColor, 0.4f);
+	return false;
+}
+
+// ---------------------------------------------------------------------------
+// Psionic Echo
+// ---------------------------------------------------------------------------
+
+UPWAbility_EchoBolt::UPWAbility_EchoBolt()
+{
+	PowerName = LOCTEXT("EchoBoltName", "Echo Bolt");
+	Damage = 10.f;
+	EnduranceCost = 0.f;
+	CooldownDuration = 1.6f;
+	PowerColor = FLinearColor(0.45f, 0.35f, 1.f);
+}
+
+UPWAbility_PsionicEcho::UPWAbility_PsionicEcho()
+{
+	PowerName = LOCTEXT("EchoName", "Psionic Echo");
+	ShortName = TEXT("Echo");
+	Description = LOCTEXT("EchoDesc", "Summon a psionic copy of yourself that fights beside you for 30 seconds.");
+	EnduranceCost = 30.f;
+	CooldownDuration = 75.f;
+	MontageKey = TEXT("KineticBurst");
+	PowerColor = FLinearColor(0.45f, 0.35f, 1.f);
+}
+
+bool UPWAbility_PsionicEcho::ExecutePower(APWCharacterBase* Character)
+{
+	if (Echo.IsValid())
+	{
+		Echo->Expire(); // one at a time
+	}
+	const FVector Location = Character->GetActorLocation() + Character->GetActorRightVector() * 160.f + FVector(0.f, 0.f, 20.f);
+	const FTransform Transform(Character->GetActorRotation(), Location);
+	APWAllyCharacter* Ally = Character->GetWorld()->SpawnActorDeferred<APWAllyCharacter>(
+		APWAllyCharacter::StaticClass(), Transform, Character, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+	if (Ally)
+	{
+		Ally->SetupAlly(Character, Lifetime);
+		Ally->FinishSpawning(Transform);
+		Echo = Ally;
+	}
 	return false;
 }
 

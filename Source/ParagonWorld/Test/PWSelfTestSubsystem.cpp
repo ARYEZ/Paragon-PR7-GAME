@@ -1,4 +1,5 @@
 #include "Test/PWSelfTestSubsystem.h"
+#include "Characters/PWAllyCharacter.h"
 #include "ParagonWorld.h"
 #include "AI/PWEnemyAIController.h"
 #include "AI/PWEnemySpawnGroup.h"
@@ -1225,6 +1226,27 @@ void UPWSelfTestSubsystem::BuildSteps()
 		H->SetAutoAttack(false);
 		AimTarget = nullptr;
 		Victim = nullptr;
+
+		// Summon the echo next to the same group.
+		H->GrantAbility(UPWAbility_PsionicEcho::StaticClass());
+		RefillHero();
+		H->AddDamageResistance(1.f, 8.f);
+		Check(H->TryActivatePower(UPWAbility_PsionicEcho::StaticClass()), TEXT("Psionic Echo can be cast"));
+	});
+	Add(TEXT("Psionic Echo fights"), 4.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		APWAllyCharacter* Echo = nullptr;
+		for (TActorIterator<APWAllyCharacter> It(GetWorld()); It; ++It) { Echo = *It; }
+		Check(Echo != nullptr && Echo->GetAllyOwner() == H, TEXT("an echo of the hero is in the world"));
+		if (!Echo) { return; }
+		Note(Describe(Echo));
+		Check(Echo->GetTeamId() == H->GetTeamId() && !Echo->IsPlayerHero(), TEXT("the echo is on the hero's team"));
+		Check(!Echo->IsUsingPlaceholder(), TEXT("the echo uses the hero's model"));
+		Check(Echo->GetAttacksMade() > 0, FString::Printf(TEXT("the echo attacks villains by itself (%d attacks in 4 s)"), Echo->GetAttacksMade()));
+		Check(Echo->GetTimeRemaining() > 20.f && Echo->GetTimeRemaining() < 30.f, FString::Printf(TEXT("the echo is on a timer (%.0f s left)"), Echo->GetTimeRemaining()));
+		Shot(TEXT("21_psionic_echo"));
 		Victim = nullptr;
 	});
 
