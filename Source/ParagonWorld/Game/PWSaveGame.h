@@ -18,5 +18,9 @@ public:
 	UPROPERTY() TArray<FSoftClassPath> Powers;
 	UPROPERTY() int32 XPDebt = 0;
 	UPROPERTY() int32 MissionsCompleted = 0;
+	UPROPERTY() int32 Influence = 0;
+	UPROPERTY() int32 Defeats = 0;
+	UPROPERTY() int32 BossDefeats = 0;
+	UPROPERTY() int32 Badges = 0;
 	UPROPERTY() TArray<uint8> Inspirations;
 };

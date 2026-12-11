@@ -30,6 +30,9 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Inspirations (Second Wind, Clear Mind, Surge) dropped by villains into a 4-slot tray (Z X V B) | `Game/PWPlayerState` |
 | XP debt on defeat from level 3 (half of earned XP pays it off); Sprint toggle (Shift) | `Game/PWPlayerState`, `Characters/PWPlayerCharacter` |
 | Boss ground pound is telegraphed with a warning ring; off-screen objective arrow | `GAS/PWEnemyPowers`, `UI/PWHUD` |
+| Power queueing: pressing a recharging power queues it (red ring), press again to cancel | `Characters/PWPlayerCharacter` |
+| Rest (R): fast health and endurance recovery while standing still; moving, acting or being hit ends it | `Characters/PWPlayerCharacter` |
+| Influence (currency from defeats and missions) and seven badges, both saved | `Game/PWPlayerState` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -68,7 +71,7 @@ If the level has no contact, the mission is handed out automatically after 2 sec
 
 WASD move · Mouse aim · Space jump / fly up · C or Ctrl fly down · 1–9 powers · F flight ·
 Tab next target · Left click target the enemy under the crosshair · Shift sprint on/off ·
-Z X V B use an inspiration · E talk · F1/F2/F3 choose a power on level-up · H controls panel ·
+Z X V B use an inspiration · R rest · E talk · F1/F2/F3 choose a power on level-up · H controls panel ·
 F10 twice erases the saved hero and starts over at level 1
 
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With

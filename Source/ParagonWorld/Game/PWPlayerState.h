@@ -50,6 +50,19 @@ public:
 	int32 GetMissionsCompleted() const { return MissionsCompleted; }
 	void RecordMissionComplete();
 
+	// --- Influence (currency) and badges ---
+	int32 GetInfluence() const { return Influence; }
+	void AddInfluence(int32 Amount);
+	int32 GetDefeats() const { return Defeats; }
+	void RecordDefeat(bool bBoss);
+	static const int32 NumBadges = 7;
+	bool HasBadge(int32 Index) const { return (Badges & (1 << Index)) != 0; }
+	int32 GetBadgeCount() const;
+	static FString GetBadgeName(int32 Index);
+	static FString GetBadgeRequirement(int32 Index);
+	/** Awards any badge whose requirement is now met. */
+	void CheckBadges();
+
 	// --- Inspirations ---
 	static const int32 MaxInspirations = 4;
 	const TArray<EPWInspiration>& GetInspirations() const { return Inspirations; }
@@ -101,6 +114,10 @@ protected:
 	bool bLoadedFromSave = false;
 
 	int32 XPDebt = 0;
+	int32 Influence = 0;
+	int32 Defeats = 0;
+	int32 BossDefeats = 0;
+	int32 Badges = 0;
 	int32 MissionsCompleted = 0;
 	TArray<EPWInspiration> Inspirations;
 };

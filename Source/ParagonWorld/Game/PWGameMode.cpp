@@ -108,6 +108,8 @@ void APWGameMode::OnEnemyKilled(APWEnemyCharacter* Enemy, AActor* Killer)
 	// Single player: every villain defeat counts for the hero.
 	if (APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0)))
 	{
+		PS->AddInfluence(Enemy->GetXPReward());
+		PS->RecordDefeat(Enemy->GetRank() == EPWEnemyRank::Boss);
 		PS->AddXP(Enemy->GetXPReward());
 	}
 
@@ -391,7 +393,7 @@ void APWGameMode::AcceptMission(APWContactNPC* Contact)
 void APWGameMode::CompleteMission(APWContactNPC* Contact)
 {
 	MissionState = EPWMissionState::Complete;
-	ShowMessage(FString::Printf(TEXT("Mission complete! +%d XP"), CurrentReward), FLinearColor(0.5f, 1.f, 0.5f), 6.f);
+	ShowMessage(FString::Printf(TEXT("Mission complete! +%d XP, +%d influence"), CurrentReward, CurrentReward), FLinearColor(0.5f, 1.f, 0.5f), 6.f);
 
 	if (APWEnemySpawnGroup* Group = MissionGroup.Get())
 	{
@@ -402,6 +404,7 @@ void APWGameMode::CompleteMission(APWContactNPC* Contact)
 
 	if (APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0)))
 	{
+		PS->AddInfluence(CurrentReward);
 		PS->AddXP(CurrentReward);
 		PS->RecordMissionComplete();
 	}

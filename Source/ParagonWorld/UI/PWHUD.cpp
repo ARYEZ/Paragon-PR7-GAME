@@ -113,6 +113,13 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 
 	const int32 Level = PS ? PS->GetHeroLevel() : 1;
 	DrawText(FString::Printf(TEXT("%s   Level %d"), *Hero->GetCharacterName().ToString(), Level), FLinearColor::White, X, Y, MediumFont());
+	if (PS)
+	{
+		const FString Wealth = FString::Printf(TEXT("Influence %s   Badges %d/%d"), *FText::AsNumber(PS->GetInfluence()).ToString(), PS->GetBadgeCount(), APWPlayerState::NumBadges);
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(Wealth, TW, TH, SmallFont());
+		DrawText(Wealth, FLinearColor(1.f, 0.85f, 0.4f), X + W - TW, Y + 4.f, SmallFont());
+	}
 	Y += 26.f;
 
 	DrawBar(X, Y, W, 22.f, Hero->GetMaxHealth() > 0.f ? Hero->GetHealth() / Hero->GetMaxHealth() : 0.f, HealthColor,
@@ -138,6 +145,11 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 	if (Hero->IsFlying())
 	{
 		DrawText(TEXT("FLYING  (Space up / C down)"), FLinearColor(0.4f, 0.9f, 1.f), X, Y, SmallFont());
+		Y += 18.f;
+	}
+	if (Hero->IsResting())
+	{
+		DrawText(TEXT("RESTING  (recovering - move or R to stop)"), FLinearColor(0.5f, 1.f, 0.6f), X, Y, SmallFont());
 		Y += 18.f;
 	}
 	if (Hero->IsSprinting() && !Hero->IsFlying())
@@ -211,6 +223,12 @@ void APWHUD::DrawPowerButton(const APWPlayerCharacter* Hero, TSubclassOf<UPWGame
 	}
 
 	DrawFrame(X, Y, Size, Size, bActive ? FLinearColor(0.4f, 1.f, 1.f) : FLinearColor(1.f, 1.f, 1.f, 0.4f), bActive ? 3.f : 1.5f);
+	if (Hero->GetQueuedPower() == Power)
+	{
+		// Queued: fires as soon as it has recharged.
+		DrawFrame(X - 3.f, Y - 3.f, Size + 6.f, Size + 6.f, FLinearColor(1.f, 0.25f, 0.2f), 3.f);
+		DrawTextCentered(TEXT("QUEUED"), X + Size * 0.5f, Y + Size - 18.f, FLinearColor(1.f, 0.6f, 0.5f), 1.f, SmallFont());
+	}
 
 	DrawText(Key, FLinearColor(1.f, 0.9f, 0.4f), X + 4.f, Y + 2.f, SmallFont());
 	if (CDO->EnduranceCost > 0.f)
@@ -516,6 +534,8 @@ void APWHUD::DrawHelp()
 		{ TEXT("C / Ctrl"), TEXT("Fly down") },
 		{ TEXT("F"), TEXT("Toggle Flight") },
 		{ TEXT("Shift"), TEXT("Toggle Sprint") },
+		{ TEXT("R"), TEXT("Rest: recover health and endurance while standing still") },
+		{ TEXT("1-9 (recharging)"), TEXT("Queue the power; press again to cancel") },
 		{ TEXT("Z X V B"), TEXT("Use an inspiration from the tray") },
 		{ TEXT("1 - 9"), TEXT("Use that power on your target") },
 		{ TEXT("E"), TEXT("Talk to your contact") },

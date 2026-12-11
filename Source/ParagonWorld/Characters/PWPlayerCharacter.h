@@ -16,7 +16,7 @@ class APWPlayerState;
  * The hero. Input is built in C++ at runtime (no input assets):
  *   WASD move, mouse look, Space jump / fly up, C or Ctrl fly down,
  *   1-9 hotbar powers, F flight, E talk to contact, F1-F3 pick level-up power,
- *   Tab / left click target, Shift sprint toggle, Z X V B inspirations,
+ *   Tab / left click target, Shift sprint toggle, R rest, Z X V B inspirations,
  *   H controls help, F10 twice to start a new hero.
  */
 UCLASS()
@@ -41,6 +41,15 @@ public:
 	void CycleTarget();
 
 	virtual void Tick(float DeltaSeconds) override;
+
+	/** Same as pressing a hotbar key. A power that is still recharging is queued and fires when ready. */
+	void UsePowerSlot(int32 SlotIndex);
+	TSubclassOf<UPWGameplayAbility> GetQueuedPower() const { return QueuedPower; }
+
+	/** Rest (R): stand still to recover health and endurance quickly. Moving, acting or being hit ends it. */
+	bool IsResting() const { return bResting; }
+	void SetResting(bool bEnable);
+	virtual void OnDamaged(float Amount, AActor* DamageInstigator) override;
 
 	bool IsSprinting() const { return bSprinting; }
 	void SetSprinting(bool bEnable);
@@ -77,6 +86,7 @@ protected:
 	void OnToggleHelp();
 	void OnNextTarget();
 	void OnToggleSprint();
+	void OnToggleRest();
 	void OnUseInspiration(int32 Slot);
 	void OnSelectTarget();
 	void OnNewHero();
@@ -107,6 +117,13 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SelectTargetAction;
 
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SprintAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> RestAction;
+
+	UPROPERTY(Transient) TSubclassOf<UPWGameplayAbility> QueuedPower;
+	bool bResting = false;
+	/** Fraction of maximum health / endurance recovered per second while resting. */
+	UPROPERTY(EditDefaultsOnly, Category = "Rest") float RestHealthPerSecond = 0.06f;
+	UPROPERTY(EditDefaultsOnly, Category = "Rest") float RestEndurancePerSecond = 0.08f;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInputAction>> InspirationActions;
 
 	TWeakObjectPtr<APWCharacterBase> CurrentTarget;

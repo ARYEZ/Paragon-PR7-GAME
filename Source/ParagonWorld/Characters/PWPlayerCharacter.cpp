@@ -13,6 +13,8 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GAS/PWAttributeSet.h"
+#include "GAS/PWGameplayAbility.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -228,6 +230,29 @@ void APWPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	// A queued power fires the moment it has recharged.
+	if (QueuedPower && !bDead && GetCooldownRemaining(QueuedPower) <= 0.f && !IsStunned())
+	{
+		const TSubclassOf<UPWGameplayAbility> Power = QueuedPower;
+		QueuedPower = nullptr;
+		TryActivatePower(Power);
+	}
+
+	// Rest.
+	if (bResting && !bDead)
+	{
+		AddEndurance(GetMaxEndurance() * RestEndurancePerSecond * DeltaSeconds);
+		if (GetHealth() < GetMaxHealth())
+		{
+			GetAbilitySystemComponent()->SetNumericAttributeBase(UPWAttributeSet::GetHealthAttribute(),
+				FMath::Min(GetMaxHealth(), GetHealth() + GetMaxHealth() * RestHealthPerSecond * DeltaSeconds));
+		}
+		if (GetHealth() >= GetMaxHealth() && GetEndurance() >= GetMaxEndurance())
+		{
+			SetResting(false);
+		}
+	}
+
 	// Sprint.
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	if (bSprinting && !bDead)
@@ -257,6 +282,65 @@ void APWPlayerCharacter::Tick(float DeltaSeconds)
 void APWPlayerCharacter::SetSprinting(bool bEnable)
 {
 	bSprinting = bEnable && !bDead;
+}
+
+void APWPlayerCharacter::SetResting(bool bEnable)
+{
+	bEnable = bEnable && !bDead && !IsFlying() && !IsStunned();
+	if (bEnable == bResting)
+	{
+		return;
+	}
+	bResting = bEnable;
+	if (bResting)
+	{
+		bSprinting = false;
+		QueuedPower = nullptr;
+	}
+}
+
+void APWPlayerCharacter::OnToggleRest()
+{
+	if (!bResting && (IsFlying() || bDead))
+	{
+		return;
+	}
+	SetResting(!bResting);
+}
+
+void APWPlayerCharacter::OnDamaged(float Amount, AActor* DamageInstigator)
+{
+	Super::OnDamaged(Amount, DamageInstigator);
+	if (Amount >= 0.5f)
+	{
+		SetResting(false);
+	}
+}
+
+void APWPlayerCharacter::UsePowerSlot(int32 SlotIndex)
+{
+	const APWPlayerState* PS = GetPWPlayerState();
+	if (!PS || !PS->GetPowers().IsValidIndex(SlotIndex) || bDead)
+	{
+		return;
+	}
+	SetResting(false);
+	const TSubclassOf<UPWGameplayAbility> Power = PS->GetPowers()[SlotIndex];
+
+	// Attacking the enemy under the crosshair makes it your target, so follow-up powers stay on it.
+	if (!GetCurrentTarget())
+	{
+		SetCurrentTarget(GetAimedEnemy());
+	}
+
+	// Still recharging: queue it (press again to cancel).
+	if (GetCooldownRemaining(Power) > 0.f)
+	{
+		QueuedPower = (QueuedPower == Power) ? nullptr : Power;
+		return;
+	}
+	QueuedPower = nullptr;
+	TryActivatePower(Power);
 }
 
 void APWPlayerCharacter::OnToggleSprint()
@@ -299,6 +383,8 @@ APWCharacterBase* APWPlayerCharacter::GetAimedEnemy() const
 void APWPlayerCharacter::HandleDeath(AActor* Killer)
 {
 	Super::HandleDeath(Killer);
+	bResting = false;
+	QueuedPower = nullptr;
 
 	if (APlayerController* PC = Cast<APlayerController>(GetController()))
 	{
@@ -369,6 +455,8 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(FlightAction, EKeys::F);
 	InputContext->MapKey(InteractAction, EKeys::E);
 	InputContext->MapKey(HelpAction, EKeys::H);
+	RestAction = MakeAction(this, TEXT("IA_Rest"), EInputActionValueType::Boolean);
+	InputContext->MapKey(RestAction, EKeys::R);
 	SprintAction = MakeAction(this, TEXT("IA_Sprint"), EInputActionValueType::Boolean);
 	InputContext->MapKey(SprintAction, EKeys::LeftShift);
 	const FKey InspirationKeys[] = { EKeys::Z, EKeys::X, EKeys::V, EKeys::B };
@@ -434,6 +522,7 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(InteractAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnInteract);
 	Input->BindAction(HelpAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleHelp);
 	Input->BindAction(SprintAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleSprint);
+	Input->BindAction(RestAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleRest);
 	for (int32 i = 0; i < InspirationActions.Num(); ++i)
 	{
 		Input->BindAction(InspirationActions[i], ETriggerEvent::Started, this, &APWPlayerCharacter::OnUseInspiration, i);
@@ -458,6 +547,10 @@ void APWPlayerCharacter::OnMove(const FInputActionValue& Value)
 	if (!Controller || bDead)
 	{
 		return;
+	}
+	if (!Axis.IsNearlyZero(0.2f))
+	{
+		SetResting(false);
 	}
 	const FRotator YawRotation(0.f, Controller->GetControlRotation().Yaw, 0.f);
 	const FRotationMatrix Matrix(YawRotation);
@@ -503,20 +596,12 @@ void APWPlayerCharacter::OnDescendHeld()
 
 void APWPlayerCharacter::OnPowerSlot(int32 SlotIndex)
 {
-	const APWPlayerState* PS = GetPWPlayerState();
-	if (PS && PS->GetPowers().IsValidIndex(SlotIndex))
-	{
-		// Attacking the enemy under the crosshair makes it your target, so follow-up powers stay on it.
-		if (!GetCurrentTarget())
-		{
-			SetCurrentTarget(GetAimedEnemy());
-		}
-		TryActivatePower(PS->GetPowers()[SlotIndex]);
-	}
+	UsePowerSlot(SlotIndex);
 }
 
 void APWPlayerCharacter::OnToggleFlight()
 {
+	SetResting(false);
 	TryActivatePower(TravelPower);
 }
 

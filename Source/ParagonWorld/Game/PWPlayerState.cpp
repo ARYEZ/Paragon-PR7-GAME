@@ -58,6 +58,7 @@ void APWPlayerState::AddXP(int32 Amount)
 	{
 		XP = 0;
 	}
+	CheckBadges();
 	SaveProgress();
 }
 
@@ -178,6 +179,10 @@ void APWPlayerState::SaveProgress() const
 	Save->XP = XP;
 	Save->UnspentPicks = UnspentPicks;
 	Save->XPDebt = XPDebt;
+	Save->Influence = Influence;
+	Save->Defeats = Defeats;
+	Save->BossDefeats = BossDefeats;
+	Save->Badges = Badges;
 	Save->MissionsCompleted = MissionsCompleted;
 	for (const EPWInspiration Type : Inspirations)
 	{
@@ -224,6 +229,10 @@ bool APWPlayerState::LoadProgress()
 	Powers = Loaded;
 	UnspentPicks = FMath::Max(0, Save->UnspentPicks);
 	XPDebt = FMath::Max(0, Save->XPDebt);
+	Influence = FMath::Max(0, Save->Influence);
+	Defeats = FMath::Max(0, Save->Defeats);
+	BossDefeats = FMath::Max(0, Save->BossDefeats);
+	Badges = Save->Badges;
 	MissionsCompleted = FMath::Max(0, Save->MissionsCompleted);
 	Inspirations.Reset();
 	for (const uint8 Raw : Save->Inspirations)
@@ -293,9 +302,64 @@ void APWPlayerState::AddDefeatDebt()
 	SaveProgress();
 }
 
+void APWPlayerState::AddInfluence(int32 Amount)
+{
+	Influence = FMath::Max(0, Influence + Amount);
+}
+
+void APWPlayerState::RecordDefeat(bool bBoss)
+{
+	++Defeats;
+	if (bBoss)
+	{
+		++BossDefeats;
+	}
+	CheckBadges();
+}
+
+int32 APWPlayerState::GetBadgeCount() const
+{
+	return FMath::CountBits(static_cast<uint32>(Badges));
+}
+
+FString APWPlayerState::GetBadgeName(int32 Index)
+{
+	static const TCHAR* const Names[NumBadges] = {
+		TEXT("Street Sweeper"), TEXT("Gang Buster"), TEXT("Kingbreaker"), TEXT("Trusted Ally"),
+		TEXT("City Champion"), TEXT("Rising Star"), TEXT("Paragon") };
+	return Index >= 0 && Index < NumBadges ? Names[Index] : FString();
+}
+
+FString APWPlayerState::GetBadgeRequirement(int32 Index)
+{
+	static const TCHAR* const Text[NumBadges] = {
+		TEXT("Defeat 25 villains"), TEXT("Defeat 100 villains"), TEXT("Defeat a boss"), TEXT("Complete 3 missions"),
+		TEXT("Complete 10 missions"), TEXT("Reach level 5"), TEXT("Reach level 10") };
+	return Index >= 0 && Index < NumBadges ? Text[Index] : FString();
+}
+
+void APWPlayerState::CheckBadges()
+{
+	const bool bMet[NumBadges] = {
+		Defeats >= 25, Defeats >= 100, BossDefeats >= 1, MissionsCompleted >= 3,
+		MissionsCompleted >= 10, HeroLevel >= 5, HeroLevel >= 10 };
+	for (int32 i = 0; i < NumBadges; ++i)
+	{
+		if (bMet[i] && !HasBadge(i))
+		{
+			Badges |= (1 << i);
+			if (APWGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<APWGameMode>() : nullptr)
+			{
+				GM->ShowMessage(FString::Printf(TEXT("Badge earned: %s  (%s)"), *GetBadgeName(i), *GetBadgeRequirement(i)), FLinearColor(1.f, 0.8f, 0.3f), 6.f);
+			}
+		}
+	}
+}
+
 void APWPlayerState::RecordMissionComplete()
 {
 	++MissionsCompleted;
+	CheckBadges();
 	SaveProgress();
 }
 

@@ -795,6 +795,61 @@ void UPWSelfTestSubsystem::BuildSteps()
 		H->SetSprinting(false);
 	});
 
+	Add(TEXT("Influence, badges, power queue"), 0.3f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(PS->GetInfluence() > 0, FString::Printf(TEXT("defeats and missions pay influence (%d)"), PS->GetInfluence()));
+		Check(PS->HasBadge(2), TEXT("defeating a boss earns the Kingbreaker badge"));
+		Check(PS->HasBadge(3), TEXT("three missions earn the Trusted Ally badge"));
+		Note(FString::Printf(TEXT("defeats %d, badges %d/%d"), PS->GetDefeats(), PS->GetBadgeCount(), APWPlayerState::NumBadges));
+
+		RefillHero();
+		H->SetCurrentTarget(nullptr);
+		const TSubclassOf<UPWGameplayAbility> Bolt = PS->GetPowers()[0];
+		H->UsePowerSlot(0);
+		Check(H->GetCooldownRemaining(Bolt) > 0.f, TEXT("first press fires the power"));
+		H->UsePowerSlot(0);
+		Check(H->GetQueuedPower() == Bolt, TEXT("pressing a recharging power queues it"));
+		H->UsePowerSlot(0);
+		Check(H->GetQueuedPower() == nullptr, TEXT("pressing it again cancels the queue"));
+		H->UsePowerSlot(0);
+		Shot(TEXT("14e_queued_power"));
+	});
+	Add(TEXT("Queued power fires, then rest"), 1.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(H->GetQueuedPower() == nullptr && H->GetCooldownRemaining(PS->GetPowers()[0]) > 0.f, TEXT("queued power fired by itself once recharged"));
+
+		H->GetAbilitySystemComponent()->SetNumericAttributeBase(UPWAttributeSet::GetHealthAttribute(), H->GetMaxHealth() * 0.4f);
+		H->AddEndurance(-H->GetMaxEndurance() * 0.6f);
+		SavedA = H->GetHealth();
+		SavedB = H->GetEndurance();
+		H->SetResting(true);
+		Check(H->IsResting(), TEXT("R starts resting"));
+	});
+	Add(TEXT("Rest recovers"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		if (H->IsResting())
+		{
+			Check(H->GetHealth() > SavedA + 5.f && H->GetEndurance() > SavedB + 5.f,
+				FString::Printf(TEXT("resting recovers health %.0f -> %.0f and endurance %.0f -> %.0f"), SavedA, H->GetHealth(), SavedB, H->GetEndurance()));
+			Shot(TEXT("14f_resting"));
+		}
+		else
+		{
+			Note(TEXT("rest was interrupted by an attack before it could be measured"));
+		}
+		H->SetResting(true);
+		H->OnDamaged(5.f, nullptr);
+		Check(!H->IsResting(), TEXT("being hit ends rest"));
+	});
+
 	Add(TEXT("Hero defeat"), 0.5f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
