@@ -1,4 +1,5 @@
 #include "Game/PWPlayerState.h"
+#include "UI/PWHUD.h"
 #include "Characters/PWPlayerCharacter.h"
 #include "Game/PWGameMode.h"
 #include "GAS/PWPlayerPowers.h"
@@ -199,6 +200,8 @@ void APWPlayerState::SaveProgress() const
 	Save->BossDefeats = BossDefeats;
 	Save->Badges = Badges;
 	Save->Places = Places;
+	Save->TempPower = static_cast<uint8>(TempPower);
+	Save->TempCharges = TempCharges;
 	Save->MonsterDefeats = MonsterDefeats;
 	Save->BombMissions = BombMissions;
 	Save->VillainsTurned = VillainsTurned;
@@ -266,6 +269,8 @@ bool APWPlayerState::LoadProgress()
 	BossDefeats = FMath::Max(0, Save->BossDefeats);
 	Badges = Save->Badges;
 	Places = Save->Places;
+	TempPower = Save->TempPower <= static_cast<uint8>(EPWTempPower::BlastCharge) ? static_cast<EPWTempPower>(Save->TempPower) : EPWTempPower::None;
+	TempCharges = TempPower == EPWTempPower::None ? 0 : FMath::Clamp(Save->TempCharges, 0, MaxTempCharges);
 	MonsterDefeats = FMath::Max(0, Save->MonsterDefeats);
 	BombMissions = FMath::Max(0, Save->BombMissions);
 	VillainsTurned = FMath::Max(0, Save->VillainsTurned);
@@ -380,6 +385,96 @@ void APWPlayerState::RecordVillainTurned()
 {
 	++VillainsTurned;
 	CheckBadges();
+}
+
+FString APWPlayerState::GetTempPowerName(EPWTempPower Type)
+{
+	switch (Type)
+	{
+	case EPWTempPower::ShieldCore:  return TEXT("Shield Core");
+	case EPWTempPower::BlastCharge: return TEXT("Blast Charge");
+	default:                        return FString();
+	}
+}
+
+FString APWPlayerState::GetTempPowerDescription(EPWTempPower Type)
+{
+	switch (Type)
+	{
+	case EPWTempPower::ShieldCore:  return TEXT("heals a quarter of your health and blocks 60% of damage for 15 seconds");
+	case EPWTempPower::BlastCharge: return TEXT("a heavy blast at your target (or around you) that knocks villains flying");
+	default:                        return FString();
+	}
+}
+
+FLinearColor APWPlayerState::GetTempPowerColor(EPWTempPower Type)
+{
+	return Type == EPWTempPower::BlastCharge ? FLinearColor(1.f, 0.5f, 0.15f) : FLinearColor(0.35f, 0.8f, 1.f);
+}
+
+void APWPlayerState::GrantTempPower(EPWTempPower Type, int32 Charges)
+{
+	if (Type == EPWTempPower::None || Charges <= 0)
+	{
+		return;
+	}
+	TempCharges = FMath::Min((GetTempPower() == Type ? TempCharges : 0) + Charges, MaxTempCharges);
+	TempPower = Type;
+	if (APWGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<APWGameMode>() : nullptr)
+	{
+		GM->ShowMessage(FString::Printf(TEXT("Temporary power: %s x%d  -  press Q: %s."), *GetTempPowerName(Type), TempCharges, *GetTempPowerDescription(Type)), GetTempPowerColor(Type), 8.f);
+	}
+	SaveProgress();
+}
+
+bool APWPlayerState::UseTempPower()
+{
+	APWPlayerCharacter* Hero = GetPawn<APWPlayerCharacter>();
+	const EPWTempPower Type = GetTempPower();
+	if (Type == EPWTempPower::None || !Hero || Hero->IsDead() || Hero->IsStunned())
+	{
+		return false;
+	}
+	const FLinearColor Color = GetTempPowerColor(Type);
+	if (Type == EPWTempPower::ShieldCore)
+	{
+		UPWCombatLibrary::ApplyHealing(Hero, Hero, Hero->GetMaxHealth() * 0.25f);
+		Hero->AddDamageResistance(0.6f, 15.f);
+		APWPowerVisual::SpawnPulse(Hero, Hero->GetActorLocation(), 180.f, Color, 0.6f);
+		APWPowerVisual::SpawnEffect(Hero, TEXT("SelfBuff"), Hero->GetActorLocation());
+	}
+	else
+	{
+		// Thrown at the selected villain when there is one in reach, otherwise it goes off around the hero.
+		const APWCharacterBase* Target = Hero->GetCurrentTarget();
+		const bool bThrown = Target && !Target->IsDead() && UPWCombatLibrary::AreHostile(Hero, Target) && FVector::Dist(Target->GetActorLocation(), Hero->GetActorLocation()) <= 2500.f;
+		const FVector Center = bThrown ? Target->GetActorLocation() : Hero->GetActorLocation();
+		const float Radius = 520.f;
+		if (bThrown)
+		{
+			Hero->FaceTowards(Center);
+			APWPowerVisual::SpawnBeam(Hero, Hero->GetMuzzleLocation(), Center, 12.f, Color, 0.25f);
+		}
+		for (APWCharacterBase* Victim : UPWCombatLibrary::GetHostilesInSphere(Hero, Center, Radius))
+		{
+			UPWCombatLibrary::ApplyDamage(Hero, Victim, 60.f);
+			UPWCombatLibrary::Knockback(Victim, Center, 700.f, 450.f);
+		}
+		APWPowerVisual::SpawnPulse(Hero, Center, Radius, Color, 0.5f);
+		APWPowerVisual::SpawnEffect(Hero, TEXT("MonsterSlam"), Center - FVector(0.f, 0.f, 60.f));
+	}
+	--TempCharges;
+	if (TempCharges <= 0)
+	{
+		TempPower = EPWTempPower::None;
+		if (APWGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<APWGameMode>() : nullptr)
+		{
+			GM->ShowMessage(FString::Printf(TEXT("%s is used up."), *GetTempPowerName(Type)), FLinearColor(0.8f, 0.8f, 0.8f), 4.f);
+		}
+	}
+	APWHUD::AddCombatLog(Hero, FString::Printf(TEXT("You use %s (%d left)."), *GetTempPowerName(Type), TempCharges), Color);
+	SaveProgress();
+	return true;
 }
 
 int32 APWPlayerState::GetPlaceCount() const

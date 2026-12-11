@@ -507,6 +507,15 @@ void APWPlayerCharacter::UseInspirationKey(int32 Slot)
 	PS->UseInspiration(Slot);
 }
 
+void APWPlayerCharacter::OnUseTempPower()
+{
+	APWPlayerState* PS = GetPWPlayerState();
+	if (PS && !bDead && PS->UseTempPower())
+	{
+		SetResting(false);
+	}
+}
+
 void APWPlayerCharacter::OnNextTarget()
 {
 	if (!bDead)
@@ -619,6 +628,8 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(CycleTravelAction, EKeys::T);
 	RestAction = MakeAction(this, TEXT("IA_Rest"), EInputActionValueType::Boolean);
 	InputContext->MapKey(RestAction, EKeys::R);
+	TempPowerAction = MakeAction(this, TEXT("IA_TempPower"), EInputActionValueType::Boolean);
+	InputContext->MapKey(TempPowerAction, EKeys::Q);
 	SprintAction = MakeAction(this, TEXT("IA_Sprint"), EInputActionValueType::Boolean);
 	InputContext->MapKey(SprintAction, EKeys::LeftShift);
 	const FKey InspirationKeys[] = { EKeys::Z, EKeys::X, EKeys::V, EKeys::B };
@@ -685,6 +696,7 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(HelpAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleHelp);
 	Input->BindAction(SprintAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleSprint);
 	Input->BindAction(RestAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleRest);
+	Input->BindAction(TempPowerAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnUseTempPower);
 	Input->BindAction(CycleTravelAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleTravel);
 	Input->BindAction(EnhanceAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleEnhance);
 	Input->BindAction(InfoAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleInfo);

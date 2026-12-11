@@ -149,6 +149,8 @@ protected:
 
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SprintAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> RestAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> TempPowerAction;
+	void OnUseTempPower();
 
 	UPROPERTY(Transient) TSubclassOf<UPWGameplayAbility> QueuedPower;
 	bool bResting = false;

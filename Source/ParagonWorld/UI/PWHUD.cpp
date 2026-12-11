@@ -733,6 +733,7 @@ void APWHUD::DrawHelp()
 		{ TEXT("R"), TEXT("Rest: recover health and endurance while standing still") },
 		{ TEXT("1-9 (recharging)"), TEXT("Queue the power; press again to cancel") },
 		{ TEXT("Z X V B"), TEXT("Use an inspiration from the tray") },
+		{ TEXT("Q"), TEXT("Use your temporary power (earned from some missions)") },
 		{ TEXT("1 - 9"), TEXT("Use that power on your target") },
 		{ TEXT("E"), TEXT("Talk to your contact / search a mission crate") },
 		{ TEXT("F1 F2 F3"), TEXT("Pick a new power when you level up") },
@@ -844,9 +845,25 @@ void APWHUD::DrawInspirations(const APWPlayerState* PS)
 	// On a narrow window a full hotbar reaches this corner: move the tray above it.
 	const int32 Buttons = PS->GetPowers().Num() + 1;
 	const float HotbarLeft = (Canvas->ClipX - (Buttons * 64.f + (Buttons - 1) * 8.f + 24.f)) * 0.5f - 10.f;
-	if (HotbarLeft < X0 + APWPlayerState::MaxInspirations * (Size + Gap) + 8.f)
+	const float TempWidth = PS->GetTempPower() != EPWTempPower::None ? 118.f : 0.f;
+	if (HotbarLeft < X0 + APWPlayerState::MaxInspirations * (Size + Gap) + 8.f + TempWidth)
 	{
 		Y -= 112.f;
+	}
+
+	// Temporary power (a mission reward with a few uses), to the right of the tray.
+	if (PS->GetTempPower() != EPWTempPower::None)
+	{
+		const float TX = X0 + APWPlayerState::MaxInspirations * (Size + Gap) + 10.f;
+		FLinearColor Fill = APWPlayerState::GetTempPowerColor(PS->GetTempPower());
+		DrawText(TEXT("TEMP POWER"), FLinearColor(1.f, 1.f, 1.f, 0.6f), TX, Y - 18.f, SmallFont());
+		DrawRect(PanelColor, TX, Y, 104.f, Size);
+		Fill.A = 0.3f;
+		DrawRect(Fill, TX + 3.f, Y + 3.f, 98.f, Size - 6.f);
+		Fill.A = 1.f;
+		DrawFrame(TX, Y, 104.f, Size, Fill, 1.f);
+		DrawTextCentered(FString::Printf(TEXT("%s x%d"), *APWPlayerState::GetTempPowerName(PS->GetTempPower()), PS->GetTempCharges()), TX + 52.f, Y + 9.f, FLinearColor::White, 1.f, SmallFont());
+		DrawTextCentered(TEXT("Q"), TX + 52.f, Y + Size + 1.f, FLinearColor(1.f, 1.f, 1.f, 0.7f), 1.f, SmallFont());
 	}
 
 	DrawText(TEXT("INSPIRATIONS"), FLinearColor(1.f, 1.f, 1.f, 0.6f), X0, Y - 18.f, SmallFont());

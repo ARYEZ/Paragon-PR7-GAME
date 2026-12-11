@@ -26,6 +26,8 @@ public:
 	UPROPERTY() int32 BossDefeats = 0;
 	UPROPERTY() int32 Badges = 0;
 	UPROPERTY() int32 Places = 0;
+	UPROPERTY() uint8 TempPower = 0;
+	UPROPERTY() int32 TempCharges = 0;
 	UPROPERTY() int32 MonsterDefeats = 0;
 	UPROPERTY() int32 BombMissions = 0;
 	UPROPERTY() int32 VillainsTurned = 0;

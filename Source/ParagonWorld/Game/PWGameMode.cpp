@@ -821,9 +821,15 @@ void APWGameMode::CompleteMission(APWContactNPC* Contact)
 		PS->AddInfluence(CurrentReward);
 		PS->AddXP(CurrentReward);
 		PS->RecordMissionComplete();
+		// Some jobs leave the hero with a little something to use later.
 		if (MissionType == EPWMissionType::Defuse)
 		{
 			PS->RecordBombMission();
+			PS->GrantTempPower(EPWTempPower::BlastCharge, 3);
+		}
+		else if (MissionType == EPWMissionType::Recover)
+		{
+			PS->GrantTempPower(EPWTempPower::ShieldCore, 3);
 		}
 	}
 	// Now and then the gang you just humiliated comes looking for payback.

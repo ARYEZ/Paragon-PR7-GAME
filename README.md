@@ -66,6 +66,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Exploration: five hidden places (three on rooftops) marked by pillars of light, chosen the same way every session; finding one pays influence and XP | `Actors/PWExplorationMarker`, `Game/PWGameMode` |
 | Five more badges (12 in all): Bomb Squad, Puppet Master, Monster Slayer, Sightseer, Urban Explorer | `Game/PWPlayerState` |
 | Villains that snag on street furniture hop over it or step around it, and gather beneath a hero who is in the air instead of walking into walls | `AI/PWEnemyAIController` |
+| Temporary powers as mission rewards, on `Q`: Shield Core (3 uses, from recover missions: heal and 60% damage resistance for 15 s) and Blast Charge (3 uses, from bomb scares: a heavy blast with knockback). One is carried at a time; saved with the hero | `Game/PWPlayerState` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -104,7 +105,7 @@ If the level has no contact, the mission is handed out automatically after 2 sec
 
 WASD move · Mouse aim · Space jump / fly up · C or Ctrl fly down · 1–9 powers · F flight ·
 Tab next target · Left click target the enemy under the crosshair · Shift sprint on/off ·
-Z X V B use an inspiration (buy one on the enhancement screen) · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
+Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
 F10 twice erases the saved hero and starts over at level 1
 
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With
@@ -161,6 +162,8 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
     gold crate, stand next to it and press `E`. Searching takes a moment and stops if you are hit or walk away.
     The fifth mission is a bomb scare: red bombs instead of crates, and a countdown on the mission panel. Defuse
     them all with `E` before it reaches zero, or the mission fails (talk to the agent for another job).
+    Handing in a recover mission gives a temporary power, "Shield Core x3", shown next to the inspiration tray:
+    press `Q` to use a charge. A bomb scare gives "Blast Charge x3" instead (it replaces the one you carry).
 20. Gilt Seers heal their allies (a green beam) and their bolts slow you ("SLOWED"). Take the Seers down first.
     Scrap Enforcers instead get angry when badly hurt ("ENRAGED" in the combat log): finish them quickly.
     From level 5 a gang also brings a Scrap Mortar (or Gilt Bombard). A red ring on the ground means a shell is

@@ -1734,6 +1734,56 @@ void UPWSelfTestSubsystem::BuildSteps()
 		H->SetActorLocation(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 150.f, false, nullptr, ETeleportType::TeleportPhysics);
 		GM()->TryInteract(H);
 		Check(GM()->GetMissionState() == EPWMissionState::Complete && PS->GetMissionsCompleted() == 4, FString::Printf(TEXT("four missions completed (%d)"), PS->GetMissionsCompleted()));
+		Check(PS->GetTempPower() == EPWTempPower::ShieldCore && PS->GetTempCharges() == 3, FString::Printf(TEXT("the recover mission pays a temporary power: %s x%d"), *APWPlayerState::GetTempPowerName(PS->GetTempPower()), PS->GetTempCharges()));
+	});
+	Add(TEXT("Temporary power on the HUD"), 0.4f, [this]()
+	{
+		// Step back from the contact so the camera has room, and look at them.
+		APWPlayerCharacter* H = Hero();
+		TActorIterator<APWContactNPC> Contact(GetWorld());
+		if (!H || !Contact) { return; }
+		H->GetCharacterMovement()->StopMovementImmediately();
+		H->SetActorLocation(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 450.f + FVector(0.f, 0.f, 40.f), false, nullptr, ETeleportType::TeleportPhysics);
+		H->GetController()->SetControlRotation((Contact->GetActorLocation() - H->GetActorLocation()).Rotation());
+		AimTarget = nullptr;
+	});
+	Add(TEXT("Temporary power: picture"), 0.7f, [this]()
+	{
+		if (HeroState() && HeroState()->GetTempPower() != EPWTempPower::None) { Shot(TEXT("30_temp_power")); }
+	});
+	Add(TEXT("Temporary power: Shield Core"), 0.4f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || PS->GetTempPower() != EPWTempPower::ShieldCore) { return; }
+		// Take a knock first so the healing has something to heal.
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It)
+		{
+			if (!It->IsDead() && H->GetHealth() > H->GetMaxHealth() * 0.7f) { UPWCombatLibrary::ApplyDamage(*It, H, 40.f); }
+		}
+		const float Before = H->GetHealth();
+		Check(PS->UseTempPower(), TEXT("Q uses the temporary power"));
+		Check((Before > H->GetMaxHealth() * 0.8f || H->GetHealth() > Before + H->GetMaxHealth() * 0.2f) && H->GetDamageResistance() >= 0.59f, FString::Printf(TEXT("Shield Core heals and shields the hero (health %.0f -> %.0f, resistance %.0f%%)"), Before, H->GetHealth(), H->GetDamageResistance() * 100.f));
+		Check(PS->GetTempCharges() == 2, TEXT("one charge is spent"));
+		PS->GrantTempPower(EPWTempPower::ShieldCore, 10);
+		Check(PS->GetTempCharges() == APWPlayerState::MaxTempCharges, TEXT("charges of the same power add up, to a limit of five"));
+		// A different reward replaces it. Try the blast on whoever is nearest.
+		PS->GrantTempPower(EPWTempPower::BlastCharge, 2);
+		Check(PS->GetTempPower() == EPWTempPower::BlastCharge && PS->GetTempCharges() == 2, TEXT("a different temporary power replaces the one carried"));
+		APWEnemyCharacter* Nearest = nullptr;
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It)
+		{
+			if (!It->IsDead() && !It->IsConfused() && (!Nearest || FVector::DistSquared(It->GetActorLocation(), H->GetActorLocation()) < FVector::DistSquared(Nearest->GetActorLocation(), H->GetActorLocation()))) { Nearest = *It; }
+		}
+		if (!Nearest || FVector::Dist(Nearest->GetActorLocation(), H->GetActorLocation()) > 2400.f) { Note(TEXT("no villain within reach of the contact for the blast - used on the spot")); Nearest = nullptr; }
+		H->SetCurrentTarget(Nearest);
+		const float VictimBefore = Nearest ? Nearest->GetHealth() : 0.f;
+		Check(PS->UseTempPower() && PS->GetTempCharges() == 1, TEXT("Blast Charge can be used"));
+		if (Nearest) { Check(Nearest->IsDead() || Nearest->GetHealth() < VictimBefore - 20.f, FString::Printf(TEXT("the blast hurts the targeted villain (%.0f -> %.0f)"), VictimBefore, Nearest->GetHealth())); }
+		Check(PS->UseTempPower() && PS->GetTempPower() == EPWTempPower::None, TEXT("when the last charge is spent the power is gone"));
+		Check(!PS->UseTempPower(), TEXT("and Q then does nothing"));
+		H->SetCurrentTarget(nullptr);
+		RefillHero();
 	});
 
 	Add(TEXT("Defuse mission"), 0.5f, [this]()

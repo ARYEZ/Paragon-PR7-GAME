@@ -26,6 +26,17 @@ enum class EPWInspiration : uint8
 	Awaken		// used automatically on defeat: get back up where you fell
 };
 
+/** Temporary powers: mission rewards with a handful of uses, on the Q key. Only one is carried at a time. */
+UENUM(BlueprintType)
+enum class EPWTempPower : uint8
+{
+	None,
+	/** From recover missions: a burst of healing and heavy damage resistance. */
+	ShieldCore,
+	/** From bomb scares: a salvaged charge thrown at the target, a big blast with knockback. */
+	BlastCharge
+};
+
 /**
  * Hero progression. Lives on the player state so it survives death/respawn.
  * Each level-up offers a choice of new powers from PowerPool (F1/F2/F3).
@@ -69,6 +80,17 @@ public:
 	void RecordBombMission();
 	void RecordVillainTurned();
 	int32 GetVillainsTurned() const { return VillainsTurned; }
+
+	// --- Temporary power (mission reward, Q key) ---
+	static const int32 MaxTempCharges = 5;
+	EPWTempPower GetTempPower() const { return TempCharges > 0 ? TempPower : EPWTempPower::None; }
+	int32 GetTempCharges() const { return TempCharges; }
+	/** A different power replaces the one carried; the same one adds its charges (up to MaxTempCharges). */
+	void GrantTempPower(EPWTempPower Type, int32 Charges);
+	bool UseTempPower();
+	static FString GetTempPowerName(EPWTempPower Type);
+	static FString GetTempPowerDescription(EPWTempPower Type);
+	static FLinearColor GetTempPowerColor(EPWTempPower Type);
 
 	// --- Exploration: places in the city worth finding ---
 	static const int32 NumPlaces = 5;
@@ -182,6 +204,8 @@ protected:
 	int32 BossDefeats = 0;
 	int32 Badges = 0;
 	int32 Places = 0;
+	EPWTempPower TempPower = EPWTempPower::None;
+	int32 TempCharges = 0;
 	int32 MonsterDefeats = 0;
 	int32 BombMissions = 0;
 	int32 VillainsTurned = 0;
