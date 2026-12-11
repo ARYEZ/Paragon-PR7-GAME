@@ -318,7 +318,7 @@ void APWPlayerCharacter::Tick(float DeltaSeconds)
 			}
 		}
 	}
-	Move->MaxWalkSpeed = (TravelSpeed > 0.f && !bDead) ? TravelSpeed : ((bSprinting && !bDead) ? SprintSpeed : WalkSpeed);
+	Move->MaxWalkSpeed = ((TravelSpeed > 0.f && !bDead) ? TravelSpeed : ((bSprinting && !bDead) ? SprintSpeed : WalkSpeed)) * GetSlowFactor();
 
 	// Drop targets that died or were left far behind.
 	if (CurrentTarget.IsValid())

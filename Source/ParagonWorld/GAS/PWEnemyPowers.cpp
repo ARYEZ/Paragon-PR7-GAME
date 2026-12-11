@@ -118,6 +118,8 @@ UPWAbility_TemplarStrike::UPWAbility_TemplarStrike()
 UPWAbility_GiltBolt::UPWAbility_GiltBolt()
 {
 	PowerName = LOCTEXT("GiltBoltName", "Gilded Ray");
+	SlowFraction = 0.4f; // leaden limbs: the hero runs at 60% for a few seconds
+	SlowDuration = 4.f;
 	Damage = 11.f;
 	ProjectileSpeed = 1700.f;
 	CooldownDuration = 3.0f;

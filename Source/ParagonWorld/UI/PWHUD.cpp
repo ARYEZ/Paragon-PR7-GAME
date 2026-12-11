@@ -189,6 +189,11 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 		DrawText(TEXT("HELD - you cannot move or act"), FLinearColor(1.f, 0.9f, 0.3f), X, Y, SmallFont());
 		Y += 18.f;
 	}
+	if (Hero->GetSlowRemaining() > 0.f)
+	{
+		DrawText(FString::Printf(TEXT("SLOWED  -%d%% speed  (%ds)"), FMath::RoundToInt((1.f - Hero->GetSlowFactor()) * 100.f), FMath::CeilToInt(Hero->GetSlowRemaining())), FLinearColor(1.f, 0.9f, 0.3f), X, Y, SmallFont());
+		Y += 18.f;
+	}
 	if (Hero->GetStunImmunityRemaining() > 0.f)
 	{
 		DrawText(FString::Printf(TEXT("BREAK FREE  hold protection  (%ds)"), FMath::CeilToInt(Hero->GetStunImmunityRemaining())), FLinearColor(1.f, 0.9f, 0.3f), X, Y, SmallFont());

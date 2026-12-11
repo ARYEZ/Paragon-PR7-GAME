@@ -119,7 +119,14 @@ void APWProjectile::OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Other
 	}
 
 	bConsumed = true;
-	UPWCombatLibrary::ApplyDamage(Source.Get(), OtherActor, Damage);
+	const bool bLanded = UPWCombatLibrary::ApplyDamage(Source.Get(), OtherActor, Damage);
+	if (bLanded && SlowDuration > 0.f)
+	{
+		if (APWCharacterBase* Struck = Cast<APWCharacterBase>(OtherActor))
+		{
+			Struck->AddSlow(SlowFraction, SlowDuration);
+		}
+	}
 	APWPowerVisual::SpawnPulse(this, GetActorLocation(), 60.f, FLinearColor(1.f, 1.f, 1.f), 0.15f);
 	Destroy();
 }

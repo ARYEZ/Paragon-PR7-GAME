@@ -1,4 +1,5 @@
 #include "Test/PWSelfTestSubsystem.h"
+#include "GAS/PWEnemyPowers.h"
 #include "Characters/PWAllyCharacter.h"
 #include "ParagonWorld.h"
 #include "AI/PWEnemyAIController.h"
@@ -957,6 +958,20 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWPlayerCharacter* H = Hero();
 		if (!H) { return; }
 		Check(H->GetCharacterMovement()->MaxWalkSpeed < 1000.f && !H->IsStunned(), TEXT("run speed is back to normal and the hold wore off"));
+		SavedA = H->GetCharacterMovement()->MaxWalkSpeed;
+		H->AddSlow(0.4f, 3.f);
+		Check(H->GetSlowRemaining() <= 0.f, TEXT("Break Free protection also stops slows"));
+		H->BreakFree(0.f); // end the protection
+		H->AddSlow(0.4f, 3.f);
+		Check(FMath::IsNearlyEqual(H->GetSlowFactor(), 0.6f, 0.01f), TEXT("a slow cuts speed to 60%"));
+		Check(GetDefault<UPWAbility_GiltBolt>()->GetSlowDuration() > 0.f, TEXT("the Gilt Seer's bolt carries a slow"));
+	});
+	Add(TEXT("Slowed"), 0.4f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		Check(FMath::IsNearlyEqual(H->GetCharacterMovement()->MaxWalkSpeed, SavedA * 0.6f, 5.f), FString::Printf(TEXT("slowed hero runs at %.0f instead of %.0f"), H->GetCharacterMovement()->MaxWalkSpeed, SavedA));
+		H->BreakFree(0.f);
 	});
 
 	Add(TEXT("Notoriety and hero info"), 0.5f, [this]()

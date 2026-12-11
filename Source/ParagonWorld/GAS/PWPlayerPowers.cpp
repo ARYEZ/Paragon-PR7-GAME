@@ -64,6 +64,8 @@ bool UPWAbility_MindBolt::ExecutePower(APWCharacterBase* Character)
 	{
 		APWCharacterBase* Target = Character->GetPowerTarget();
 		Projectile->InitProjectile(Character, Damage, ProjectileSpeed, Dir, PowerColor, (Target && UPWCombatLibrary::AreHostile(Character, Target)) ? Target : nullptr);
+		Projectile->SlowFraction = SlowFraction;
+		Projectile->SlowDuration = SlowDuration;
 	}
 	return false;
 }

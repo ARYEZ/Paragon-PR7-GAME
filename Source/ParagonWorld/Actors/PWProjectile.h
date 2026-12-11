@@ -18,6 +18,10 @@ public:
 	APWProjectile();
 
 	/** With a HomingTarget the bolt steers to that character and only affects it (City of Heroes style: attacks go to the target). */
+	/** Optional: whoever this hits is slowed. */
+	float SlowFraction = 0.f;
+	float SlowDuration = 0.f;
+
 	void InitProjectile(AActor* InSource, float InDamage, float Speed, const FVector& Direction, const FLinearColor& Color, AActor* InHomingTarget = nullptr);
 
 	virtual void Tick(float DeltaSeconds) override;

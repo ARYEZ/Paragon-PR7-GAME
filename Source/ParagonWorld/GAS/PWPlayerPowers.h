@@ -20,6 +20,14 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 18.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float ProjectileSpeed = 4000.f;
+	/** Optional slow applied to whoever the bolt hits. */
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float SlowFraction = 0.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float SlowDuration = 0.f;
+
+public:
+	float GetSlowDuration() const { return SlowDuration; }
+
+protected:
 };
 
 /** Heavy piercing beam. Hits every enemy along the line, long recharge. */

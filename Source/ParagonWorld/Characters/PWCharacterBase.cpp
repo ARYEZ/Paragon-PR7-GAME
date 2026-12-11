@@ -156,8 +156,29 @@ void APWCharacterBase::Stun(float Duration)
 	APWHUD::AddFloatingText(this, Where, TEXT("HELD"), FLinearColor(0.7f, 0.5f, 1.f), 1.1f);
 }
 
+void APWCharacterBase::AddSlow(float Fraction, float Duration)
+{
+	if (bDead || Duration <= 0.f || GetStunImmunityRemaining() > 0.f)
+	{
+		return;
+	}
+	SlowFraction = FMath::Clamp(FMath::Max(Fraction, GetSlowRemaining() > 0.f ? SlowFraction : 0.f), 0.f, 0.8f);
+	SlowUntil = FMath::Max(SlowUntil, GetWorld()->GetTimeSeconds() + Duration);
+}
+
+float APWCharacterBase::GetSlowRemaining() const
+{
+	return GetWorld() ? FMath::Max(0.f, static_cast<float>(SlowUntil - GetWorld()->GetTimeSeconds())) : 0.f;
+}
+
+float APWCharacterBase::GetSlowFactor() const
+{
+	return GetSlowRemaining() > 0.f ? 1.f - SlowFraction : 1.f;
+}
+
 void APWCharacterBase::BreakFree(float ImmunityDuration)
 {
+	SlowUntil = 0.0;
 	StunnedUntil = 0.0;
 	StunImmuneUntil = GetWorld()->GetTimeSeconds() + ImmunityDuration;
 }

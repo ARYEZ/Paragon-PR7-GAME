@@ -70,6 +70,11 @@ public:
 	/** Where powers should be aimed. Player: crosshair; AI: focus actor. */
 	virtual FVector GetAimPoint() const;
 	/** Who single-target powers go to. Player: selected target (else crosshair); AI: focus actor. */
+	/** Moves at (1 - Fraction) speed for Duration seconds. */
+	void AddSlow(float Fraction, float Duration);
+	float GetSlowFactor() const;
+	float GetSlowRemaining() const;
+
 	/** Ends any hold and shrugs off new ones for ImmunityDuration seconds. */
 	void BreakFree(float ImmunityDuration);
 	float GetStunImmunityRemaining() const;
@@ -125,6 +130,8 @@ protected:
 
 	double StunnedUntil = 0.0;
 	double StunImmuneUntil = 0.0;
+	double SlowUntil = 0.0;
+	float SlowFraction = 0.f;
 	double ResistanceUntil = 0.0;
 	float ResistanceFraction = 0.f;
 	double DamageBoostUntil = 0.0;
