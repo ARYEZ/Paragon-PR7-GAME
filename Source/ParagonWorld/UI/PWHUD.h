@@ -78,6 +78,9 @@ protected:
 	float LastHitTime = -100.f;
 	bool bShowHelp = false;
 
+	/** The HUD is laid out for 1280x720 and shrunk as a whole on smaller viewports. */
+	float HudScale = 1.f;
+
 	UFont* SmallFont() const;
 	UFont* MediumFont() const;
 	UFont* LargeFont() const;

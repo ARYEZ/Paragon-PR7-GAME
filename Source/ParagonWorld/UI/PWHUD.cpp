@@ -1,4 +1,6 @@
 #include "UI/PWHUD.h"
+#include "CanvasTypes.h"
+#include "Engine/Canvas.h"
 #include "AI/PWEnemySpawnGroup.h"
 #include "Characters/PWEnemyCharacter.h"
 #include "Characters/PWPlayerCharacter.h"
@@ -32,6 +34,22 @@ void APWHUD::DrawHUD()
 	if (!Canvas)
 	{
 		return;
+	}
+
+	// Everything below is laid out for at least 1280x720. On a smaller viewport draw through a
+	// scale transform and pretend the canvas is that big, so nothing overlaps.
+	const float RealClipX = Canvas->ClipX, RealClipY = Canvas->ClipY;
+	HudScale = FMath::Clamp(FMath::Min(RealClipX / 1280.f, RealClipY / 720.f), 0.4f, 1.f);
+	const bool bScaled = HudScale < 0.999f && Canvas->Canvas != nullptr;
+	if (bScaled)
+	{
+		Canvas->Canvas->PushAbsoluteTransform(FScaleMatrix(FVector(HudScale, HudScale, 1.f)));
+		Canvas->ClipX = RealClipX / HudScale;
+		Canvas->ClipY = RealClipY / HudScale;
+	}
+	else
+	{
+		HudScale = 1.f;
 	}
 
 	APlayerController* PC = GetOwningPlayerController();
@@ -80,6 +98,13 @@ void APWHUD::DrawHUD()
 	else
 	{
 		DrawText(TEXT("H - controls"), FLinearColor(1.f, 1.f, 1.f, 0.55f), 24.f, Canvas->ClipY - 28.f, SmallFont());
+	}
+
+	if (bScaled)
+	{
+		Canvas->Canvas->PopTransform();
+		Canvas->ClipX = RealClipX;
+		Canvas->ClipY = RealClipY;
 	}
 }
 
@@ -326,7 +351,7 @@ void APWHUD::DrawNameplates(const APWPlayerCharacter* Hero)
 		}
 
 		const float HeadZ = Enemy->GetSimpleCollisionHalfHeight() + 30.f;
-		const FVector Screen = Project(Enemy->GetActorLocation() + FVector(0.f, 0.f, HeadZ), true);
+		FVector Screen = Project(Enemy->GetActorLocation() + FVector(0.f, 0.f, HeadZ), true);
 		if (Screen.Z <= 0.f)
 		{
 			continue; // behind the camera
@@ -404,7 +429,7 @@ void APWHUD::DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 
 		// On-screen marker over the objective.
 		const FVector MarkerLoc = Marker->GetActorLocation() + FVector(0.f, 0.f, 220.f);
-		const FVector Screen = Project(MarkerLoc, true);
+		FVector Screen = Project(MarkerLoc, true);
 		const bool bOnScreen = Screen.Z > 0.f && Screen.X > 0.f && Screen.X < Canvas->ClipX && Screen.Y > 0.f && Screen.Y < Canvas->ClipY;
 		if (bOnScreen)
 		{
@@ -551,7 +576,7 @@ void APWHUD::DrawFloatingText(float DeltaSeconds)
 			FloatingTexts.RemoveAt(i);
 			continue;
 		}
-		const FVector Screen = Canvas->Project(Entry.WorldLocation);
+		FVector Screen = Canvas->Project(Entry.WorldLocation);
 		if (Screen.Z <= 0.f)
 		{
 			continue;
