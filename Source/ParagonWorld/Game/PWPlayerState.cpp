@@ -212,6 +212,20 @@ int32 APWPlayerState::PatrolXPForHoursAway(double Hours, int32 XPForLevel)
 	return FMath::Clamp(FMath::RoundToInt32(FMath::Max(0.0, Hours) * 0.05 * XPForLevel), 0, FMath::Max(0, XPForLevel));
 }
 
+void APWPlayerState::AddJournalEntry(const FString& Line)
+{
+	if (Line.IsEmpty())
+	{
+		return;
+	}
+	Journal.Add(FString::Printf(TEXT("Level %d:  %s"), HeroLevel, *Line));
+	if (Journal.Num() > MaxJournal)
+	{
+		Journal.RemoveAt(0, Journal.Num() - MaxJournal);
+	}
+	SaveProgress();
+}
+
 void APWPlayerState::AddPatrolXP(int32 Amount)
 {
 	if (Amount > 0 && !IsMaxLevel())
@@ -233,6 +247,7 @@ void APWPlayerState::SaveProgress() const
 	Save->UnspentPicks = UnspentPicks;
 	Save->XPDebt = XPDebt;
 	Save->PatrolXP = PatrolXP;
+	Save->Journal = Journal;
 	Save->LastPlayedUnix = FDateTime::UtcNow().ToUnixTimestamp();
 	Save->Influence = Influence;
 	Save->TravelChoice = TravelChoice;
@@ -321,6 +336,11 @@ bool APWPlayerState::LoadProgress()
 	VillainsTurned = FMath::Max(0, Save->VillainsTurned);
 	Rescues = FMath::Max(0, Save->Rescues);
 	PatrolXP = FMath::Max(0, Save->PatrolXP);
+	Journal = Save->Journal;
+	if (Journal.Num() > MaxJournal)
+	{
+		Journal.RemoveAt(0, Journal.Num() - MaxJournal);
+	}
 	if (Save->LastPlayedUnix > 0)
 	{
 		// Time away from the city is not wasted: it comes back as Patrol XP.

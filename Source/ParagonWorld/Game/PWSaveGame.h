@@ -33,6 +33,7 @@ public:
 	UPROPERTY() int32 VillainsTurned = 0;
 	UPROPERTY() int32 Rescues = 0;
 	UPROPERTY() int32 PatrolXP = 0;
+	UPROPERTY() TArray<FString> Journal;
 	/** When the hero was last saved (UTC, Unix seconds): time away earns Patrol XP. */
 	UPROPERTY() int64 LastPlayedUnix = 0;
 	UPROPERTY() int32 HollowDefeats = 0;

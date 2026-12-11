@@ -97,6 +97,10 @@ void APWHUD::DrawHUD()
 	{
 		DrawMap(Hero, GM, PS);
 	}
+	else if (Hero && GM && PS && Hero->IsJournalOpen())
+	{
+		DrawJournal(GM, PS);
+	}
 	else if (PS)
 	{
 		DrawPowerChoice(PS);
@@ -820,6 +824,7 @@ void APWHUD::DrawHelp()
 		{ TEXT("1 - 9"), TEXT("Use that power on your target") },
 		{ TEXT("Y"), TEXT("Swap power tray (once you know more than nine powers)") },
 		{ TEXT("M"), TEXT("City map") },
+		{ TEXT("L"), TEXT("Mission journal") },
 		{ TEXT("J"), TEXT("Emote (press again for the next one)") },
 		{ TEXT("E"), TEXT("Talk to your contact / search a mission crate") },
 		{ TEXT("F1 F2 F3"), TEXT("Pick a new power when you level up") },
@@ -1135,6 +1140,37 @@ void APWHUD::DrawCombatLog()
 		Color.A = FMath::Clamp(static_cast<float>(12.0 - (Now - CombatLog[i].Time)) / 3.f, 0.f, 1.f);
 		DrawText(CombatLog[i].Text, Color, X + 6.f, Y + 5.f + i * LineH, SmallFont());
 	}
+}
+
+void APWHUD::DrawJournal(const APWGameMode* GM, const APWPlayerState* PS)
+{
+	const TArray<FString>& Lines = PS->GetJournal();
+	const float W = 680.f, RowH = 22.f;
+	const float H = 150.f + RowH * FMath::Max(1, Lines.Num());
+	const float X = (Canvas->ClipX - W) * 0.5f;
+	const float Y = FMath::Max(80.f, (Canvas->ClipY - H) * 0.5f - 30.f);
+	const FLinearColor Gold(1.f, 0.85f, 0.2f);
+
+	DrawRect(FLinearColor(0.02f, 0.02f, 0.08f, 0.93f), X, Y, W, H);
+	DrawFrame(X, Y, W, H, Gold, 2.f);
+	DrawTextCentered(TEXT("MISSION JOURNAL"), X + W * 0.5f, Y + 10.f, Gold, 1.f, MediumFont());
+
+	// What is on the hero's plate right now, then what is behind them.
+	DrawText(TEXT("NOW"), Gold, X + 24.f, Y + 44.f, SmallFont());
+	DrawText(GM->GetMissionObjectiveText(), FLinearColor::White, X + 90.f, Y + 44.f, SmallFont());
+	DrawText(TEXT("DONE"), Gold, X + 24.f, Y + 78.f, SmallFont());
+	float RowY = Y + 78.f;
+	if (Lines.Num() == 0)
+	{
+		DrawText(TEXT("Nothing yet. Talk to your contact to get started."), FLinearColor(0.7f, 0.7f, 0.7f), X + 90.f, RowY, SmallFont());
+	}
+	for (int32 i = Lines.Num() - 1; i >= 0; --i, RowY += RowH)
+	{
+		// Newest first, fading a little with age.
+		const float Fade = FMath::Lerp(1.f, 0.55f, static_cast<float>(Lines.Num() - 1 - i) / FMath::Max(1, APWPlayerState::MaxJournal - 1));
+		DrawText(Lines[i], FLinearColor(Fade, Fade, Fade), X + 90.f, RowY, SmallFont());
+	}
+	DrawTextCentered(FString::Printf(TEXT("Missions completed: %d      L - close"), PS->GetMissionsCompleted()), X + W * 0.5f, Y + H - 24.f, FLinearColor(1.f, 1.f, 1.f, 0.6f), 1.f, SmallFont());
 }
 
 void APWHUD::DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, const APWPlayerState* PS)

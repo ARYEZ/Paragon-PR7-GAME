@@ -77,6 +77,11 @@ public:
 	 * as much again, paid out of the pool.
 	 */
 	int32 GetPatrolXP() const { return PatrolXP; }
+
+	/** Mission journal: one line per completed job, newest last. Keeps the most recent MaxJournal. */
+	static const int32 MaxJournal = 14;
+	const TArray<FString>& GetJournal() const { return Journal; }
+	void AddJournalEntry(const FString& Line);
 	/** Adds to the pool, which never holds more than one level's worth. */
 	void AddPatrolXP(int32 Amount);
 	/** 5% of a level per hour away, up to a whole level. */
@@ -221,6 +226,7 @@ protected:
 	int32 FreeEnhancements = 0;
 	int32 XPDebt = 0;
 	int32 PatrolXP = 0;
+	TArray<FString> Journal;
 	int32 PatrolGainedOnLoad = 0;
 	double HoursAwayOnLoad = 0.0;
 	int32 Influence = 0;

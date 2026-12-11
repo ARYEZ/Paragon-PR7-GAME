@@ -404,6 +404,7 @@ void APWPlayerCharacter::OnToggleEnhance()
 	bEnhanceScreen = !bEnhanceScreen;
 	bInfoScreen = false;
 	bMapScreen = false;
+	bJournalScreen = false;
 }
 
 void APWPlayerCharacter::SetMapOpen(bool bOpen)
@@ -413,7 +414,24 @@ void APWPlayerCharacter::SetMapOpen(bool bOpen)
 	{
 		bEnhanceScreen = false;
 		bInfoScreen = false;
+		bJournalScreen = false;
 	}
+}
+
+void APWPlayerCharacter::SetJournalOpen(bool bOpen)
+{
+	bJournalScreen = bOpen;
+	if (bOpen)
+	{
+		bEnhanceScreen = false;
+		bInfoScreen = false;
+		bMapScreen = false;
+	}
+}
+
+void APWPlayerCharacter::OnToggleJournal()
+{
+	SetJournalOpen(!bJournalScreen);
 }
 
 int32 APWPlayerCharacter::GetEmoteCount()
@@ -513,6 +531,7 @@ void APWPlayerCharacter::OnToggleInfo()
 	bInfoScreen = !bInfoScreen;
 	bEnhanceScreen = false;
 	bMapScreen = false;
+	bJournalScreen = false;
 }
 
 void APWPlayerCharacter::OnCycleNotoriety()
@@ -718,6 +737,8 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(NotorietyAction, EKeys::O);
 	EnhanceAction = MakeAction(this, TEXT("IA_Enhance"), EInputActionValueType::Boolean);
 	InputContext->MapKey(EnhanceAction, EKeys::N);
+	JournalAction = MakeAction(this, TEXT("IA_Journal"), EInputActionValueType::Boolean);
+	InputContext->MapKey(JournalAction, EKeys::L);
 	EmoteAction = MakeAction(this, TEXT("IA_Emote"), EInputActionValueType::Boolean);
 	InputContext->MapKey(EmoteAction, EKeys::J);
 	MapAction = MakeAction(this, TEXT("IA_Map"), EInputActionValueType::Boolean);
@@ -803,6 +824,7 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(EnhanceAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleEnhance);
 	Input->BindAction(MapAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleMap);
 	Input->BindAction(EmoteAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnEmote);
+	Input->BindAction(JournalAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleJournal);
 	Input->BindAction(InfoAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleInfo);
 	Input->BindAction(AutoAttackAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleAutoAttack);
 	Input->BindAction(NotorietyAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleNotoriety);

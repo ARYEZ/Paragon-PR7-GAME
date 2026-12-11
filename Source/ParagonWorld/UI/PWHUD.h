@@ -49,6 +49,7 @@ protected:
 	void DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS);
 	void DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM);
 	void DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, const APWPlayerState* PS);
+	void DrawJournal(const APWGameMode* GM, const APWPlayerState* PS);
 
 public:
 	/** How many things the city map showed the last time it was drawn (for the self-test). */

@@ -996,6 +996,29 @@ void APWGameMode::AcceptMission(APWContactNPC* Contact)
 void APWGameMode::CompleteMission(APWContactNPC* Contact)
 {
 	MissionState = EPWMissionState::Complete;
+
+	// One line for the journal, written before the mission's details are cleared.
+	{
+		const FString For = Contact ? FString::Printf(TEXT(" for %s"), *Contact->GetContactName().ToString()) : FString();
+		const APWEnemySpawnGroup* Where = MissionGroup.Get();
+		FString Line;
+		switch (MissionType)
+		{
+		case EPWMissionType::Sweep:    Line = FString::Printf(TEXT("Cleared %d villains off the streets%s."), SweepTarget, *For); break;
+		case EPWMissionType::BossHunt: Line = FString::Printf(TEXT("Brought down %s%s."), *MissionBossName, *For); break;
+		case EPWMissionType::Recover:  Line = FString::Printf(TEXT("Recovered %d stolen crates of shield cores%s."), RecoverTarget, *For); break;
+		case EPWMissionType::Defuse:   Line = FString::Printf(TEXT("Defused %d bombs with the clock running%s."), RecoverTarget, *For); break;
+		case EPWMissionType::Rescue:   Line = FString::Printf(TEXT("Walked %s home safe%s."), Hostage.IsValid() ? *Hostage->GetHostageName() : TEXT("a hostage"), *For); break;
+		default:
+			Line = FString::Printf(TEXT("Defeated %s at %s%s."), (Where && !Where->GetBossName().IsEmpty()) ? *Where->GetBossName().ToString() : TEXT("the boss"),
+				(Where && !Where->GetLocationName().IsEmpty()) ? *Where->GetLocationName().ToString() : TEXT("the warehouse"), *For);
+			break;
+		}
+		if (APWPlayerState* JournalPS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0)))
+		{
+			JournalPS->AddJournalEntry(Line);
+		}
+	}
 	ShowMessage(FString::Printf(TEXT("Mission complete! +%d XP, +%d influence"), CurrentReward, CurrentReward), FLinearColor(0.5f, 1.f, 0.5f), 6.f);
 
 	if (APWEnemySpawnGroup* Group = MissionGroup.Get())

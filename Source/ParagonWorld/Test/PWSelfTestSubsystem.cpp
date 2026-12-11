@@ -2442,5 +2442,27 @@ void UPWSelfTestSubsystem::BuildSteps()
 		H->PlayEmote(3);
 		Check(H->IsEmoting(), TEXT("a second emote replaces the first"));
 	});
+	Add(TEXT("Mission journal"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		const TArray<FString>& Lines = PS->GetJournal();
+		for (const FString& Line : Lines) { Note(Line); }
+		Check(Lines.Num() >= 3 && Lines.Num() <= APWPlayerState::MaxJournal, FString::Printf(TEXT("completed missions are written in the journal (%d entries)"), Lines.Num()));
+		Check(Lines.ContainsByPredicate([](const FString& L) { return L.Contains(TEXT("home safe")); }) && Lines.ContainsByPredicate([](const FString& L) { return L.Contains(TEXT("Dr. Maren Okafor")); }),
+			TEXT("the rescue and the second contact's job are both recorded"));
+		H->SetMapOpen(true);
+		H->SetJournalOpen(true);
+		Check(H->IsJournalOpen() && !H->IsMapOpen(), TEXT("L opens the journal and closes other screens"));
+	});
+	Add(TEXT("Mission journal: picture"), 0.5f, [this]()
+	{
+		if (Hero() && Hero()->IsJournalOpen()) { Shot(TEXT("44_journal")); }
+	});
+	Add(TEXT("Mission journal: close"), 0.4f, [this]()
+	{
+		if (Hero()) { Hero()->SetJournalOpen(false); }
+	});
 	Add(TEXT("Done"), 1.5f, [this]() {});
 }

@@ -50,6 +50,10 @@ public:
 	static int32 GetEmoteCount();
 	static FString GetEmoteName(int32 Index);
 
+	/** Mission journal (L). */
+	bool IsJournalOpen() const { return bJournalScreen; }
+	void SetJournalOpen(bool bOpen);
+
 	/** City map (M). */
 	bool IsMapOpen() const { return bMapScreen; }
 	void SetMapOpen(bool bOpen);
@@ -131,6 +135,9 @@ protected:
 	void OnToggleHelp();
 	void OnToggleEnhance();
 	void OnToggleMap();
+	void OnToggleJournal();
+	bool bJournalScreen = false;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> JournalAction;
 	void OnEmote();
 	void StopEmote();
 	int32 NextEmote = 0;

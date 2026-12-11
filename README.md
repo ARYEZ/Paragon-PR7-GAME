@@ -78,6 +78,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Patrol XP: time away from the game builds a bonus pool (5% of a level per hour, up to one level). While any is left, XP earned is worth half as much again. Shown on the XP bar and the info screen | `Game/PWPlayerState` |
 | Second contact: Dr. Maren Okafor, a rift researcher placed by code in a quiet street away from the first contact (a teal placeholder pillar; shown on the map and radar). She only works with heroes of level 4+, and her jobs are all about the Hollow: a beast hunt, then a rescue, in turn. A contact will not sign off another contact's job | `Game/PWGameMode`, `Game/PWContactNPC` |
 | Emotes on `J`: four gestures from the hero's asset pack, one after another on each press; walking off ends the gesture | `Characters/PWPlayerCharacter` |
+| Mission journal on `L`: the current objective and a saved line for each of the last 14 completed missions (what was done, and for which contact) | `Game/PWPlayerState`, `UI/PWHUD` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -116,7 +117,7 @@ If the level has no contact, the mission is handed out automatically after 2 sec
 
 WASD move · Mouse aim · Space jump / fly up · C or Ctrl fly down · 1–9 powers · F flight ·
 Tab next target · Left click target the enemy under the crosshair · Shift sprint on/off ·
-Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · M city map · J emote · Y swap power tray · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
+Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · M city map · L mission journal · J emote · Y swap power tray · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
 F10 twice erases the saved hero and starts over at level 1
 
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With
