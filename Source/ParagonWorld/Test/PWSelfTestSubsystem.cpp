@@ -1306,8 +1306,27 @@ void UPWSelfTestSubsystem::BuildSteps()
 		UPWCombatLibrary::ApplyDamage(H, Enforcer, Enforcer->GetMaxHealth() * 0.4f);
 		if (!Enforcer->IsDead() && Enforcer->GetHealth() > Enforcer->GetMaxHealth() * 0.4f) { UPWCombatLibrary::ApplyDamage(H, Enforcer, Enforcer->GetHealth() - Enforcer->GetMaxHealth() * 0.3f); }
 		if (Enforcer->IsDead()) { Note(TEXT("Enforcer died from the test damage - skipped")); return; }
+		H->SetCurrentTarget(Enforcer);
+		AimTarget = Enforcer;
+		Victim = Enforcer;
 		Check(Enforcer->IsEnraged() && Enforcer->GetDamageMultiplier() > 1.4f, FString::Printf(TEXT("a badly hurt Scrap Enforcer enrages (damage x%.2f at %.0f / %.0f health)"), Enforcer->GetDamageMultiplier(), Enforcer->GetHealth(), Enforcer->GetMaxHealth()));
-		UPWCombatLibrary::ApplyDamage(H, Enforcer, 100000000.f);
+		RefillHero();
+		H->AddDamageResistance(1.f, 6.f);
+		Enforcer->Stun(3.f);
+	});
+	Add(TEXT("Target window shows status"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !Victim.IsValid()) { return; }
+		Check(Victim->IsStunned() && Victim->IsEnraged() && H->GetCurrentTarget() == Victim.Get(), TEXT("the selected Enforcer is held and enraged (shown as tags under the target window)"));
+		Shot(TEXT("24_target_status"));
+	});
+	Add(TEXT("Enforcer defeated"), 0.4f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (H && Victim.IsValid()) { UPWCombatLibrary::ApplyDamage(H, Victim.Get(), 100000000.f); }
+		AimTarget = nullptr;
+		Victim = nullptr;
 	});
 	Add(TEXT("Navigation coverage"), 0.3f, [this]()
 	{
@@ -1385,7 +1404,9 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWPlayerCharacter* H = Hero();
 		if (!H || !GM() || !Victim.IsValid()) { return; }
 		const float Dist = FVector::Dist(Victim->GetActorLocation(), H->GetActorLocation());
-		Check(Dist < SavedA - 500.f || Dist < 500.f, FString::Printf(TEXT("the ambushers close the distance (%.0f -> %.0f cm)"), SavedA, Dist));
+		// With real pathfinding the route may lead around a fence first, so "running" counts as much as "nearer".
+		Check(Dist < SavedA - 500.f || Dist < 500.f || Victim->GetVelocity().Size() > 150.f,
+			FString::Printf(TEXT("the ambush leader is coming for the hero (%.0f -> %.0f cm, moving at %.0f)"), SavedA, Dist, Victim->GetVelocity().Size()));
 		Check(Victim->GetHealth() > SavedB + 1.f, FString::Printf(TEXT("the Gilt Seer mends its wounded leader (%.0f -> %.0f)"), SavedB, Victim->GetHealth()));
 		int32 Moving = 0;
 		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers())

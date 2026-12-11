@@ -1,4 +1,5 @@
 #include "UI/PWHUD.h"
+#include "AI/PWEnemyAIController.h"
 #include "Actors/PWMissionObject.h"
 #include "Characters/PWAllyCharacter.h"
 #include "CanvasTypes.h"
@@ -759,11 +760,38 @@ void APWHUD::DrawTargetWindow(const APWPlayerCharacter* Hero)
 
 	const float Meters = FVector::Dist(Target->GetActorLocation(), Hero->GetActorLocation()) / 100.f;
 	FString Info = FString::Printf(TEXT("Level %d %s   %dm"), Target->GetCharacterLevel(), Enemy ? *Enemy->GetRankName() : TEXT(""), FMath::RoundToInt(Meters));
-	if (Target->IsStunned())
-	{
-		Info += TEXT("   HELD");
-	}
 	DrawTextCentered(Info, X + W * 0.5f, Y + 24.f, FLinearColor(0.85f, 0.85f, 0.85f), 1.f, SmallFont());
+
+	// What the target is up to, on a tab hanging under the window.
+	TArray<TPair<FString, FLinearColor>> StatusTags;
+	if (Target->IsStunned())            { StatusTags.Emplace(TEXT("HELD"), FLinearColor(0.7f, 0.6f, 1.f)); }
+	if (Target->GetSlowRemaining() > 0.f) { StatusTags.Emplace(TEXT("SLOWED"), FLinearColor(1.f, 0.9f, 0.3f)); }
+	if (Enemy && Enemy->IsEnraged())    { StatusTags.Emplace(TEXT("ENRAGED +50% damage"), FLinearColor(1.f, 0.3f, 0.2f)); }
+	if (Enemy && Enemy->GetSupportPower()) { StatusTags.Emplace(TEXT("HEALER"), FLinearColor(0.75f, 1.f, 0.45f)); }
+	if (const APWEnemyAIController* AI = Enemy ? Cast<APWEnemyAIController>(Enemy->GetController()) : nullptr)
+	{
+		if (AI->IsFleeing()) { StatusTags.Emplace(TEXT("FLEEING"), FLinearColor(0.8f, 0.8f, 0.8f)); }
+	}
+	if (StatusTags.Num() > 0)
+	{
+		float TotalW = 0.f;
+		TArray<float> Widths;
+		for (const TPair<FString, FLinearColor>& Tag : StatusTags)
+		{
+			float TW = 0.f, TH = 0.f;
+			Canvas->StrLen(SmallFont(), Tag.Key, TW, TH);
+			Widths.Add(TW);
+			TotalW += TW + 18.f;
+		}
+		const float TagY = Y + H + 2.f;
+		DrawRect(PanelColor, X + (W - TotalW) * 0.5f - 6.f, TagY, TotalW + 12.f - 18.f + 12.f, 20.f);
+		float TagX = X + (W - TotalW) * 0.5f + 9.f - 6.f;
+		for (int32 i = 0; i < StatusTags.Num(); ++i)
+		{
+			DrawText(StatusTags[i].Key, StatusTags[i].Value, TagX, TagY + 2.f, SmallFont());
+			TagX += Widths[i] + 18.f;
+		}
+	}
 
 	const float Fraction = Target->GetMaxHealth() > 0.f ? Target->GetHealth() / Target->GetMaxHealth() : 0.f;
 	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.7f), X + 10.f, Y + 44.f, W - 20.f, 10.f);
