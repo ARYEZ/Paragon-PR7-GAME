@@ -250,6 +250,17 @@ void APWEnemyCharacter::OnDamaged(float Amount, AActor* DamageInstigator)
 		AI->Aggro(DamageInstigator);
 	}
 
+	// A Scrap Enforcer that is losing the fight flies into a rage, once. (The Gilt heal instead.)
+	if (Rank == EPWEnemyRank::Lieutenant && Faction == EPWFaction::Scrap && !bEnraged && !IsDead() && GetHealth() <= GetMaxHealth() * 0.4f)
+	{
+		bEnraged = true;
+		AddDamageBoost(0.5f, 12.f);
+		const FLinearColor Rage(1.f, 0.2f, 0.1f);
+		APWPowerVisual::SpawnPulse(this, GetActorLocation(), 140.f, Rage, 0.4f);
+		APWHUD::AddSpeech(this, TEXT("NOW you've made me mad!"), 3.f);
+		APWHUD::AddCombatLog(this, FString::Printf(TEXT("%s is ENRAGED: +50%% damage for 12 seconds."), *GetCharacterName().ToString()), Rage);
+	}
+
 	// A boss that is losing shouts for help, once.
 	if (Rank == EPWEnemyRank::Boss && !bCalledReinforcements && !IsDead() && SpawnGroup.IsValid() && GetHealth() <= GetMaxHealth() * 0.5f)
 	{

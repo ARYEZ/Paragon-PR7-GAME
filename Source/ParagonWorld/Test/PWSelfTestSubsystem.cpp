@@ -1286,6 +1286,29 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Shot(TEXT("21_psionic_echo"));
 		Victim = nullptr;
 	});
+	Add(TEXT("Scrap Enforcer enrages"), 0.3f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		APWEnemyCharacter* Enforcer = nullptr;
+		if (APWEnemySpawnGroup* Group = StreetGroup.Get())
+		{
+			// A fresh gang, so there is certainly an unhurt Enforcer in it.
+			for (APWEnemyCharacter* E : AliveMembers(Group)) { E->Destroy(); }
+			Group->SpawnGroup();
+			for (APWEnemyCharacter* E : AliveMembers(Group))
+			{
+				if (!Enforcer && E->GetRank() == EPWEnemyRank::Lieutenant && E->GetFaction() == EPWFaction::Scrap) { Enforcer = E; }
+			}
+		}
+		if (!Enforcer) { Note(TEXT("no healthy Scrap Enforcer around - skipped")); return; }
+		Check(!Enforcer->IsEnraged() && FMath::IsNearlyEqual(Enforcer->GetDamageMultiplier(), 1.f, 0.01f), TEXT("a healthy Enforcer is calm"));
+		UPWCombatLibrary::ApplyDamage(H, Enforcer, Enforcer->GetMaxHealth() * 0.4f);
+		if (!Enforcer->IsDead() && Enforcer->GetHealth() > Enforcer->GetMaxHealth() * 0.4f) { UPWCombatLibrary::ApplyDamage(H, Enforcer, Enforcer->GetHealth() - Enforcer->GetMaxHealth() * 0.3f); }
+		if (Enforcer->IsDead()) { Note(TEXT("Enforcer died from the test damage - skipped")); return; }
+		Check(Enforcer->IsEnraged() && Enforcer->GetDamageMultiplier() > 1.4f, FString::Printf(TEXT("a badly hurt Scrap Enforcer enrages (damage x%.2f at %.0f / %.0f health)"), Enforcer->GetDamageMultiplier(), Enforcer->GetHealth(), Enforcer->GetMaxHealth()));
+		UPWCombatLibrary::ApplyDamage(H, Enforcer, 100000000.f);
+	});
 	Add(TEXT("Navigation coverage"), 0.3f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();

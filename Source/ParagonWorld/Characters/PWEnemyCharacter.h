@@ -45,6 +45,9 @@ public:
 
 	EPWEnemyRank GetRank() const { return Rank; }
 	FString GetRankName() const;
+	/** Scrap Enforcers fly into a rage when badly hurt: more damage for a while. */
+	bool IsEnraged() const { return bEnraged && GetDamageBoostRemaining() > 0.f; }
+
 	/** Shouts a battle cry over its head (and into the combat log). Throttled unless bForce. */
 	bool Bark(bool bForce = false);
 	EPWFaction GetFaction() const { return Faction; }
@@ -94,4 +97,5 @@ protected:
 	TWeakObjectPtr<APWEnemySpawnGroup> SpawnGroup;
 	float BaseMaxHealth = 70.f;
 	bool bCalledReinforcements = false;
+	bool bEnraged = false;
 };

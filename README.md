@@ -58,6 +58,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Particle effects from the asset packs layered on the placeholder glows: bolt cast, trail and impact, beam impact, burst flash, buff and hold effects, villain hits, boss and monster slams. Missing packs are skipped silently | `Actors/PWPowerVisual` |
 | Gilt Seers heal: Gilded Mend restores 30% health to the most wounded Gilt ally within 11 m every 9 s, so Seers are the priority target | `GAS/PWEnemyPowers`, `AI/PWEnemyAIController` |
 | Voice sounds (wordless effort cues from the asset packs): hero cast, pain and defeat; boss and giant monster attack, slam, pain and defeat. Throttled; not yet checked by ear | `Actors/PWPowerVisual` |
+| Scrap Enforcers enrage below 40% health: +50% damage for 12 s, once (the Scrap answer to the Gilt healers) | `Characters/PWEnemyCharacter` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -96,7 +97,7 @@ If the level has no contact, the mission is handed out automatically after 2 sec
 
 WASD move · Mouse aim · Space jump / fly up · C or Ctrl fly down · 1–9 powers · F flight ·
 Tab next target · Left click target the enemy under the crosshair · Shift sprint on/off ·
-Z X V B use an inspiration · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · E talk · F1/F2/F3 choose a power on level-up · H controls panel ·
+Z X V B use an inspiration (buy one on the enhancement screen) · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
 F10 twice erases the saved hero and starts over at level 1
 
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With
@@ -147,6 +148,19 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
 15. From level 3, being defeated adds XP debt (shown on the XP bar). Gold-armoured Gilt Circle villains appear
     on the streets; their Templars can hold you for a moment ("HELD").
 16. `H` lists every key. `F10` twice starts a new hero.
+17. `G` toggles auto-attack: power 1 fires by itself at your selected target (green "AUTO" frame on the hotbar).
+18. On the Enhancements screen (`N`), `Z` `X` `V` `B` buy inspirations with influence.
+19. The fourth mission (and every third after it) is "Recover the stolen crates": follow the arrow to a glowing
+    gold crate, stand next to it and press `E`. Searching takes a moment and stops if you are hit or walk away.
+20. Gilt Seers heal their allies (a green beam) and their bolts slow you ("SLOWED"). Take the Seers down first.
+    Scrap Enforcers instead get angry when badly hurt ("ENRAGED" in the combat log): finish them quickly.
+21. After some missions an "AMBUSH!" message appears and a crew of four charges you from behind.
+22. Now and then a "CITY ALERT" street event is a giant monster, Cinderback. It is far tougher than a boss.
+23. Take "Psionic Echo" from a level-up choice: it summons a copy of the hero that fights beside you for 30 seconds.
+24. Villains shout when they spot you (speech bubble and combat log), and should now walk around fences and
+    buildings to reach you instead of getting stuck on them.
+25. Listen: the hero and the boss have voice sounds (cast, pain, defeat). These have not been checked by ear yet,
+    so say if they are too loud, too frequent or just wrong.
 
 ## Git
 
