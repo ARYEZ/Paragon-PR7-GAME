@@ -31,6 +31,9 @@ public:
 	UPROPERTY() int32 MonsterDefeats = 0;
 	UPROPERTY() int32 BombMissions = 0;
 	UPROPERTY() int32 VillainsTurned = 0;
+	UPROPERTY() int32 Rescues = 0;
+	UPROPERTY() int32 HollowDefeats = 0;
+	UPROPERTY() int32 FamiliarDefeats = 0;
 	UPROPERTY() TArray<uint8> Inspirations;
 	/** Parallel arrays: power class name, and its slotted enhancements as digits ("012"). */
 	UPROPERTY() TArray<FString> EnhancedPowers;

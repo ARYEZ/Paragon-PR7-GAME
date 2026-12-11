@@ -195,6 +195,15 @@ void APWGameMode::OnEnemyKilled(APWEnemyCharacter* Enemy, AActor* Killer)
 	{
 		PS->AddInfluence(Enemy->GetXPReward());
 		PS->RecordDefeat(Enemy->GetRank() == EPWEnemyRank::Boss || Enemy->GetRank() == EPWEnemyRank::Monster, Enemy->GetRank() == EPWEnemyRank::Monster);
+		if (Enemy->GetFaction() == EPWFaction::Hollow)
+		{
+			PS->RecordHollowDefeat();
+		}
+		const APWEnemyCharacter* Helper = Cast<APWEnemyCharacter>(Killer);
+		if (Helper && Helper->IsSummoned())
+		{
+			PS->RecordFamiliarDefeat();
+		}
 		PS->AddXP(Enemy->GetXPReward());
 	}
 
@@ -576,6 +585,10 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 		{
 			Hostage->MakeSafe();
 			++RescuesDone;
+			if (APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0)))
+			{
+				PS->RecordRescue();
+			}
 			ObjectiveDone(TEXT("Hostage rescued"));
 		}
 		return;
@@ -1258,6 +1271,10 @@ void APWGameMode::UpdateRescue()
 		ShowMessage(FString::Printf(TEXT("%s: \"I thought I would never get out of there. Thank you, hero.\""), *Hostage->GetHostageName()), FLinearColor(0.6f, 1.f, 0.7f), 6.f);
 		Hostage->MakeSafe();
 		++RescuesDone;
+		if (APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0)))
+		{
+			PS->RecordRescue();
+		}
 		ObjectiveDone(TEXT("Hostage safe"));
 	}
 }

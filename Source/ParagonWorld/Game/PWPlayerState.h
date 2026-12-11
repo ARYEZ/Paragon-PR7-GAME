@@ -84,6 +84,12 @@ public:
 	void RecordDefeat(bool bBoss, bool bMonster = false);
 	void RecordBombMission();
 	void RecordVillainTurned();
+	void RecordRescue();
+	void RecordHollowDefeat();
+	void RecordFamiliarDefeat();
+	int32 GetRescues() const { return Rescues; }
+	int32 GetHollowDefeats() const { return HollowDefeats; }
+	int32 GetFamiliarDefeats() const { return FamiliarDefeats; }
 	int32 GetVillainsTurned() const { return VillainsTurned; }
 
 	// --- Temporary power (mission reward, Q key) ---
@@ -104,7 +110,7 @@ public:
 	/** Marks a place as found and pays the finder's reward. False when it was already known. */
 	bool DiscoverPlace(int32 Index);
 
-	static const int32 NumBadges = 12;
+	static const int32 NumBadges = 16;
 	bool HasBadge(int32 Index) const { return (Badges & (1 << Index)) != 0; }
 	int32 GetBadgeCount() const;
 	static FString GetBadgeName(int32 Index);
@@ -214,6 +220,9 @@ protected:
 	int32 MonsterDefeats = 0;
 	int32 BombMissions = 0;
 	int32 VillainsTurned = 0;
+	int32 Rescues = 0;
+	int32 HollowDefeats = 0;
+	int32 FamiliarDefeats = 0;
 	int32 MissionsCompleted = 0;
 	TArray<EPWInspiration> Inspirations;
 };

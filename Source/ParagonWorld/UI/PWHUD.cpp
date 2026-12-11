@@ -1356,7 +1356,8 @@ void APWHUD::DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 		if (bInside)
 		{
 			const bool bBig = It->GetRank() != EPWEnemyRank::MeleeMinion && It->GetRank() != EPWEnemyRank::RangedMinion;
-			Dot(P, bBig ? 7.f : 4.f, GetConColor(It->GetCharacterLevel(), HeroLevel));
+			// Allies (a familiar, a turned villain) show as friendly blue, not as a threat.
+			Dot(P, bBig ? 7.f : 4.f, (It->IsSummoned() || It->IsConfused()) ? FLinearColor(0.4f, 0.8f, 1.f) : GetConColor(It->GetCharacterLevel(), HeroLevel));
 			if (*It == Target)
 			{
 				DrawFrame(P.X - 6.f, P.Y - 6.f, 12.f, 12.f, FLinearColor(1.f, 1.f, 0.4f), 1.f);
@@ -1387,7 +1388,7 @@ void APWHUD::DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 void APWHUD::DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
 {
 	const float W = 600.f;
-	const float H = 250.f + 24.f * APWPlayerState::NumBadges;
+	const float H = 250.f + 20.f * APWPlayerState::NumBadges;
 	const float X = (Canvas->ClipX - W) * 0.5f;
 	const float Y = FMath::Max(90.f, (Canvas->ClipY - H) * 0.5f - 20.f);
 	const FLinearColor Gold(1.f, 0.85f, 0.2f);
@@ -1418,7 +1419,7 @@ void APWHUD::DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
 	RowY += 12.f;
 	DrawText(FString::Printf(TEXT("BADGES  %d / %d"), PS->GetBadgeCount(), APWPlayerState::NumBadges), Gold, X + 24.f, RowY, SmallFont());
 	RowY += 24.f;
-	for (int32 i = 0; i < APWPlayerState::NumBadges; ++i, RowY += 24.f)
+	for (int32 i = 0; i < APWPlayerState::NumBadges; ++i, RowY += 20.f)
 	{
 		const bool bHas = PS->HasBadge(i);
 		DrawRect(bHas ? Gold : FLinearColor(0.f, 0.f, 0.f, 0.6f), X + 24.f, RowY + 2.f, 14.f, 14.f);

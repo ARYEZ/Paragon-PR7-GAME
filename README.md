@@ -74,6 +74,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Hollow boss hunts: boss hunts now go round all three factions, and the Hollow's is a rift beast ("The Maw" and others) whose claws poison. Purge, a new inspiration dropped mostly by Hollow creatures, cures poison and blocks it for 30 s | `Game/PWGameMode`, `Game/PWPlayerState`, `Characters/PWEnemyCharacter` |
 | City map on `M`: gang hangouts coloured by faction (grey when cleared), the contact, exploration places (named once found), street events, the mission objective and the hero's position and facing, north up with a 20 m grid | `UI/PWHUD` |
 | Summon Familiar (pool power): a Psi Familiar at the hero's level follows you and blasts villains for 60 s (recharge 90 s). Villains ignore it, it catches up if left behind, only one at a time, and it fades when its time is up | `GAS/PWPlayerPowers`, `Characters/PWEnemyCharacter`, `AI/PWEnemyAIController` |
+| Four more badges (16 in all): Rescuer, Guardian Angel, Exterminator and Summoner. Allies show as blue dots on the radar | `Game/PWPlayerState`, `UI/PWHUD` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup

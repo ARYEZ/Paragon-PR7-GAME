@@ -223,6 +223,9 @@ void APWPlayerState::SaveProgress() const
 	Save->MonsterDefeats = MonsterDefeats;
 	Save->BombMissions = BombMissions;
 	Save->VillainsTurned = VillainsTurned;
+	Save->Rescues = Rescues;
+	Save->HollowDefeats = HollowDefeats;
+	Save->FamiliarDefeats = FamiliarDefeats;
 	Save->MissionsCompleted = MissionsCompleted;
 	for (const EPWInspiration Type : Inspirations)
 	{
@@ -292,6 +295,9 @@ bool APWPlayerState::LoadProgress()
 	MonsterDefeats = FMath::Max(0, Save->MonsterDefeats);
 	BombMissions = FMath::Max(0, Save->BombMissions);
 	VillainsTurned = FMath::Max(0, Save->VillainsTurned);
+	Rescues = FMath::Max(0, Save->Rescues);
+	HollowDefeats = FMath::Max(0, Save->HollowDefeats);
+	FamiliarDefeats = FMath::Max(0, Save->FamiliarDefeats);
 	MissionsCompleted = FMath::Max(0, Save->MissionsCompleted);
 	Enhancements.Reset();
 	for (int32 i = 0; i < Save->EnhancedPowers.Num() && i < Save->EnhancementSlots.Num(); ++i)
@@ -402,6 +408,24 @@ void APWPlayerState::RecordBombMission()
 void APWPlayerState::RecordVillainTurned()
 {
 	++VillainsTurned;
+	CheckBadges();
+}
+
+void APWPlayerState::RecordRescue()
+{
+	++Rescues;
+	CheckBadges();
+}
+
+void APWPlayerState::RecordHollowDefeat()
+{
+	++HollowDefeats;
+	CheckBadges();
+}
+
+void APWPlayerState::RecordFamiliarDefeat()
+{
+	++FamiliarDefeats;
 	CheckBadges();
 }
 
@@ -524,7 +548,8 @@ FString APWPlayerState::GetBadgeName(int32 Index)
 	static const TCHAR* const Names[NumBadges] = {
 		TEXT("Street Sweeper"), TEXT("Gang Buster"), TEXT("Kingbreaker"), TEXT("Trusted Ally"),
 		TEXT("City Champion"), TEXT("Rising Star"), TEXT("Paragon"),
-		TEXT("Bomb Squad"), TEXT("Puppet Master"), TEXT("Monster Slayer"), TEXT("Sightseer"), TEXT("Urban Explorer") };
+		TEXT("Bomb Squad"), TEXT("Puppet Master"), TEXT("Monster Slayer"), TEXT("Sightseer"), TEXT("Urban Explorer"),
+		TEXT("Rescuer"), TEXT("Guardian Angel"), TEXT("Exterminator"), TEXT("Summoner") };
 	return Index >= 0 && Index < NumBadges ? Names[Index] : FString();
 }
 
@@ -534,7 +559,8 @@ FString APWPlayerState::GetBadgeRequirement(int32 Index)
 		TEXT("Defeat 25 villains"), TEXT("Defeat 100 villains"), TEXT("Defeat a boss"), TEXT("Complete 3 missions"),
 		TEXT("Complete 10 missions"), TEXT("Reach level 5"), TEXT("Reach level 10"),
 		TEXT("Defuse every bomb in a bomb scare"), TEXT("Turn 10 villains with Turncoat"), TEXT("Defeat a giant monster"),
-		TEXT("Find a hidden place in the city"), TEXT("Find all 5 hidden places") };
+		TEXT("Find a hidden place in the city"), TEXT("Find all 5 hidden places"),
+		TEXT("Bring a hostage home safe"), TEXT("Bring 3 hostages home safe"), TEXT("Defeat 25 Hollow creatures"), TEXT("Your familiar defeats 10 villains") };
 	return Index >= 0 && Index < NumBadges ? Text[Index] : FString();
 }
 
@@ -543,7 +569,8 @@ void APWPlayerState::CheckBadges()
 	const bool bMet[NumBadges] = {
 		Defeats >= 25, Defeats >= 100, BossDefeats >= 1, MissionsCompleted >= 3,
 		MissionsCompleted >= 10, HeroLevel >= 5, HeroLevel >= 10,
-		BombMissions >= 1, VillainsTurned >= 10, MonsterDefeats >= 1, GetPlaceCount() >= 1, GetPlaceCount() >= NumPlaces };
+		BombMissions >= 1, VillainsTurned >= 10, MonsterDefeats >= 1, GetPlaceCount() >= 1, GetPlaceCount() >= NumPlaces,
+		Rescues >= 1, Rescues >= 3, HollowDefeats >= 25, FamiliarDefeats >= 10 };
 	for (int32 i = 0; i < NumBadges; ++i)
 	{
 		if (bMet[i] && !HasBadge(i))

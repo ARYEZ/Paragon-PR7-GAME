@@ -2310,5 +2310,28 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Victim = nullptr;
 		RefillHero();
 	});
+	Add(TEXT("Badges for the new content"), 0.4f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!PS || !H) { return; }
+		Check(PS->GetRescues() >= 1 && PS->HasBadge(12), FString::Printf(TEXT("bringing a hostage home earns the Rescuer badge (%d rescues)"), PS->GetRescues()));
+		Check(!PS->HasBadge(13), TEXT("Guardian Angel needs three rescues"));
+		Note(FString::Printf(TEXT("Hollow creatures defeated so far: %d; familiar defeats: %d"), PS->GetHollowDefeats(), PS->GetFamiliarDefeats()));
+		Check(PS->GetHollowDefeats() >= 1, TEXT("defeated Hollow creatures are counted"));
+		for (int32 i = PS->GetHollowDefeats(); i < 25; ++i) { PS->RecordHollowDefeat(); }
+		for (int32 i = PS->GetFamiliarDefeats(); i < 10; ++i) { PS->RecordFamiliarDefeat(); }
+		Check(PS->HasBadge(14) && PS->HasBadge(15), TEXT("Exterminator and Summoner are earned at 25 Hollow and 10 familiar defeats"));
+		Check(APWPlayerState::GetBadgeName(15) == TEXT("Summoner") && !APWPlayerState::GetBadgeRequirement(15).IsEmpty(), TEXT("the new badges have names and requirements"));
+		H->SetInfoScreenOpen(true);
+	});
+	Add(TEXT("Badges: picture"), 0.5f, [this]()
+	{
+		if (Hero()) { Shot(TEXT("40_badges")); }
+	});
+	Add(TEXT("Badges: close"), 0.4f, [this]()
+	{
+		if (Hero()) { Hero()->SetInfoScreenOpen(false); }
+	});
 	Add(TEXT("Done"), 1.5f, [this]() {});
 }
