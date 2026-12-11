@@ -92,6 +92,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual GiltLieutenant;
 
+	/** Artillery villains (mortars). Empty meshes fall back to the ranged minion's look. */
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	FPWCharacterVisual Siege;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	FPWCharacterVisual GiltSiege;
+
 	/** Giant monster for city events. Empty mesh = an oversized boss. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual Monster;

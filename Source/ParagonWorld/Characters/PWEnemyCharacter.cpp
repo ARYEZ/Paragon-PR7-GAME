@@ -163,6 +163,31 @@ void APWEnemyCharacter::ApplyRankDefaults()
 		break;
 	}
 
+	case EPWEnemyRank::Siege:
+	{
+		CharacterName = bGilt ? LOCTEXT("GiltSiege", "Gilt Bombard") : LOCTEXT("ScrapSiege", "Scrap Mortar");
+		Capsule->SetCapsuleSize(62.f, 80.f);
+		BaseMaxHealth = 110.f;
+		XPReward = 45;
+		PrimaryAttack = UPWAbility_MortarShell::StaticClass();
+		AttackRange = 2000.f;
+		Move->MaxWalkSpeed = 300.f;
+		const FLinearColor Tint = bGilt ? FLinearColor(1.f, 0.8f, 0.25f) : FLinearColor(1.f, 0.4f, 0.1f);
+		if (bGilt && !Settings->GiltSiege.Mesh.IsNull())
+		{
+			ApplyVisual(Settings->GiltSiege, Tint);
+		}
+		else if (!Settings->Siege.Mesh.IsNull())
+		{
+			ApplyVisual(Settings->Siege, Tint);
+		}
+		else
+		{
+			ApplyVisual(bGilt && !Settings->GiltRanged.Mesh.IsNull() ? Settings->GiltRanged : Settings->RangedMinion, Tint);
+		}
+		break;
+	}
+
 	case EPWEnemyRank::Monster:
 	{
 		CharacterName = LOCTEXT("Monster", "Cinderback");
@@ -225,6 +250,7 @@ FString APWEnemyCharacter::GetRankName() const
 	case EPWEnemyRank::Lieutenant: return TEXT("Lieutenant");
 	case EPWEnemyRank::Boss:       return TEXT("Boss");
 	case EPWEnemyRank::Monster:    return TEXT("Giant Monster");
+	case EPWEnemyRank::Siege:      return TEXT("Artillery");
 	default:                       return TEXT("Minion");
 	}
 }

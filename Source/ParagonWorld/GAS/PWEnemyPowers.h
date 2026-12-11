@@ -126,3 +126,29 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float WindUp = 1.0f;
 };
+
+/** Artillery attack: a shell lands where the target was standing. A ring on the ground warns of it first. */
+UCLASS()
+class UPWAbility_MortarShell : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_MortarShell();
+
+	float GetRadius() const { return Radius; }
+	float GetFlightTime() const { return FlightTime; }
+
+	/** For the self-test: shells fired, shells landed, and how many victims the last one caught. */
+	static int32 GetShellsFired();
+	static int32 GetShellsLanded();
+	static int32 GetLastShellHits();
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 18.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Radius = 260.f;
+	/** Seconds between the warning ring appearing and the shell landing. */
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float FlightTime = 1.5f;
+};

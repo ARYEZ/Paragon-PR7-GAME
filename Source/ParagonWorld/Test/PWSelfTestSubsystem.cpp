@@ -1366,6 +1366,54 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(!H->IsPowerActive(UPWAbility_MindfireAura::StaticClass()), TEXT("pressing the power again switches the aura off"));
 		Victim = nullptr;
 	});
+	Add(TEXT("Artillery sets up"), 0.4f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemySpawnGroup* Group = StreetGroup.Get();
+		Victim = nullptr;
+		if (!H || !Group) { return; }
+		for (APWEnemyCharacter* E : AliveMembers(Group)) { E->Destroy(); }
+		Group->SpawnGroup();
+		APWEnemyCharacter* Mortar = nullptr;
+		for (APWEnemyCharacter* E : AliveMembers(Group))
+		{
+			if (!Mortar && E->GetRank() == EPWEnemyRank::Siege) { Mortar = E; } else { E->Destroy(); }
+		}
+		Check(Mortar != nullptr, TEXT("a street gang at level 5+ brings an artillery villain"));
+		if (!Mortar) { return; }
+		Check(Mortar->IsRanged() && Mortar->GetAttackRange() >= 1500.f, FString::Printf(TEXT("%s is a long-range attacker (%.0f cm)"), *Mortar->GetCharacterName().ToString(), Mortar->GetAttackRange()));
+		Describe(Mortar);
+		RefillHero();
+		H->SetCurrentTarget(Mortar);
+		AimTarget = Mortar;
+		H->GetCharacterMovement()->StopMovementImmediately();
+		Victim = Mortar;
+		SavedA = UPWAbility_MortarShell::GetShellsFired();
+		SavedB = UPWAbility_MortarShell::GetShellsLanded();
+		if (APWEnemyAIController* AI = Cast<APWEnemyAIController>(Mortar->GetController())) { AI->Aggro(H); }
+	});
+	Add(TEXT("Artillery shell in the air"), 1.2f, [this]()
+	{
+		if (!Victim.IsValid()) { return; }
+		if (UPWAbility_MortarShell::GetShellsFired() <= SavedA) { Victim->TryActivatePower(Cast<APWEnemyCharacter>(Victim.Get())->GetPrimaryAttack()); }
+		Check(UPWAbility_MortarShell::GetShellsFired() > SavedA, TEXT("the mortar fires a shell at the hero"));
+		Check(UPWAbility_MortarShell::GetShellsLanded() <= SavedB + 0.5f || UPWAbility_MortarShell::GetShellsFired() > SavedA + 1.5f, TEXT("the shell takes a moment to land (warning ring first)"));
+	});
+	Add(TEXT("Artillery warning ring"), 0.5f, [this]()
+	{
+		if (Victim.IsValid()) { Shot(TEXT("26_mortar_warning")); }
+	});
+	Add(TEXT("Artillery shell lands"), 2.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !Victim.IsValid()) { return; }
+		Check(UPWAbility_MortarShell::GetShellsLanded() > SavedB, TEXT("the shell lands"));
+		Check(UPWAbility_MortarShell::GetLastShellHits() >= 1, FString::Printf(TEXT("a hero who stands still in the ring is caught by it (%d hit, hero health %.0f / %.0f)"), UPWAbility_MortarShell::GetLastShellHits(), H->GetHealth(), H->GetMaxHealth()));
+		UPWCombatLibrary::ApplyDamage(H, Victim.Get(), 100000000.f);
+		AimTarget = nullptr;
+		Victim = nullptr;
+		if (APWEnemySpawnGroup* Group = StreetGroup.Get()) { Group->SpawnGroup(); }
+	});
 	Add(TEXT("Navigation coverage"), 0.3f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();

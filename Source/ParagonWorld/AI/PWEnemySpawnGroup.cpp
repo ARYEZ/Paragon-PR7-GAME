@@ -160,6 +160,11 @@ void APWEnemySpawnGroup::SpawnGroup()
 	{
 		SpawnOne(EPWEnemyRank::RangedMinion, Level, FindSpawnPoint(Index++, Ring, 90.f), FText::GetEmpty());
 	}
+	// From level 5 the gangs bring artillery, set up in the middle of the group.
+	if (Level >= 5 && !bBoss && Ring >= 3)
+	{
+		SpawnOne(EPWEnemyRank::Siege, Level, FindSpawnPoint(-1, Ring, 90.f), FText::GetEmpty());
+	}
 }
 
 void APWEnemySpawnGroup::BeginMission(int32 Level, const FText& InBossName, EPWFaction InFaction)

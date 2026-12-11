@@ -240,4 +240,83 @@ bool UPWAbility_BossSlam::ExecutePower(APWCharacterBase* Character)
 	return false;
 }
 
+// ---------------------------------------------------------------------------
+// Mortar shell (artillery)
+// ---------------------------------------------------------------------------
+
+namespace
+{
+	int32 GShellsFired = 0;
+	int32 GShellsLanded = 0;
+	int32 GLastShellHits = 0;
+}
+
+int32 UPWAbility_MortarShell::GetShellsFired() { return GShellsFired; }
+int32 UPWAbility_MortarShell::GetShellsLanded() { return GShellsLanded; }
+int32 UPWAbility_MortarShell::GetLastShellHits() { return GLastShellHits; }
+
+UPWAbility_MortarShell::UPWAbility_MortarShell()
+{
+	PowerName = LOCTEXT("MortarName", "Mortar Shell");
+	ShortName = TEXT("Shell");
+	EnduranceCost = 0.f;
+	CooldownDuration = 5.f;
+	MontageKey = TEXT("MinionShot");
+	PowerColor = FLinearColor(1.f, 0.45f, 0.05f);
+}
+
+bool UPWAbility_MortarShell::ExecutePower(APWCharacterBase* Character)
+{
+	const APWCharacterBase* Target = Character->GetPowerTarget();
+	UWorld* World = Character->GetWorld();
+	if (!Target || !World)
+	{
+		return false;
+	}
+	Character->FaceTowards(Target->GetActorLocation());
+
+	// The shell is aimed at the ground under the target as it stands now: keep moving and it misses.
+	FVector Ground = Target->GetActorLocation() - FVector(0.f, 0.f, Target->GetSimpleCollisionHalfHeight());
+	FHitResult Floor;
+	if (World->LineTraceSingleByObjectType(Floor, Target->GetActorLocation(), Target->GetActorLocation() - FVector(0.f, 0.f, 3000.f), FCollisionObjectQueryParams(ECC_WorldStatic)))
+	{
+		Ground = Floor.ImpactPoint;
+	}
+	const FVector Center = Ground + FVector(0.f, 0.f, 40.f);
+	const FVector Muzzle = Character->GetMuzzleLocation();
+	const FVector Apex = (Muzzle + Center) * 0.5f + FVector(0.f, 0.f, 1400.f);
+
+	++GShellsFired;
+	APWPowerVisual::SpawnBeam(Character, Muzzle, Apex, 14.f, PowerColor, 0.35f);
+	APWPowerVisual::SpawnPulse(Character, Center, Radius, FLinearColor(1.f, 0.15f, 0.05f), FlightTime);
+	APWHUD::AddCombatLog(Character, FString::Printf(TEXT("%s fires a shell - get out of the ring!"), *Character->GetCharacterName().ToString()), PowerColor);
+
+	TWeakObjectPtr<APWCharacterBase> WeakShooter(Character);
+	const float HitDamage = Damage;
+	const float HitRadius = Radius;
+	const FLinearColor Color = PowerColor;
+	FTimerHandle Handle;
+	World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateLambda([WeakShooter, Center, Apex, HitDamage, HitRadius, Color]()
+	{
+		// The shell is already in the air: it lands even if the mortar has been defeated meanwhile.
+		APWCharacterBase* Shooter = WeakShooter.Get();
+		if (!Shooter)
+		{
+			return;
+		}
+		++GShellsLanded;
+		GLastShellHits = 0;
+		for (APWCharacterBase* Victim : UPWCombatLibrary::GetHostilesInSphere(Shooter, Center, HitRadius))
+		{
+			UPWCombatLibrary::ApplyDamage(Shooter, Victim, HitDamage);
+			UPWCombatLibrary::Knockback(Victim, Center, 350.f, 250.f);
+			++GLastShellHits;
+		}
+		APWPowerVisual::SpawnBeam(Shooter, Apex, Center, 14.f, Color, 0.2f);
+		APWPowerVisual::SpawnPulse(Shooter, Center, HitRadius, Color, 0.3f);
+		APWPowerVisual::SpawnEffect(Shooter, TEXT("BossSlam"), Center - FVector(0.f, 0.f, 40.f));
+	}), FlightTime, false);
+	return false;
+}
+
 #undef LOCTEXT_NAMESPACE

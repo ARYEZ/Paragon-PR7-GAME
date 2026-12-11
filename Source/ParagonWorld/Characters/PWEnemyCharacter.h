@@ -15,7 +15,9 @@ enum class EPWEnemyRank : uint8
 	Boss,
 	Lieutenant,
 	/** Giant monster: a city event, far tougher than a boss. */
-	Monster
+	Monster,
+	/** Artillery: slow and fragile, lobs shells that land where the hero was standing. */
+	Siege
 };
 
 /** Which gang a villain belongs to: decides names, look and attack style. */
@@ -60,7 +62,7 @@ public:
 	/** A power used on allies rather than the hero (the Gilt Seer's mend). */
 	TSubclassOf<UPWGameplayAbility> GetSupportPower() const { return SupportPower; }
 	float GetSecondaryRange() const { return SecondaryRange; }
-	bool IsRanged() const { return Rank == EPWEnemyRank::RangedMinion; }
+	bool IsRanged() const { return Rank == EPWEnemyRank::RangedMinion || Rank == EPWEnemyRank::Siege; }
 
 	/** Full heal, used when the group resets after leashing. */
 	void ResetVitals();

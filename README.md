@@ -60,6 +60,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Voice sounds (wordless effort cues from the asset packs): hero cast, pain and defeat; boss and giant monster attack, slam, pain and defeat. Throttled; not yet checked by ear | `Actors/PWPowerVisual` |
 | Scrap Enforcers enrage below 40% health: +50% damage for 12 s, once (the Scrap answer to the Gilt healers) | `Characters/PWEnemyCharacter` |
 | Mindfire Aura (pool power, toggle): burns every villain within 4 m once a second while draining endurance | `GAS/PWPlayerPowers` |
+| Artillery villains (Scrap Mortar / Gilt Bombard) join street gangs from level 5: slow, long range, shells land 1.5 s after a red warning ring appears | `GAS/PWEnemyPowers`, `AI/PWEnemySpawnGroup` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -155,6 +156,8 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
     gold crate, stand next to it and press `E`. Searching takes a moment and stops if you are hit or walk away.
 20. Gilt Seers heal their allies (a green beam) and their bolts slow you ("SLOWED"). Take the Seers down first.
     Scrap Enforcers instead get angry when badly hurt ("ENRAGED" in the combat log): finish them quickly.
+    From level 5 a gang also brings a Scrap Mortar (or Gilt Bombard). A red ring on the ground means a shell is
+    coming: step out of it before it lands.
 21. After some missions an "AMBUSH!" message appears and a crew of four charges you from behind.
 22. Now and then a "CITY ALERT" street event is a giant monster, Cinderback. It is far tougher than a boss.
 23. "Mindfire Aura" from a level-up choice is a toggle: press it once to burn villains around you, again to stop.
