@@ -701,4 +701,44 @@ bool UPWAbility_Turncoat::ExecutePower(APWCharacterBase* Character)
 	return false;
 }
 
+// ---------------------------------------------------------------------------
+// Hush (sleep)
+// ---------------------------------------------------------------------------
+
+UPWAbility_Hush::UPWAbility_Hush()
+{
+	PowerName = LOCTEXT("HushName", "Hush");
+	ShortName = TEXT("Hush");
+	Description = LOCTEXT("HushDesc", "Your target and every villain within 6 m of it fall asleep for 20 seconds (bosses 5). A hit wakes a sleeper. They do not notice you.");
+	EnduranceCost = 18.f;
+	CooldownDuration = 45.f;
+	MontageKey = TEXT("TelekineticSlam");
+	PowerColor = FLinearColor(0.6f, 0.75f, 1.f);
+	bRequiresTarget = true;
+	MaxTargetRange = Range;
+}
+
+bool UPWAbility_Hush::CanExecutePower(APWCharacterBase* Character) const
+{
+	return FindAimedHostile(Character, Range) != nullptr;
+}
+
+bool UPWAbility_Hush::ExecutePower(APWCharacterBase* Character)
+{
+	if (const APWCharacterBase* Target = FindAimedHostile(Character, Range))
+	{
+		const FVector Center = Target->GetActorLocation();
+		Character->FaceTowards(Center);
+		for (APWCharacterBase* Sleeper : UPWCombatLibrary::GetHostilesInSphere(Character, Center, Radius))
+		{
+			const APWEnemyCharacter* Enemy = Cast<APWEnemyCharacter>(Sleeper);
+			const bool bBig = Enemy && (Enemy->GetRank() == EPWEnemyRank::Boss || Enemy->GetRank() == EPWEnemyRank::Monster);
+			Sleeper->Sleep(bBig ? BossSleepSeconds : SleepSeconds);
+		}
+		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Center, 8.f, PowerColor, 0.35f);
+		APWPowerVisual::SpawnPulse(Character, Center, Radius, PowerColor, 0.7f);
+	}
+	return false;
+}
+
 #undef LOCTEXT_NAMESPACE

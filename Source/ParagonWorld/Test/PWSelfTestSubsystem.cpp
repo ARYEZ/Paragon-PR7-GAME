@@ -120,6 +120,7 @@ void UPWSelfTestSubsystem::RefillHero()
 
 /** Where each ambusher appeared, to measure the ground it covers afterwards. */
 static TArray<FVector> GAmbushStarts;
+static int32 GPlacesBefore = 0;
 
 FString UPWSelfTestSubsystem::Describe(const APWCharacterBase* C) const
 {
@@ -1510,6 +1511,62 @@ void UPWSelfTestSubsystem::BuildSteps()
 		for (APWEnemyCharacter* E : AliveMembers(Group)) { E->Destroy(); }
 		Group->SpawnGroup();
 	});
+	Add(TEXT("Hush"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemySpawnGroup* Group = StreetGroup.Get();
+		Victim = nullptr;
+		if (!H || !Group) { return; }
+		const TArray<APWEnemyCharacter*> Gang = AliveMembers(Group);
+		if (Gang.Num() < 2) { Note(TEXT("fewer than two villains in the gang - skipped")); return; }
+		// Aim at whoever stands nearest the middle of the gang so the others are in reach of the lullaby.
+		APWEnemyCharacter* Centre = Gang[0];
+		for (APWEnemyCharacter* E : Gang)
+		{
+			if (FVector::DistSquared(E->GetActorLocation(), Group->GetActorLocation()) < FVector::DistSquared(Centre->GetActorLocation(), Group->GetActorLocation())) { Centre = E; }
+		}
+		H->GrantAbility(UPWAbility_Hush::StaticClass());
+		RefillHero();
+		H->AddDamageResistance(1.f, 8.f);
+		H->BreakFree(8.f);
+		H->SetCurrentTarget(Centre);
+		AimTarget = Centre;
+		Check(H->TryActivatePower(UPWAbility_Hush::StaticClass()), TEXT("Hush can be used on a villain"));
+		int32 Asleep = 0;
+		for (APWEnemyCharacter* E : Gang) { Asleep += E->IsAsleep() ? 1 : 0; }
+		Check(Centre->IsAsleep() && Asleep >= 2, FString::Printf(TEXT("the target and its neighbours fall asleep (%d of %d)"), Asleep, Gang.Num()));
+		Victim = Centre;
+		SavedA = Asleep;
+	});
+	Add(TEXT("Hush: sleepers stay put"), 1.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemySpawnGroup* Group = StreetGroup.Get();
+		APWEnemyCharacter* Centre = Cast<APWEnemyCharacter>(Victim.Get());
+		if (!H || !Group || !Centre) { return; }
+		Shot(TEXT("31_hush"));
+		int32 Asleep = 0;
+		APWEnemyCharacter* Other = nullptr;
+		for (APWEnemyCharacter* E : AliveMembers(Group))
+		{
+			Asleep += E->IsAsleep() ? 1 : 0;
+			if (E != Centre && E->IsAsleep()) { Other = E; }
+		}
+		Check(Asleep >= FMath::RoundToInt(SavedA) && Centre->GetVelocity().Size() < 5.f, FString::Printf(TEXT("they are still asleep and motionless a moment later (%d)"), Asleep));
+		UPWCombatLibrary::ApplyDamage(H, Centre, 3.f);
+		Check(!Centre->IsAsleep() && !Centre->IsStunned(), TEXT("a hit wakes the sleeper"));
+		Check(!Other || Other->IsAsleep(), TEXT("its neighbours sleep on"));
+		if (Other)
+		{
+			Other->Stun(2.f);
+			UPWCombatLibrary::ApplyDamage(H, Other, 3.f);
+			Check(!Other->IsAsleep() && Other->IsStunned(), TEXT("a hold on a sleeper replaces the sleep and is not broken by a hit"));
+		}
+		AimTarget = nullptr;
+		Victim = nullptr;
+		for (APWEnemyCharacter* E : AliveMembers(Group)) { E->Destroy(); }
+		Group->SpawnGroup();
+	});
 	Add(TEXT("Navigation coverage"), 0.3f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
@@ -1879,7 +1936,9 @@ void UPWSelfTestSubsystem::BuildSteps()
 				*P->GetFootLocation().ToCompactString(), FVector::Dist2D(P->GetFootLocation(), H->GetActorLocation()) / 100.f, (P->GetFootLocation().Z - H->GetActorLocation().Z) / 100.f));
 			if (!Pick || (P->IsRooftop() && !Pick->IsRooftop())) { Pick = P.Get(); }
 		}
-		Check(Places.Num() == APWPlayerState::NumPlaces && PS->GetPlaceCount() == 0, FString::Printf(TEXT("%d hidden places are waiting in the city (%d on rooftops)"), Places.Num(), Roofs));
+		// (The hero has been all over town by now and may have walked through one already.)
+		Check(Places.Num() + PS->GetPlaceCount() == APWPlayerState::NumPlaces && Places.Num() >= 3, FString::Printf(TEXT("%d hidden places are waiting in the city (%d on rooftops), %d already found on the way"), Places.Num(), Roofs, PS->GetPlaceCount()));
+		GPlacesBefore = PS->GetPlaceCount();
 		if (!Pick) { return; }
 		SavedA = PS->GetInfluence();
 		SavedB = Pick->GetPlaceIndex();
@@ -1910,8 +1969,8 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWPlayerState* PS = HeroState();
 		if (!GM() || !PS) { return; }
 		const int32 Index = FMath::RoundToInt(SavedB);
-		Check(PS->HasPlace(Index) && PS->GetPlaceCount() == 1, TEXT("walking up to the pillar discovers the place"));
-		Check(GM()->GetExplorationMarkers().Num() == APWPlayerState::NumPlaces - 1, TEXT("the pillar is gone once found"));
+		Check(PS->HasPlace(Index) && PS->GetPlaceCount() == GPlacesBefore + 1, TEXT("walking up to the pillar discovers the place"));
+		Check(GM()->GetExplorationMarkers().Num() == APWPlayerState::NumPlaces - PS->GetPlaceCount(), TEXT("the pillar is gone once found"));
 		Check(PS->GetInfluence() >= SavedA + 250.f, FString::Printf(TEXT("finding a place pays influence (%.0f -> %d)"), SavedA, PS->GetInfluence()));
 		Check(PS->HasBadge(10) && !PS->HasBadge(11), TEXT("the first place earns the Sightseer badge (Urban Explorer needs all five)"));
 		Check(!PS->DiscoverPlace(Index), TEXT("a place cannot be found twice"));

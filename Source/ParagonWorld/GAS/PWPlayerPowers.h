@@ -358,3 +358,23 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float ConfuseSeconds = 15.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float BossDazeSeconds = 2.f;
 };
+
+/** Level-up pool control: the target and every villain near it fall asleep. A hit wakes a sleeper. */
+UCLASS()
+class UPWAbility_Hush : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_Hush();
+	float GetRadius() const { return Radius; }
+
+protected:
+	virtual bool CanExecutePower(APWCharacterBase* Character) const override;
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Range = 2500.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Radius = 600.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float SleepSeconds = 20.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float BossSleepSeconds = 5.f;
+};

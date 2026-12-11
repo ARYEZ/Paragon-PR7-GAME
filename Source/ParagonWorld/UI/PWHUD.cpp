@@ -422,7 +422,7 @@ void APWHUD::DrawNameplates(const APWPlayerCharacter* Hero)
 		FString Label = FString::Printf(TEXT("%s  [%d]"), *Enemy->GetCharacterName().ToString(), Enemy->GetCharacterLevel());
 		if (Enemy->IsStunned())
 		{
-			Label += TEXT("  (held)");
+			Label += Enemy->IsAsleep() ? TEXT("  (asleep)") : TEXT("  (held)");
 			NameColor = FLinearColor(0.75f, 0.6f, 1.f);
 		}
 		if (Enemy->IsConfused())
@@ -512,9 +512,16 @@ void APWHUD::DrawMessages(const APWGameMode* GM)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
 	float Y = Canvas->ClipY * 0.18f;
+	// Only the six newest lines: a longer stack would run into the panels below it.
+	int32 Live = 0;
 	for (const FPWHudMessage& Msg : GM->GetMessages())
 	{
-		if (Msg.ExpireTime < Now)
+		Live += Msg.ExpireTime >= Now ? 1 : 0;
+	}
+	int32 Skip = FMath::Max(0, Live - 6);
+	for (const FPWHudMessage& Msg : GM->GetMessages())
+	{
+		if (Msg.ExpireTime < Now || Skip-- > 0)
 		{
 			continue;
 		}
@@ -539,7 +546,8 @@ void APWHUD::DrawPowerChoice(const APWPlayerState* PS)
 	const float H = 50.f + RowH * Choices.Num();
 	// Left side, under the status lines: the middle of the screen stays clear for the fight.
 	const float X = 24.f;
-	const float Y = FMath::Min(250.f, Canvas->ClipY - H - 170.f);
+	// (Below the message stack, which can reach down to about y = 290.)
+	const float Y = FMath::Min(305.f, Canvas->ClipY - H - 170.f);
 
 	DrawRect(FLinearColor(0.02f, 0.02f, 0.08f, 0.85f), X, Y, W, H);
 	DrawFrame(X, Y, W, H, FLinearColor(1.f, 0.85f, 0.2f), 2.f);
@@ -796,7 +804,8 @@ void APWHUD::DrawTargetWindow(const APWPlayerCharacter* Hero)
 
 	// What the target is up to, on a tab hanging under the window.
 	TArray<TPair<FString, FLinearColor>> StatusTags;
-	if (Target->IsStunned())            { StatusTags.Emplace(TEXT("HELD"), FLinearColor(0.7f, 0.6f, 1.f)); }
+	if (Target->IsAsleep())             { StatusTags.Emplace(TEXT("ASLEEP - a hit wakes it"), FLinearColor(0.6f, 0.75f, 1.f)); }
+	else if (Target->IsStunned())       { StatusTags.Emplace(TEXT("HELD"), FLinearColor(0.7f, 0.6f, 1.f)); }
 	if (Target->GetSlowRemaining() > 0.f) { StatusTags.Emplace(TEXT("SLOWED"), FLinearColor(1.f, 0.9f, 0.3f)); }
 	if (Enemy && Enemy->IsConfused())   { StatusTags.Emplace(FString::Printf(TEXT("CONFUSED %.0fs"), Enemy->GetConfuseRemaining()), FLinearColor(0.85f, 0.55f, 1.f)); }
 	if (Enemy && Enemy->IsEnraged())    { StatusTags.Emplace(TEXT("ENRAGED +50% damage"), FLinearColor(1.f, 0.3f, 0.2f)); }

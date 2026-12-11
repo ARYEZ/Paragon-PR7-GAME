@@ -67,6 +67,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Five more badges (12 in all): Bomb Squad, Puppet Master, Monster Slayer, Sightseer, Urban Explorer | `Game/PWPlayerState` |
 | Villains that snag on street furniture hop over it or step around it, and gather beneath a hero who is in the air instead of walking into walls | `AI/PWEnemyAIController` |
 | Temporary powers as mission rewards, on `Q`: Shield Core (3 uses, from recover missions: heal and 60% damage resistance for 15 s) and Blast Charge (3 uses, from bomb scares: a heavy blast with knockback). One is carried at a time; saved with the hero | `Game/PWPlayerState` |
+| Hush (pool power): the target and every villain within 6 m fall asleep for 20 s (bosses 5 s); the first hit wakes a sleeper, a hold replaces the sleep | `GAS/PWPlayerPowers`, `Characters/PWCharacterBase` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -173,6 +174,8 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
 23. "Mindfire Aura" from a level-up choice is a toggle: press it once to burn villains around you, again to stop.
     "Turncoat" confuses one villain: it attacks its own gang for 15 seconds and its name turns green. You cannot
     hurt it while it is on your side. Try it on a lieutenant before the gang has seen you.
+    "Hush" puts a whole cluster of villains to sleep ("Zzz"). Each one wakes when hit, so pick them off one at
+    a time, and keep area powers and the aura away from the sleepers.
     Take "Psionic Echo" from a level-up choice: it summons a copy of the hero that fights beside you for 30 seconds.
     Look for tall pale-blue pillars of light: five hidden places, three of them on rooftops (fly up). Walk into
     a pillar to claim it. `P` lists the twelve badges.

@@ -120,6 +120,17 @@ void APWCharacterBase::AddEndurance(float Delta)
 
 void APWCharacterBase::OnDamaged(float Amount, AActor* DamageInstigator)
 {
+	if (bAsleep && Amount > 0.f)
+	{
+		// Rude awakening.
+		const bool bWasOut = IsStunned();
+		bAsleep = false;
+		if (bWasOut)
+		{
+			StunnedUntil = 0.0;
+			APWHUD::AddFloatingText(this, GetActorLocation() + FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 50.f), TEXT("wakes!"), FLinearColor(1.f, 0.9f, 0.6f), 0.9f);
+		}
+	}
 	if (Amount < 0.5f)
 	{
 		return;
@@ -147,6 +158,7 @@ void APWCharacterBase::Stun(float Duration)
 		return;
 	}
 	StunnedUntil = FMath::Max(StunnedUntil, GetWorld()->GetTimeSeconds() + Duration);
+	bAsleep = false; // a hold on a sleeper is a hold: it no longer breaks on damage
 	GetCharacterMovement()->StopMovementImmediately();
 	if (AController* C = GetController())
 	{
@@ -174,6 +186,23 @@ float APWCharacterBase::GetSlowRemaining() const
 float APWCharacterBase::GetSlowFactor() const
 {
 	return GetSlowRemaining() > 0.f ? 1.f - SlowFraction : 1.f;
+}
+
+void APWCharacterBase::Sleep(float Duration)
+{
+	if (bDead || Duration <= 0.f || GetStunImmunityRemaining() > 0.f || (IsStunned() && !bAsleep))
+	{
+		return; // immune, or already in a firmer grip
+	}
+	StunnedUntil = GetWorld()->GetTimeSeconds() + Duration;
+	bAsleep = true;
+	GetCharacterMovement()->StopMovementImmediately();
+	if (AController* C = GetController())
+	{
+		C->StopMovement();
+	}
+	const FVector Where = GetActorLocation() + FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 50.f);
+	APWHUD::AddFloatingText(this, Where, TEXT("Zzz"), FLinearColor(0.6f, 0.75f, 1.f), 1.1f);
 }
 
 void APWCharacterBase::BreakFree(float ImmunityDuration)

@@ -77,6 +77,9 @@ public:
 
 	/** Ends any hold and shrugs off new ones for ImmunityDuration seconds. */
 	void BreakFree(float ImmunityDuration);
+	/** Sleep: helpless like a hold, but the first hit that lands wakes the sleeper. */
+	void Sleep(float Duration);
+	bool IsAsleep() const { return bAsleep && IsStunned(); }
 	float GetStunImmunityRemaining() const;
 
 	virtual APWCharacterBase* GetPowerTarget() const;
@@ -129,6 +132,7 @@ protected:
 	FName MuzzleSocket;
 
 	double StunnedUntil = 0.0;
+	bool bAsleep = false;
 	double StunImmuneUntil = 0.0;
 	double SlowUntil = 0.0;
 	float SlowFraction = 0.f;
