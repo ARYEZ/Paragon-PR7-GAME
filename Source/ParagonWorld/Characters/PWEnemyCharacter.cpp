@@ -1,4 +1,5 @@
 #include "Characters/PWEnemyCharacter.h"
+#include "UI/PWHUD.h"
 #include "ParagonWorld.h"
 #include "AI/PWEnemyAIController.h"
 #include "AI/PWEnemySpawnGroup.h"
@@ -33,6 +34,42 @@ void APWEnemyCharacter::SetupEnemy(EPWEnemyRank InRank, int32 InLevel, APWEnemyS
 	SpawnGroup = InGroup;
 	NameOverride = InNameOverride;
 	Faction = InFaction;
+}
+
+bool APWEnemyCharacter::Bark(bool bForce)
+{
+	static double LastBarkTime = -100.0;
+	const double Now = GetWorld()->GetTimeSeconds();
+	// (The clock restarts with each play session, so an old timestamp from the last one is ignored.)
+	const bool bTooSoon = Now >= LastBarkTime && Now - LastBarkTime < 5.0;
+	if (IsDead() || (!bForce && (bTooSoon || FMath::FRand() > 0.7f)))
+	{
+		return false;
+	}
+	static const TCHAR* const ScrapLines[] = {
+		TEXT("Fresh meat!"), TEXT("Cape on our turf!"), TEXT("Scrap 'em!"), TEXT("You picked the wrong block!"), TEXT("Get the hero!"), TEXT("Nobody shakes down the Scrap Gang!"),
+	};
+	static const TCHAR* const GiltLines[] = {
+		TEXT("The Circle sees you."), TEXT("Kneel before the Gilt!"), TEXT("Your light ends here."), TEXT("Unworthy."), TEXT("Gold endures. You will not."),
+	};
+	static const TCHAR* const BossLines[] = {
+		TEXT("I'll break you myself!"), TEXT("So you're the one causing trouble."), TEXT("This city is mine, hero!"),
+	};
+	FString Line;
+	switch (Rank)
+	{
+	case EPWEnemyRank::Monster: Line = TEXT("RRRAAAAGH!"); break;
+	case EPWEnemyRank::Boss:    Line = BossLines[FMath::RandRange(0, UE_ARRAY_COUNT(BossLines) - 1)]; break;
+	default:
+		Line = Faction == EPWFaction::Gilt
+			? GiltLines[FMath::RandRange(0, UE_ARRAY_COUNT(GiltLines) - 1)]
+			: ScrapLines[FMath::RandRange(0, UE_ARRAY_COUNT(ScrapLines) - 1)];
+		break;
+	}
+	LastBarkTime = Now;
+	APWHUD::AddSpeech(this, Line, 3.f);
+	APWHUD::AddCombatLog(this, FString::Printf(TEXT("%s: \"%s\""), *GetCharacterName().ToString(), *Line), FLinearColor(1.f, 0.95f, 0.75f));
+	return true;
 }
 
 FString APWEnemyCharacter::GetFactionName(EPWFaction InFaction)

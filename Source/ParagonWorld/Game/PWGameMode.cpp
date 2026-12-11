@@ -8,6 +8,9 @@
 #include "Characters/PWEnemyCharacter.h"
 #include "Characters/PWPlayerCharacter.h"
 #include "Game/PWContactNPC.h"
+#include "NavigationSystem.h"
+#include "NavigationPath.h"
+#include "AI/PWEnemyAIController.h"
 #include "Actors/PWMissionObject.h"
 #include "Game/PWPlayerState.h"
 #include "UI/PWHUD.h"
@@ -490,6 +493,7 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	MissionBossName = HuntFaction == EPWFaction::Gilt
 		? GiltBosses[(HuntIndex / 2) % UE_ARRAY_COUNT(GiltBosses)]
 		: ScrapBosses[(HuntIndex / 2) % UE_ARRAY_COUNT(ScrapBosses)];
+	LastMissionFaction = HuntFaction;
 	Chosen->BeginMission(HeroLevel, FText::FromString(MissionBossName), HuntFaction);
 	if (HuntFaction == EPWFaction::Gilt)
 	{
@@ -545,6 +549,11 @@ void APWGameMode::CompleteMission(APWContactNPC* Contact)
 		PS->AddInfluence(CurrentReward);
 		PS->AddXP(CurrentReward);
 		PS->RecordMissionComplete();
+	}
+	// Now and then the gang you just humiliated comes looking for payback.
+	if (PWRandomBehavioursEnabled() && MissionType != EPWMissionType::Sweep && GetMissionsCompleted() >= 3 && FMath::FRand() < 0.5f)
+	{
+		GetWorldTimerManager().SetTimer(AmbushTimer, this, &APWGameMode::SpringPendingAmbush, FMath::FRandRange(8.f, 14.f), false);
 	}
 	if (Contact)
 	{
@@ -680,6 +689,91 @@ FVector APWGameMode::GetEventLocation() const
 	return EventGroup.IsValid() ? EventGroup->GetActorLocation() : FVector::ZeroVector;
 }
 
+void APWGameMode::SpringPendingAmbush()
+{
+	StartAmbush(LastMissionFaction);
+}
+
+bool APWGameMode::StartAmbush(EPWFaction Faction)
+{
+	APWPlayerCharacter* Hero = Cast<APWPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	const APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	Ambushers.RemoveAll([](const TWeakObjectPtr<APWEnemyCharacter>& A) { return !A.IsValid() || A->IsDead(); });
+	if (!Hero || Hero->IsDead() || !PS || Ambushers.Num() > 0)
+	{
+		return false;
+	}
+
+	// They come from behind, or from a side street if there is no room there.
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	const FRotator Facing(0.f, Hero->GetControlRotation().Yaw, 0.f);
+	static const float Angles[] = { 180.f, 135.f, 225.f, 90.f, 270.f, 45.f, 315.f, 0.f };
+	static const float Distances[] = { 1500.f, 1100.f, 1900.f };
+	FVector Spot = FVector::ZeroVector;
+	bool bFound = false;
+	// The city's navmesh is patchy, so villains often steer straight at the hero. A good spot is
+	// therefore street-level ground with nothing solid between it and the hero.
+	FCollisionQueryParams TraceParams(SCENE_QUERY_STAT(AmbushSpot), false, Hero);
+	const FCollisionObjectQueryParams Scenery(ECC_WorldStatic);
+	const float FeetZ = Hero->GetActorLocation().Z - Hero->GetSimpleCollisionHalfHeight();
+	for (int32 d = 0; d < UE_ARRAY_COUNT(Distances) && !bFound; ++d)
+	{
+		for (int32 i = 0; i < UE_ARRAY_COUNT(Angles) && !bFound; ++i)
+		{
+			const FVector Point = Hero->GetActorLocation() + (Facing + FRotator(0.f, Angles[i], 0.f)).Vector() * Distances[d];
+			FHitResult Ground;
+			if (!GetWorld()->LineTraceSingleByChannel(Ground, Point + FVector(0.f, 0.f, 250.f), Point - FVector(0.f, 0.f, 1200.f), ECC_Visibility, TraceParams)
+				|| FMath::Abs(Ground.ImpactPoint.Z - FeetZ) > 200.f)
+			{
+				continue; // a rooftop, a pit, or nothing there at all
+			}
+			const FVector Chest = Ground.ImpactPoint + FVector(0.f, 0.f, 110.f);
+			if (GetWorld()->OverlapAnyTestByObjectType(Chest + FVector(0.f, 0.f, 30.f), FQuat::Identity, Scenery, FCollisionShape::MakeSphere(120.f), TraceParams)
+				|| GetWorld()->SweepTestByObjectType(Chest, Hero->GetActorLocation(), FQuat::Identity, Scenery, FCollisionShape::MakeSphere(45.f), TraceParams))
+			{
+				continue; // inside something, or a wall or fence is in the way
+			}
+			Spot = Ground.ImpactPoint;
+			bFound = true;
+		}
+	}
+	if (!bFound)
+	{
+		return false;
+	}
+
+	const int32 Level = PS->GetHeroLevel() + APWPlayerState::GetNotorietyLevelBonus(PS->GetNotoriety());
+	static const EPWEnemyRank Crew[] = { EPWEnemyRank::Lieutenant, EPWEnemyRank::MeleeMinion, EPWEnemyRank::MeleeMinion, EPWEnemyRank::RangedMinion };
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Crew); ++i)
+	{
+		const float Angle = (2.f * PI * i) / UE_ARRAY_COUNT(Crew);
+		const FVector Location = Spot + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.f) * 160.f + FVector(0.f, 0.f, 110.f);
+		const FTransform Transform((Hero->GetActorLocation() - Location).GetSafeNormal2D().Rotation(), Location);
+		APWEnemyCharacter* Enemy = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(
+			APWEnemyCharacter::StaticClass(), Transform, this, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		if (!Enemy)
+		{
+			continue;
+		}
+		Enemy->SetupEnemy(Crew[i], Level, nullptr, FText::GetEmpty(), Faction);
+		Enemy->FinishSpawning(Transform);
+		Ambushers.Add(Enemy);
+		if (APWEnemyAIController* AI = Cast<APWEnemyAIController>(Enemy->GetController()))
+		{
+			AI->Aggro(Hero, false);
+		}
+	}
+	if (Ambushers.Num() == 0)
+	{
+		return false;
+	}
+	++AmbushesSprung;
+	AmbushEndTime = GetWorld()->GetTimeSeconds() + 90.0;
+	Ambushers[0]->Bark(true);
+	ShowMessage(FString::Printf(TEXT("AMBUSH! A %s crew has come looking for payback."), *APWEnemyCharacter::GetFactionName(Faction)), FLinearColor(1.f, 0.35f, 0.3f), 6.f);
+	return true;
+}
+
 float APWGameMode::GetEventTimeRemaining() const
 {
 	return EventGroup.IsValid() ? FMath::Max(0.f, static_cast<float>(EventEndTime - GetWorld()->GetTimeSeconds())) : 0.f;
@@ -704,6 +798,25 @@ void APWGameMode::UpdateStreetEvent()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
 	APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+
+	// Ambushers who lost the hero do not hang around a random street corner forever.
+	if (Ambushers.Num() > 0 && Now >= AmbushEndTime)
+	{
+		for (int32 i = Ambushers.Num() - 1; i >= 0; --i)
+		{
+			APWEnemyCharacter* Enemy = Ambushers[i].Get();
+			const APWEnemyAIController* AI = Enemy ? Cast<APWEnemyAIController>(Enemy->GetController()) : nullptr;
+			if (!Enemy || Enemy->IsDead())
+			{
+				Ambushers.RemoveAt(i);
+			}
+			else if (!AI || AI->GetState() != EPWAIState::Combat)
+			{
+				Enemy->Destroy();
+				Ambushers.RemoveAt(i);
+			}
+		}
+	}
 
 	if (bMonsterEvent && EventGroup.IsValid())
 	{

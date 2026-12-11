@@ -30,6 +30,10 @@ public:
 	/** One line in the combat log (bottom right). */
 	static void AddCombatLog(const UObject* WorldContext, const FString& Text, const FLinearColor& Color);
 
+	/** A short line of speech shown over Speaker's head for a few seconds. */
+	static void AddSpeech(const AActor* Speaker, const FString& Text, float Duration = 3.f);
+	int32 GetSpeechCount() const { return Speeches.Num(); }
+
 	static void AddFloatingText(const UObject* WorldContext, const FVector& WorldLocation, const FString& Text, const FLinearColor& Color, float Scale = 1.f);
 
 	/** Brief red flash around the screen edge when the hero is hit. */
@@ -75,6 +79,14 @@ protected:
 		float Drift = 0.f;
 	};
 	TArray<FFloatingText> FloatingTexts;
+
+	struct FSpeech
+	{
+		TWeakObjectPtr<const AActor> Speaker;
+		FString Text;
+		double ExpireTime = 0.0;
+	};
+	TArray<FSpeech> Speeches;
 	float LastHitTime = -100.f;
 	bool bShowHelp = false;
 

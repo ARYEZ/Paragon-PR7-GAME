@@ -54,6 +54,11 @@ void APWEnemyAIController::Aggro(AActor* Attacker, bool bAlertGroup)
 
 	if (bWasIdle && bAlertGroup)
 	{
+		// The one who spots the hero shouts about it.
+		if (NewTarget->IsPlayerHero())
+		{
+			Enemy->Bark();
+		}
 		if (APWEnemySpawnGroup* Group = Enemy->GetSpawnGroup())
 		{
 			Group->AlertGroup(NewTarget, Enemy);

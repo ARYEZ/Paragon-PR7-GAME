@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "Characters/PWEnemyCharacter.h"
 #include "PWGameMode.generated.h"
 
 class APWPlayerCharacter;
@@ -89,6 +90,10 @@ public:
 	float GetEventTimeRemaining() const;
 	FString GetEventText() const;
 	int32 GetEventsCompleted() const { return EventsCompleted; }
+	// --- Ambush: a crew comes looking for the hero after a mission ---
+	bool StartAmbush(EPWFaction Faction);
+	const TArray<TWeakObjectPtr<APWEnemyCharacter>>& GetAmbushers() const { return Ambushers; }
+	int32 GetAmbushesSprung() const { return AmbushesSprung; }
 	/** Runs once a second. */
 	void UpdateStreetEvent();
 	APWContactNPC* FindContactInRange(const AActor* Player) const;
@@ -138,6 +143,12 @@ protected:
 	double NextEventTime = 0.0;
 	int32 EventsCompleted = 0;
 	FTimerHandle EventTimer;
+	TArray<TWeakObjectPtr<APWEnemyCharacter>> Ambushers;
+	double AmbushEndTime = 0.0;
+	int32 AmbushesSprung = 0;
+	EPWFaction LastMissionFaction = EPWFaction::Scrap;
+	FTimerHandle AmbushTimer;
+	void SpringPendingAmbush();
 	TArray<FPWHudMessage> Messages;
 
 public:

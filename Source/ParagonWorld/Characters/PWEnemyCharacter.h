@@ -45,6 +45,8 @@ public:
 
 	EPWEnemyRank GetRank() const { return Rank; }
 	FString GetRankName() const;
+	/** Shouts a battle cry over its head (and into the combat log). Throttled unless bForce. */
+	bool Bark(bool bForce = false);
 	EPWFaction GetFaction() const { return Faction; }
 	static FString GetFactionName(EPWFaction InFaction);
 	APWEnemySpawnGroup* GetSpawnGroup() const { return SpawnGroup.Get(); }

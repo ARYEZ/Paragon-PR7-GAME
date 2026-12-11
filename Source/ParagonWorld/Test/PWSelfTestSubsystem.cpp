@@ -1210,6 +1210,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		H->SetCurrentTarget(Monster);
 		AimTarget = Monster;
 		Victim = Monster;
+		Monster->Bark(true);
 		SavedInt = PS->GetInfluence();
 	});
 	Add(TEXT("Giant monster screenshot, then defeat it"), 1.5f, [this]()
@@ -1279,6 +1280,59 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(Echo->GetAttacksMade() > 0, FString::Printf(TEXT("the echo attacks villains by itself (%d attacks in 4 s)"), Echo->GetAttacksMade()));
 		Check(Echo->GetTimeRemaining() > 20.f && Echo->GetTimeRemaining() < 30.f, FString::Printf(TEXT("the echo is on a timer (%.0f s left)"), Echo->GetTimeRemaining()));
 		Shot(TEXT("21_psionic_echo"));
+		Victim = nullptr;
+	});
+	Add(TEXT("Ambush"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !GM() || !PS) { return; }
+		for (TActorIterator<APWAllyCharacter> It(GetWorld()); It; ++It) { It->Expire(); }
+		RefillHero();
+		H->AddDamageResistance(1.f, 8.f);
+		H->SetCurrentTarget(nullptr);
+		APWHUD* HUD = Cast<APWHUD>(GetWorld()->GetFirstPlayerController()->GetHUD());
+		Check(GM()->StartAmbush(EPWFaction::Gilt), TEXT("an ambush can be sprung on the hero"));
+		const TArray<TWeakObjectPtr<APWEnemyCharacter>>& Crew = GM()->GetAmbushers();
+		Check(Crew.Num() == 4, FString::Printf(TEXT("four ambushers arrive (%d)"), Crew.Num()));
+		if (Crew.Num() == 0 || !Crew[0].IsValid()) { return; }
+		Note(Describe(Crew[0].Get()));
+		const float Dist = FVector::Dist(Crew[0]->GetActorLocation(), H->GetActorLocation());
+		Check(Dist > 700.f && Dist < 2300.f, FString::Printf(TEXT("they appear a short run away, not on top of the hero (%.0f cm)"), Dist));
+		Check(Crew[0]->GetFaction() == EPWFaction::Gilt && Crew[0]->GetCharacterLevel() >= PS->GetHeroLevel(), TEXT("they are the right gang at the hero's level"));
+		const APWEnemyAIController* AI = Cast<APWEnemyAIController>(Crew[0]->GetController());
+		Check(AI && AI->GetState() == EPWAIState::Combat, TEXT("they come straight for the hero"));
+		Check(HUD && HUD->GetSpeechCount() > 0, TEXT("the leader shouts a battle cry"));
+		Check(!GM()->StartAmbush(EPWFaction::Scrap), TEXT("only one ambush at a time"));
+		SavedA = Dist;
+		Victim = Crew[0];
+	});
+	Add(TEXT("Ambush closes in"), 2.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM() || !Victim.IsValid()) { return; }
+		const float Dist = FVector::Dist(Victim->GetActorLocation(), H->GetActorLocation());
+		Check(Dist < SavedA - 500.f || Dist < 500.f, FString::Printf(TEXT("the ambushers close the distance (%.0f -> %.0f cm)"), SavedA, Dist));
+		int32 Moving = 0;
+		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers())
+		{
+			// Gunners stop and shoot once they have a line on the hero.
+			Moving += (A.IsValid() && (A->IsRanged() || A->GetVelocity().Size() > 100.f || FVector::Dist(A->GetActorLocation(), H->GetActorLocation()) < 900.f)) ? 1 : 0;
+		}
+		Check(Moving == GM()->GetAmbushers().Num(), FString::Printf(TEXT("every ambusher is on the move or already in the fight (%d of %d)"), Moving, GM()->GetAmbushers().Num()));
+		AimTarget = Victim.Get();
+		Victim->Bark(true);
+		Shot(TEXT("23_ambush"));
+	});
+	Add(TEXT("Ambush defeated"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM()) { return; }
+		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers())
+		{
+			if (A.IsValid() && !A->IsDead()) { UPWCombatLibrary::ApplyDamage(H, A.Get(), 100000000.f); }
+		}
+		AimTarget = nullptr;
 		Victim = nullptr;
 	});
 	Add(TEXT("Street gangs catch up with the hero"), 0.5f, [this]()

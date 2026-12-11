@@ -596,8 +596,51 @@ void APWHUD::FlashDamage(const UObject* WorldContext)
 	}
 }
 
+void APWHUD::AddSpeech(const AActor* Speaker, const FString& Text, float Duration)
+{
+	APWHUD* HUD = Speaker ? FindLocalHUD(Speaker) : nullptr;
+	if (!HUD)
+	{
+		return;
+	}
+	// One line per speaker, and never a wall of chatter.
+	HUD->Speeches.RemoveAll([Speaker](const FSpeech& S) { return S.Speaker.Get() == Speaker; });
+	if (HUD->Speeches.Num() >= 4)
+	{
+		HUD->Speeches.RemoveAt(0);
+	}
+	FSpeech& Entry = HUD->Speeches.AddDefaulted_GetRef();
+	Entry.Speaker = Speaker;
+	Entry.Text = Text;
+	Entry.ExpireTime = Speaker->GetWorld()->GetTimeSeconds() + Duration;
+}
+
 void APWHUD::DrawFloatingText(float DeltaSeconds)
 {
+	// Speech bubbles first, so damage numbers draw over them.
+	const double SpeechNow = GetWorld()->GetTimeSeconds();
+	for (int32 i = Speeches.Num() - 1; i >= 0; --i)
+	{
+		const FSpeech& Entry = Speeches[i];
+		const AActor* Speaker = Entry.Speaker.Get();
+		const APWCharacterBase* SpeakerCharacter = Cast<APWCharacterBase>(Speaker);
+		if (!Speaker || SpeechNow >= Entry.ExpireTime || (SpeakerCharacter && SpeakerCharacter->IsDead()))
+		{
+			Speeches.RemoveAt(i);
+			continue;
+		}
+		const FVector Screen = Canvas->Project(Speaker->GetActorLocation() + FVector(0.f, 0.f, Speaker->GetSimpleCollisionHalfHeight() + 45.f));
+		if (Screen.Z <= 0.f || Screen.X < 0.f || Screen.X > Canvas->ClipX)
+		{
+			continue;
+		}
+		float TW = 0.f, TH = 0.f;
+		Canvas->StrLen(SmallFont(), Entry.Text, TW, TH);
+		const float BY = Screen.Y - 52.f;
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), Screen.X - TW * 0.5f - 8.f, BY - 3.f, TW + 16.f, TH + 6.f);
+		DrawTextCentered(Entry.Text, Screen.X, BY, FLinearColor(1.f, 0.95f, 0.75f), 1.f, SmallFont());
+	}
+
 	const float Lifetime = 1.1f;
 	for (int32 i = FloatingTexts.Num() - 1; i >= 0; --i)
 	{
