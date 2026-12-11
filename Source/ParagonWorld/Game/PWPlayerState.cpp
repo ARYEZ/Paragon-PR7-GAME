@@ -181,6 +181,7 @@ void APWPlayerState::SaveProgress() const
 	Save->XPDebt = XPDebt;
 	Save->Influence = Influence;
 	Save->TravelChoice = TravelChoice;
+	Save->Notoriety = Notoriety;
 	Save->Defeats = Defeats;
 	Save->BossDefeats = BossDefeats;
 	Save->Badges = Badges;
@@ -242,6 +243,7 @@ bool APWPlayerState::LoadProgress()
 	XPDebt = FMath::Max(0, Save->XPDebt);
 	Influence = FMath::Max(0, Save->Influence);
 	TravelChoice = FMath::Clamp(Save->TravelChoice, 0, 2);
+	Notoriety = FMath::Clamp(Save->Notoriety, 0, NumNotorietyLevels - 1);
 	Defeats = FMath::Max(0, Save->Defeats);
 	BossDefeats = FMath::Max(0, Save->BossDefeats);
 	Badges = Save->Badges;
@@ -570,4 +572,40 @@ bool APWPlayerState::BuyEnhancement(TSubclassOf<UPWGameplayAbility> Power, EPWEn
 	Tell(FString::Printf(TEXT("%s enhancement slotted into %s."), *GetEnhancementName(Type), *PowerName), GetEnhancementColor(Type));
 	SaveProgress();
 	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Notoriety
+// ---------------------------------------------------------------------------
+
+FString APWPlayerState::GetNotorietyName(int32 Level)
+{
+	static const TCHAR* const Names[NumNotorietyLevels] = { TEXT("Steady"), TEXT("Bold"), TEXT("Fearless"), TEXT("Relentless") };
+	return Names[FMath::Clamp(Level, 0, NumNotorietyLevels - 1)];
+}
+
+int32 APWPlayerState::GetNotorietyLevelBonus(int32 Level)
+{
+	static const int32 Bonus[NumNotorietyLevels] = { 0, 1, 1, 2 };
+	return Bonus[FMath::Clamp(Level, 0, NumNotorietyLevels - 1)];
+}
+
+int32 APWPlayerState::GetNotorietyExtraMinions(int32 Level)
+{
+	static const int32 Extra[NumNotorietyLevels] = { 0, 0, 1, 2 };
+	return Extra[FMath::Clamp(Level, 0, NumNotorietyLevels - 1)];
+}
+
+void APWPlayerState::SetNotoriety(int32 Level)
+{
+	Notoriety = FMath::Clamp(Level, 0, NumNotorietyLevels - 1);
+	if (APWGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<APWGameMode>() : nullptr)
+	{
+		const int32 Lv = GetNotorietyLevelBonus(Notoriety), Ex = GetNotorietyExtraMinions(Notoriety);
+		FString Detail = TEXT("villains at your level");
+		if (Lv > 0) { Detail = FString::Printf(TEXT("villains %d level%s above you"), Lv, Lv > 1 ? TEXT("s") : TEXT("")); }
+		if (Ex > 0) { Detail += FString::Printf(TEXT(", %d more per group"), Ex); }
+		GM->ShowMessage(FString::Printf(TEXT("Notoriety: %s (%s). Applies to groups that spawn from now on."), *GetNotorietyName(Notoriety), *Detail), FLinearColor(1.f, 0.7f, 0.3f), 5.f);
+	}
+	SaveProgress();
 }

@@ -78,6 +78,17 @@ public:
 	int32 GetTravelChoice() const { return TravelChoice; }
 	void SetTravelChoice(int32 Index) { TravelChoice = Index; SaveProgress(); }
 
+	// --- Notoriety: how hard the villains come at you (0..3) ---
+	static const int32 NumNotorietyLevels = 4;
+	int32 GetNotoriety() const { return Notoriety; }
+	void SetNotoriety(int32 Level);
+	static FString GetNotorietyName(int32 Level);
+	/** Levels added to every villain group that spawns. */
+	static int32 GetNotorietyLevelBonus(int32 Level);
+	/** Extra minions added to every group that spawns. */
+	static int32 GetNotorietyExtraMinions(int32 Level);
+	int32 GetBossDefeats() const { return BossDefeats; }
+
 	// --- Enhancements ---
 	static const int32 MaxEnhancementSlots = 3;
 	static FString GetEnhancementName(EPWEnhancement Type);
@@ -146,6 +157,7 @@ protected:
 
 	TMap<FName, TArray<EPWEnhancement>> Enhancements;
 	int32 TravelChoice = 0;
+	int32 Notoriety = 0;
 	int32 XPDebt = 0;
 	int32 Influence = 0;
 	int32 Defeats = 0;

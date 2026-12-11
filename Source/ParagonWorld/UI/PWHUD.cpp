@@ -64,6 +64,10 @@ void APWHUD::DrawHUD()
 	{
 		DrawEnhancements(Hero, PS);
 	}
+	else if (Hero && PS && Hero->IsInfoScreenOpen())
+	{
+		DrawInfo(Hero, PS);
+	}
 	else if (PS)
 	{
 		DrawPowerChoice(PS);
@@ -565,6 +569,8 @@ void APWHUD::DrawHelp()
 		{ TEXT("F"), TEXT("Toggle your travel power") },
 		{ TEXT("T"), TEXT("Switch travel power: Flight / Super Jump / Super Speed") },
 		{ TEXT("Shift"), TEXT("Toggle Sprint") },
+		{ TEXT("P"), TEXT("Hero info: record, badges, notoriety") },
+		{ TEXT("O"), TEXT("Notoriety: make villains tougher (and worth more)") },
 		{ TEXT("N"), TEXT("Enhancements: spend influence to upgrade your powers") },
 		{ TEXT("R"), TEXT("Rest: recover health and endurance while standing still") },
 		{ TEXT("1-9 (recharging)"), TEXT("Queue the power; press again to cancel") },
@@ -648,7 +654,14 @@ void APWHUD::DrawInspirations(const APWPlayerState* PS)
 	const TArray<EPWInspiration>& Tray = PS->GetInspirations();
 	const float Size = 34.f, Gap = 6.f;
 	const float X0 = 24.f;
-	const float Y = Canvas->ClipY - Size - 60.f;
+	float Y = Canvas->ClipY - Size - 60.f;
+	// On a narrow window a full hotbar reaches this corner: move the tray above it.
+	const int32 Buttons = PS->GetPowers().Num() + 1;
+	const float HotbarLeft = (Canvas->ClipX - (Buttons * 64.f + (Buttons - 1) * 8.f + 24.f)) * 0.5f - 10.f;
+	if (HotbarLeft < X0 + APWPlayerState::MaxInspirations * (Size + Gap) + 8.f)
+	{
+		Y -= 112.f;
+	}
 
 	DrawText(TEXT("INSPIRATIONS"), FLinearColor(1.f, 1.f, 1.f, 0.6f), X0, Y - 18.f, SmallFont());
 	for (int32 i = 0; i < APWPlayerState::MaxInspirations; ++i)
@@ -881,4 +894,49 @@ void APWHUD::DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 	// The hero: a small arrowhead pointing up.
 	DrawLine(Center.X, Center.Y - 6.f, Center.X - 4.f, Center.Y + 4.f, FLinearColor::White, 2.f);
 	DrawLine(Center.X, Center.Y - 6.f, Center.X + 4.f, Center.Y + 4.f, FLinearColor::White, 2.f);
+}
+
+void APWHUD::DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
+{
+	const float W = 600.f;
+	const float H = 250.f + 24.f * APWPlayerState::NumBadges;
+	const float X = (Canvas->ClipX - W) * 0.5f;
+	const float Y = FMath::Max(90.f, (Canvas->ClipY - H) * 0.5f - 20.f);
+	const FLinearColor Gold(1.f, 0.85f, 0.2f);
+	const FLinearColor Grey(0.8f, 0.8f, 0.8f);
+
+	DrawRect(FLinearColor(0.02f, 0.02f, 0.08f, 0.92f), X, Y, W, H);
+	DrawFrame(X, Y, W, H, Gold, 2.f);
+	DrawTextCentered(FString::Printf(TEXT("%s  -  Level %d"), *Hero->GetCharacterName().ToString(), PS->GetHeroLevel()), X + W * 0.5f, Y + 10.f, Gold, 1.f, MediumFont());
+
+	float RowY = Y + 46.f;
+	auto Row = [&](const FString& Label, const FString& Value)
+	{
+		DrawText(Label, Grey, X + 24.f, RowY, SmallFont());
+		DrawText(Value, FLinearColor::White, X + 230.f, RowY, SmallFont());
+		RowY += 20.f;
+	};
+	Row(TEXT("Villains defeated"), FString::FromInt(PS->GetDefeats()));
+	Row(TEXT("Bosses defeated"), FString::FromInt(PS->GetBossDefeats()));
+	Row(TEXT("Missions completed"), FString::FromInt(PS->GetMissionsCompleted()));
+	Row(TEXT("Influence"), FText::AsNumber(PS->GetInfluence()).ToString());
+	Row(TEXT("XP debt"), FString::FromInt(PS->GetXPDebt()));
+	{
+		const int32 N = PS->GetNotoriety();
+		const int32 Lv = APWPlayerState::GetNotorietyLevelBonus(N), Ex = APWPlayerState::GetNotorietyExtraMinions(N);
+		Row(TEXT("Notoriety  [O to change]"), FString::Printf(TEXT("%s   (+%d level%s, +%d per group)"), *APWPlayerState::GetNotorietyName(N), Lv, Lv == 1 ? TEXT("") : TEXT("s"), Ex));
+	}
+
+	RowY += 12.f;
+	DrawText(FString::Printf(TEXT("BADGES  %d / %d"), PS->GetBadgeCount(), APWPlayerState::NumBadges), Gold, X + 24.f, RowY, SmallFont());
+	RowY += 24.f;
+	for (int32 i = 0; i < APWPlayerState::NumBadges; ++i, RowY += 24.f)
+	{
+		const bool bHas = PS->HasBadge(i);
+		DrawRect(bHas ? Gold : FLinearColor(0.f, 0.f, 0.f, 0.6f), X + 24.f, RowY + 2.f, 14.f, 14.f);
+		DrawFrame(X + 24.f, RowY + 2.f, 14.f, 14.f, FLinearColor(1.f, 1.f, 1.f, 0.4f), 1.f);
+		DrawText(APWPlayerState::GetBadgeName(i), bHas ? FLinearColor::White : FLinearColor(0.55f, 0.55f, 0.55f), X + 48.f, RowY, SmallFont());
+		DrawText(APWPlayerState::GetBadgeRequirement(i), bHas ? Grey : FLinearColor(0.5f, 0.5f, 0.5f), X + 230.f, RowY, SmallFont());
+	}
+	DrawTextCentered(TEXT("P - close"), X + W * 0.5f, Y + H - 22.f, FLinearColor(1.f, 1.f, 1.f, 0.6f), 1.f, SmallFont());
 }

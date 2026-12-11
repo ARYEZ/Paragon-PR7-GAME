@@ -958,6 +958,30 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(H->GetCharacterMovement()->MaxWalkSpeed < 1000.f && !H->IsStunned(), TEXT("run speed is back to normal and the hold wore off"));
 	});
 
+	Add(TEXT("Notoriety and hero info"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || !GM()) { return; }
+		PS->SetNotoriety(3);
+		// A fresh hunt group shows what the setting does.
+		APWEnemySpawnGroup* Group = StreetGroup.Get();
+		if (!Group) { Note(TEXT("no street group - skipped")); PS->SetNotoriety(0); return; }
+		Group->BeginMission(PS->GetHeroLevel(), FText::FromString(TEXT("Test Boss")));
+		const TArray<APWEnemyCharacter*> Crew = AliveMembers(Group);
+		APWEnemyCharacter* Boss = Group->GetBoss();
+		Check(Boss && Boss->GetCharacterLevel() == PS->GetHeroLevel() + 2, FString::Printf(TEXT("Relentless: villains spawn two levels above the hero (%d vs %d)"), Boss ? Boss->GetCharacterLevel() : 0, PS->GetHeroLevel()));
+		SavedInt = Crew.Num();
+		PS->SetNotoriety(0);
+		Group->BeginMission(PS->GetHeroLevel(), FText::FromString(TEXT("Test Boss")));
+		Check(SavedInt == AliveMembers(Group).Num() + 2, FString::Printf(TEXT("Relentless: two more villains per group (%d vs %d)"), SavedInt, AliveMembers(Group).Num()));
+		Group->Retire();
+		for (APWEnemyCharacter* E : AliveMembers(Group)) { E->Destroy(); }
+		H->SetInfoScreenOpen(true);
+		Shot(TEXT("14j_hero_info"));
+	});
+	Add(TEXT("Close hero info"), 0.5f, [this]() { if (Hero()) { Hero()->SetInfoScreenOpen(false); } });
+
 	Add(TEXT("Hero defeat"), 0.5f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();

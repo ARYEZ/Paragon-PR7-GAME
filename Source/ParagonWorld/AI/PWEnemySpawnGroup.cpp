@@ -56,7 +56,9 @@ void APWEnemySpawnGroup::SpawnGroup()
 	bHasSpawned = true;
 
 	// Villains keep pace with the hero so the streets stay worth fighting in.
-	const int32 Level = MissionLevel > 0 ? MissionLevel : FMath::Max(GroupLevel, GetHeroLevel());
+	const APWPlayerState* HeroPS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	const int32 Notoriety = HeroPS ? HeroPS->GetNotoriety() : 0;
+	const int32 Level = (MissionLevel > 0 ? MissionLevel : FMath::Max(GroupLevel, GetHeroLevel())) + APWPlayerState::GetNotorietyLevelBonus(Notoriety);
 	const bool bBoss = bMissionBoss || (bSpawnBoss && !bRetired);
 
 	if (bMissionBoss)
@@ -73,7 +75,7 @@ void APWEnemySpawnGroup::SpawnGroup()
 	}
 
 	int32 Lieutenants = NumLieutenants;
-	int32 Melee = NumMeleeMinions;
+	int32 Melee = NumMeleeMinions + APWPlayerState::GetNotorietyExtraMinions(Notoriety);
 	if (Level >= 3 && Melee > 0)
 	{
 		++Lieutenants; // a brawler gets promoted

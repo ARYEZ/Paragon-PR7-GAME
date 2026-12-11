@@ -16,7 +16,7 @@ class APWPlayerState;
  * The hero. Input is built in C++ at runtime (no input assets):
  *   WASD move, mouse look, Space jump / fly up, C or Ctrl fly down,
  *   1-9 hotbar powers, F flight, E talk to contact, F1-F3 pick level-up power,
- *   Tab / left click target, Shift sprint toggle, R rest, T switch travel power, N enhancements, Z X V B inspirations,
+ *   Tab / left click target, Shift sprint toggle, R rest, T switch travel power, N enhancements, P hero info, O notoriety, Z X V B inspirations,
  *   H controls help, F10 twice to start a new hero.
  */
 UCLASS()
@@ -43,6 +43,10 @@ public:
 	bool IsEnhanceScreenOpen() const { return bEnhanceScreen; }
 	int32 GetEnhanceSelection() const { return EnhanceSelection; }
 	void SetEnhanceScreenOpen(bool bOpen) { bEnhanceScreen = bOpen; }
+	/** Hero info screen (P): record, badges and notoriety. */
+	bool IsInfoScreenOpen() const { return bInfoScreen; }
+	void SetInfoScreenOpen(bool bOpen) { bInfoScreen = bOpen; }
+
 	/** Same as pressing F1/F2/F3. */
 	void UseChoiceKey(int32 ChoiceIndex);
 	APWCharacterBase* GetCurrentTarget() const;
@@ -100,6 +104,8 @@ protected:
 	void OnChoosePower(int32 ChoiceIndex);
 	void OnToggleHelp();
 	void OnToggleEnhance();
+	void OnToggleInfo();
+	void OnCycleNotoriety();
 	void OnNextTarget();
 	void OnToggleSprint();
 	void OnToggleRest();
@@ -143,6 +149,9 @@ protected:
 	float TravelSpeed = 0.f;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> EnhanceAction;
 	bool bEnhanceScreen = false;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> InfoAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> NotorietyAction;
+	bool bInfoScreen = false;
 	int32 EnhanceSelection = 0;
 	/** Fraction of maximum health / endurance recovered per second while resting. */
 	UPROPERTY(EditDefaultsOnly, Category = "Rest") float RestHealthPerSecond = 0.06f;

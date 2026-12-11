@@ -372,6 +372,21 @@ float APWPlayerCharacter::GetPowerRechargeScale(const UClass* AbilityClass) cons
 void APWPlayerCharacter::OnToggleEnhance()
 {
 	bEnhanceScreen = !bEnhanceScreen;
+	bInfoScreen = false;
+}
+
+void APWPlayerCharacter::OnToggleInfo()
+{
+	bInfoScreen = !bInfoScreen;
+	bEnhanceScreen = false;
+}
+
+void APWPlayerCharacter::OnCycleNotoriety()
+{
+	if (APWPlayerState* PS = GetPWPlayerState())
+	{
+		PS->SetNotoriety((PS->GetNotoriety() + 1) % APWPlayerState::NumNotorietyLevels);
+	}
 }
 
 void APWPlayerCharacter::UseChoiceKey(int32 ChoiceIndex)
@@ -535,6 +550,10 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(FlightAction, EKeys::F);
 	InputContext->MapKey(InteractAction, EKeys::E);
 	InputContext->MapKey(HelpAction, EKeys::H);
+	InfoAction = MakeAction(this, TEXT("IA_Info"), EInputActionValueType::Boolean);
+	InputContext->MapKey(InfoAction, EKeys::P);
+	NotorietyAction = MakeAction(this, TEXT("IA_Notoriety"), EInputActionValueType::Boolean);
+	InputContext->MapKey(NotorietyAction, EKeys::O);
 	EnhanceAction = MakeAction(this, TEXT("IA_Enhance"), EInputActionValueType::Boolean);
 	InputContext->MapKey(EnhanceAction, EKeys::N);
 	CycleTravelAction = MakeAction(this, TEXT("IA_CycleTravel"), EInputActionValueType::Boolean);
@@ -609,6 +628,8 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(RestAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleRest);
 	Input->BindAction(CycleTravelAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleTravel);
 	Input->BindAction(EnhanceAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleEnhance);
+	Input->BindAction(InfoAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleInfo);
+	Input->BindAction(NotorietyAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleNotoriety);
 	for (int32 i = 0; i < InspirationActions.Num(); ++i)
 	{
 		Input->BindAction(InspirationActions[i], ETriggerEvent::Started, this, &APWPlayerCharacter::OnUseInspiration, i);
