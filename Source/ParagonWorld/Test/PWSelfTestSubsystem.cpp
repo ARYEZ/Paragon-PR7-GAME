@@ -1099,6 +1099,32 @@ void UPWSelfTestSubsystem::BuildSteps()
 			Note(Describe(Victim.Get()));
 		}
 		Check(Dist > SavedA + 80.f, FString::Printf(TEXT("fleeing villain ran away from the hero (%.0f -> %.0f cm)"), SavedA, Dist));
+
+		// The three newest pool powers, on the group standing around the hero.
+		APWPlayerState* PS = HeroState();
+		APWCharacterBase* Prey = Cast<APWCharacterBase>(Victim.Get());
+		if (!PS || !Prey) { return; }
+		H->GrantAbility(UPWAbility_DrainPsyche::StaticClass());
+		H->GrantAbility(UPWAbility_DreadWave::StaticClass());
+		H->GrantAbility(UPWAbility_Focus::StaticClass());
+		RefillHero();
+		TeleportHero(Prey->GetActorLocation() + FVector(0.f, 0.f, 250.f));
+		Check(H->TryActivatePower(UPWAbility_DreadWave::StaticClass()) && Prey->IsStunned(), TEXT("Dread Wave holds the villains around the hero"));
+		H->AddEndurance(-60.f);
+		const float End = H->GetEndurance();
+		const float PreyHP = Prey->GetHealth();
+		H->SetCurrentTarget(Prey);
+		Check(H->TryActivatePower(UPWAbility_DrainPsyche::StaticClass()) && H->GetEndurance() > End + 10.f && Prey->GetHealth() < PreyHP,
+			FString::Printf(TEXT("Drain Psyche hurts the target and restores endurance (%.0f -> %.0f)"), End, H->GetEndurance()));
+		Check(H->TryActivatePower(UPWAbility_Focus::StaticClass()) && H->GetDamageMultiplier() >= 1.39f, FString::Printf(TEXT("Focus boosts damage (x%.2f)"), H->GetDamageMultiplier()));
+		Shot(TEXT("17_new_powers"));
+
+		// Levels beyond a full hotbar pay out free enhancements.
+		const int32 Free = PS->GetFreeEnhancements();
+		PS->AddFreeEnhancements(1);
+		const int32 Inf = PS->GetInfluence();
+		Check(PS->BuyEnhancement(PS->GetPowers()[0], EPWEnhancement::Damage) && PS->GetInfluence() == Inf && PS->GetFreeEnhancements() == Free,
+			TEXT("a free enhancement is used before influence"));
 		Victim = nullptr;
 	});
 

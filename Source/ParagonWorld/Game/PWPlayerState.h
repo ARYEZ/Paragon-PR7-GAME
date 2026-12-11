@@ -98,6 +98,9 @@ public:
 	/** Price of the next slot for this power, or 0 when it is full. */
 	int32 GetEnhancementCost(const UClass* Power) const;
 	bool BuyEnhancement(TSubclassOf<UPWGameplayAbility> Power, EPWEnhancement Type);
+	/** Earned on level-ups that bring no new power; each pays for one enhancement of any price. */
+	int32 GetFreeEnhancements() const { return FreeEnhancements; }
+	void AddFreeEnhancements(int32 Count) { FreeEnhancements = FMath::Max(0, FreeEnhancements + Count); }
 	float GetDamageScale(const UClass* Power) const { return 1.f + 0.20f * CountEnhancements(Power, EPWEnhancement::Damage); }
 	float GetRechargeScale(const UClass* Power) const { return 1.f / (1.f + 0.25f * CountEnhancements(Power, EPWEnhancement::Recharge)); }
 	float GetCostScale(const UClass* Power) const { return 1.f / (1.f + 0.25f * CountEnhancements(Power, EPWEnhancement::Endurance)); }
@@ -158,6 +161,7 @@ protected:
 	TMap<FName, TArray<EPWEnhancement>> Enhancements;
 	int32 TravelChoice = 0;
 	int32 Notoriety = 0;
+	int32 FreeEnhancements = 0;
 	int32 XPDebt = 0;
 	int32 Influence = 0;
 	int32 Defeats = 0;

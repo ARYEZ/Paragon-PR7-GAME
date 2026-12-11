@@ -190,8 +190,10 @@ float APWCharacterBase::GetDamageResistance() const
 
 void APWCharacterBase::AddDamageBoost(float Fraction, float Duration)
 {
-	DamageBoostFraction = FMath::Max(0.f, Fraction);
-	DamageBoostUntil = GetWorld()->GetTimeSeconds() + Duration;
+	// Boosts do not stack: the stronger one wins and the timer runs to whichever ends later.
+	const bool bActive = GetDamageBoostRemaining() > 0.f;
+	DamageBoostFraction = FMath::Max(bActive ? DamageBoostFraction : 0.f, FMath::Max(0.f, Fraction));
+	DamageBoostUntil = FMath::Max(bActive ? DamageBoostUntil : 0.0, GetWorld()->GetTimeSeconds() + Duration);
 }
 
 float APWCharacterBase::GetDamageBoostRemaining() const

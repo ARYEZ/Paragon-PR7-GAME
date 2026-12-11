@@ -43,6 +43,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Notoriety (O): four difficulty settings that raise villain level and group size, saved | `Game/PWPlayerState`, `AI/PWEnemySpawnGroup` |
 | Hero info screen (P): record, badge list, notoriety | `UI/PWHUD` |
 | Smarter villains: badly hurt minions may flee, gunners back away when crowded, idle groups wander their spot | `AI/PWEnemyAIController` |
+| Nine pool powers for six hotbar picks (adds Drain Psyche, Dread Wave, Focus), so builds differ; later level-ups grant a free enhancement | `GAS/PWPlayerPowers`, `Game/PWPlayerState` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup

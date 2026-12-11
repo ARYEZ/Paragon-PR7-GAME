@@ -472,4 +472,85 @@ bool UPWAbility_MindLock::ExecutePower(APWCharacterBase* Character)
 	return false;
 }
 
+// ---------------------------------------------------------------------------
+// Drain Psyche / Dread Wave / Focus
+// ---------------------------------------------------------------------------
+
+UPWAbility_DrainPsyche::UPWAbility_DrainPsyche()
+{
+	PowerName = LOCTEXT("DrainName", "Drain Psyche");
+	ShortName = TEXT("Drain");
+	Description = LOCTEXT("DrainDesc", "Leech your target's will: damages it and restores your endurance and some health.");
+	EnduranceCost = 5.f;
+	CooldownDuration = 16.f;
+	MontageKey = TEXT("TelekineticSlam");
+	PowerColor = FLinearColor(0.3f, 0.5f, 1.f);
+	bRequiresTarget = true;
+	MaxTargetRange = Range;
+}
+
+bool UPWAbility_DrainPsyche::CanExecutePower(APWCharacterBase* Character) const
+{
+	return FindAimedHostile(Character, Range) != nullptr;
+}
+
+bool UPWAbility_DrainPsyche::ExecutePower(APWCharacterBase* Character)
+{
+	if (APWCharacterBase* Target = FindAimedHostile(Character, Range))
+	{
+		Character->FaceTowards(Target->GetActorLocation());
+		APWPowerVisual::SpawnBeam(Character, Target->GetActorLocation(), Character->GetMuzzleLocation(), 8.f, PowerColor, 0.4f);
+		// The drain only works if the attack connects.
+		if (UPWCombatLibrary::ApplyDamage(Character, Target, Damage))
+		{
+			Character->AddEndurance(EnduranceGain);
+			UPWCombatLibrary::ApplyHealing(Character, Character, Character->GetMaxHealth() * HealthFractionGain);
+			APWPowerVisual::SpawnPulse(Character, Character->GetActorLocation(), 100.f, PowerColor, 0.4f);
+		}
+	}
+	return false;
+}
+
+UPWAbility_DreadWave::UPWAbility_DreadWave()
+{
+	PowerName = LOCTEXT("DreadName", "Dread Wave");
+	ShortName = TEXT("Dread");
+	Description = LOCTEXT("DreadDesc", "Every villain around you is held for 4 seconds (bosses 1). No damage.");
+	EnduranceCost = 25.f;
+	CooldownDuration = 35.f;
+	MontageKey = TEXT("KineticBurst");
+	PowerColor = FLinearColor(0.55f, 0.3f, 0.8f);
+}
+
+bool UPWAbility_DreadWave::ExecutePower(APWCharacterBase* Character)
+{
+	const FVector Center = Character->GetActorLocation();
+	for (APWCharacterBase* Target : UPWCombatLibrary::GetHostilesInSphere(Character, Center, Radius))
+	{
+		const APWEnemyCharacter* Enemy = Cast<APWEnemyCharacter>(Target);
+		const bool bBoss = Enemy && Enemy->GetRank() == EPWEnemyRank::Boss;
+		Target->OnDamaged(0.f, Character); // they notice
+		Target->Stun(bBoss ? BossHoldSeconds : HoldSeconds);
+	}
+	APWPowerVisual::SpawnPulse(Character, Center, Radius, PowerColor, 0.5f);
+	return false;
+}
+
+UPWAbility_Focus::UPWAbility_Focus()
+{
+	PowerName = LOCTEXT("FocusName", "Focus");
+	ShortName = TEXT("Focus");
+	Description = LOCTEXT("FocusDesc", "Gather yourself: +40% damage for 10 seconds.");
+	EnduranceCost = 10.f;
+	CooldownDuration = 45.f;
+	PowerColor = FLinearColor(1.f, 0.45f, 0.3f);
+}
+
+bool UPWAbility_Focus::ExecutePower(APWCharacterBase* Character)
+{
+	Character->AddDamageBoost(DamageBonus, Duration);
+	APWPowerVisual::SpawnPulse(Character, Character->GetActorLocation(), 130.f, PowerColor, 0.4f);
+	return false;
+}
+
 #undef LOCTEXT_NAMESPACE

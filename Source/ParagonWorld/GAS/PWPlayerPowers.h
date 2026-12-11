@@ -219,3 +219,56 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float HoldSeconds = 6.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float BossHoldSeconds = 2.f;
 };
+
+/** Level-up pool: drain a target's will to refill your own endurance and health. */
+UCLASS()
+class UPWAbility_DrainPsyche : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_DrainPsyche();
+
+protected:
+	virtual bool CanExecutePower(APWCharacterBase* Character) const override;
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 20.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Range = 2000.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float EnduranceGain = 25.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float HealthFractionGain = 0.08f;
+};
+
+/** Level-up pool: a wave of dread that holds every villain around you. */
+UCLASS()
+class UPWAbility_DreadWave : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_DreadWave();
+	float GetRadius() const { return Radius; }
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Radius = 550.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float HoldSeconds = 4.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float BossHoldSeconds = 1.f;
+};
+
+/** Level-up pool: gather yourself for a burst of extra damage. */
+UCLASS()
+class UPWAbility_Focus : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_Focus();
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float DamageBonus = 0.4f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Duration = 10.f;
+};

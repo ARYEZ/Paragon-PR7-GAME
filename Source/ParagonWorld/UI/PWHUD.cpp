@@ -179,7 +179,7 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 	}
 	if (Hero->GetDamageBoostRemaining() > 0.f)
 	{
-		DrawText(FString::Printf(TEXT("SURGE  +%d%% damage  (%ds)"), FMath::RoundToInt((Hero->GetDamageMultiplier() - 1.f) * 100.f), FMath::CeilToInt(Hero->GetDamageBoostRemaining())),
+		DrawText(FString::Printf(TEXT("DAMAGE BOOST  +%d%%  (%ds)"), FMath::RoundToInt((Hero->GetDamageMultiplier() - 1.f) * 100.f), FMath::CeilToInt(Hero->GetDamageBoostRemaining())),
 			FLinearColor(1.f, 0.4f, 0.3f), X, Y, SmallFont());
 		Y += 18.f;
 	}
@@ -726,7 +726,10 @@ void APWHUD::DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerSta
 	DrawRect(FLinearColor(0.02f, 0.02f, 0.08f, 0.92f), X, Y, W, H);
 	DrawFrame(X, Y, W, H, Gold, 2.f);
 	DrawTextCentered(TEXT("ENHANCEMENTS"), X + W * 0.5f, Y + 10.f, Gold, 1.f, MediumFont());
-	DrawTextCentered(FString::Printf(TEXT("Influence: %s"), *FText::AsNumber(PS->GetInfluence()).ToString()), X + W * 0.5f, Y + 34.f, FLinearColor::White, 1.f, SmallFont());
+	DrawTextCentered(PS->GetFreeEnhancements() > 0
+			? FString::Printf(TEXT("Influence: %s     Free enhancements: %d (used first)"), *FText::AsNumber(PS->GetInfluence()).ToString(), PS->GetFreeEnhancements())
+			: FString::Printf(TEXT("Influence: %s"), *FText::AsNumber(PS->GetInfluence()).ToString()),
+		X + W * 0.5f, Y + 34.f, FLinearColor::White, 1.f, SmallFont());
 
 	const int32 Selected = FMath::Clamp(Hero->GetEnhanceSelection(), 0, FMath::Max(0, Powers.Num() - 1));
 	float RowY = Y + 62.f;

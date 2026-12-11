@@ -24,6 +24,9 @@ APWPlayerState::APWPlayerState()
 		UPWAbility_MindStorm::StaticClass(),
 		UPWAbility_PsiBarrier::StaticClass(),
 		UPWAbility_MindLock::StaticClass(),
+		UPWAbility_DrainPsyche::StaticClass(),
+		UPWAbility_DreadWave::StaticClass(),
+		UPWAbility_Focus::StaticClass(),
 	};
 }
 
@@ -83,6 +86,12 @@ void APWPlayerState::LevelUp()
 			BuildChoices();
 		}
 		Message += TEXT(" Choose a new power!");
+	}
+	else
+	{
+		// The hotbar is full: later levels make the powers you have better instead.
+		++FreeEnhancements;
+		Message += TEXT(" You earned a free enhancement (N).");
 	}
 
 	if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
@@ -182,6 +191,7 @@ void APWPlayerState::SaveProgress() const
 	Save->Influence = Influence;
 	Save->TravelChoice = TravelChoice;
 	Save->Notoriety = Notoriety;
+	Save->FreeEnhancements = FreeEnhancements;
 	Save->Defeats = Defeats;
 	Save->BossDefeats = BossDefeats;
 	Save->Badges = Badges;
@@ -244,6 +254,7 @@ bool APWPlayerState::LoadProgress()
 	Influence = FMath::Max(0, Save->Influence);
 	TravelChoice = FMath::Clamp(Save->TravelChoice, 0, 2);
 	Notoriety = FMath::Clamp(Save->Notoriety, 0, NumNotorietyLevels - 1);
+	FreeEnhancements = FMath::Max(0, Save->FreeEnhancements);
 	Defeats = FMath::Max(0, Save->Defeats);
 	BossDefeats = FMath::Max(0, Save->BossDefeats);
 	Badges = Save->Badges;
@@ -562,12 +573,20 @@ bool APWPlayerState::BuyEnhancement(TSubclassOf<UPWGameplayAbility> Power, EPWEn
 		Tell(FString::Printf(TEXT("%s does not deal damage or heal."), *PowerName), FLinearColor(1.f, 0.6f, 0.4f));
 		return false;
 	}
-	if (Influence < Cost)
+	const bool bFree = FreeEnhancements > 0;
+	if (!bFree && Influence < Cost)
 	{
 		Tell(FString::Printf(TEXT("Not enough influence (%d needed, you have %d)."), Cost, Influence), FLinearColor(1.f, 0.6f, 0.4f));
 		return false;
 	}
-	Influence -= Cost;
+	if (bFree)
+	{
+		--FreeEnhancements;
+	}
+	else
+	{
+		Influence -= Cost;
+	}
 	Enhancements.FindOrAdd(Power->GetFName()).Add(Type);
 	Tell(FString::Printf(TEXT("%s enhancement slotted into %s."), *GetEnhancementName(Type), *PowerName), GetEnhancementColor(Type));
 	SaveProgress();
