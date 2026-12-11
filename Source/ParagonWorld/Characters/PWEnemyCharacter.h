@@ -54,6 +54,8 @@ public:
 	float GetAttackRange() const { return AttackRange; }
 	TSubclassOf<UPWGameplayAbility> GetPrimaryAttack() const { return PrimaryAttack; }
 	TSubclassOf<UPWGameplayAbility> GetSecondaryAttack() const { return SecondaryAttack; }
+	/** A power used on allies rather than the hero (the Gilt Seer's mend). */
+	TSubclassOf<UPWGameplayAbility> GetSupportPower() const { return SupportPower; }
 	float GetSecondaryRange() const { return SecondaryRange; }
 	bool IsRanged() const { return Rank == EPWEnemyRank::RangedMinion; }
 
@@ -87,6 +89,7 @@ protected:
 
 	UPROPERTY(VisibleInstanceOnly, Category = "Enemy")
 	TSubclassOf<UPWGameplayAbility> SecondaryAttack;
+	TSubclassOf<UPWGameplayAbility> SupportPower;
 
 	TWeakObjectPtr<APWEnemySpawnGroup> SpawnGroup;
 	float BaseMaxHealth = 70.f;

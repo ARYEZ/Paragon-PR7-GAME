@@ -1,4 +1,5 @@
 #include "AI/PWEnemyAIController.h"
+#include "GAS/PWEnemyPowers.h"
 #include "ParagonWorld.h"
 #include "NavigationSystem.h"
 #include "Misc/CommandLine.h"
@@ -308,6 +309,16 @@ void APWEnemyAIController::TickCombat(float DeltaSeconds)
 	}
 	const float DistZ = FMath::Abs(ToTarget.Z);
 	const bool bHasSight = LineOfSightTo(Victim);
+
+	// Support comes first: a healer looks after its wounded before shooting.
+	if (Enemy->GetSupportPower() && Enemy->GetCooldownRemaining(Enemy->GetSupportPower()) <= 0.f && UPWAbility_GiltMend::FindPatient(Enemy))
+	{
+		StopMovement();
+		if (Enemy->TryActivatePower(Enemy->GetSupportPower()))
+		{
+			return;
+		}
+	}
 
 	// Boss opens with the slam when the hero is close.
 	if (Enemy->GetSecondaryAttack() && Dist2D <= Enemy->GetSecondaryRange() && DistZ < 300.f)

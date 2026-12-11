@@ -124,6 +124,7 @@ void APWEnemyCharacter::ApplyRankDefaults()
 			CharacterName = LOCTEXT("GiltRanged", "Gilt Seer");
 			BaseMaxHealth = 60.f;
 			PrimaryAttack = UPWAbility_GiltBolt::StaticClass();
+			SupportPower = UPWAbility_GiltMend::StaticClass();
 		}
 		ApplyVisual(bGilt && !Settings->GiltRanged.Mesh.IsNull() ? Settings->GiltRanged : Settings->RangedMinion, bGilt ? FLinearColor(1.f, 0.85f, 0.3f) : FLinearColor(1.f, 0.5f, 0.1f));
 		break;
@@ -212,6 +213,7 @@ void APWEnemyCharacter::ApplyRankDefaults()
 
 	GrantAbility(PrimaryAttack);
 	GrantAbility(SecondaryAttack);
+	GrantAbility(SupportPower);
 	ResetVitals();
 }
 

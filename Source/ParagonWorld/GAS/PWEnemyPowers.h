@@ -88,6 +88,27 @@ public:
 	UPWAbility_GiltBolt();
 };
 
+/** Gilt Seer: mends the most badly hurt Gilt ally nearby. Defeat the Seers first. */
+UCLASS()
+class UPWAbility_GiltMend : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_GiltMend();
+
+	/** The ally Healer would mend right now, if any. */
+	static class APWEnemyCharacter* FindPatient(const class APWEnemyCharacter* Healer);
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float HealFraction = 0.3f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Range = 1100.f;
+	/** Only allies below this fraction of their health are mended. */
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float HealthThreshold = 0.6f;
+};
+
 /** Boss ground slam: big AoE knockback. */
 UCLASS()
 class UPWAbility_BossSlam : public UPWAbility_KineticBurst

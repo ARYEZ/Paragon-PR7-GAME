@@ -1,4 +1,6 @@
 #include "GAS/PWEnemyPowers.h"
+#include "EngineUtils.h"
+#include "UI/PWHUD.h"
 #include "Characters/PWEnemyCharacter.h"
 #include "GAS/PWCombatLibrary.h"
 #include "Actors/PWPowerVisual.h"
@@ -132,6 +134,62 @@ UPWAbility_GiltBolt::UPWAbility_GiltBolt()
 	ProjectileSpeed = 1700.f;
 	CooldownDuration = 3.0f;
 	PowerColor = FLinearColor(1.f, 0.9f, 0.3f);
+}
+
+UPWAbility_GiltMend::UPWAbility_GiltMend()
+{
+	PowerName = LOCTEXT("GiltMendName", "Gilded Mend");
+	ShortName = TEXT("Mend");
+	EnduranceCost = 0.f;
+	CooldownDuration = 9.f;
+	MontageKey = TEXT("MinionShot");
+	PowerColor = FLinearColor(0.75f, 1.f, 0.45f);
+}
+
+APWEnemyCharacter* UPWAbility_GiltMend::FindPatient(const APWEnemyCharacter* Healer)
+{
+	if (!Healer || Healer->IsDead())
+	{
+		return nullptr;
+	}
+	const UPWAbility_GiltMend* Defaults = GetDefault<UPWAbility_GiltMend>();
+	APWEnemyCharacter* Worst = nullptr;
+	float WorstFraction = Defaults->HealthThreshold;
+	for (TActorIterator<APWEnemyCharacter> It(Healer->GetWorld()); It; ++It)
+	{
+		if (It->IsDead() || It->GetFaction() != Healer->GetFaction() || FVector::DistSquared(It->GetActorLocation(), Healer->GetActorLocation()) > FMath::Square(Defaults->Range))
+		{
+			continue;
+		}
+		const float Fraction = It->GetHealth() / FMath::Max(1.f, It->GetMaxHealth());
+		if (Fraction < WorstFraction)
+		{
+			WorstFraction = Fraction;
+			Worst = *It;
+		}
+	}
+	return Worst;
+}
+
+bool UPWAbility_GiltMend::ExecutePower(APWCharacterBase* Character)
+{
+	APWEnemyCharacter* Patient = FindPatient(Cast<APWEnemyCharacter>(Character));
+	if (!Patient)
+	{
+		return false;
+	}
+	Character->FaceTowards(Patient->GetActorLocation());
+	UPWCombatLibrary::ApplyHealing(Character, Patient, Patient->GetMaxHealth() * HealFraction);
+	if (Patient != Character)
+	{
+		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Patient->GetActorLocation(), 10.f, PowerColor, 0.45f);
+	}
+	APWPowerVisual::SpawnPulse(Character, Patient->GetActorLocation(), 120.f, PowerColor, 0.45f);
+	APWPowerVisual::SpawnEffect(Character, TEXT("SelfBuff"), Patient->GetActorLocation());
+	APWHUD::AddCombatLog(Character, Patient == Character
+		? FString::Printf(TEXT("%s mends its own wounds."), *Character->GetCharacterName().ToString())
+		: FString::Printf(TEXT("%s mends %s."), *Character->GetCharacterName().ToString(), *Patient->GetCharacterName().ToString()), PowerColor);
+	return false;
 }
 
 UPWAbility_BossSlam::UPWAbility_BossSlam()

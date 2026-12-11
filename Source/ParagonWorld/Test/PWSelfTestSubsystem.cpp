@@ -1351,6 +1351,11 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(!GM()->StartAmbush(EPWFaction::Scrap), TEXT("only one ambush at a time"));
 		SavedA = Dist;
 		Victim = Crew[0];
+		AimTarget = Crew[0].Get();
+		// Wound the leader: the crew's Seer should patch it up.
+		UPWCombatLibrary::ApplyDamage(H, Crew[0].Get(), Crew[0]->GetMaxHealth() * 0.55f);
+		SavedB = Crew[0]->GetHealth();
+		Check(SavedB > 0.f && SavedB < Crew[0]->GetMaxHealth() * 0.6f, FString::Printf(TEXT("leader wounded for the healing test (%.0f / %.0f)"), SavedB, Crew[0]->GetMaxHealth()));
 	});
 	Add(TEXT("Ambush closes in"), 2.5f, [this]()
 	{
@@ -1358,6 +1363,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!H || !GM() || !Victim.IsValid()) { return; }
 		const float Dist = FVector::Dist(Victim->GetActorLocation(), H->GetActorLocation());
 		Check(Dist < SavedA - 500.f || Dist < 500.f, FString::Printf(TEXT("the ambushers close the distance (%.0f -> %.0f cm)"), SavedA, Dist));
+		Check(Victim->GetHealth() > SavedB + 1.f, FString::Printf(TEXT("the Gilt Seer mends its wounded leader (%.0f -> %.0f)"), SavedB, Victim->GetHealth()));
 		int32 Moving = 0;
 		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers())
 		{
