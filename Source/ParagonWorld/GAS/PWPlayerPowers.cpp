@@ -1,4 +1,5 @@
 #include "GAS/PWPlayerPowers.h"
+#include "Characters/PWPlayerCharacter.h"
 #include "GAS/PWCombatLibrary.h"
 #include "Actors/PWProjectile.h"
 #include "Actors/PWPowerVisual.h"
@@ -198,6 +199,74 @@ void UPWAbility_Flight::EndAbility(const FGameplayAbilitySpecHandle Handle, cons
 		{
 			Move->SetMovementMode(MOVE_Falling);
 		}
+	}
+	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
+}
+
+// ---------------------------------------------------------------------------
+// Super Jump / Super Speed
+// ---------------------------------------------------------------------------
+
+UPWAbility_SuperJump::UPWAbility_SuperJump()
+{
+	PowerName = LOCTEXT("SuperJumpName", "Super Jump");
+	ShortName = TEXT("Jump");
+	Description = LOCTEXT("SuperJumpDesc", "Toggle. Leap over buildings with Space; steer in the air.");
+	EnduranceCost = 3.f;
+	EndurancePerSecond = 7.f;
+	PowerColor = FLinearColor(0.5f, 1.f, 0.5f);
+}
+
+bool UPWAbility_SuperJump::ExecutePower(APWCharacterBase* Character)
+{
+	UCharacterMovementComponent* Move = Character->GetCharacterMovement();
+	SavedJumpVelocity = Move->JumpZVelocity;
+	SavedAirControl = Move->AirControl;
+	Move->JumpZVelocity = JumpVelocity;
+	Move->AirControl = 0.9f;
+	Character->GetWorld()->GetTimerManager().SetTimer(DrainTimer, this, &UPWAbility_SuperJump::DrainTick, 0.25f, true);
+	return true;
+}
+
+void UPWAbility_SuperJump::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled)
+{
+	if (APWCharacterBase* Character = GetPWCharacter(ActorInfo))
+	{
+		if (SavedJumpVelocity > 0.f)
+		{
+			Character->GetCharacterMovement()->JumpZVelocity = SavedJumpVelocity;
+			Character->GetCharacterMovement()->AirControl = SavedAirControl;
+			SavedJumpVelocity = 0.f;
+		}
+	}
+	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
+}
+
+UPWAbility_SuperSpeed::UPWAbility_SuperSpeed()
+{
+	PowerName = LOCTEXT("SuperSpeedName", "Super Speed");
+	ShortName = TEXT("Speed");
+	Description = LOCTEXT("SuperSpeedDesc", "Toggle. Run at tremendous speed.");
+	EnduranceCost = 3.f;
+	EndurancePerSecond = 8.f;
+	PowerColor = FLinearColor(1.f, 0.6f, 0.2f);
+}
+
+bool UPWAbility_SuperSpeed::ExecutePower(APWCharacterBase* Character)
+{
+	if (APWPlayerCharacter* Hero = Cast<APWPlayerCharacter>(Character))
+	{
+		Hero->SetTravelSpeed(RunSpeed);
+	}
+	Character->GetWorld()->GetTimerManager().SetTimer(DrainTimer, this, &UPWAbility_SuperSpeed::DrainTick, 0.25f, true);
+	return true;
+}
+
+void UPWAbility_SuperSpeed::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled)
+{
+	if (APWPlayerCharacter* Hero = Cast<APWPlayerCharacter>(GetPWCharacter(ActorInfo)))
+	{
+		Hero->SetTravelSpeed(0.f);
 	}
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }

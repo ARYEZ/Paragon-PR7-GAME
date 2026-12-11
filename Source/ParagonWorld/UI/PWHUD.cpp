@@ -51,6 +51,7 @@ void APWHUD::DrawHUD()
 		DrawVitals(Hero, PS);
 		DrawHotbar(Hero, PS);
 		DrawInspirations(PS);
+		DrawCombatLog();
 		DrawInteractPrompt(Hero, GM);
 	}
 	if (GM)
@@ -149,6 +150,11 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 	if (Hero->IsFlying())
 	{
 		DrawText(TEXT("FLYING  (Space up / C down)"), FLinearColor(0.4f, 0.9f, 1.f), X, Y, SmallFont());
+		Y += 18.f;
+	}
+	if (Hero->IsStunned())
+	{
+		DrawText(TEXT("HELD - you cannot move or act"), FLinearColor(1.f, 0.9f, 0.3f), X, Y, SmallFont());
 		Y += 18.f;
 	}
 	if (Hero->IsResting())
@@ -547,7 +553,8 @@ void APWHUD::DrawHelp()
 		{ TEXT("Left click"), TEXT("Target the enemy under the crosshair") },
 		{ TEXT("Space"), TEXT("Jump   (fly up while flying)") },
 		{ TEXT("C / Ctrl"), TEXT("Fly down") },
-		{ TEXT("F"), TEXT("Toggle Flight") },
+		{ TEXT("F"), TEXT("Toggle your travel power") },
+		{ TEXT("T"), TEXT("Switch travel power: Flight / Super Jump / Super Speed") },
 		{ TEXT("Shift"), TEXT("Toggle Sprint") },
 		{ TEXT("N"), TEXT("Enhancements: spend influence to upgrade your powers") },
 		{ TEXT("R"), TEXT("Rest: recover health and endurance while standing still") },
@@ -747,4 +754,46 @@ void APWHUD::DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerSta
 		DrawTextCentered(Effects[t], X + ColW * (t + 0.5f), RowY + 17.f, FLinearColor(0.8f, 0.8f, 0.8f), 1.f, SmallFont());
 	}
 	DrawTextCentered(TEXT("N - close"), X + W * 0.5f, Y + H - 20.f, FLinearColor(1.f, 1.f, 1.f, 0.6f), 1.f, SmallFont());
+}
+
+void APWHUD::AddCombatLog(const UObject* WorldContext, const FString& Text, const FLinearColor& Color)
+{
+	const UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::ReturnNull) : nullptr;
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	APWHUD* HUD = PC ? Cast<APWHUD>(PC->GetHUD()) : nullptr;
+	if (!HUD)
+	{
+		return;
+	}
+	FPWLogLine Line;
+	Line.Text = Text;
+	Line.Color = Color;
+	Line.Time = World->GetTimeSeconds();
+	HUD->CombatLog.Add(Line);
+	if (HUD->CombatLog.Num() > 7)
+	{
+		HUD->CombatLog.RemoveAt(0, HUD->CombatLog.Num() - 7);
+	}
+}
+
+void APWHUD::DrawCombatLog()
+{
+	// Lines fade out after a while so the corner is empty outside combat.
+	const double Now = GetWorld()->GetTimeSeconds();
+	CombatLog.RemoveAll([Now](const FPWLogLine& Line) { return Now - Line.Time > 12.0; });
+	if (CombatLog.Num() == 0)
+	{
+		return;
+	}
+	const float W = 330.f, LineH = 16.f;
+	const float H = CombatLog.Num() * LineH + 10.f;
+	const float X = Canvas->ClipX - W - 24.f;
+	const float Y = Canvas->ClipY - H - 124.f; // clear of a full hotbar
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.35f), X, Y, W, H);
+	for (int32 i = 0; i < CombatLog.Num(); ++i)
+	{
+		FLinearColor Color = CombatLog[i].Color;
+		Color.A = FMath::Clamp(static_cast<float>(12.0 - (Now - CombatLog[i].Time)) / 3.f, 0.f, 1.f);
+		DrawText(CombatLog[i].Text, Color, X + 6.f, Y + 5.f + i * LineH, SmallFont());
+	}
 }

@@ -349,14 +349,25 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	const TArray<APWEnemySpawnGroup*>& Pool = Preferred.Num() > 0 ? Preferred : Groups;
 	APWEnemySpawnGroup* Chosen = Pool[FMath::RandRange(0, Pool.Num() - 1)];
 
-	static const TCHAR* const BossNames[] = {
-		TEXT("Ironjaw Vex"), TEXT("Brakka Stonehide"), TEXT("Gorehowl Dren"),
-		TEXT("Mauler Thrix"), TEXT("Skarn the Unbroken"), TEXT("Old Rivet"),
+	static const TCHAR* const ScrapBosses[] = {
+		TEXT("Ironjaw Vex"), TEXT("Brakka Stonehide"), TEXT("Gorehowl Dren"), TEXT("Mauler Thrix"), TEXT("Old Rivet"),
 	};
+	static const TCHAR* const GiltBosses[] = {
+		TEXT("Aurelian Vance"), TEXT("High Templar Oryn"), TEXT("Lady Corvane"), TEXT("The Gilded Hand"),
+	};
+	// Hunts alternate between the two gangs.
+	const int32 HuntIndex = Done / 2;
+	const EPWFaction HuntFaction = (HuntIndex % 2) == 1 ? EPWFaction::Gilt : EPWFaction::Scrap;
 	MissionType = EPWMissionType::BossHunt;
 	MissionGroup = Chosen;
-	MissionBossName = BossNames[(Done / 2) % UE_ARRAY_COUNT(BossNames)];
-	Chosen->BeginMission(HeroLevel, FText::FromString(MissionBossName));
+	MissionBossName = HuntFaction == EPWFaction::Gilt
+		? GiltBosses[(HuntIndex / 2) % UE_ARRAY_COUNT(GiltBosses)]
+		: ScrapBosses[(HuntIndex / 2) % UE_ARRAY_COUNT(ScrapBosses)];
+	Chosen->BeginMission(HeroLevel, FText::FromString(MissionBossName), HuntFaction);
+	if (HuntFaction == EPWFaction::Gilt)
+	{
+		return FString::Printf(TEXT("The Gilt Circle is making a move. %s is leading it in person. I have marked the spot."), *MissionBossName);
+	}
 	return FString::Printf(TEXT("%s has surfaced with a crew. I have marked the spot. Bring them down."), *MissionBossName);
 }
 

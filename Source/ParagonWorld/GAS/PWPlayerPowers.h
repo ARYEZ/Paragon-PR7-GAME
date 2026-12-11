@@ -79,6 +79,40 @@ protected:
 	FTimerHandle DrainTimer;
 };
 
+/** Travel power toggle: enormous leaps with full control in the air. */
+UCLASS()
+class UPWAbility_SuperJump : public UPWAbility_Flight
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_SuperJump();
+	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float JumpVelocity = 1900.f;
+	float SavedJumpVelocity = 0.f;
+	float SavedAirControl = 0.f;
+};
+
+/** Travel power toggle: run faster than traffic. */
+UCLASS()
+class UPWAbility_SuperSpeed : public UPWAbility_Flight
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_SuperSpeed();
+	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float RunSpeed = 2000.f;
+};
+
 // ---------------------------------------------------------------------------
 // Level-up pool
 // ---------------------------------------------------------------------------

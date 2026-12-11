@@ -34,6 +34,9 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Rest (R): fast health and endurance recovery while standing still; moving, acting or being hit ends it | `Characters/PWPlayerCharacter` |
 | Influence (currency from defeats and missions) and seven badges, both saved | `Game/PWPlayerState` |
 | Enhancements (N): spend influence on Damage / Recharge / Endurance upgrades, three slots per power, saved | `Game/PWPlayerState`, `GAS/PWGameplayAbility` |
+| Second villain faction, the Gilt Circle (Gilt Blade, Gilt Seer, Gilt Templar whose strike holds the hero); street groups and boss hunts alternate gangs | `Characters/PWEnemyCharacter`, `GAS/PWEnemyPowers`, `AI/PWEnemySpawnGroup` |
+| Travel powers: Flight, Super Jump, Super Speed (T switches, F toggles), choice saved | `GAS/PWPlayerPowers`, `Characters/PWPlayerCharacter` |
+| Combat log (bottom right) | `UI/PWHUD` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -72,7 +75,7 @@ If the level has no contact, the mission is handed out automatically after 2 sec
 
 WASD move · Mouse aim · Space jump / fly up · C or Ctrl fly down · 1–9 powers · F flight ·
 Tab next target · Left click target the enemy under the crosshair · Shift sprint on/off ·
-Z X V B use an inspiration · R rest · N enhancements · E talk · F1/F2/F3 choose a power on level-up · H controls panel ·
+Z X V B use an inspiration · R rest · T switch travel power · N enhancements · E talk · F1/F2/F3 choose a power on level-up · H controls panel ·
 F10 twice erases the saved hero and starts over at level 1
 
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With

@@ -33,7 +33,8 @@ public:
 	bool IsMissionTarget() const { return bIsMissionTarget && !bRetired; }
 
 	/** Turns this group into a boss encounter for a generated mission: replaces whoever is here. */
-	void BeginMission(int32 Level, const FText& InBossName);
+	void BeginMission(int32 Level, const FText& InBossName, EPWFaction InFaction = EPWFaction::Scrap);
+	EPWFaction GetFaction() const { return CurrentFaction; }
 	/** Mission over: becomes (or goes back to being) an ordinary respawning street group. */
 	void Retire();
 	APWEnemyCharacter* GetBoss() const;
@@ -66,6 +67,14 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category = "Spawn", meta = (ClampMin = 0))
 	int32 NumRangedMinions = 2;
+
+	/** Which gang this is when Random Faction is off. */
+	UPROPERTY(EditAnywhere, Category = "Spawn")
+	EPWFaction Faction = EPWFaction::Scrap;
+
+	/** Each time the group respawns a different gang may have moved in. */
+	UPROPERTY(EditAnywhere, Category = "Spawn")
+	bool bRandomFaction = true;
 
 	/** Tougher minions. One more is added automatically once the group is level 3 or higher. */
 	UPROPERTY(EditAnywhere, Category = "Spawn", meta = (ClampMin = 0))
@@ -109,6 +118,8 @@ protected:
 
 	bool bHasSpawned = false;
 	bool bRetired = false;
+	EPWFaction CurrentFaction = EPWFaction::Scrap;
+	EPWFaction MissionFaction = EPWFaction::Scrap;
 	bool bMissionBoss = false;
 	int32 MissionLevel = 0;
 	FText MissionBossName;

@@ -82,6 +82,16 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual Lieutenant;
 
+	/** Second villain faction (the Gilt Circle). Empty meshes fall back to the first faction's look. */
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	FPWCharacterVisual GiltMelee;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	FPWCharacterVisual GiltRanged;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	FPWCharacterVisual GiltLieutenant;
+
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual Boss;
 

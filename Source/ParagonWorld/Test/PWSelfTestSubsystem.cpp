@@ -728,6 +728,11 @@ void UPWSelfTestSubsystem::BuildSteps()
 		}
 		Check(bLieutenant || PS->GetHeroLevel() < 3, TEXT("higher-level groups include a lieutenant"));
 		Check(GM()->GetObjectiveActor() == Boss, TEXT("mission marker points at the boss"));
+		Check(BossGroup->GetFaction() == EPWFaction::Gilt && Boss->GetFaction() == EPWFaction::Gilt, TEXT("this hunt is against the second faction (Gilt Circle)"));
+		for (APWEnemyCharacter* E : AliveMembers(BossGroup.Get()))
+		{
+			if (E->GetRank() == EPWEnemyRank::MeleeMinion) { Note(Describe(E)); break; }
+		}
 		// Freeze them for a portrait.
 		for (APWEnemyCharacter* E : AliveMembers(BossGroup.Get()))
 		{
@@ -889,6 +894,50 @@ void UPWSelfTestSubsystem::BuildSteps()
 		H->UsePowerSlot(1);
 		Check(FMath::IsNearlyEqual(End - H->GetEndurance(), SavedA * 0.8f, 1.0f), FString::Printf(TEXT("enhanced power costs less endurance (%.1f, was %.0f)"), End - H->GetEndurance(), SavedA));
 		Check(FMath::IsNearlyEqual(H->GetCooldownRemaining(Lance), SavedB * 0.8f, 0.3f), FString::Printf(TEXT("enhanced power recharges faster (%.1fs, was %.0fs)"), H->GetCooldownRemaining(Lance), SavedB));
+	});
+
+	Add(TEXT("Travel powers: Super Jump"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		RefillHero();
+		SavedA = H->GetCharacterMovement()->JumpZVelocity;
+		H->CycleTravelPower();
+		Check(H->GetTravelPower() == UPWAbility_SuperJump::StaticClass() && PS->GetTravelChoice() == 1, TEXT("T switches the travel power to Super Jump"));
+		Check(H->TryActivatePower(H->GetTravelPower()) && H->GetCharacterMovement()->JumpZVelocity > SavedA + 500.f,
+			FString::Printf(TEXT("Super Jump raises jump velocity (%.0f -> %.0f)"), SavedA, H->GetCharacterMovement()->JumpZVelocity));
+		SavedLoc = H->GetActorLocation();
+		H->Jump();
+	});
+	Add(TEXT("Travel powers: Super Speed"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		Check(H->GetActorLocation().Z > SavedLoc.Z + 400.f, FString::Printf(TEXT("a super jump carries the hero high (%.0f cm up after 1 s)"), H->GetActorLocation().Z - SavedLoc.Z));
+		Shot(TEXT("14h_super_jump"));
+		H->CycleTravelPower();
+		Check(FMath::IsNearlyEqual(H->GetCharacterMovement()->JumpZVelocity, SavedA, 1.f), TEXT("switching away restores the normal jump"));
+		Check(H->GetTravelPower() == UPWAbility_SuperSpeed::StaticClass(), TEXT("next is Super Speed"));
+		H->TryActivatePower(H->GetTravelPower());
+	});
+	Add(TEXT("Travel powers: back to Flight, hero held"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(H->GetCharacterMovement()->MaxWalkSpeed > 1500.f, FString::Printf(TEXT("Super Speed raises run speed (%.0f)"), H->GetCharacterMovement()->MaxWalkSpeed));
+		H->CycleTravelPower();
+		Check(H->GetTravelPower() == UPWAbility_Flight::StaticClass() && PS->GetTravelChoice() == 0, TEXT("cycling returns to Flight"));
+
+		H->Stun(0.3f);
+		Check(H->IsStunned() && !H->TryActivatePower(PS->GetPowers()[0]), TEXT("a held hero cannot use powers"));
+	});
+	Add(TEXT("Speed restored"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		Check(H->GetCharacterMovement()->MaxWalkSpeed < 1000.f && !H->IsStunned(), TEXT("run speed is back to normal and the hold wore off"));
 	});
 
 	Add(TEXT("Hero defeat"), 0.5f, [this]()

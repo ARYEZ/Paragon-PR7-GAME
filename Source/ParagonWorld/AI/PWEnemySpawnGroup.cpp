@@ -59,6 +59,19 @@ void APWEnemySpawnGroup::SpawnGroup()
 	const int32 Level = MissionLevel > 0 ? MissionLevel : FMath::Max(GroupLevel, GetHeroLevel());
 	const bool bBoss = bMissionBoss || (bSpawnBoss && !bRetired);
 
+	if (bMissionBoss)
+	{
+		CurrentFaction = MissionFaction;
+	}
+	else if (bRandomFaction && !bBoss && !FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest")))
+	{
+		CurrentFaction = FMath::FRand() < 0.4f ? EPWFaction::Gilt : EPWFaction::Scrap;
+	}
+	else
+	{
+		CurrentFaction = Faction;
+	}
+
 	int32 Lieutenants = NumLieutenants;
 	int32 Melee = NumMeleeMinions;
 	if (Level >= 3 && Melee > 0)
@@ -89,7 +102,7 @@ void APWEnemySpawnGroup::SpawnGroup()
 	}
 }
 
-void APWEnemySpawnGroup::BeginMission(int32 Level, const FText& InBossName)
+void APWEnemySpawnGroup::BeginMission(int32 Level, const FText& InBossName, EPWFaction InFaction)
 {
 	GetWorldTimerManager().ClearTimer(RespawnTimer);
 	for (const TWeakObjectPtr<APWEnemyCharacter>& Member : Members)
@@ -104,6 +117,7 @@ void APWEnemySpawnGroup::BeginMission(int32 Level, const FText& InBossName)
 	bMissionBoss = true;
 	MissionLevel = FMath::Max(1, Level);
 	MissionBossName = InBossName;
+	MissionFaction = InFaction;
 	SpawnGroup();
 }
 
@@ -170,7 +184,7 @@ void APWEnemySpawnGroup::SpawnOne(EPWEnemyRank Rank, int32 Level, const FVector&
 		return;
 	}
 
-	Enemy->SetupEnemy(Rank, Level, this, NameOverride);
+	Enemy->SetupEnemy(Rank, Level, this, NameOverride, CurrentFaction);
 	Enemy->FinishSpawning(Transform);
 	Members.Add(Enemy);
 }

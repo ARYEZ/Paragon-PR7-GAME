@@ -72,6 +72,10 @@ public:
 	/** Awards any badge whose requirement is now met. */
 	void CheckBadges();
 
+	// --- Travel power (0 Flight, 1 Super Jump, 2 Super Speed) ---
+	int32 GetTravelChoice() const { return TravelChoice; }
+	void SetTravelChoice(int32 Index) { TravelChoice = Index; SaveProgress(); }
+
 	// --- Enhancements ---
 	static const int32 MaxEnhancementSlots = 3;
 	static FString GetEnhancementName(EPWEnhancement Type);
@@ -136,6 +140,7 @@ protected:
 	bool bLoadedFromSave = false;
 
 	TMap<FName, TArray<EPWEnhancement>> Enhancements;
+	int32 TravelChoice = 0;
 	int32 XPDebt = 0;
 	int32 Influence = 0;
 	int32 Defeats = 0;

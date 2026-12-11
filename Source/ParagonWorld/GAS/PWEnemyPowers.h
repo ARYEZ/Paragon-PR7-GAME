@@ -23,6 +23,28 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float Range = 200.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float HitDelay = 0.35f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float Knockback = 0.f;
+	/** Holds whoever it hits for this long. */
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float StunDuration = 0.f;
+};
+
+/** Gilt Blade: light and fast. */
+UCLASS()
+class UPWAbility_GiltMelee : public UPWAbility_EnemyMelee
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_GiltMelee();
+};
+
+/** Gilt Templar: a heavy blow that leaves the hero held for a moment. */
+UCLASS()
+class UPWAbility_TemplarStrike : public UPWAbility_EnemyMelee
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_TemplarStrike();
 };
 
 UCLASS()
@@ -51,6 +73,16 @@ class UPWAbility_EnemyBolt : public UPWAbility_MindBolt
 
 public:
 	UPWAbility_EnemyBolt();
+};
+
+/** Gilt Seer: slower, harder-hitting bolt. */
+UCLASS()
+class UPWAbility_GiltBolt : public UPWAbility_EnemyBolt
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_GiltBolt();
 };
 
 /** Boss ground slam: big AoE knockback. */

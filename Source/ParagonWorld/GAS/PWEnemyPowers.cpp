@@ -24,9 +24,10 @@ bool UPWAbility_EnemyMelee::ExecutePower(APWCharacterBase* Character)
 	const float HitDamage = Damage;
 	const float HitRange = Range;
 	const float HitKnockback = Knockback;
+	const float HitStun = StunDuration;
 	const FLinearColor Color = PowerColor;
 
-	auto DoHit = [WeakCharacter, HitDamage, HitRange, HitKnockback, Color]()
+	auto DoHit = [WeakCharacter, HitDamage, HitRange, HitKnockback, HitStun, Color]()
 	{
 		APWCharacterBase* Attacker = WeakCharacter.Get();
 		if (!Attacker || Attacker->IsDead())
@@ -36,7 +37,11 @@ bool UPWAbility_EnemyMelee::ExecutePower(APWCharacterBase* Character)
 		const FVector Center = Attacker->GetActorLocation() + Attacker->GetActorForwardVector() * HitRange * 0.5f;
 		for (APWCharacterBase* Target : UPWCombatLibrary::GetHostilesInSphere(Attacker, Center, HitRange * 0.6f))
 		{
-			UPWCombatLibrary::ApplyDamage(Attacker, Target, HitDamage);
+			const bool bHit = UPWCombatLibrary::ApplyDamage(Attacker, Target, HitDamage);
+			if (bHit && HitStun > 0.f)
+			{
+				Target->Stun(HitStun);
+			}
 			if (HitKnockback > 0.f)
 			{
 				UPWCombatLibrary::Knockback(Target, Attacker->GetActorLocation(), HitKnockback, 250.f);
@@ -88,6 +93,35 @@ UPWAbility_EnemyBolt::UPWAbility_EnemyBolt()
 	CooldownDuration = 2.2f;
 	MontageKey = TEXT("MinionShot");
 	PowerColor = FLinearColor(1.f, 0.35f, 0.1f);
+}
+
+UPWAbility_GiltMelee::UPWAbility_GiltMelee()
+{
+	PowerName = LOCTEXT("GiltMeleeName", "Quick Cut");
+	Damage = 6.f;
+	HitDelay = 0.25f;
+	CooldownDuration = 1.0f;
+	PowerColor = FLinearColor(1.f, 0.85f, 0.3f);
+}
+
+UPWAbility_TemplarStrike::UPWAbility_TemplarStrike()
+{
+	PowerName = LOCTEXT("TemplarName", "Judgement");
+	Damage = 14.f;
+	Range = 240.f;
+	HitDelay = 0.5f;
+	StunDuration = 1.5f;
+	CooldownDuration = 3.0f;
+	PowerColor = FLinearColor(1.f, 0.9f, 0.4f);
+}
+
+UPWAbility_GiltBolt::UPWAbility_GiltBolt()
+{
+	PowerName = LOCTEXT("GiltBoltName", "Gilded Ray");
+	Damage = 11.f;
+	ProjectileSpeed = 1700.f;
+	CooldownDuration = 3.0f;
+	PowerColor = FLinearColor(1.f, 0.9f, 0.3f);
 }
 
 UPWAbility_BossSlam::UPWAbility_BossSlam()

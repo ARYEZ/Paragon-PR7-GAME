@@ -16,7 +16,7 @@ class APWPlayerState;
  * The hero. Input is built in C++ at runtime (no input assets):
  *   WASD move, mouse look, Space jump / fly up, C or Ctrl fly down,
  *   1-9 hotbar powers, F flight, E talk to contact, F1-F3 pick level-up power,
- *   Tab / left click target, Shift sprint toggle, R rest, N enhancements, Z X V B inspirations,
+ *   Tab / left click target, Shift sprint toggle, R rest, T switch travel power, N enhancements, Z X V B inspirations,
  *   H controls help, F10 twice to start a new hero.
  */
 UCLASS()
@@ -61,6 +61,11 @@ public:
 	void SetResting(bool bEnable);
 	virtual void OnDamaged(float Amount, AActor* DamageInstigator) override;
 
+	/** T: switch between Flight, Super Jump and Super Speed. F toggles whichever is selected. */
+	void CycleTravelPower();
+	/** Set by Super Speed; 0 = normal running. */
+	void SetTravelSpeed(float Speed) { TravelSpeed = Speed; }
+
 	bool IsSprinting() const { return bSprinting; }
 	void SetSprinting(bool bEnable);
 	virtual void HandleDeath(AActor* Killer) override;
@@ -98,6 +103,7 @@ protected:
 	void OnNextTarget();
 	void OnToggleSprint();
 	void OnToggleRest();
+	void OnCycleTravel();
 	void OnUseInspiration(int32 Slot);
 	void OnSelectTarget();
 	void OnNewHero();
@@ -132,6 +138,9 @@ protected:
 
 	UPROPERTY(Transient) TSubclassOf<UPWGameplayAbility> QueuedPower;
 	bool bResting = false;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> CycleTravelAction;
+	UPROPERTY(Transient) TArray<TSubclassOf<UPWGameplayAbility>> TravelPowers;
+	float TravelSpeed = 0.f;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> EnhanceAction;
 	bool bEnhanceScreen = false;
 	int32 EnhanceSelection = 0;

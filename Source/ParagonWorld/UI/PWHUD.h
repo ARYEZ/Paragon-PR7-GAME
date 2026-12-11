@@ -27,6 +27,9 @@ public:
 	void ToggleHelp() { bShowHelp = !bShowHelp; }
 
 	/** Floating combat text (damage / healing numbers) that rises from a world position. */
+	/** One line in the combat log (bottom right). */
+	static void AddCombatLog(const UObject* WorldContext, const FString& Text, const FLinearColor& Color);
+
 	static void AddFloatingText(const UObject* WorldContext, const FVector& WorldLocation, const FString& Text, const FLinearColor& Color, float Scale = 1.f);
 
 	/** Brief red flash around the screen edge when the hero is hit. */
@@ -38,6 +41,10 @@ protected:
 	void DrawPowerButton(const APWPlayerCharacter* Hero, TSubclassOf<UPWGameplayAbility> Power, const FString& Key, float X, float Y, float Size);
 	void DrawCrosshair(bool bOnEnemy);
 	void DrawHelp();
+	void DrawCombatLog();
+
+	struct FPWLogLine { FString Text; FLinearColor Color; double Time = 0.0; };
+	TArray<FPWLogLine> CombatLog;
 	void DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerState* PS);
 	void DrawInspirations(const APWPlayerState* PS);
 	void DrawObjectiveArrow(const FVector& WorldLocation);

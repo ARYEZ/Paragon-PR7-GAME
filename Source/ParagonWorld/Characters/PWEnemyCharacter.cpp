@@ -26,12 +26,18 @@ APWEnemyCharacter::APWEnemyCharacter()
 	GetCharacterMovement()->AvoidanceWeight = 0.5f;
 }
 
-void APWEnemyCharacter::SetupEnemy(EPWEnemyRank InRank, int32 InLevel, APWEnemySpawnGroup* InGroup, const FText& InNameOverride)
+void APWEnemyCharacter::SetupEnemy(EPWEnemyRank InRank, int32 InLevel, APWEnemySpawnGroup* InGroup, const FText& InNameOverride, EPWFaction InFaction)
 {
 	Rank = InRank;
 	CharacterLevel = FMath::Max(1, InLevel);
 	SpawnGroup = InGroup;
 	NameOverride = InNameOverride;
+	Faction = InFaction;
+}
+
+FString APWEnemyCharacter::GetFactionName(EPWFaction InFaction)
+{
+	return InFaction == EPWFaction::Gilt ? TEXT("Gilt Circle") : TEXT("Scrap Gang");
 }
 
 void APWEnemyCharacter::BeginPlay()
@@ -46,6 +52,7 @@ void APWEnemyCharacter::ApplyRankDefaults()
 	UCapsuleComponent* Capsule = GetCapsuleComponent();
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	const float OldHalfHeight = Capsule->GetScaledCapsuleHalfHeight();
+	const bool bGilt = Faction == EPWFaction::Gilt;
 
 	switch (Rank)
 	{
@@ -57,7 +64,14 @@ void APWEnemyCharacter::ApplyRankDefaults()
 		PrimaryAttack = UPWAbility_EnemyMelee::StaticClass();
 		AttackRange = 170.f;
 		Move->MaxWalkSpeed = 450.f;
-		ApplyVisual(Settings->MeleeMinion, FLinearColor(0.8f, 0.2f, 0.2f));
+		if (bGilt)
+		{
+			CharacterName = LOCTEXT("GiltMelee", "Gilt Blade");
+			BaseMaxHealth = 55.f;
+			PrimaryAttack = UPWAbility_GiltMelee::StaticClass();
+			Move->MaxWalkSpeed = 520.f;
+		}
+		ApplyVisual(bGilt && !Settings->GiltMelee.Mesh.IsNull() ? Settings->GiltMelee : Settings->MeleeMinion, bGilt ? FLinearColor(0.9f, 0.75f, 0.2f) : FLinearColor(0.8f, 0.2f, 0.2f));
 		break;
 
 	case EPWEnemyRank::RangedMinion:
@@ -68,7 +82,13 @@ void APWEnemyCharacter::ApplyRankDefaults()
 		PrimaryAttack = UPWAbility_EnemyBolt::StaticClass();
 		AttackRange = 1400.f;
 		Move->MaxWalkSpeed = 380.f;
-		ApplyVisual(Settings->RangedMinion, FLinearColor(1.f, 0.5f, 0.1f));
+		if (bGilt)
+		{
+			CharacterName = LOCTEXT("GiltRanged", "Gilt Seer");
+			BaseMaxHealth = 60.f;
+			PrimaryAttack = UPWAbility_GiltBolt::StaticClass();
+		}
+		ApplyVisual(bGilt && !Settings->GiltRanged.Mesh.IsNull() ? Settings->GiltRanged : Settings->RangedMinion, bGilt ? FLinearColor(1.f, 0.85f, 0.3f) : FLinearColor(1.f, 0.5f, 0.1f));
 		break;
 
 	case EPWEnemyRank::Lieutenant:
@@ -80,7 +100,17 @@ void APWEnemyCharacter::ApplyRankDefaults()
 		PrimaryAttack = UPWAbility_LieutenantMelee::StaticClass();
 		AttackRange = 210.f;
 		Move->MaxWalkSpeed = 430.f;
-		if (!Settings->Lieutenant.Mesh.IsNull())
+		if (bGilt)
+		{
+			CharacterName = LOCTEXT("GiltLieutenant", "Gilt Templar");
+			BaseMaxHealth = 200.f;
+			PrimaryAttack = UPWAbility_TemplarStrike::StaticClass();
+		}
+		if (bGilt && !Settings->GiltLieutenant.Mesh.IsNull())
+		{
+			ApplyVisual(Settings->GiltLieutenant, FLinearColor(0.9f, 0.75f, 0.2f));
+		}
+		else if (!Settings->Lieutenant.Mesh.IsNull())
 		{
 			ApplyVisual(Settings->Lieutenant, FLinearColor(0.9f, 0.1f, 0.4f));
 		}

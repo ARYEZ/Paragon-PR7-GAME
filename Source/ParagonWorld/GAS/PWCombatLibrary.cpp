@@ -70,6 +70,15 @@ bool UPWCombatLibrary::ApplyDamage(AActor* Source, AActor* Target, float BaseAmo
 		{
 			const FVector Where = TargetCharacter->GetActorLocation() + FVector(0.f, 0.f, TargetCharacter->GetSimpleCollisionHalfHeight() + 20.f);
 			APWHUD::AddFloatingText(TargetCharacter, Where, TEXT("MISS"), FLinearColor(0.75f, 0.75f, 0.75f), 0.9f);
+			const APWCharacterBase* Attacker = Cast<APWCharacterBase>(Source);
+			if (TargetCharacter->GetTeamId() == PWTeam::Heroes)
+			{
+				APWHUD::AddCombatLog(TargetCharacter, FString::Printf(TEXT("%s misses you."), Attacker ? *Attacker->GetCharacterName().ToString() : TEXT("Something")), FLinearColor(0.7f, 0.7f, 0.7f));
+			}
+			else
+			{
+				APWHUD::AddCombatLog(TargetCharacter, FString::Printf(TEXT("You miss %s."), *TargetCharacter->GetCharacterName().ToString()), FLinearColor(0.7f, 0.7f, 0.7f));
+			}
 			TargetCharacter->OnDamaged(0.f, Source); // a miss still gets their attention
 		}
 		return false;

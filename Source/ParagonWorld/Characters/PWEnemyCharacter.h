@@ -16,6 +16,16 @@ enum class EPWEnemyRank : uint8
 	Lieutenant
 };
 
+/** Which gang a villain belongs to: decides names, look and attack style. */
+UENUM(BlueprintType)
+enum class EPWFaction : uint8
+{
+	/** Scrap gangs: slow, heavy hitters. */
+	Scrap,
+	/** The Gilt Circle: quicker, lighter blows, and Templars whose strikes stun. */
+	Gilt
+};
+
 /** Villain. Rank decides stats, powers, look and XP reward. */
 UCLASS()
 class APWEnemyCharacter : public APWCharacterBase
@@ -26,13 +36,15 @@ public:
 	APWEnemyCharacter();
 
 	/** Call before FinishSpawning (the spawn group does this). */
-	void SetupEnemy(EPWEnemyRank InRank, int32 InLevel, APWEnemySpawnGroup* InGroup, const FText& InNameOverride);
+	void SetupEnemy(EPWEnemyRank InRank, int32 InLevel, APWEnemySpawnGroup* InGroup, const FText& InNameOverride, EPWFaction InFaction = EPWFaction::Scrap);
 
 	virtual void OnDamaged(float Amount, AActor* DamageInstigator) override;
 	virtual void HandleDeath(AActor* Killer) override;
 
 	EPWEnemyRank GetRank() const { return Rank; }
 	FString GetRankName() const;
+	EPWFaction GetFaction() const { return Faction; }
+	static FString GetFactionName(EPWFaction InFaction);
 	APWEnemySpawnGroup* GetSpawnGroup() const { return SpawnGroup.Get(); }
 	int32 GetXPReward() const { return XPReward; }
 	float GetAttackRange() const { return AttackRange; }
@@ -50,6 +62,9 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy")
 	EPWEnemyRank Rank = EPWEnemyRank::MeleeMinion;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy")
+	EPWFaction Faction = EPWFaction::Scrap;
 
 	UPROPERTY(EditAnywhere, Category = "Enemy")
 	FText NameOverride;

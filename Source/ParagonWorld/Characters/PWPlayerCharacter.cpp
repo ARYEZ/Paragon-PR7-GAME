@@ -91,7 +91,41 @@ void APWPlayerCharacter::SyncPowersFromPlayerState()
 			GrantAbility(Power);
 		}
 	}
-	GrantAbility(TravelPower);
+	TravelPowers = { UPWAbility_Flight::StaticClass(), UPWAbility_SuperJump::StaticClass(), UPWAbility_SuperSpeed::StaticClass() };
+	for (const TSubclassOf<UPWGameplayAbility>& Power : TravelPowers)
+	{
+		GrantAbility(Power);
+	}
+	const APWPlayerState* TravelPS = GetPWPlayerState();
+	TravelPower = TravelPowers[TravelPS ? FMath::Clamp(TravelPS->GetTravelChoice(), 0, TravelPowers.Num() - 1) : 0];
+}
+
+void APWPlayerCharacter::CycleTravelPower()
+{
+	if (TravelPowers.Num() == 0 || bDead)
+	{
+		return;
+	}
+	if (IsPowerActive(TravelPower))
+	{
+		TryActivatePower(TravelPower); // switch the old one off
+	}
+	const int32 Next = (TravelPowers.IndexOfByKey(TravelPower) + 1) % TravelPowers.Num();
+	TravelPower = TravelPowers[Next];
+	if (APWPlayerState* PS = GetPWPlayerState())
+	{
+		PS->SetTravelChoice(Next);
+	}
+	if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+	{
+		const UPWGameplayAbility* CDO = TravelPower->GetDefaultObject<UPWGameplayAbility>();
+		GM->ShowMessage(FString::Printf(TEXT("Travel power: %s (F). %s"), *CDO->PowerName.ToString(), *CDO->Description.ToString()), CDO->PowerColor, 4.f);
+	}
+}
+
+void APWPlayerCharacter::OnCycleTravel()
+{
+	CycleTravelPower();
 }
 
 bool APWPlayerCharacter::IsFlying() const
@@ -266,7 +300,7 @@ void APWPlayerCharacter::Tick(float DeltaSeconds)
 			}
 		}
 	}
-	Move->MaxWalkSpeed = (bSprinting && !bDead) ? SprintSpeed : WalkSpeed;
+	Move->MaxWalkSpeed = (TravelSpeed > 0.f && !bDead) ? TravelSpeed : ((bSprinting && !bDead) ? SprintSpeed : WalkSpeed);
 
 	// Drop targets that died or were left far behind.
 	if (CurrentTarget.IsValid())
@@ -503,6 +537,8 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(HelpAction, EKeys::H);
 	EnhanceAction = MakeAction(this, TEXT("IA_Enhance"), EInputActionValueType::Boolean);
 	InputContext->MapKey(EnhanceAction, EKeys::N);
+	CycleTravelAction = MakeAction(this, TEXT("IA_CycleTravel"), EInputActionValueType::Boolean);
+	InputContext->MapKey(CycleTravelAction, EKeys::T);
 	RestAction = MakeAction(this, TEXT("IA_Rest"), EInputActionValueType::Boolean);
 	InputContext->MapKey(RestAction, EKeys::R);
 	SprintAction = MakeAction(this, TEXT("IA_Sprint"), EInputActionValueType::Boolean);
@@ -571,6 +607,7 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(HelpAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleHelp);
 	Input->BindAction(SprintAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleSprint);
 	Input->BindAction(RestAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleRest);
+	Input->BindAction(CycleTravelAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleTravel);
 	Input->BindAction(EnhanceAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleEnhance);
 	for (int32 i = 0; i < InspirationActions.Num(); ++i)
 	{
@@ -596,6 +633,10 @@ void APWPlayerCharacter::OnMove(const FInputActionValue& Value)
 	if (!Controller || bDead)
 	{
 		return;
+	}
+	if (IsStunned())
+	{
+		return; // held
 	}
 	if (!Axis.IsNearlyZero(0.2f))
 	{

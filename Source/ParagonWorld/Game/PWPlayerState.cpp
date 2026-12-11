@@ -180,6 +180,7 @@ void APWPlayerState::SaveProgress() const
 	Save->UnspentPicks = UnspentPicks;
 	Save->XPDebt = XPDebt;
 	Save->Influence = Influence;
+	Save->TravelChoice = TravelChoice;
 	Save->Defeats = Defeats;
 	Save->BossDefeats = BossDefeats;
 	Save->Badges = Badges;
@@ -240,6 +241,7 @@ bool APWPlayerState::LoadProgress()
 	UnspentPicks = FMath::Max(0, Save->UnspentPicks);
 	XPDebt = FMath::Max(0, Save->XPDebt);
 	Influence = FMath::Max(0, Save->Influence);
+	TravelChoice = FMath::Clamp(Save->TravelChoice, 0, 2);
 	Defeats = FMath::Max(0, Save->Defeats);
 	BossDefeats = FMath::Max(0, Save->BossDefeats);
 	Badges = Save->Badges;

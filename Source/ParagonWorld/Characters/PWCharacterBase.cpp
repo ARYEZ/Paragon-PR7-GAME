@@ -128,9 +128,15 @@ void APWCharacterBase::OnDamaged(float Amount, AActor* DamageInstigator)
 	const FVector Where = GetActorLocation() + FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 20.f);
 	APWHUD::AddFloatingText(this, Where, FString::Printf(TEXT("%d"), FMath::RoundToInt(Amount)),
 		bHero ? FLinearColor(1.f, 0.3f, 0.25f) : FLinearColor(1.f, 0.9f, 0.4f), Amount >= 50.f ? 1.4f : 1.f);
+	const APWCharacterBase* Attacker = Cast<APWCharacterBase>(DamageInstigator);
 	if (bHero)
 	{
 		APWHUD::FlashDamage(this);
+		APWHUD::AddCombatLog(this, FString::Printf(TEXT("%s hits you for %d."), Attacker ? *Attacker->GetCharacterName().ToString() : TEXT("Something"), FMath::RoundToInt(Amount)), FLinearColor(1.f, 0.45f, 0.4f));
+	}
+	else if (Attacker && Attacker->GetTeamId() == PWTeam::Heroes)
+	{
+		APWHUD::AddCombatLog(this, FString::Printf(TEXT("You hit %s for %d."), *GetCharacterName().ToString(), FMath::RoundToInt(Amount)), FLinearColor(1.f, 0.9f, 0.5f));
 	}
 }
 
