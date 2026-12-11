@@ -12,6 +12,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -151,8 +152,141 @@ FVector APWPlayerCharacter::TraceAim(APWCharacterBase*& OutEnemy) const
 
 FVector APWPlayerCharacter::GetAimPoint() const
 {
+	// A selected target wins: powers go to it wherever the camera is pointing.
+	if (const APWCharacterBase* Target = GetCurrentTarget())
+	{
+		return Target->GetActorLocation();
+	}
 	APWCharacterBase* Enemy = nullptr;
 	return TraceAim(Enemy);
+}
+
+APWCharacterBase* APWPlayerCharacter::GetCurrentTarget() const
+{
+	APWCharacterBase* Target = CurrentTarget.Get();
+	return (Target && !Target->IsDead()) ? Target : nullptr;
+}
+
+void APWPlayerCharacter::SetCurrentTarget(APWCharacterBase* NewTarget)
+{
+	CurrentTarget = (NewTarget && !NewTarget->IsDead() && NewTarget->GetTeamId() != GetTeamId()) ? NewTarget : nullptr;
+}
+
+APWCharacterBase* APWPlayerCharacter::GetPowerTarget() const
+{
+	if (APWCharacterBase* Target = GetCurrentTarget())
+	{
+		return Target;
+	}
+	return GetAimedEnemy();
+}
+
+void APWPlayerCharacter::CycleTarget()
+{
+	FVector ViewLoc = GetActorLocation();
+	FRotator ViewRot = GetActorRotation();
+	if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->GetPlayerViewPoint(ViewLoc, ViewRot);
+	}
+	const FVector ViewDir = ViewRot.Vector();
+
+	TArray<APWCharacterBase*> Candidates;
+	for (TActorIterator<APWCharacterBase> It(GetWorld()); It; ++It)
+	{
+		APWCharacterBase* Other = *It;
+		if (Other->IsDead() || Other->GetTeamId() == GetTeamId())
+		{
+			continue;
+		}
+		const FVector To = Other->GetActorLocation() - GetActorLocation();
+		if (To.SizeSquared() > FMath::Square(5000.f))
+		{
+			continue;
+		}
+		// Roughly on screen.
+		if (FVector::DotProduct((Other->GetActorLocation() - ViewLoc).GetSafeNormal(), ViewDir) < 0.5f)
+		{
+			continue;
+		}
+		Candidates.Add(Other);
+	}
+	if (Candidates.Num() == 0)
+	{
+		return;
+	}
+	const FVector Here = GetActorLocation();
+	Candidates.Sort([Here](const APWCharacterBase& A, const APWCharacterBase& B)
+	{
+		return FVector::DistSquared(A.GetActorLocation(), Here) < FVector::DistSquared(B.GetActorLocation(), Here);
+	});
+	const int32 Index = Candidates.IndexOfByKey(GetCurrentTarget());
+	SetCurrentTarget(Candidates[(Index + 1) % Candidates.Num()]);
+}
+
+void APWPlayerCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	// Sprint.
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	if (bSprinting && !bDead)
+	{
+		if (Move->IsMovingOnGround() && GetVelocity().SizeSquared2D() > FMath::Square(50.f))
+		{
+			AddEndurance(-SprintEndurancePerSecond * DeltaSeconds);
+			if (GetEndurance() < 1.f)
+			{
+				SetSprinting(false);
+			}
+		}
+	}
+	Move->MaxWalkSpeed = (bSprinting && !bDead) ? SprintSpeed : WalkSpeed;
+
+	// Drop targets that died or were left far behind.
+	if (CurrentTarget.IsValid())
+	{
+		const APWCharacterBase* Target = CurrentTarget.Get();
+		if (Target->IsDead() || FVector::DistSquared(Target->GetActorLocation(), GetActorLocation()) > FMath::Square(8000.f))
+		{
+			CurrentTarget = nullptr;
+		}
+	}
+}
+
+void APWPlayerCharacter::SetSprinting(bool bEnable)
+{
+	bSprinting = bEnable && !bDead;
+}
+
+void APWPlayerCharacter::OnToggleSprint()
+{
+	SetSprinting(!bSprinting);
+}
+
+void APWPlayerCharacter::OnUseInspiration(int32 Slot)
+{
+	if (APWPlayerState* PS = GetPWPlayerState())
+	{
+		PS->UseInspiration(Slot);
+	}
+}
+
+void APWPlayerCharacter::OnNextTarget()
+{
+	if (!bDead)
+	{
+		CycleTarget();
+	}
+}
+
+void APWPlayerCharacter::OnSelectTarget()
+{
+	// Click an enemy under the crosshair to select it. Clicking empty space keeps the current target.
+	if (APWCharacterBase* Enemy = GetAimedEnemy())
+	{
+		SetCurrentTarget(Enemy);
+	}
 }
 
 APWCharacterBase* APWPlayerCharacter::GetAimedEnemy() const
@@ -201,6 +335,8 @@ void APWPlayerCharacter::BuildInput()
 	FlightAction = MakeAction(this, TEXT("IA_Flight"), EInputActionValueType::Boolean);
 	InteractAction = MakeAction(this, TEXT("IA_Interact"), EInputActionValueType::Boolean);
 	HelpAction = MakeAction(this, TEXT("IA_Help"), EInputActionValueType::Boolean);
+	NextTargetAction = MakeAction(this, TEXT("IA_NextTarget"), EInputActionValueType::Boolean);
+	SelectTargetAction = MakeAction(this, TEXT("IA_SelectTarget"), EInputActionValueType::Boolean);
 	NewHeroAction = MakeAction(this, TEXT("IA_NewHero"), EInputActionValueType::Boolean);
 
 	// WASD -> Axis2D (X = right, Y = forward), same layout as the UE template.
@@ -233,6 +369,18 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(FlightAction, EKeys::F);
 	InputContext->MapKey(InteractAction, EKeys::E);
 	InputContext->MapKey(HelpAction, EKeys::H);
+	SprintAction = MakeAction(this, TEXT("IA_Sprint"), EInputActionValueType::Boolean);
+	InputContext->MapKey(SprintAction, EKeys::LeftShift);
+	const FKey InspirationKeys[] = { EKeys::Z, EKeys::X, EKeys::V, EKeys::B };
+	InspirationActions.Reset();
+	for (int32 i = 0; i < UE_ARRAY_COUNT(InspirationKeys); ++i)
+	{
+		UInputAction* Action = MakeAction(this, *FString::Printf(TEXT("IA_Inspiration%d"), i + 1), EInputActionValueType::Boolean);
+		InputContext->MapKey(Action, InspirationKeys[i]);
+		InspirationActions.Add(Action);
+	}
+	InputContext->MapKey(NextTargetAction, EKeys::Tab);
+	InputContext->MapKey(SelectTargetAction, EKeys::LeftMouseButton);
 	InputContext->MapKey(NewHeroAction, EKeys::F10);
 
 	const FKey PowerKeys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
@@ -285,6 +433,13 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(FlightAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleFlight);
 	Input->BindAction(InteractAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnInteract);
 	Input->BindAction(HelpAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleHelp);
+	Input->BindAction(SprintAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleSprint);
+	for (int32 i = 0; i < InspirationActions.Num(); ++i)
+	{
+		Input->BindAction(InspirationActions[i], ETriggerEvent::Started, this, &APWPlayerCharacter::OnUseInspiration, i);
+	}
+	Input->BindAction(NextTargetAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnNextTarget);
+	Input->BindAction(SelectTargetAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnSelectTarget);
 	Input->BindAction(NewHeroAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnNewHero);
 
 	for (int32 i = 0; i < PowerActions.Num(); ++i)
@@ -351,6 +506,11 @@ void APWPlayerCharacter::OnPowerSlot(int32 SlotIndex)
 	const APWPlayerState* PS = GetPWPlayerState();
 	if (PS && PS->GetPowers().IsValidIndex(SlotIndex))
 	{
+		// Attacking the enemy under the crosshair makes it your target, so follow-up powers stay on it.
+		if (!GetCurrentTarget())
+		{
+			SetCurrentTarget(GetAimedEnemy());
+		}
 		TryActivatePower(PS->GetPowers()[SlotIndex]);
 	}
 }

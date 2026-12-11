@@ -42,6 +42,18 @@ void APWGameMode::BeginPlay()
 		GetWorldTimerManager().SetTimer(CineHandle, this, &APWGameMode::StopLevelCinematics, Delay, false);
 	}
 
+	// A returning hero has already done the authored mission: its group is just a street gang now.
+	if (GetMissionsCompleted() > 0)
+	{
+		for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
+		{
+			if (It->IsMissionTarget())
+			{
+				It->Retire();
+			}
+		}
+	}
+
 	// No contact placed in the level: hand the mission out automatically so the loop is testable.
 	bool bHasContact = false;
 	for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It)
@@ -99,24 +111,73 @@ void APWGameMode::OnEnemyKilled(APWEnemyCharacter* Enemy, AActor* Killer)
 		PS->AddXP(Enemy->GetXPReward());
 	}
 
-	const APWEnemySpawnGroup* Group = Enemy->GetSpawnGroup();
-	if (MissionState == EPWMissionState::Active && Enemy->GetRank() == EPWEnemyRank::Boss && Group && Group->IsMissionTarget())
+	MaybeDropInspiration(Enemy);
+
+	if (MissionState != EPWMissionState::Active)
 	{
-		if (MissionContact.IsValid())
+		return;
+	}
+	if (MissionType == EPWMissionType::Sweep)
+	{
+		++SweepCount;
+		if (SweepCount >= SweepTarget)
 		{
-			MissionState = EPWMissionState::ReturnToContact;
-			ShowMessage(FString::Printf(TEXT("%s defeated! Return to %s."), *Enemy->GetCharacterName().ToString(), *MissionContact->GetContactName().ToString()), FLinearColor(1.f, 0.85f, 0.2f), 6.f);
-		}
-		else
-		{
-			CompleteMission(nullptr);
+			ObjectiveDone(TEXT("Streets cleared"));
 		}
 	}
+	else if (Enemy->GetRank() == EPWEnemyRank::Boss && Enemy->GetSpawnGroup() && Enemy->GetSpawnGroup() == MissionGroup.Get())
+	{
+		ObjectiveDone(FString::Printf(TEXT("%s defeated"), *Enemy->GetCharacterName().ToString()));
+	}
+}
+
+void APWGameMode::ObjectiveDone(const FString& What)
+{
+	if (MissionContact.IsValid())
+	{
+		MissionState = EPWMissionState::ReturnToContact;
+		ShowMessage(FString::Printf(TEXT("%s! Return to %s."), *What, *MissionContact->GetContactName().ToString()), FLinearColor(1.f, 0.85f, 0.2f), 6.f);
+	}
+	else
+	{
+		CompleteMission(nullptr);
+	}
+}
+
+void APWGameMode::MaybeDropInspiration(const APWEnemyCharacter* Enemy)
+{
+	APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	if (!PS)
+	{
+		return;
+	}
+	float Chance = 0.12f;
+	if (Enemy->GetRank() == EPWEnemyRank::Lieutenant) { Chance = 0.35f; }
+	if (Enemy->GetRank() == EPWEnemyRank::Boss) { Chance = 1.f; }
+	if (FMath::FRand() <= Chance)
+	{
+		PS->AddInspiration(static_cast<EPWInspiration>(FMath::RandRange(0, 2)));
+	}
+}
+
+int32 APWGameMode::GetMissionsCompleted() const
+{
+	const APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	return PS ? PS->GetMissionsCompleted() : 0;
 }
 
 void APWGameMode::OnPlayerDied(APWPlayerCharacter* Player)
 {
 	ShowMessage(TEXT("You have been defeated. Respawning..."), FLinearColor(1.f, 0.3f, 0.3f), RespawnDelay);
+	if (APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0)))
+	{
+		const int32 Before = PS->GetXPDebt();
+		PS->AddDefeatDebt();
+		if (PS->GetXPDebt() > Before)
+		{
+			ShowMessage(FString::Printf(TEXT("XP debt: %d (half of the XP you earn pays it off)."), PS->GetXPDebt()), FLinearColor(1.f, 0.5f, 0.3f), 6.f);
+		}
+	}
 
 	AController* Controller = Player ? Player->GetController() : nullptr;
 	if (!Controller)
@@ -182,32 +243,119 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 	}
 
 	const FString Name = Contact->GetContactName().ToString();
-	const APWEnemySpawnGroup* TargetGroup = FindMissionTargetGroup();
-	FFormatNamedArguments LineArgs;
-	LineArgs.Add(TEXT("Boss"), (TargetGroup && !TargetGroup->GetBossName().IsEmpty()) ? TargetGroup->GetBossName() : FText::FromString(TEXT("Kragmaw the Crusher")));
-	LineArgs.Add(TEXT("Location"), (TargetGroup && !TargetGroup->GetLocationName().IsEmpty()) ? TargetGroup->GetLocationName() : FText::FromString(TEXT("the warehouse")));
-	auto Say = [this, &Name, &LineArgs](const FText& Line)
+	auto Say = [this, &Name](const FString& Line)
 	{
-		ShowMessage(FString::Printf(TEXT("%s: \"%s\""), *Name, *FText::Format(Line, LineArgs).ToString()), FLinearColor(0.6f, 1.f, 0.7f), 7.f);
+		ShowMessage(FString::Printf(TEXT("%s: \"%s\""), *Name, *Line), FLinearColor(0.6f, 1.f, 0.7f), 7.f);
 	};
+
+	// {Boss} / {Location} in the contact's authored lines.
+	const APWEnemySpawnGroup* Group = MissionGroup.IsValid() ? MissionGroup.Get() : FindMissionTargetGroup();
+	FFormatNamedArguments LineArgs;
+	LineArgs.Add(TEXT("Boss"), !MissionBossName.IsEmpty() ? FText::FromString(MissionBossName)
+		: ((Group && !Group->GetBossName().IsEmpty()) ? Group->GetBossName() : FText::FromString(TEXT("Kragmaw the Crusher"))));
+	LineArgs.Add(TEXT("Location"), (Group && !Group->GetLocationName().IsEmpty()) ? Group->GetLocationName() : FText::FromString(TEXT("the warehouse")));
 
 	switch (MissionState)
 	{
 	case EPWMissionState::NotStarted:
-		Say(Contact->MissionBriefing);
+	case EPWMissionState::Complete:
+	{
+		// Finished one? The contact always has another job.
+		MissionState = EPWMissionState::NotStarted;
+		const FString Briefing = PrepareNextMission(Contact);
+		Say(MissionType == EPWMissionType::Authored ? FText::Format(Contact->MissionBriefing, LineArgs).ToString() : Briefing);
 		AcceptMission(Contact);
 		break;
+	}
 	case EPWMissionState::Active:
-		Say(Contact->MissionReminder);
+		if (MissionType == EPWMissionType::Sweep)
+		{
+			Say(FString::Printf(TEXT("Keep at it. %d more to go."), FMath::Max(0, SweepTarget - SweepCount)));
+		}
+		else if (MissionType == EPWMissionType::BossHunt)
+		{
+			Say(FString::Printf(TEXT("%s is still out there. Follow the marker."), *MissionBossName));
+		}
+		else
+		{
+			Say(FText::Format(Contact->MissionReminder, LineArgs).ToString());
+		}
 		break;
 	case EPWMissionState::ReturnToContact:
-		Say(Contact->MissionDebrief);
+		if (MissionType == EPWMissionType::Sweep)
+		{
+			Say(TEXT("The streets are quieter already. Good work, hero."));
+		}
+		else
+		{
+			Say(FText::Format(Contact->MissionDebrief, LineArgs).ToString());
+		}
 		CompleteMission(Contact);
 		break;
-	case EPWMissionState::Complete:
-		Say(Contact->IdleLine);
-		break;
 	}
+}
+
+FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
+{
+	const int32 Done = GetMissionsCompleted();
+	const APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	const int32 HeroLevel = PS ? PS->GetHeroLevel() : 1;
+
+	MissionGroup = nullptr;
+	MissionBossName.Reset();
+	SweepTarget = 0;
+	SweepCount = 0;
+	// Later missions pay a good chunk of a level.
+	CurrentReward = (Done == 0 || !PS) ? MissionXPReward : FMath::Max(MissionXPReward, FMath::RoundToInt(PS->GetXPForNextLevel() * 0.6f));
+
+	// 1) The authored mission, the first time.
+	if (Done == 0)
+	{
+		if (APWEnemySpawnGroup* Authored = FindMissionTargetGroup())
+		{
+			MissionType = EPWMissionType::Authored;
+			MissionGroup = Authored;
+			return FString();
+		}
+	}
+
+	// 2) Then alternate: street sweep, boss hunt, street sweep, ...
+	TArray<APWEnemySpawnGroup*> Groups;
+	for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
+	{
+		Groups.Add(*It);
+	}
+
+	const bool bWantSweep = (Done % 2) == 1;
+	if (bWantSweep || Groups.Num() == 0)
+	{
+		MissionType = EPWMissionType::Sweep;
+		SweepTarget = FMath::Min(6 + 2 * (Done / 2), 20);
+		return FString::Printf(TEXT("The scrap gangs are getting bold. Thin them out: defeat %d of them, anywhere in the city."), SweepTarget);
+	}
+
+	// Boss hunt: prefer a group that is not on the contact's doorstep and was not just used.
+	TArray<APWEnemySpawnGroup*> Preferred;
+	for (APWEnemySpawnGroup* Candidate : Groups)
+	{
+		const bool bFar = !Contact || FVector::DistSquared(Candidate->GetActorLocation(), Contact->GetActorLocation()) > FMath::Square(1500.f);
+		if (bFar && Candidate != LastMissionGroup.Get())
+		{
+			Preferred.Add(Candidate);
+		}
+	}
+	const TArray<APWEnemySpawnGroup*>& Pool = Preferred.Num() > 0 ? Preferred : Groups;
+	APWEnemySpawnGroup* Chosen = Pool[FMath::RandRange(0, Pool.Num() - 1)];
+
+	static const TCHAR* const BossNames[] = {
+		TEXT("Ironjaw Vex"), TEXT("Brakka Stonehide"), TEXT("Gorehowl Dren"),
+		TEXT("Mauler Thrix"), TEXT("Skarn the Unbroken"), TEXT("Old Rivet"),
+	};
+	MissionType = EPWMissionType::BossHunt;
+	MissionGroup = Chosen;
+	MissionBossName = BossNames[(Done / 2) % UE_ARRAY_COUNT(BossNames)];
+	Chosen->BeginMission(HeroLevel, FText::FromString(MissionBossName));
+	return FString::Printf(TEXT("%s has surfaced with a crew. I have marked the spot. Bring them down."), *MissionBossName);
 }
 
 void APWGameMode::AcceptMission(APWContactNPC* Contact)
@@ -217,33 +365,49 @@ void APWGameMode::AcceptMission(APWContactNPC* Contact)
 		return;
 	}
 
+	// The no-contact fallback comes straight here.
+	if (!MissionGroup.IsValid() && SweepTarget == 0)
+	{
+		PrepareNextMission(Contact);
+	}
+
 	MissionContact = Contact;
 	MissionState = EPWMissionState::Active;
 
-	for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
+	if (MissionType == EPWMissionType::Authored)
 	{
-		if (It->SpawnsOnMissionStart() && !It->HasSpawned())
+		for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
 		{
-			It->SpawnGroup();
+			if (It->SpawnsOnMissionStart() && !It->HasSpawned())
+			{
+				It->SpawnGroup();
+			}
 		}
 	}
 
 	ShowMessage(FString::Printf(TEXT("Mission accepted: %s"), *GetMissionObjectiveText()), FLinearColor(1.f, 0.85f, 0.2f), 6.f);
-
-	if (!FindMissionTargetGroup())
-	{
-		UE_LOG(LogParagonWorld, Warning, TEXT("Mission started but no PWEnemySpawnGroup has 'Is Mission Target' ticked."));
-	}
 }
 
 void APWGameMode::CompleteMission(APWContactNPC* Contact)
 {
 	MissionState = EPWMissionState::Complete;
-	ShowMessage(FString::Printf(TEXT("Mission complete! +%d XP"), MissionXPReward), FLinearColor(0.5f, 1.f, 0.5f), 6.f);
+	ShowMessage(FString::Printf(TEXT("Mission complete! +%d XP"), CurrentReward), FLinearColor(0.5f, 1.f, 0.5f), 6.f);
+
+	if (APWEnemySpawnGroup* Group = MissionGroup.Get())
+	{
+		Group->Retire();
+		LastMissionGroup = Group;
+	}
+	MissionGroup = nullptr;
 
 	if (APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0)))
 	{
-		PS->AddXP(MissionXPReward);
+		PS->AddXP(CurrentReward);
+		PS->RecordMissionComplete();
+	}
+	if (Contact)
+	{
+		ShowMessage(FString::Printf(TEXT("Talk to %s again for another mission."), *Contact->GetContactName().ToString()), FLinearColor(0.6f, 0.9f, 1.f), 6.f);
 	}
 }
 
@@ -254,17 +418,26 @@ FString APWGameMode::GetMissionObjectiveText() const
 	case EPWMissionState::NotStarted:
 		return TEXT("Talk to your contact");
 	case EPWMissionState::Active:
-	{
-		const APWEnemySpawnGroup* Group = FindMissionTargetGroup();
-		const FString Where = Group ? Group->GetLocationName().ToString() : TEXT("the warehouse");
-		return FString::Printf(TEXT("Defeat the boss in %s"), *Where);
-	}
+		if (MissionType == EPWMissionType::Sweep)
+		{
+			return FString::Printf(TEXT("Defeat %d villains  (%d / %d)"), SweepTarget, SweepCount, SweepTarget);
+		}
+		if (MissionType == EPWMissionType::BossHunt)
+		{
+			return FString::Printf(TEXT("Defeat %s"), *MissionBossName);
+		}
+		else
+		{
+			const APWEnemySpawnGroup* Group = MissionGroup.Get();
+			const FString Where = Group ? Group->GetLocationName().ToString() : TEXT("the warehouse");
+			return FString::Printf(TEXT("Defeat the boss in %s"), *Where);
+		}
 	case EPWMissionState::ReturnToContact:
 		return MissionContact.IsValid()
 			? FString::Printf(TEXT("Return to %s"), *MissionContact->GetContactName().ToString())
 			: TEXT("Return to your contact");
 	case EPWMissionState::Complete:
-		return TEXT("Mission complete");
+		return TEXT("Mission complete - talk to your contact for more");
 	}
 	return FString();
 }
@@ -274,12 +447,21 @@ AActor* APWGameMode::GetObjectiveActor() const
 	switch (MissionState)
 	{
 	case EPWMissionState::NotStarted:
+	case EPWMissionState::Complete:
 	{
 		TActorIterator<APWContactNPC> It(GetWorld());
 		return It ? *It : nullptr;
 	}
 	case EPWMissionState::Active:
-		return FindMissionTargetGroup();
+		if (const APWEnemySpawnGroup* Group = MissionGroup.Get())
+		{
+			// Point at the boss itself once it has been pulled away from its spot.
+			if (APWEnemyCharacter* Boss = Group->GetBoss())
+			{
+				return Boss;
+			}
+		}
+		return MissionGroup.Get();
 	case EPWMissionState::ReturnToContact:
 		return MissionContact.Get();
 	default:

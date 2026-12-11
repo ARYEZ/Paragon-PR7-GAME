@@ -45,6 +45,7 @@ void APWEnemyCharacter::ApplyRankDefaults()
 	const UPWAssetSettings* Settings = UPWAssetSettings::Get();
 	UCapsuleComponent* Capsule = GetCapsuleComponent();
 	UCharacterMovementComponent* Move = GetCharacterMovement();
+	const float OldHalfHeight = Capsule->GetScaledCapsuleHalfHeight();
 
 	switch (Rank)
 	{
@@ -70,6 +71,29 @@ void APWEnemyCharacter::ApplyRankDefaults()
 		ApplyVisual(Settings->RangedMinion, FLinearColor(1.f, 0.5f, 0.1f));
 		break;
 
+	case EPWEnemyRank::Lieutenant:
+	{
+		CharacterName = LOCTEXT("Lieutenant", "Scrap Enforcer");
+		Capsule->SetCapsuleSize(66.f, 100.f);
+		BaseMaxHealth = 220.f;
+		XPReward = 70;
+		PrimaryAttack = UPWAbility_LieutenantMelee::StaticClass();
+		AttackRange = 210.f;
+		Move->MaxWalkSpeed = 430.f;
+		if (!Settings->Lieutenant.Mesh.IsNull())
+		{
+			ApplyVisual(Settings->Lieutenant, FLinearColor(0.9f, 0.1f, 0.4f));
+		}
+		else
+		{
+			// No dedicated look configured: same body as the brawler, visibly bigger.
+			FPWCharacterVisual Visual = Settings->MeleeMinion;
+			Visual.Scale *= 1.3f;
+			ApplyVisual(Visual, FLinearColor(0.9f, 0.1f, 0.4f));
+		}
+		break;
+	}
+
 	case EPWEnemyRank::Boss:
 		CharacterName = LOCTEXT("Boss", "Kragmaw the Crusher");
 		Capsule->SetCapsuleSize(70.f, 130.f);
@@ -84,6 +108,9 @@ void APWEnemyCharacter::ApplyRankDefaults()
 		break;
 	}
 
+	// The capsule was resized in place: keep its feet where they were instead of in the floor.
+	AddActorWorldOffset(FVector(0.f, 0.f, Capsule->GetScaledCapsuleHalfHeight() - OldHalfHeight + 2.f));
+
 	if (!NameOverride.IsEmpty())
 	{
 		CharacterName = NameOverride;
@@ -95,6 +122,16 @@ void APWEnemyCharacter::ApplyRankDefaults()
 	GrantAbility(PrimaryAttack);
 	GrantAbility(SecondaryAttack);
 	ResetVitals();
+}
+
+FString APWEnemyCharacter::GetRankName() const
+{
+	switch (Rank)
+	{
+	case EPWEnemyRank::Lieutenant: return TEXT("Lieutenant");
+	case EPWEnemyRank::Boss:       return TEXT("Boss");
+	default:                       return TEXT("Minion");
+	}
 }
 
 void APWEnemyCharacter::ResetVitals()

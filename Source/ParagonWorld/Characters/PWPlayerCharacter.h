@@ -16,6 +16,7 @@ class APWPlayerState;
  * The hero. Input is built in C++ at runtime (no input assets):
  *   WASD move, mouse look, Space jump / fly up, C or Ctrl fly down,
  *   1-9 hotbar powers, F flight, E talk to contact, F1-F3 pick level-up power,
+ *   Tab / left click target, Shift sprint toggle, Z X V B inspirations,
  *   H controls help, F10 twice to start a new hero.
  */
 UCLASS()
@@ -31,6 +32,18 @@ public:
 	virtual FVector GetAimPoint() const override;
 	/** Living enemy under (or very near) the crosshair, if any. */
 	APWCharacterBase* GetAimedEnemy() const;
+
+	// --- Target selection (Tab cycles, left click picks the enemy under the crosshair) ---
+	virtual APWCharacterBase* GetPowerTarget() const override;
+	APWCharacterBase* GetCurrentTarget() const;
+	void SetCurrentTarget(APWCharacterBase* NewTarget);
+	/** Selects the next enemy in front of the camera, nearest first. */
+	void CycleTarget();
+
+	virtual void Tick(float DeltaSeconds) override;
+
+	bool IsSprinting() const { return bSprinting; }
+	void SetSprinting(bool bEnable);
 	virtual void HandleDeath(AActor* Killer) override;
 
 	/** Grants any powers the player state owns that this pawn does not have yet. */
@@ -62,6 +75,10 @@ protected:
 	void OnInteract();
 	void OnChoosePower(int32 ChoiceIndex);
 	void OnToggleHelp();
+	void OnNextTarget();
+	void OnToggleSprint();
+	void OnUseInspiration(int32 Slot);
+	void OnSelectTarget();
 	void OnNewHero();
 
 	/** Computes the crosshair ray result: scenery point and the enemy under the crosshair. */
@@ -86,6 +103,19 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> FlightAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> InteractAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> HelpAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> NextTargetAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> SelectTargetAction;
+
+	UPROPERTY(Transient) TObjectPtr<UInputAction> SprintAction;
+	UPROPERTY(Transient) TArray<TObjectPtr<UInputAction>> InspirationActions;
+
+	TWeakObjectPtr<APWCharacterBase> CurrentTarget;
+
+	/** Sprint is a toggle (Shift): faster on foot, slows endurance recovery while moving. */
+	bool bSprinting = false;
+	UPROPERTY(EditDefaultsOnly, Category = "Movement") float WalkSpeed = 600.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Movement") float SprintSpeed = 950.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Movement") float SprintEndurancePerSecond = 3.f;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> NewHeroAction;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInputAction>> PowerActions;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInputAction>> ChoiceActions;

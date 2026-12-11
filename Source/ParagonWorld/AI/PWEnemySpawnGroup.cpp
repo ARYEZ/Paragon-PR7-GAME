@@ -1,10 +1,12 @@
-﻿#include "AI/PWEnemySpawnGroup.h"
+#include "AI/PWEnemySpawnGroup.h"
 #include "AI/PWEnemyAIController.h"
 #include "ParagonWorld.h"
 #include "Components/BillboardComponent.h"
 #include "Engine/World.h"
 #include "NavigationSystem.h"
 #include "TimerManager.h"
+#include "Game/PWPlayerState.h"
+#include "Kismet/GameplayStatics.h"
 
 #define LOCTEXT_NAMESPACE "PWSpawnGroup"
 
@@ -37,6 +39,12 @@ void APWEnemySpawnGroup::BeginPlay()
 	}
 }
 
+int32 APWEnemySpawnGroup::GetHeroLevel() const
+{
+	const APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	return PS ? PS->GetHeroLevel() : 1;
+}
+
 void APWEnemySpawnGroup::SpawnGroup()
 {
 	if (!EnemyClass)
@@ -47,22 +55,79 @@ void APWEnemySpawnGroup::SpawnGroup()
 	Members.RemoveAll([](const TWeakObjectPtr<APWEnemyCharacter>& M) { return !M.IsValid() || M->IsDead(); });
 	bHasSpawned = true;
 
-	const int32 Total = NumMeleeMinions + NumRangedMinions + (bSpawnBoss ? 1 : 0);
+	// Villains keep pace with the hero so the streets stay worth fighting in.
+	const int32 Level = MissionLevel > 0 ? MissionLevel : FMath::Max(GroupLevel, GetHeroLevel());
+	const bool bBoss = bMissionBoss || (bSpawnBoss && !bRetired);
+
+	int32 Lieutenants = NumLieutenants;
+	int32 Melee = NumMeleeMinions;
+	if (Level >= 3 && Melee > 0)
+	{
+		++Lieutenants; // a brawler gets promoted
+		--Melee;
+	}
+
+	const int32 Ring = Melee + Lieutenants + NumRangedMinions;
 	int32 Index = 0;
 
-	if (bSpawnBoss)
+	if (bBoss)
 	{
 		// Boss stands at the center.
-		SpawnOne(EPWEnemyRank::Boss, FindSpawnPoint(-1, Total, 140.f), BossName);
+		SpawnOne(EPWEnemyRank::Boss, Level, FindSpawnPoint(-1, Ring, 140.f), bMissionBoss ? MissionBossName : BossName);
 	}
-	for (int32 i = 0; i < NumMeleeMinions; ++i)
+	for (int32 i = 0; i < Lieutenants; ++i)
 	{
-		SpawnOne(EPWEnemyRank::MeleeMinion, FindSpawnPoint(Index++, Total, 90.f), FText::GetEmpty());
+		SpawnOne(EPWEnemyRank::Lieutenant, Level, FindSpawnPoint(Index++, Ring, 110.f), FText::GetEmpty());
+	}
+	for (int32 i = 0; i < Melee; ++i)
+	{
+		SpawnOne(EPWEnemyRank::MeleeMinion, Level, FindSpawnPoint(Index++, Ring, 90.f), FText::GetEmpty());
 	}
 	for (int32 i = 0; i < NumRangedMinions; ++i)
 	{
-		SpawnOne(EPWEnemyRank::RangedMinion, FindSpawnPoint(Index++, Total, 90.f), FText::GetEmpty());
+		SpawnOne(EPWEnemyRank::RangedMinion, Level, FindSpawnPoint(Index++, Ring, 90.f), FText::GetEmpty());
 	}
+}
+
+void APWEnemySpawnGroup::BeginMission(int32 Level, const FText& InBossName)
+{
+	GetWorldTimerManager().ClearTimer(RespawnTimer);
+	for (const TWeakObjectPtr<APWEnemyCharacter>& Member : Members)
+	{
+		if (Member.IsValid())
+		{
+			Member->Destroy();
+		}
+	}
+	Members.Reset();
+
+	bMissionBoss = true;
+	MissionLevel = FMath::Max(1, Level);
+	MissionBossName = InBossName;
+	SpawnGroup();
+}
+
+void APWEnemySpawnGroup::Retire()
+{
+	bMissionBoss = false;
+	MissionLevel = 0;
+	bRetired = true;
+	if (IsCleared() && RespawnDelay > 0.f)
+	{
+		GetWorldTimerManager().SetTimer(RespawnTimer, this, &APWEnemySpawnGroup::SpawnGroup, bHasSpawned ? RespawnDelay : 0.5f, false);
+	}
+}
+
+APWEnemyCharacter* APWEnemySpawnGroup::GetBoss() const
+{
+	for (const TWeakObjectPtr<APWEnemyCharacter>& Member : Members)
+	{
+		if (Member.IsValid() && !Member->IsDead() && Member->GetRank() == EPWEnemyRank::Boss)
+		{
+			return Member.Get();
+		}
+	}
+	return nullptr;
 }
 
 FVector APWEnemySpawnGroup::FindSpawnPoint(int32 Index, int32 Count, float HalfHeight) const
@@ -93,7 +158,7 @@ FVector APWEnemySpawnGroup::FindSpawnPoint(int32 Index, int32 Count, float HalfH
 	return Point + FVector(0.f, 0.f, HalfHeight);
 }
 
-void APWEnemySpawnGroup::SpawnOne(EPWEnemyRank Rank, const FVector& Location, const FText& NameOverride)
+void APWEnemySpawnGroup::SpawnOne(EPWEnemyRank Rank, int32 Level, const FVector& Location, const FText& NameOverride)
 {
 	const FRotator Facing(0.f, FMath::FRandRange(0.f, 360.f), 0.f);
 	const FTransform Transform(Facing, Location);
@@ -105,7 +170,7 @@ void APWEnemySpawnGroup::SpawnOne(EPWEnemyRank Rank, const FVector& Location, co
 		return;
 	}
 
-	Enemy->SetupEnemy(Rank, GroupLevel, this, NameOverride);
+	Enemy->SetupEnemy(Rank, Level, this, NameOverride);
 	Enemy->FinishSpawning(Transform);
 	Members.Add(Enemy);
 }
@@ -126,7 +191,8 @@ void APWEnemySpawnGroup::AlertGroup(APWCharacterBase* Target, APWEnemyCharacter*
 
 void APWEnemySpawnGroup::OnMemberDied(APWEnemyCharacter* Member)
 {
-	if (IsCleared() && RespawnDelay > 0.f && !bIsMissionTarget)
+	const bool bMissionOnly = bMissionBoss || (bIsMissionTarget && !bRetired);
+	if (IsCleared() && RespawnDelay > 0.f && !bMissionOnly)
 	{
 		GetWorldTimerManager().SetTimer(RespawnTimer, this, &APWEnemySpawnGroup::SpawnGroup, RespawnDelay, false);
 	}

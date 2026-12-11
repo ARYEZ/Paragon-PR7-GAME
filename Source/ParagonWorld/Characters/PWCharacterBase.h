@@ -49,6 +49,10 @@ public:
 	void AddDamageResistance(float Fraction, float Duration);
 	float GetDamageResistance() const;
 	float GetDamageResistanceRemaining() const;
+	/** Deals (1 + Fraction) damage for Duration seconds. */
+	void AddDamageBoost(float Fraction, float Duration);
+	float GetDamageMultiplier() const;
+	float GetDamageBoostRemaining() const;
 
 	virtual void OnDamaged(float Amount, AActor* DamageInstigator);
 	virtual void HandleDeath(AActor* Killer);
@@ -65,6 +69,8 @@ public:
 
 	/** Where powers should be aimed. Player: crosshair; AI: focus actor. */
 	virtual FVector GetAimPoint() const;
+	/** Who single-target powers go to. Player: selected target (else crosshair); AI: focus actor. */
+	virtual APWCharacterBase* GetPowerTarget() const;
 	FVector GetMuzzleLocation() const;
 	void FaceTowards(const FVector& Point);
 	void PlayMontageByKey(FName Key);
@@ -108,6 +114,8 @@ protected:
 	double StunnedUntil = 0.0;
 	double ResistanceUntil = 0.0;
 	float ResistanceFraction = 0.f;
+	double DamageBoostUntil = 0.0;
+	float DamageBoostFraction = 0.f;
 
 	// Simple single-node animation (no Anim BP)
 	void UpdateSimpleAnimation(float DeltaSeconds);

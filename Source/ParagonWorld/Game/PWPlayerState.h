@@ -6,6 +6,15 @@
 
 class UPWGameplayAbility;
 
+/** One-use boosts that drop from defeated villains and sit in a small tray (keys Z X V B). */
+UENUM(BlueprintType)
+enum class EPWInspiration : uint8
+{
+	SecondWind,	// heal
+	ClearMind,	// endurance
+	Surge		// damage boost
+};
+
 /**
  * Hero progression. Lives on the player state so it survives death/respawn.
  * Each level-up offers a choice of new powers from PowerPool (F1/F2/F3).
@@ -32,6 +41,23 @@ public:
 	/** Pick PendingChoices[Index]. Returns false if there is no pending choice. */
 	UFUNCTION(BlueprintCallable, Category = "Progression")
 	bool ChoosePower(int32 Index);
+
+	// --- XP debt: defeat adds debt, and half of all XP earned pays it off first ---
+	int32 GetXPDebt() const { return XPDebt; }
+	void AddDefeatDebt();
+
+	// --- Missions ---
+	int32 GetMissionsCompleted() const { return MissionsCompleted; }
+	void RecordMissionComplete();
+
+	// --- Inspirations ---
+	static const int32 MaxInspirations = 4;
+	const TArray<EPWInspiration>& GetInspirations() const { return Inspirations; }
+	bool AddInspiration(EPWInspiration Type);
+	bool UseInspiration(int32 Slot);
+	static FString GetInspirationName(EPWInspiration Type);
+	static FString GetInspirationEffect(EPWInspiration Type);
+	static FLinearColor GetInspirationColor(EPWInspiration Type);
 
 	// --- Saved progress (level, XP, powers). Disabled during the automated self-test. ---
 	void SaveProgress() const;
@@ -73,4 +99,8 @@ protected:
 	int32 UnspentPicks = 0;
 
 	bool bLoadedFromSave = false;
+
+	int32 XPDebt = 0;
+	int32 MissionsCompleted = 0;
+	TArray<EPWInspiration> Inspirations;
 };

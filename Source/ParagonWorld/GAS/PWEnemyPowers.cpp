@@ -68,6 +68,16 @@ UPWAbility_BossMelee::UPWAbility_BossMelee()
 	MontageKey = TEXT("BossMelee");
 }
 
+UPWAbility_LieutenantMelee::UPWAbility_LieutenantMelee()
+{
+	PowerName = LOCTEXT("LtMeleeName", "Heavy Swing");
+	Damage = 16.f;
+	Range = 240.f;
+	HitDelay = 0.4f;
+	Knockback = 350.f;
+	CooldownDuration = 1.9f;
+}
+
 UPWAbility_EnemyBolt::UPWAbility_EnemyBolt()
 {
 	PowerName = LOCTEXT("EnemyBoltName", "Spark Shot");
@@ -92,6 +102,36 @@ UPWAbility_BossSlam::UPWAbility_BossSlam()
 	CooldownDuration = 9.f;
 	MontageKey = TEXT("BossSlam");
 	PowerColor = FLinearColor(1.f, 0.5f, 0.1f);
+}
+
+bool UPWAbility_BossSlam::ExecutePower(APWCharacterBase* Character)
+{
+	const FVector Center = Character->GetActorLocation();
+	APWPowerVisual::SpawnPulse(Character, Center, Radius, FLinearColor(1.f, 0.1f, 0.05f), WindUp);
+
+	TWeakObjectPtr<APWCharacterBase> WeakCharacter(Character);
+	const float HitDamage = Damage;
+	const float HitRadius = Radius;
+	const float Push = KnockbackStrength;
+	const float PushUp = KnockbackUp;
+	const FLinearColor Color = PowerColor;
+
+	FTimerHandle Handle;
+	Character->GetWorld()->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateLambda([WeakCharacter, Center, HitDamage, HitRadius, Push, PushUp, Color]()
+	{
+		APWCharacterBase* Boss = WeakCharacter.Get();
+		if (!Boss || Boss->IsDead() || Boss->IsStunned())
+		{
+			return; // interrupted
+		}
+		for (APWCharacterBase* Target : UPWCombatLibrary::GetHostilesInSphere(Boss, Center, HitRadius))
+		{
+			UPWCombatLibrary::ApplyDamage(Boss, Target, HitDamage);
+			UPWCombatLibrary::Knockback(Target, Center, Push, PushUp);
+		}
+		APWPowerVisual::SpawnPulse(Boss, Center, HitRadius, Color, 0.25f);
+	}), WindUp, false);
+	return false;
 }
 
 #undef LOCTEXT_NAMESPACE

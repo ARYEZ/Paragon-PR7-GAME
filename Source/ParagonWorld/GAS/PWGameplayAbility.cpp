@@ -1,4 +1,7 @@
 #include "GAS/PWGameplayAbility.h"
+#include "Engine/World.h"
+#include "Game/PWGameMode.h"
+#include "ParagonWorld.h"
 #include "Characters/PWCharacterBase.h"
 
 UPWGameplayAbility::UPWGameplayAbility()
@@ -57,7 +60,7 @@ void UPWGameplayAbility::GetCooldownTimeRemainingAndDuration(FGameplayAbilitySpe
 void UPWGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
 {
 	APWCharacterBase* Character = GetPWCharacter(ActorInfo);
-	if (!Character || !CanExecutePower(Character) || !CommitAbility(Handle, ActorInfo, ActivationInfo))
+	if (!Character || !CheckTargeting(Character) || !CanExecutePower(Character) || !CommitAbility(Handle, ActorInfo, ActivationInfo))
 	{
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
 		return;
@@ -72,6 +75,25 @@ void UPWGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle
 	{
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 	}
+}
+
+bool UPWGameplayAbility::CheckTargeting(APWCharacterBase* Character) const
+{
+	const APWCharacterBase* Target = Character->GetPowerTarget();
+	const bool bIsHero = Character->GetTeamId() == PWTeam::Heroes;
+	APWGameMode* GM = bIsHero ? Character->GetWorld()->GetAuthGameMode<APWGameMode>() : nullptr;
+
+	if (bRequiresTarget && !Target)
+	{
+		if (GM) { GM->ShowMessage(FString::Printf(TEXT("%s needs a target (Tab or click an enemy)."), *PowerName.ToString()), FLinearColor(1.f, 0.6f, 0.4f), 1.5f); }
+		return false;
+	}
+	if (Target && MaxTargetRange > 0.f && FVector::DistSquared(Target->GetActorLocation(), Character->GetActorLocation()) > FMath::Square(MaxTargetRange))
+	{
+		if (GM) { GM->ShowMessage(TEXT("Target is out of range."), FLinearColor(1.f, 0.6f, 0.4f), 1.5f); }
+		return false;
+	}
+	return true;
 }
 
 void UPWGameplayAbility::EndSelf(bool bWasCancelled)

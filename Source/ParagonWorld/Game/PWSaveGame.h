@@ -16,4 +16,7 @@ public:
 	UPROPERTY() int32 UnspentPicks = 0;
 	/** Hotbar order. */
 	UPROPERTY() TArray<FSoftClassPath> Powers;
+	UPROPERTY() int32 XPDebt = 0;
+	UPROPERTY() int32 MissionsCompleted = 0;
+	UPROPERTY() TArray<uint8> Inspirations;
 };

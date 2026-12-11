@@ -12,7 +12,8 @@ enum class EPWEnemyRank : uint8
 {
 	MeleeMinion,
 	RangedMinion,
-	Boss
+	Boss,
+	Lieutenant
 };
 
 /** Villain. Rank decides stats, powers, look and XP reward. */
@@ -31,6 +32,7 @@ public:
 	virtual void HandleDeath(AActor* Killer) override;
 
 	EPWEnemyRank GetRank() const { return Rank; }
+	FString GetRankName() const;
 	APWEnemySpawnGroup* GetSpawnGroup() const { return SpawnGroup.Get(); }
 	int32 GetXPReward() const { return XPReward; }
 	float GetAttackRange() const { return AttackRange; }

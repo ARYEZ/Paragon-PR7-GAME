@@ -17,7 +17,10 @@ class APWProjectile : public AActor
 public:
 	APWProjectile();
 
-	void InitProjectile(AActor* InSource, float InDamage, float Speed, const FVector& Direction, const FLinearColor& Color);
+	/** With a HomingTarget the bolt steers to that character and only affects it (City of Heroes style: attacks go to the target). */
+	void InitProjectile(AActor* InSource, float InDamage, float Speed, const FVector& Direction, const FLinearColor& Color, AActor* InHomingTarget = nullptr);
+
+	virtual void Tick(float DeltaSeconds) override;
 
 protected:
 	virtual void BeginPlay() override;
@@ -41,6 +44,9 @@ protected:
 	TObjectPtr<UProjectileMovementComponent> Movement;
 
 	TWeakObjectPtr<AActor> Source;
+	TWeakObjectPtr<AActor> HomingTarget;
+	bool bHoming = false;
+	float HomingSpeed = 0.f;
 	float Damage = 0.f;
 	bool bConsumed = false;
 };

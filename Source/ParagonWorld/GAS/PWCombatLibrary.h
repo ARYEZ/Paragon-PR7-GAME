@@ -12,7 +12,7 @@ class UPWCombatLibrary : public UBlueprintFunctionLibrary
 	GENERATED_BODY()
 
 public:
-	/** Applies damage through GAS (UPWDamageEffect). Scales with the source's level. */
+	/** Rolls to hit, then applies damage through GAS (UPWDamageEffect). Scales with the source's level. Returns false on a miss. */
 	UFUNCTION(BlueprintCallable, Category = "Combat")
 	static bool ApplyDamage(AActor* Source, AActor* Target, float BaseAmount);
 
@@ -30,4 +30,10 @@ public:
 	static TArray<APWCharacterBase*> GetHostilesInSphere(const AActor* Source, const FVector& Center, float Radius);
 
 	static float GetLevelScale(const AActor* Source);
+
+	/** Chance (0..1) that Source's attack lands on Target. Heroes 85%, villains 70%, shifted 5% per level of difference. */
+	static float GetHitChance(const AActor* Source, const AActor* Target);
+
+	/** Set by the automated self-test so scripted checks are deterministic. */
+	static bool bAlwaysHit;
 };

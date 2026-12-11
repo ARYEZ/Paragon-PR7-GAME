@@ -1,6 +1,8 @@
 #include "GAS/PWCombatLibrary.h"
 #include "GAS/PWEffects.h"
 #include "Characters/PWCharacterBase.h"
+#include "ParagonWorld.h"
+#include "UI/PWHUD.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "Engine/World.h"
@@ -36,15 +38,45 @@ namespace
 	}
 }
 
+bool UPWCombatLibrary::bAlwaysHit = false;
+
+float UPWCombatLibrary::GetHitChance(const AActor* Source, const AActor* Target)
+{
+	const APWCharacterBase* S = Cast<APWCharacterBase>(Source);
+	const APWCharacterBase* T = Cast<APWCharacterBase>(Target);
+	if (!S || !T || T->IsStunned())
+	{
+		return 1.f; // helpless targets are always hit
+	}
+	const float Base = S->GetTeamId() == PWTeam::Heroes ? 0.85f : 0.70f;
+	const int32 LevelDiff = T->GetCharacterLevel() - S->GetCharacterLevel();
+	return FMath::Clamp(Base - 0.05f * LevelDiff, 0.10f, 0.95f);
+}
+
 bool UPWCombatLibrary::ApplyDamage(AActor* Source, AActor* Target, float BaseAmount)
 {
 	if (!AreHostile(Source, Target))
 	{
 		return false;
 	}
-	const APWCharacterBase* TargetCharacter = Cast<APWCharacterBase>(Target);
+	APWCharacterBase* TargetCharacter = Cast<APWCharacterBase>(Target);
+	if (TargetCharacter && TargetCharacter->IsDead())
+	{
+		return false;
+	}
+	if (!bAlwaysHit && FMath::FRand() > GetHitChance(Source, Target))
+	{
+		if (TargetCharacter)
+		{
+			const FVector Where = TargetCharacter->GetActorLocation() + FVector(0.f, 0.f, TargetCharacter->GetSimpleCollisionHalfHeight() + 20.f);
+			APWHUD::AddFloatingText(TargetCharacter, Where, TEXT("MISS"), FLinearColor(0.75f, 0.75f, 0.75f), 0.9f);
+			TargetCharacter->OnDamaged(0.f, Source); // a miss still gets their attention
+		}
+		return false;
+	}
+	const APWCharacterBase* SourceCharacter = Cast<APWCharacterBase>(Source);
 	const float Taken = TargetCharacter ? 1.f - TargetCharacter->GetDamageResistance() : 1.f;
-	return ApplySetByCallerEffect(Source, Target, UPWDamageEffect::StaticClass(), UPWDamageEffect::MagnitudeName, BaseAmount * GetLevelScale(Source) * Taken);
+	return ApplySetByCallerEffect(Source, Target, UPWDamageEffect::StaticClass(), UPWDamageEffect::MagnitudeName, BaseAmount * GetLevelScale(Source) * Taken * (SourceCharacter ? SourceCharacter->GetDamageMultiplier() : 1.f));
 }
 
 bool UPWCombatLibrary::ApplyHealing(AActor* Source, AActor* Target, float Amount)

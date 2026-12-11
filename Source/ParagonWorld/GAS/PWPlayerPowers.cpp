@@ -17,22 +17,14 @@ namespace
 		return (Character->GetAimPoint() - Character->GetMuzzleLocation()).GetSafeNormal();
 	}
 
-	/** First living hostile along the aim line (fat sweep, so it is forgiving). */
+	/** The character's current target if it is a living hostile within Range. */
 	APWCharacterBase* FindAimedHostile(APWCharacterBase* Character, float Range)
 	{
-		const FVector Start = Character->GetMuzzleLocation();
-		const FVector End = Start + AimDirection(Character) * Range;
-
-		TArray<FHitResult> Hits;
-		FCollisionQueryParams Params(SCENE_QUERY_STAT(PWAimedHostile), false, Character);
-		Character->GetWorld()->SweepMultiByObjectType(Hits, Start, End, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(80.f), Params);
-		for (const FHitResult& Hit : Hits)
+		APWCharacterBase* Target = Character->GetPowerTarget();
+		if (Target && !Target->IsDead() && UPWCombatLibrary::AreHostile(Character, Target)
+			&& FVector::DistSquared(Target->GetActorLocation(), Character->GetActorLocation()) <= FMath::Square(Range))
 		{
-			APWCharacterBase* Candidate = Cast<APWCharacterBase>(Hit.GetActor());
-			if (Candidate && !Candidate->IsDead() && UPWCombatLibrary::AreHostile(Character, Candidate))
-			{
-				return Candidate;
-			}
+			return Target;
 		}
 		return nullptr;
 	}
@@ -51,6 +43,7 @@ UPWAbility_MindBolt::UPWAbility_MindBolt()
 	CooldownDuration = 1.f;
 	MontageKey = TEXT("MindBolt");
 	PowerColor = FLinearColor(0.7f, 0.3f, 1.f);
+	MaxTargetRange = 4000.f;
 }
 
 bool UPWAbility_MindBolt::ExecutePower(APWCharacterBase* Character)
@@ -67,7 +60,8 @@ bool UPWAbility_MindBolt::ExecutePower(APWCharacterBase* Character)
 
 	if (APWProjectile* Projectile = Character->GetWorld()->SpawnActor<APWProjectile>(APWProjectile::StaticClass(), Start, Dir.Rotation(), Params))
 	{
-		Projectile->InitProjectile(Character, Damage, ProjectileSpeed, Dir, PowerColor);
+		APWCharacterBase* Target = Character->GetPowerTarget();
+		Projectile->InitProjectile(Character, Damage, ProjectileSpeed, Dir, PowerColor, (Target && UPWCombatLibrary::AreHostile(Character, Target)) ? Target : nullptr);
 	}
 	return false;
 }
@@ -85,6 +79,7 @@ UPWAbility_PsionicLance::UPWAbility_PsionicLance()
 	CooldownDuration = 12.f;
 	MontageKey = TEXT("PsionicLance");
 	PowerColor = FLinearColor(0.3f, 0.6f, 1.f);
+	MaxTargetRange = Range;
 }
 
 bool UPWAbility_PsionicLance::ExecutePower(APWCharacterBase* Character)
@@ -215,31 +210,18 @@ UPWAbility_TelekineticSlam::UPWAbility_TelekineticSlam()
 {
 	PowerName = LOCTEXT("SlamName", "Telekinetic Slam");
 	ShortName = TEXT("Slam");
-	Description = LOCTEXT("SlamDesc", "Grab the enemy under your crosshair and hurl them skyward.");
+	Description = LOCTEXT("SlamDesc", "Grab your target and hurl them skyward.");
 	EnduranceCost = 12.f;
 	CooldownDuration = 6.f;
 	MontageKey = TEXT("TelekineticSlam");
 	PowerColor = FLinearColor(1.f, 0.4f, 0.8f);
+	bRequiresTarget = true;
+	MaxTargetRange = Range;
 }
 
 APWCharacterBase* UPWAbility_TelekineticSlam::FindTarget(APWCharacterBase* Character) const
 {
-	const FVector Start = Character->GetMuzzleLocation();
-	const FVector End = Start + AimDirection(Character) * Range;
-
-	TArray<FHitResult> Hits;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(TelekineticSlam), false, Character);
-	Character->GetWorld()->SweepMultiByObjectType(Hits, Start, End, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(80.f), Params);
-
-	for (const FHitResult& Hit : Hits)
-	{
-		APWCharacterBase* Candidate = Cast<APWCharacterBase>(Hit.GetActor());
-		if (Candidate && !Candidate->IsDead() && UPWCombatLibrary::AreHostile(Character, Candidate))
-		{
-			return Candidate;
-		}
-	}
-	return nullptr;
+	return FindAimedHostile(Character, Range);
 }
 
 bool UPWAbility_TelekineticSlam::CanExecutePower(APWCharacterBase* Character) const
@@ -326,17 +308,23 @@ UPWAbility_MindStorm::UPWAbility_MindStorm()
 {
 	PowerName = LOCTEXT("StormName", "Mind Storm");
 	ShortName = TEXT("Storm");
-	Description = LOCTEXT("StormDesc", "Psionic detonation at the spot under your crosshair. Hits everything nearby.");
+	Description = LOCTEXT("StormDesc", "Psionic detonation on your target that hits everything nearby.");
 	EnduranceCost = 22.f;
 	CooldownDuration = 14.f;
 	MontageKey = TEXT("PsionicLance");
 	PowerColor = FLinearColor(0.35f, 0.5f, 1.f);
+	MaxTargetRange = Range;
 }
 
 bool UPWAbility_MindStorm::ExecutePower(APWCharacterBase* Character)
 {
 	FVector Point = Character->GetAimPoint();
 	Character->FaceTowards(Point);
+
+	if (const APWCharacterBase* Target = Character->GetPowerTarget())
+	{
+		Point = Target->GetActorLocation();
+	}
 
 	// Clamp to range.
 	const FVector Origin = Character->GetActorLocation();
@@ -386,11 +374,13 @@ UPWAbility_MindLock::UPWAbility_MindLock()
 {
 	PowerName = LOCTEXT("LockName", "Mind Lock");
 	ShortName = TEXT("Lock");
-	Description = LOCTEXT("LockDesc", "Seize the mind of the enemy under your crosshair: it cannot move or attack for 6 seconds.");
+	Description = LOCTEXT("LockDesc", "Seize your target's mind: it cannot move or attack for 6 seconds.");
 	EnduranceCost = 10.f;
 	CooldownDuration = 12.f;
 	MontageKey = TEXT("TelekineticSlam");
 	PowerColor = FLinearColor(0.7f, 0.5f, 1.f);
+	bRequiresTarget = true;
+	MaxTargetRange = Range;
 }
 
 bool UPWAbility_MindLock::CanExecutePower(APWCharacterBase* Character) const

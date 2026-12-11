@@ -18,6 +18,17 @@ enum class EPWMissionState : uint8
 	Complete
 };
 
+UENUM(BlueprintType)
+enum class EPWMissionType : uint8
+{
+	/** The level-authored one: defeat the boss of the group ticked "Is Mission Target". */
+	Authored,
+	/** Generated: a named boss takes over one of the street groups. */
+	BossHunt,
+	/** Generated: defeat a number of villains anywhere in the city. */
+	Sweep
+};
+
 USTRUCT()
 struct FPWHudMessage
 {
@@ -29,8 +40,9 @@ struct FPWHudMessage
 };
 
 /**
- * Single-player rules: XP on kills, respawn on defeat, and the Milestone 1
- * contact mission ("Defeat the boss in the warehouse").
+ * Single-player rules: XP on kills, respawn on defeat (with XP debt), inspiration drops,
+ * and the contact's mission chain: the level-authored boss mission first, then generated
+ * boss hunts and street sweeps for as long as the player keeps coming back.
  */
 UCLASS()
 class APWGameMode : public AGameModeBase
@@ -50,6 +62,10 @@ public:
 	const TArray<FPWHudMessage>& GetMessages() const { return Messages; }
 
 	EPWMissionState GetMissionState() const { return MissionState; }
+	EPWMissionType GetMissionType() const { return MissionType; }
+	APWEnemySpawnGroup* GetMissionGroup() const { return MissionGroup.Get(); }
+	int32 GetSweepTarget() const { return SweepTarget; }
+	int32 GetSweepCount() const { return SweepCount; }
 	FString GetMissionObjectiveText() const;
 	/** Where the HUD's objective marker points. */
 	AActor* GetObjectiveActor() const;
@@ -57,6 +73,11 @@ public:
 
 protected:
 	void AcceptMission(APWContactNPC* Contact);
+	/** Decides what the next mission is and returns the contact's briefing line for it. */
+	FString PrepareNextMission(APWContactNPC* Contact);
+	void ObjectiveDone(const FString& What);
+	void MaybeDropInspiration(const APWEnemyCharacter* Enemy);
+	int32 GetMissionsCompleted() const;
 	void CompleteMission(APWContactNPC* Contact);
 	void RespawnPlayer(AController* Controller);
 	APWEnemySpawnGroup* FindMissionTargetGroup() const;
@@ -69,6 +90,16 @@ protected:
 
 	UPROPERTY(VisibleInstanceOnly, Category = "Mission")
 	EPWMissionState MissionState = EPWMissionState::NotStarted;
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Mission")
+	EPWMissionType MissionType = EPWMissionType::Authored;
+
+	TWeakObjectPtr<APWEnemySpawnGroup> MissionGroup;
+	TWeakObjectPtr<APWEnemySpawnGroup> LastMissionGroup;
+	FString MissionBossName;
+	int32 SweepTarget = 0;
+	int32 SweepCount = 0;
+	int32 CurrentReward = 0;
 
 	TWeakObjectPtr<APWContactNPC> MissionContact;
 	TArray<FPWHudMessage> Messages;

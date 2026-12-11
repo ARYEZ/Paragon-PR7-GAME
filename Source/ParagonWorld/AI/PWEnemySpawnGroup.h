@@ -29,7 +29,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Spawn")
 	bool IsCleared() const;
 
-	bool IsMissionTarget() const { return bIsMissionTarget; }
+	/** The level-authored mission target (until its mission has been done). */
+	bool IsMissionTarget() const { return bIsMissionTarget && !bRetired; }
+
+	/** Turns this group into a boss encounter for a generated mission: replaces whoever is here. */
+	void BeginMission(int32 Level, const FText& InBossName);
+	/** Mission over: becomes (or goes back to being) an ordinary respawning street group. */
+	void Retire();
+	APWEnemyCharacter* GetBoss() const;
 	bool SpawnsOnMissionStart() const { return bSpawnOnMissionStart; }
 	const FText& GetLocationName() const { return LocationName; }
 	const FText& GetBossName() const { return BossName; }
@@ -40,7 +47,8 @@ protected:
 	virtual void BeginPlay() override;
 
 	FVector FindSpawnPoint(int32 Index, int32 Count, float HalfHeight) const;
-	void SpawnOne(EPWEnemyRank Rank, const FVector& Location, const FText& NameOverride);
+	void SpawnOne(EPWEnemyRank Rank, int32 Level, const FVector& Location, const FText& NameOverride);
+	int32 GetHeroLevel() const;
 
 	UPROPERTY(VisibleAnywhere, Category = "Spawn")
 	TObjectPtr<USceneComponent> Root;
@@ -59,12 +67,17 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Spawn", meta = (ClampMin = 0))
 	int32 NumRangedMinions = 2;
 
+	/** Tougher minions. One more is added automatically once the group is level 3 or higher. */
+	UPROPERTY(EditAnywhere, Category = "Spawn", meta = (ClampMin = 0))
+	int32 NumLieutenants = 0;
+
 	UPROPERTY(EditAnywhere, Category = "Spawn")
 	bool bSpawnBoss = false;
 
 	UPROPERTY(EditAnywhere, Category = "Spawn", meta = (EditCondition = "bSpawnBoss"))
 	FText BossName;
 
+	/** Minimum level. Groups spawn at the hero's level when that is higher. */
 	UPROPERTY(EditAnywhere, Category = "Spawn", meta = (ClampMin = 1))
 	int32 GroupLevel = 1;
 
@@ -95,5 +108,9 @@ protected:
 	TArray<TWeakObjectPtr<APWEnemyCharacter>> Members;
 
 	bool bHasSpawned = false;
+	bool bRetired = false;
+	bool bMissionBoss = false;
+	int32 MissionLevel = 0;
+	FText MissionBossName;
 	FTimerHandle RespawnTimer;
 };

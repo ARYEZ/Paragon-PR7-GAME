@@ -78,6 +78,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual RangedMinion;
 
+	/** Tougher minion rank. Leave the mesh empty to use a scaled-up melee minion. */
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	FPWCharacterVisual Lieutenant;
+
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual Boss;
 

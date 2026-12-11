@@ -13,7 +13,7 @@
 
 APWProjectile::APWProjectile()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
 	InitialLifeSpan = 3.f;
 
 	Collision = CreateDefaultSubobject<USphereComponent>(TEXT("Collision"));
@@ -60,8 +60,31 @@ void APWProjectile::BeginPlay()
 	Collision->OnComponentHit.AddDynamic(this, &APWProjectile::OnHit);
 }
 
-void APWProjectile::InitProjectile(AActor* InSource, float InDamage, float Speed, const FVector& Direction, const FLinearColor& Color)
+void APWProjectile::Tick(float DeltaSeconds)
 {
+	Super::Tick(DeltaSeconds);
+	if (!bHoming || bConsumed)
+	{
+		return;
+	}
+	const APWCharacterBase* Target = Cast<APWCharacterBase>(HomingTarget.Get());
+	if (!Target || Target->IsDead())
+	{
+		bHoming = false; // keep flying straight
+		return;
+	}
+	const FVector ToTarget = Target->GetActorLocation() - GetActorLocation();
+	if (!ToTarget.IsNearlyZero())
+	{
+		Movement->Velocity = ToTarget.GetSafeNormal() * HomingSpeed;
+	}
+}
+
+void APWProjectile::InitProjectile(AActor* InSource, float InDamage, float Speed, const FVector& Direction, const FLinearColor& Color, AActor* InHomingTarget)
+{
+	HomingTarget = InHomingTarget;
+	bHoming = InHomingTarget != nullptr;
+	HomingSpeed = Speed;
 	Source = InSource;
 	Damage = InDamage;
 	if (InSource)
@@ -89,6 +112,10 @@ void APWProjectile::OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Other
 	if (!Target || Target->IsDead() || !UPWCombatLibrary::AreHostile(Source.Get(), OtherActor))
 	{
 		return; // pass through friends and corpses
+	}
+	if (HomingTarget.IsValid() && OtherActor != HomingTarget.Get())
+	{
+		return; // aimed at someone else
 	}
 
 	bConsumed = true;

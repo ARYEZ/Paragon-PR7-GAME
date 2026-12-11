@@ -42,6 +42,14 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Power")
 	bool bIsToggle = false;
 
+	/** Needs an enemy target (selected, or under the crosshair) to activate. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Power")
+	bool bRequiresTarget = false;
+
+	/** 0 = unlimited. If there is a target it must be within this distance. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Power")
+	float MaxTargetRange = 0.f;
+
 	/** Looked up in Project Settings > Paragon World Assets > Power Montages. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Power")
 	FName MontageKey;
@@ -63,6 +71,9 @@ protected:
 
 	/** Do the work. Return true to stay active (toggles). */
 	virtual bool ExecutePower(APWCharacterBase* Character) { return false; }
+
+	/** Target/range rules shared by every power; tells the player why a power did not fire. */
+	bool CheckTargeting(APWCharacterBase* Character) const;
 
 	APWCharacterBase* GetPWCharacter(const FGameplayAbilityActorInfo* ActorInfo) const;
 	void EndSelf(bool bWasCancelled);

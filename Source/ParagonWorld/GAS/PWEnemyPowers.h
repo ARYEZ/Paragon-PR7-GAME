@@ -34,6 +34,15 @@ public:
 	UPWAbility_BossMelee();
 };
 
+UCLASS()
+class UPWAbility_LieutenantMelee : public UPWAbility_EnemyMelee
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_LieutenantMelee();
+};
+
 /** Ranged minion shot (a weaker, slower Mind Bolt). */
 UCLASS()
 class UPWAbility_EnemyBolt : public UPWAbility_MindBolt
@@ -54,4 +63,10 @@ public:
 	UPWAbility_BossSlam();
 
 	float GetRadius() const { return Radius; }
+
+protected:
+	/** Shows a warning ring first; the damage lands WindUp seconds later so the hero can get clear. */
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float WindUp = 1.0f;
 };

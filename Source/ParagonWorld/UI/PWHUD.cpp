@@ -47,8 +47,10 @@ void APWHUD::DrawHUD()
 		{
 			DrawCrosshair(Hero->GetAimedEnemy() != nullptr);
 		}
+		DrawTargetWindow(Hero);
 		DrawVitals(Hero, PS);
 		DrawHotbar(Hero, PS);
+		DrawInspirations(PS);
 		DrawInteractPrompt(Hero, GM);
 	}
 	if (GM)
@@ -126,13 +128,27 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 		const bool bMax = PS->IsMaxLevel();
 		const float Fraction = bMax ? 1.f : static_cast<float>(PS->GetXP()) / FMath::Max(1, PS->GetXPForNextLevel());
 		DrawBar(X, Y, W, 14.f, Fraction, XPColor,
-			bMax ? FString(TEXT("MAX LEVEL")) : FString::Printf(TEXT("XP %d / %d"), PS->GetXP(), PS->GetXPForNextLevel()));
+			bMax ? FString(TEXT("MAX LEVEL"))
+				: (PS->GetXPDebt() > 0
+					? FString::Printf(TEXT("XP %d / %d   (debt %d)"), PS->GetXP(), PS->GetXPForNextLevel(), PS->GetXPDebt())
+					: FString::Printf(TEXT("XP %d / %d"), PS->GetXP(), PS->GetXPForNextLevel())));
 	}
 
 	Y += 22.f;
 	if (Hero->IsFlying())
 	{
 		DrawText(TEXT("FLYING  (Space up / C down)"), FLinearColor(0.4f, 0.9f, 1.f), X, Y, SmallFont());
+		Y += 18.f;
+	}
+	if (Hero->IsSprinting() && !Hero->IsFlying())
+	{
+		DrawText(TEXT("SPRINT  (Shift to stop)"), FLinearColor(1.f, 0.9f, 0.5f), X, Y, SmallFont());
+		Y += 18.f;
+	}
+	if (Hero->GetDamageBoostRemaining() > 0.f)
+	{
+		DrawText(FString::Printf(TEXT("SURGE  +%d%% damage  (%ds)"), FMath::RoundToInt((Hero->GetDamageMultiplier() - 1.f) * 100.f), FMath::CeilToInt(Hero->GetDamageBoostRemaining())),
+			FLinearColor(1.f, 0.4f, 0.3f), X, Y, SmallFont());
 		Y += 18.f;
 	}
 	if (Hero->GetDamageResistance() > 0.f)
@@ -221,7 +237,9 @@ void APWHUD::DrawCrosshair(bool bOnEnemy)
 void APWHUD::DrawNameplates(const APWPlayerCharacter* Hero)
 {
 	const FVector HeroLoc = Hero->GetActorLocation();
-	const APWCharacterBase* Aimed = Hero->IsDead() ? nullptr : Hero->GetAimedEnemy();
+	// The framed plate is the selected target (or, with none selected, whoever is under the crosshair).
+	const APWCharacterBase* Aimed = Hero->IsDead() ? nullptr : Hero->GetPowerTarget();
+	const int32 HeroLevel = Hero->GetCharacterLevel();
 
 	struct FPlate
 	{
@@ -292,7 +310,7 @@ void APWHUD::DrawNameplates(const APWPlayerCharacter* Hero)
 		}
 		Used.Add(FBox2D(FVector2D(X - HalfW, Y - 20.f), FVector2D(X + HalfW, Y + H + 2.f)));
 
-		FLinearColor NameColor = bBoss ? FLinearColor(1.f, 0.6f, 0.2f) : FLinearColor(1.f, 0.85f, 0.85f);
+		FLinearColor NameColor = GetConColor(Enemy->GetCharacterLevel(), HeroLevel);
 		FString Label = FString::Printf(TEXT("%s  [%d]"), *Enemy->GetCharacterName().ToString(), Enemy->GetCharacterLevel());
 		if (Enemy->IsStunned())
 		{
@@ -301,7 +319,6 @@ void APWHUD::DrawNameplates(const APWPlayerCharacter* Hero)
 		}
 		if (bAimed)
 		{
-			NameColor = FLinearColor::White;
 			DrawFrame(X - W * 0.5f - 3.f, Y - 3.f, W + 6.f, H + 6.f, FLinearColor(1.f, 0.9f, 0.3f), 1.f);
 		}
 		DrawTextCentered(Label, X, Y - 18.f, NameColor, 1.f, SmallFont());
@@ -327,10 +344,16 @@ void APWHUD::DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 		Objective += FString::Printf(TEXT("  (%dm)"), FMath::RoundToInt(Meters));
 
 		// On-screen marker over the objective.
-		const FVector Screen = Project(Marker->GetActorLocation() + FVector(0.f, 0.f, 220.f), true);
-		if (Screen.Z > 0.f)
+		const FVector MarkerLoc = Marker->GetActorLocation() + FVector(0.f, 0.f, 220.f);
+		const FVector Screen = Project(MarkerLoc, true);
+		const bool bOnScreen = Screen.Z > 0.f && Screen.X > 0.f && Screen.X < Canvas->ClipX && Screen.Y > 0.f && Screen.Y < Canvas->ClipY;
+		if (bOnScreen)
 		{
 			DrawTextCentered(TEXT("v"), Screen.X, Screen.Y, FLinearColor(1.f, 0.85f, 0.2f), 1.5f, MediumFont());
+		}
+		else
+		{
+			DrawObjectiveArrow(MarkerLoc);
 		}
 	}
 	DrawText(Objective, FLinearColor::White, X + 10.f, Y + 26.f, MediumFont());
@@ -486,11 +509,15 @@ void APWHUD::DrawHelp()
 {
 	static const TCHAR* const Lines[][2] = {
 		{ TEXT("W A S D"), TEXT("Move") },
-		{ TEXT("Mouse"), TEXT("Look / aim (crosshair turns red on an enemy)") },
+		{ TEXT("Mouse"), TEXT("Look around") },
+		{ TEXT("Tab"), TEXT("Target the next enemy") },
+		{ TEXT("Left click"), TEXT("Target the enemy under the crosshair") },
 		{ TEXT("Space"), TEXT("Jump   (fly up while flying)") },
 		{ TEXT("C / Ctrl"), TEXT("Fly down") },
 		{ TEXT("F"), TEXT("Toggle Flight") },
-		{ TEXT("1 - 9"), TEXT("Use the power in that hotbar slot") },
+		{ TEXT("Shift"), TEXT("Toggle Sprint") },
+		{ TEXT("Z X V B"), TEXT("Use an inspiration from the tray") },
+		{ TEXT("1 - 9"), TEXT("Use that power on your target") },
 		{ TEXT("E"), TEXT("Talk to your contact") },
 		{ TEXT("F1 F2 F3"), TEXT("Pick a new power when you level up") },
 		{ TEXT("F10 twice"), TEXT("Erase your saved hero and start over") },
@@ -512,4 +539,112 @@ void APWHUD::DrawHelp()
 		DrawText(Lines[i][0], FLinearColor(0.6f, 0.9f, 1.f), X + 24.f, RowY, MediumFont());
 		DrawText(Lines[i][1], FLinearColor::White, X + 170.f, RowY, MediumFont());
 	}
+}
+
+FLinearColor APWHUD::GetConColor(int32 EnemyLevel, int32 HeroLevel)
+{
+	const int32 Diff = EnemyLevel - HeroLevel;
+	if (Diff <= -3) { return FLinearColor(0.6f, 0.6f, 0.6f); }   // grey: trivial
+	if (Diff == -2) { return FLinearColor(0.35f, 0.9f, 0.35f); } // green
+	if (Diff == -1) { return FLinearColor(0.4f, 0.6f, 1.f); }    // blue
+	if (Diff == 0)  { return FLinearColor::White; }              // even
+	if (Diff == 1)  { return FLinearColor(1.f, 0.95f, 0.3f); }   // yellow
+	if (Diff == 2)  { return FLinearColor(1.f, 0.6f, 0.15f); }   // orange
+	if (Diff == 3)  { return FLinearColor(1.f, 0.25f, 0.2f); }   // red
+	return FLinearColor(0.75f, 0.35f, 1.f);                      // purple: run
+}
+
+void APWHUD::DrawTargetWindow(const APWPlayerCharacter* Hero)
+{
+	const APWCharacterBase* Target = Hero->GetCurrentTarget();
+	if (!Target)
+	{
+		return;
+	}
+	const APWEnemyCharacter* Enemy = Cast<APWEnemyCharacter>(Target);
+	const float W = 320.f;
+	const float H = 62.f;
+	const float X = (Canvas->ClipX - W) * 0.5f;
+	const float Y = 20.f;
+
+	DrawRect(PanelColor, X, Y, W, H);
+	DrawFrame(X, Y, W, H, FLinearColor(1.f, 0.9f, 0.3f, 0.8f), 1.f);
+
+	const FLinearColor Con = GetConColor(Target->GetCharacterLevel(), Hero->GetCharacterLevel());
+	DrawTextCentered(Target->GetCharacterName().ToString(), X + W * 0.5f, Y + 4.f, Con, 1.f, MediumFont());
+
+	const float Meters = FVector::Dist(Target->GetActorLocation(), Hero->GetActorLocation()) / 100.f;
+	FString Info = FString::Printf(TEXT("Level %d %s   %dm"), Target->GetCharacterLevel(), Enemy ? *Enemy->GetRankName() : TEXT(""), FMath::RoundToInt(Meters));
+	if (Target->IsStunned())
+	{
+		Info += TEXT("   HELD");
+	}
+	DrawTextCentered(Info, X + W * 0.5f, Y + 24.f, FLinearColor(0.85f, 0.85f, 0.85f), 1.f, SmallFont());
+
+	const float Fraction = Target->GetMaxHealth() > 0.f ? Target->GetHealth() / Target->GetMaxHealth() : 0.f;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.7f), X + 10.f, Y + 44.f, W - 20.f, 10.f);
+	DrawRect(EnemyHealthColor, X + 11.f, Y + 45.f, (W - 22.f) * Fraction, 8.f);
+}
+
+void APWHUD::DrawInspirations(const APWPlayerState* PS)
+{
+	if (!PS)
+	{
+		return;
+	}
+	static const TCHAR* const Keys[] = { TEXT("Z"), TEXT("X"), TEXT("V"), TEXT("B") };
+	const TArray<EPWInspiration>& Tray = PS->GetInspirations();
+	const float Size = 34.f, Gap = 6.f;
+	const float X0 = 24.f;
+	const float Y = Canvas->ClipY - Size - 60.f;
+
+	DrawText(TEXT("INSPIRATIONS"), FLinearColor(1.f, 1.f, 1.f, 0.6f), X0, Y - 18.f, SmallFont());
+	for (int32 i = 0; i < APWPlayerState::MaxInspirations; ++i)
+	{
+		const float X = X0 + i * (Size + Gap);
+		DrawRect(PanelColor, X, Y, Size, Size);
+		if (Tray.IsValidIndex(i))
+		{
+			FLinearColor Fill = APWPlayerState::GetInspirationColor(Tray[i]);
+			Fill.A = 0.85f;
+			DrawRect(Fill, X + 3.f, Y + 3.f, Size - 6.f, Size - 6.f);
+			// First letter of the name is enough to tell them apart at a glance.
+			DrawTextCentered(APWPlayerState::GetInspirationName(Tray[i]).Left(1), X + Size * 0.5f, Y + 7.f, FLinearColor::Black, 1.f, MediumFont());
+		}
+		DrawFrame(X, Y, Size, Size, FLinearColor(1.f, 1.f, 1.f, 0.35f), 1.f);
+		DrawTextCentered(Keys[i], X + Size * 0.5f, Y + Size + 1.f, FLinearColor(1.f, 1.f, 1.f, 0.7f), 1.f, SmallFont());
+	}
+}
+
+void APWHUD::DrawObjectiveArrow(const FVector& WorldLocation)
+{
+	const APlayerController* PC = GetOwningPlayerController();
+	if (!PC)
+	{
+		return;
+	}
+	FVector ViewLoc;
+	FRotator ViewRot;
+	PC->GetPlayerViewPoint(ViewLoc, ViewRot);
+
+	// Direction to the objective in camera space: X forward, Y right, Z up.
+	const FVector Local = ViewRot.UnrotateVector(WorldLocation - ViewLoc);
+	FVector2D Dir(Local.Y, -Local.Z);
+	if (Dir.IsNearlyZero())
+	{
+		Dir = FVector2D(0.f, 1.f); // directly behind: point down
+	}
+	Dir.Normalize();
+
+	const FVector2D Center(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
+	const float Radius = FMath::Min(Canvas->ClipX, Canvas->ClipY) * 0.36f;
+	const FVector2D Tip = Center + Dir * Radius;
+	const FVector2D Side(-Dir.Y, Dir.X);
+	const FVector2D BaseA = Tip - Dir * 26.f + Side * 13.f;
+	const FVector2D BaseB = Tip - Dir * 26.f - Side * 13.f;
+
+	const FLinearColor Color(1.f, 0.85f, 0.2f);
+	DrawLine(Tip.X, Tip.Y, BaseA.X, BaseA.Y, Color, 3.f);
+	DrawLine(Tip.X, Tip.Y, BaseB.X, BaseB.Y, Color, 3.f);
+	DrawLine(BaseA.X, BaseA.Y, BaseB.X, BaseB.Y, Color, 3.f);
 }

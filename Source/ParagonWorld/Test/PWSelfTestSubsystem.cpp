@@ -9,6 +9,7 @@
 #include "Game/PWPlayerState.h"
 #include "GAS/PWCombatLibrary.h"
 #include "GAS/PWPlayerPowers.h"
+#include "GAS/PWAttributeSet.h"
 #include "UI/PWHUD.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimInstance.h"
@@ -203,6 +204,7 @@ void UPWSelfTestSubsystem::Tick(float DeltaTime)
 		IFileManager::Get().MakeDirectory(*OutDir, true);
 		float Warmup = 20.f;
 		FParse::Value(FCommandLine::Get(), TEXT("PWSelfTestWarmup="), Warmup);
+		UPWCombatLibrary::bAlwaysHit = true; // scripted checks must not depend on dice
 		BuildSteps();
 		if (Steps.Num() > 0)
 		{
@@ -437,6 +439,36 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Shot(TEXT("07_enemies_attacking"));
 	});
 
+	Add(TEXT("Targeting and to-hit"), 0.3f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		TArray<APWEnemyCharacter*> Alive = AliveMembers(StreetGroup.Get());
+		if (!H || Alive.Num() == 0) { Note(TEXT("no living enemies left - skipped")); return; }
+		H->SetCurrentTarget(nullptr);
+		H->CycleTarget();
+		Check(H->GetCurrentTarget() != nullptr, TEXT("Tab selects an enemy"));
+		APWEnemyCharacter* Pick = Alive.Last();
+		H->SetCurrentTarget(Pick);
+		Check(H->GetPowerTarget() == Pick, TEXT("powers go to the selected target"));
+		Check(H->GetAimPoint().Equals(Pick->GetActorLocation(), 1.f), TEXT("aim point follows the selected target, not the camera"));
+
+		// Dice: about 85% of a hero's attacks land on an even-level enemy.
+		Check(FMath::IsNearlyEqual(UPWCombatLibrary::GetHitChance(H, Pick), 0.85f - 0.05f * (Pick->GetCharacterLevel() - H->GetCharacterLevel()), 0.01f), TEXT("hero hit chance is 85% adjusted for level"));
+		Check(FMath::IsNearlyEqual(UPWCombatLibrary::GetHitChance(Pick, H), 0.70f - 0.05f * (H->GetCharacterLevel() - Pick->GetCharacterLevel()), 0.01f), TEXT("villain hit chance is 70% adjusted for level"));
+		UPWCombatLibrary::bAlwaysHit = false;
+		int32 Hits = 0;
+		const int32 Rolls = 400;
+		for (int32 i = 0; i < Rolls; ++i)
+		{
+			Hits += UPWCombatLibrary::ApplyDamage(H, Pick, 0.0001f) ? 1 : 0;
+		}
+		UPWCombatLibrary::bAlwaysHit = true;
+		const float Expected = UPWCombatLibrary::GetHitChance(H, Pick);
+		Check(FMath::Abs(static_cast<float>(Hits) / Rolls - Expected) < 0.08f, FString::Printf(TEXT("%d of %d attacks hit (expected about %d%%)"), Hits, Rolls, FMath::RoundToInt(Expected * 100.f)));
+		Shot(TEXT("07a_target_window"));
+		H->SetCurrentTarget(nullptr);
+	});
+
 	Add(TEXT("Extra powers: Psi Barrier"), 0.3f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
@@ -638,6 +670,131 @@ void UPWSelfTestSubsystem::BuildSteps()
 	});
 	Add(TEXT("Mission complete screenshot"), 0.5f, [this]() { Shot(TEXT("14_mission_complete")); });
 
+	Add(TEXT("Second mission: street sweep"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		TActorIterator<APWContactNPC> It(GetWorld());
+		if (!H || !GM() || !PS || !It) { return; }
+		Check(PS->GetMissionsCompleted() == 1, TEXT("first mission recorded as completed"));
+		TeleportHero(It->GetActorLocation() + It->GetActorForwardVector() * 180.f);
+	});
+	Add(TEXT("Accept sweep"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM()) { return; }
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionState() == EPWMissionState::Active, TEXT("talking again starts another mission"));
+		Check(GM()->GetMissionType() == EPWMissionType::Sweep && GM()->GetSweepTarget() > 0, FString::Printf(TEXT("second mission is a street sweep (%s)"), *GM()->GetMissionObjectiveText()));
+		Shot(TEXT("14b_sweep_mission"));
+	});
+	Add(TEXT("Complete sweep"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM()) { return; }
+		int32 Killed = 0;
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It && GM()->GetMissionState() == EPWMissionState::Active; ++It)
+		{
+			if (!It->IsDead())
+			{
+				UPWCombatLibrary::ApplyDamage(H, *It, 1000000.f);
+				++Killed;
+			}
+		}
+		Note(FString::Printf(TEXT("defeated %d villains, counter %d / %d"), Killed, GM()->GetSweepCount(), GM()->GetSweepTarget()));
+		Check(GM()->GetMissionState() == EPWMissionState::ReturnToContact, TEXT("defeating enough villains finishes the sweep"));
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionState() == EPWMissionState::Complete, TEXT("sweep handed in at the contact"));
+	});
+	Add(TEXT("Third mission: boss hunt"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !GM() || !PS) { return; }
+		while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); }
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionType() == EPWMissionType::BossHunt, FString::Printf(TEXT("third mission is a boss hunt (%s)"), *GM()->GetMissionObjectiveText()));
+		BossGroup = GM()->GetMissionGroup();
+		Check(BossGroup.IsValid(), TEXT("boss hunt has a target group"));
+		APWEnemyCharacter* Boss = BossGroup.IsValid() ? BossGroup->GetBoss() : nullptr;
+		Check(Boss != nullptr, TEXT("a named boss spawned for the hunt"));
+		if (!Boss) { return; }
+		Note(Describe(Boss));
+		Check(Boss->GetCharacterLevel() == PS->GetHeroLevel(), FString::Printf(TEXT("hunt boss matches the hero's level (%d)"), Boss->GetCharacterLevel()));
+		bool bLieutenant = false;
+		for (APWEnemyCharacter* E : AliveMembers(BossGroup.Get()))
+		{
+			if (E->GetRank() == EPWEnemyRank::Lieutenant) { bLieutenant = true; Note(Describe(E)); }
+		}
+		Check(bLieutenant || PS->GetHeroLevel() < 3, TEXT("higher-level groups include a lieutenant"));
+		Check(GM()->GetObjectiveActor() == Boss, TEXT("mission marker points at the boss"));
+		// Freeze them for a portrait.
+		for (APWEnemyCharacter* E : AliveMembers(BossGroup.Get()))
+		{
+			if (AController* C = E->GetController()) { C->SetActorTickEnabled(false); C->StopMovement(); }
+		}
+		RefillHero();
+		TeleportHero(Boss->GetActorLocation() + Boss->GetActorForwardVector() * 500.f);
+		H->SetCurrentTarget(Boss);
+		AimTarget = Boss;
+		Victim = Boss;
+	});
+	Add(TEXT("Boss hunt screenshot"), 1.5f, [this]() { Shot(TEXT("14c_boss_hunt")); });
+	Add(TEXT("Finish boss hunt"), 0.3f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		TActorIterator<APWContactNPC> It(GetWorld());
+		if (!H || !GM() || !PS || !It) { return; }
+		for (APWEnemyCharacter* E : AliveMembers(BossGroup.Get()))
+		{
+			if (AController* C = E->GetController()) { C->SetActorTickEnabled(true); }
+		}
+		const int32 InspBefore = PS->GetInspirations().Num();
+		if (Victim.IsValid()) { UPWCombatLibrary::ApplyDamage(H, Victim.Get(), 1000000.f); }
+		Check(GM()->GetMissionState() == EPWMissionState::ReturnToContact, TEXT("defeating the hunt boss finishes the objective"));
+		Check(PS->GetInspirations().Num() > InspBefore || InspBefore == APWPlayerState::MaxInspirations, FString::Printf(TEXT("bosses drop an inspiration (tray %d -> %d)"), InspBefore, PS->GetInspirations().Num()));
+		AimTarget = nullptr;
+		TeleportHero(It->GetActorLocation() + It->GetActorForwardVector() * 180.f);
+	});
+	Add(TEXT("Hand in boss hunt + inspirations"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !GM() || !PS) { return; }
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionState() == EPWMissionState::Complete && PS->GetMissionsCompleted() == 3, FString::Printf(TEXT("three missions completed (%d)"), PS->GetMissionsCompleted()));
+
+		// Inspirations: fill the tray with one of each and use them.
+		while (PS->GetInspirations().Num() > 0) { PS->UseInspiration(0); }
+		PS->AddInspiration(EPWInspiration::SecondWind);
+		PS->AddInspiration(EPWInspiration::ClearMind);
+		PS->AddInspiration(EPWInspiration::Surge);
+		PS->AddInspiration(EPWInspiration::Surge);
+		Check(!PS->AddInspiration(EPWInspiration::Surge), TEXT("tray holds at most four inspirations"));
+		H->GetAbilitySystemComponent()->SetNumericAttributeBase(UPWAttributeSet::GetHealthAttribute(), H->GetMaxHealth() * 0.5f);
+		H->AddEndurance(-H->GetMaxEndurance() * 0.5f);
+		const float HP = H->GetHealth();
+		const float End = H->GetEndurance();
+		Shot(TEXT("14d_inspirations"));
+		Check(PS->UseInspiration(0) && H->GetHealth() > HP + 10.f, FString::Printf(TEXT("Second Wind heals (%.0f -> %.0f)"), HP, H->GetHealth()));
+		Check(PS->UseInspiration(0) && H->GetEndurance() > End + 10.f, FString::Printf(TEXT("Clear Mind restores endurance (%.0f -> %.0f)"), End, H->GetEndurance()));
+		Check(PS->UseInspiration(0) && FMath::IsNearlyEqual(H->GetDamageMultiplier(), 1.25f, 0.01f), TEXT("Surge gives +25% damage"));
+		Check(PS->GetInspirations().Num() == 1, TEXT("used inspirations leave the tray"));
+
+		// Sprint toggle.
+		const float Walk = H->GetCharacterMovement()->MaxWalkSpeed;
+		H->SetSprinting(true);
+		SavedA = Walk;
+	});
+	Add(TEXT("Sprint check"), 0.3f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		Check(H->GetCharacterMovement()->MaxWalkSpeed > SavedA + 100.f, FString::Printf(TEXT("sprint raises run speed (%.0f -> %.0f)"), SavedA, H->GetCharacterMovement()->MaxWalkSpeed));
+		H->SetSprinting(false);
+	});
+
 	Add(TEXT("Hero defeat"), 0.5f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
@@ -675,6 +832,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		}
 		Check(bAllGranted, TEXT("all powers re-granted on the new pawn"));
 		Check(H->GetCharacterLevel() == PS->GetHeroLevel(), TEXT("level kept through respawn"));
+		Check(PS->GetHeroLevel() < 3 || PS->GetXPDebt() > 0, FString::Printf(TEXT("defeat adds XP debt (%d)"), PS->GetXPDebt()));
 		Check(FMath::IsNearlyEqual(H->GetHealth(), H->GetMaxHealth(), 5.f), TEXT("respawned at full health"));
 		Shot(TEXT("16_respawned"));
 	});

@@ -38,6 +38,11 @@ protected:
 	void DrawPowerButton(const APWPlayerCharacter* Hero, TSubclassOf<UPWGameplayAbility> Power, const FString& Key, float X, float Y, float Size);
 	void DrawCrosshair(bool bOnEnemy);
 	void DrawHelp();
+	void DrawInspirations(const APWPlayerState* PS);
+	void DrawObjectiveArrow(const FVector& WorldLocation);
+	void DrawTargetWindow(const APWPlayerCharacter* Hero);
+	/** City-of-Heroes style difficulty colour from the level gap. */
+	static FLinearColor GetConColor(int32 EnemyLevel, int32 HeroLevel);
 	void DrawNameplates(const APWPlayerCharacter* Hero);
 	void DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM);
 	void DrawMessages(const APWGameMode* GM);

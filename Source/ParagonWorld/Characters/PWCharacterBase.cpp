@@ -171,6 +171,22 @@ float APWCharacterBase::GetDamageResistance() const
 	return GetDamageResistanceRemaining() > 0.f ? ResistanceFraction : 0.f;
 }
 
+void APWCharacterBase::AddDamageBoost(float Fraction, float Duration)
+{
+	DamageBoostFraction = FMath::Max(0.f, Fraction);
+	DamageBoostUntil = GetWorld()->GetTimeSeconds() + Duration;
+}
+
+float APWCharacterBase::GetDamageBoostRemaining() const
+{
+	return GetWorld() ? FMath::Max(0.f, static_cast<float>(DamageBoostUntil - GetWorld()->GetTimeSeconds())) : 0.f;
+}
+
+float APWCharacterBase::GetDamageMultiplier() const
+{
+	return GetDamageBoostRemaining() > 0.f ? 1.f + DamageBoostFraction : 1.f;
+}
+
 void APWCharacterBase::HandleDeath(AActor* Killer)
 {
 	if (bDead)
@@ -287,6 +303,16 @@ FVector APWCharacterBase::GetAimPoint() const
 		}
 	}
 	return GetActorLocation() + GetActorForwardVector() * 1000.f;
+}
+
+APWCharacterBase* APWCharacterBase::GetPowerTarget() const
+{
+	if (const AAIController* AI = Cast<AAIController>(GetController()))
+	{
+		APWCharacterBase* Focus = Cast<APWCharacterBase>(AI->GetFocusActor());
+		return (Focus && !Focus->IsDead()) ? Focus : nullptr;
+	}
+	return nullptr;
 }
 
 FVector APWCharacterBase::GetMuzzleLocation() const

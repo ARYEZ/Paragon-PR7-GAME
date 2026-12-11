@@ -23,6 +23,13 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Spawn groups that aggro together and respawn | `AI/PWEnemySpawnGroup` |
 | Contact mission "Defeat the boss in the warehouse" → return to contact → XP reward | `Game/PWGameMode`, `Game/PWContactNPC` |
 | XP, levels, stat growth, power choice (kept through respawn) | `Game/PWPlayerState` |
+| Target selection (Tab / left click), target window, con colours by level difference | `Characters/PWPlayerCharacter`, `UI/PWHUD` |
+| To-hit rolls: heroes 85%, villains 70%, 5% per level of difference, "MISS" floaters | `GAS/PWCombatLibrary` |
+| Lieutenant rank ("Scrap Enforcer"); groups spawn at the hero's level and gain a lieutenant from level 3 | `Characters/PWEnemyCharacter`, `AI/PWEnemySpawnGroup` |
+| Repeating mission chain: authored boss mission, then alternating street sweeps and generated boss hunts | `Game/PWGameMode` |
+| Inspirations (Second Wind, Clear Mind, Surge) dropped by villains into a 4-slot tray (Z X V B) | `Game/PWPlayerState` |
+| XP debt on defeat from level 3 (half of earned XP pays it off); Sprint toggle (Shift) | `Game/PWPlayerState`, `Characters/PWPlayerCharacter` |
+| Boss ground pound is telegraphed with a warning ring; off-screen objective arrow | `GAS/PWEnemyPowers`, `UI/PWHUD` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -60,10 +67,12 @@ If the level has no contact, the mission is handed out automatically after 2 sec
 ## Controls
 
 WASD move · Mouse aim · Space jump / fly up · C or Ctrl fly down · 1–9 powers · F flight ·
-E talk · F1/F2/F3 choose a power on level-up · H controls panel · F10 twice erases the saved hero
-and starts over at level 1
+Tab next target · Left click target the enemy under the crosshair · Shift sprint on/off ·
+Z X V B use an inspiration · E talk · F1/F2/F3 choose a power on level-up · H controls panel ·
+F10 twice erases the saved hero and starts over at level 1
 
-The crosshair turns red when an enemy is under it; that enemy's nameplate gets a yellow frame.
+Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With
+nothing selected they go to the enemy under the crosshair, which then becomes your target.
 
 ## Automated self-test
 
