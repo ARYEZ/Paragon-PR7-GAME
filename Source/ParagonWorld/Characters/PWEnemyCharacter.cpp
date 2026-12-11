@@ -64,7 +64,7 @@ bool APWEnemyCharacter::Bark(bool bForce)
 	switch (Rank)
 	{
 	case EPWEnemyRank::Monster: Line = TEXT("RRRAAAAGH!"); break;
-	case EPWEnemyRank::Boss:    Line = BossLines[FMath::RandRange(0, UE_ARRAY_COUNT(BossLines) - 1)]; break;
+	case EPWEnemyRank::Boss:    Line = Faction == EPWFaction::Hollow ? TEXT("GRRRAAAOOOR!") : BossLines[FMath::RandRange(0, UE_ARRAY_COUNT(BossLines) - 1)]; break;
 	default:
 		{
 			static const TCHAR* const HollowLines[] = { TEXT("Hsssss!"), TEXT("*a wet, rattling screech*"), TEXT("*chittering*"), TEXT("Skreeee!") };
@@ -260,6 +260,16 @@ void APWEnemyCharacter::ApplyRankDefaults()
 		AttackRange = 260.f;
 		SecondaryRange = GetDefault<UPWAbility_BossSlam>()->GetRadius() * 0.8f;
 		Move->MaxWalkSpeed = 480.f;
+		if (bHollow && !Settings->Monster.Mesh.IsNull())
+		{
+			// A rift beast: the giant monster's kind, boss-sized, with venom on its claws.
+			CharacterName = LOCTEXT("HollowBoss", "The Maw");
+			PrimaryAttack = UPWAbility_HollowBossMelee::StaticClass();
+			FPWCharacterVisual Beast = Settings->Monster;
+			Beast.Scale = 0.95f;
+			ApplyVisual(Beast, HollowTint);
+			break;
+		}
 		ApplyVisual(Settings->Boss, FLinearColor(0.5f, 0.1f, 0.6f));
 		break;
 	}

@@ -183,3 +183,13 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float EnduranceDrain = 10.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float Range = 1500.f;
 };
+
+/** Hollow boss: the usual crushing blow, with venom. */
+UCLASS()
+class UPWAbility_HollowBossMelee : public UPWAbility_BossMelee
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_HollowBossMelee();
+};

@@ -194,6 +194,11 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 		DrawText(TEXT("HELD - you cannot move or act"), FLinearColor(1.f, 0.9f, 0.3f), X, Y, SmallFont());
 		Y += 18.f;
 	}
+	if (Hero->IsPoisonImmune())
+	{
+		DrawText(FString::Printf(TEXT("PURGED  poison protection  (%.0fs)"), Hero->GetPoisonImmunityLeft()), FLinearColor(0.2f, 0.9f, 0.8f), X, Y, SmallFont());
+		Y += 18.f;
+	}
 	if (Hero->IsPoisoned())
 	{
 		DrawText(FString::Printf(TEXT("POISONED  losing health  (%ds)"), Hero->GetPoisonSecondsLeft()), FLinearColor(0.5f, 1.f, 0.3f), X, Y, SmallFont());

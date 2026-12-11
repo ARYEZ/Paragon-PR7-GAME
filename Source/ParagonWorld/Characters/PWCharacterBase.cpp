@@ -199,7 +199,7 @@ int32 APWCharacterBase::GetPoisonTicksDealt()
 
 void APWCharacterBase::AddPoison(float DamagePerSecond, int32 Seconds, AActor* Source)
 {
-	if (bDead || DamagePerSecond <= 0.f || Seconds <= 0 || !Source)
+	if (bDead || DamagePerSecond <= 0.f || Seconds <= 0 || !Source || IsPoisonImmune())
 	{
 		return;
 	}
@@ -212,6 +212,23 @@ void APWCharacterBase::AddPoison(float DamagePerSecond, int32 Seconds, AActor* S
 		GetWorldTimerManager().SetTimer(PoisonTimer, this, &APWCharacterBase::PoisonTick, 1.f, true);
 		APWHUD::AddFloatingText(this, GetActorLocation() + FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 50.f), TEXT("POISONED"), FLinearColor(0.5f, 1.f, 0.3f), 1.1f);
 	}
+}
+
+void APWCharacterBase::CurePoison(float ImmunitySeconds)
+{
+	PoisonTicksLeft = 0;
+	GetWorldTimerManager().ClearTimer(PoisonTimer);
+	PoisonImmuneUntil = FMath::Max(PoisonImmuneUntil, GetWorld()->GetTimeSeconds() + ImmunitySeconds);
+}
+
+bool APWCharacterBase::IsPoisonImmune() const
+{
+	return GetWorld() && GetWorld()->GetTimeSeconds() < PoisonImmuneUntil;
+}
+
+float APWCharacterBase::GetPoisonImmunityLeft() const
+{
+	return GetWorld() ? FMath::Max(0.f, static_cast<float>(PoisonImmuneUntil - GetWorld()->GetTimeSeconds())) : 0.f;
 }
 
 void APWCharacterBase::PoisonTick()

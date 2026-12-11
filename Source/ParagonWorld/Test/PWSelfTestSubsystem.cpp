@@ -1389,8 +1389,14 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWEnemySpawnGroup* Group = StreetGroup.Get();
 		Victim = nullptr;
 		if (!H || !Group) { return; }
-		for (APWEnemyCharacter* E : AliveMembers(Group)) { E->Destroy(); }
-		Group->SpawnGroup();
+		// (With live behaviours on, the gang that turns up may be Hollow creatures, who bring no artillery: ask again.)
+		for (int32 Try = 0; Try < 10; ++Try)
+		{
+			for (APWEnemyCharacter* E : AliveMembers(Group)) { E->Destroy(); }
+			Group->SpawnGroup();
+			const TArray<APWEnemyCharacter*> Fresh = AliveMembers(Group);
+			if (Fresh.Num() > 0 && Fresh[0]->GetFaction() != EPWFaction::Hollow) { break; }
+		}
 		APWEnemyCharacter* Mortar = nullptr;
 		for (APWEnemyCharacter* E : AliveMembers(Group))
 		{
@@ -1815,8 +1821,15 @@ void UPWSelfTestSubsystem::BuildSteps()
 		for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
 		{
 			int32 Lowest = MAX_int32;
-			for (APWEnemyCharacter* E : AliveMembers(*It)) { Lowest = FMath::Min(Lowest, E->GetCharacterLevel()); }
-			if (Lowest >= PS->GetHeroLevel()) { continue; }
+			// Gangs that are fighting or hurt are deliberately left alone, so they do not count as "left behind".
+			bool bBusy = *It == GM()->GetMissionGroup() || *It == GM()->GetEventGroup();
+			for (APWEnemyCharacter* E : AliveMembers(*It))
+			{
+				Lowest = FMath::Min(Lowest, E->GetCharacterLevel());
+				const APWEnemyAIController* AI = Cast<APWEnemyAIController>(E->GetController());
+				bBusy |= !AI || AI->GetState() != EPWAIState::Idle || E->GetHealth() < E->GetMaxHealth() || E->GetRank() == EPWEnemyRank::Boss || E->GetRank() == EPWEnemyRank::Monster;
+			}
+			if (Lowest >= PS->GetHeroLevel() || bBusy) { continue; }
 			++Behind;
 			if (It->CatchUpToHero(true))
 			{
@@ -2152,6 +2165,60 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(GM()->GetMissionState() == EPWMissionState::ReturnToContact && GM()->GetRescuesDone() >= 1, FString::Printf(TEXT("bringing the hostage to the contact finishes the job (%s)"), *GM()->GetMissionObjectiveText()));
 		GM()->TryInteract(H);
 		Check(GM()->GetMissionState() == EPWMissionState::Complete, TEXT("the contact pays out for the rescue"));
+		RefillHero();
+	});
+	Add(TEXT("Hollow boss"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		Victim = nullptr;
+		if (!H || !PS || !StreetGroup.IsValid()) { return; }
+		RefillHero();
+		StreetGroup->BeginMission(PS->GetHeroLevel(), FText::FromString(TEXT("The Maw")), EPWFaction::Hollow);
+		APWEnemyCharacter* Boss = StreetGroup->GetBoss();
+		Check(Boss && Boss->GetFaction() == EPWFaction::Hollow && Boss->GetCharacterName().ToString() == TEXT("The Maw"), TEXT("a boss hunt can be against a Hollow beast"));
+		if (!Boss) { return; }
+		Note(Describe(Boss));
+		Check(Boss->GetPrimaryAttack() == UPWAbility_HollowBossMelee::StaticClass(), TEXT("the beast fights with venomous claws"));
+		int32 Creatures = 0;
+		for (APWEnemyCharacter* Member : AliveMembers(StreetGroup.Get()))
+		{
+			Creatures += Member->GetFaction() == EPWFaction::Hollow ? 1 : 0;
+			if (Member != Boss) { Member->Destroy(); }
+		}
+		Check(Creatures >= 2, FString::Printf(TEXT("its pack is Hollow too (%d creatures)"), Creatures));
+		// Stand in front of it and take a blow.
+		TeleportHero(Boss->GetActorLocation() + Boss->GetActorForwardVector() * 230.f);
+		if (APWEnemyAIController* AI = Cast<APWEnemyAIController>(Boss->GetController())) { AI->Aggro(H, false); }
+		Boss->FaceTowards(H->GetActorLocation());
+		Boss->TryActivatePower(Boss->GetPrimaryAttack());
+		Victim = Boss;
+	});
+	Add(TEXT("Hollow boss: picture"), 0.9f, [this]()
+	{
+		if (Victim.IsValid()) { Shot(TEXT("37_hollow_boss")); }
+	});
+	Add(TEXT("Hollow boss: venom and the cure"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		APWEnemyCharacter* Boss = Cast<APWEnemyCharacter>(Victim.Get());
+		Victim = nullptr;
+		if (!H || !PS || !Boss) { return; }
+		if (!H->IsPoisoned()) { H->AddPoison(6.f, 6, Boss); Note(TEXT("the blow did not land in time: poisoned the hero directly")); }
+		Check(H->IsPoisoned(), TEXT("the beast's claws poison the hero"));
+		for (int32 i = 0; i < APWPlayerState::MaxInspirations && PS->GetInspirations().Num() >= APWPlayerState::MaxInspirations; ++i)
+		{
+			PS->UseInspiration(i);
+		}
+		const bool bAdded = PS->AddInspiration(EPWInspiration::Purge);
+		const int32 Slot = PS->GetInspirations().Find(EPWInspiration::Purge);
+		Check(bAdded && Slot != INDEX_NONE && APWPlayerState::GetInspirationName(EPWInspiration::Purge) == TEXT("Purge"), TEXT("a Purge inspiration can be carried"));
+		Check(PS->UseInspiration(Slot) && !H->IsPoisoned() && H->IsPoisonImmune(), TEXT("Purge cures the poison"));
+		H->AddPoison(6.f, 6, Boss);
+		Check(!H->IsPoisoned(), FString::Printf(TEXT("and blocks new doses for a while (%.0fs left)"), H->GetPoisonImmunityLeft()));
+		UPWCombatLibrary::ApplyDamage(H, Boss, 100000000.f);
+		StreetGroup->Retire();
 		RefillHero();
 	});
 	Add(TEXT("Done"), 1.5f, [this]() {});

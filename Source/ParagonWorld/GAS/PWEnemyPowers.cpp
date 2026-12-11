@@ -261,6 +261,15 @@ UPWAbility_HollowBite::UPWAbility_HollowBite()
 	PowerColor = FLinearColor(0.5f, 1.f, 0.3f);
 }
 
+UPWAbility_HollowBossMelee::UPWAbility_HollowBossMelee()
+{
+	PowerName = LOCTEXT("HollowBossName", "Rending Claws");
+	Damage = 24.f;
+	PoisonPerSecond = 6.f;
+	PoisonSeconds = 6;
+	PowerColor = FLinearColor(0.5f, 1.f, 0.3f);
+}
+
 UPWAbility_WispDrain::UPWAbility_WispDrain()
 {
 	PowerName = LOCTEXT("WispName", "Draining Gaze");

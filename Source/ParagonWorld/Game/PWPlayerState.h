@@ -23,7 +23,8 @@ enum class EPWInspiration : uint8
 	ClearMind,	// endurance
 	Surge,		// damage boost
 	BreakFree,	// ends a hold, immunity for a while
-	Awaken		// used automatically on defeat: get back up where you fell
+	Awaken,		// used automatically on defeat: get back up where you fell
+	Purge		// cures poison, immunity for a while (dropped by the Hollow)
 };
 
 /** Temporary powers: mission rewards with a handful of uses, on the Q key. Only one is carried at a time. */

@@ -71,6 +71,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Power trays: a hero can know up to 18 powers (was 9). The number keys drive one tray of nine, `Y` swaps trays, and the other tray stays visible above the hotbar. The enhancement screen lists the active tray | `Characters/PWPlayerCharacter`, `UI/PWHUD` |
 | Third villain faction, the Hollow (rift creatures): Hollow Biters poison with their bite, Hollow Wisps drain endurance from range, and a Hollow Brute bursts into poisonous spores when defeated. Poison shows on the HUD and the target window | `Characters/PWEnemyCharacter`, `GAS/PWEnemyPowers`, `Characters/PWCharacterBase` |
 | Rescue missions: a gang holds a named citizen at a hideout. Defeat the captors, free the hostage with `E`, and they follow you on foot back to the contact. Offered from the seventh mission on, in place of every other crate hunt. The hostage is a blue placeholder pillar, like the contact | `Actors/PWHostage`, `Game/PWGameMode` |
+| Hollow boss hunts: boss hunts now go round all three factions, and the Hollow's is a rift beast ("The Maw" and others) whose claws poison. Purge, a new inspiration dropped mostly by Hollow creatures, cures poison and blocks it for 30 s | `Game/PWGameMode`, `Game/PWPlayerState`, `Characters/PWEnemyCharacter` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup

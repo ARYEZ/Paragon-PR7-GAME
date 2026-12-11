@@ -308,7 +308,7 @@ bool APWPlayerState::LoadProgress()
 	Inspirations.Reset();
 	for (const uint8 Raw : Save->Inspirations)
 	{
-		if (Raw <= static_cast<uint8>(EPWInspiration::Awaken) && Inspirations.Num() < MaxInspirations)
+		if (Raw <= static_cast<uint8>(EPWInspiration::Purge) && Inspirations.Num() < MaxInspirations)
 		{
 			Inspirations.Add(static_cast<EPWInspiration>(Raw));
 		}
@@ -571,6 +571,7 @@ FString APWPlayerState::GetInspirationName(EPWInspiration Type)
 	case EPWInspiration::ClearMind:  return TEXT("Clear Mind");
 	case EPWInspiration::BreakFree:  return TEXT("Break Free");
 	case EPWInspiration::Awaken:     return TEXT("Awaken");
+	case EPWInspiration::Purge:      return TEXT("Purge");
 	default:                         return TEXT("Surge");
 	}
 }
@@ -583,6 +584,7 @@ FString APWPlayerState::GetInspirationEffect(EPWInspiration Type)
 	case EPWInspiration::ClearMind:  return TEXT("restores a third of your endurance");
 	case EPWInspiration::BreakFree:  return TEXT("ends a hold and blocks new ones for 30 seconds");
 	case EPWInspiration::Awaken:     return TEXT("works by itself when you are defeated: get back up where you fell");
+	case EPWInspiration::Purge:      return TEXT("cures poison and blocks it for 30 seconds");
 	default:                         return TEXT("+25% damage for 30 seconds");
 	}
 }
@@ -595,6 +597,7 @@ FLinearColor APWPlayerState::GetInspirationColor(EPWInspiration Type)
 	case EPWInspiration::ClearMind:  return FLinearColor(0.35f, 0.6f, 1.f);
 	case EPWInspiration::BreakFree:  return FLinearColor(1.f, 0.9f, 0.3f);
 	case EPWInspiration::Awaken:     return FLinearColor(0.95f, 0.95f, 1.f);
+	case EPWInspiration::Purge:      return FLinearColor(0.2f, 0.9f, 0.8f);
 	default:                         return FLinearColor(1.f, 0.35f, 0.25f);
 	}
 }
@@ -607,7 +610,7 @@ int32 APWPlayerState::GetInspirationPrice(EPWInspiration Type)
 	case EPWInspiration::ClearMind:  return 150;
 	case EPWInspiration::Surge:      return 250;
 	case EPWInspiration::BreakFree:  return 300;
-	default:                         return 0; // Awaken only drops from villains
+	default:                         return 0; // Awaken and Purge only drop from villains
 	}
 }
 
@@ -694,6 +697,9 @@ bool APWPlayerState::UseInspiration(int32 Slot)
 		break;
 	case EPWInspiration::BreakFree:
 		Hero->BreakFree(30.f);
+		break;
+	case EPWInspiration::Purge:
+		Hero->CurePoison(30.f);
 		break;
 	default:
 		break;

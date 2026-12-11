@@ -80,6 +80,10 @@ public:
 	/** Poison: DamagePerSecond every second for Seconds seconds. A new dose replaces a weaker or shorter one. */
 	void AddPoison(float DamagePerSecond, int32 Seconds, AActor* Source);
 	bool IsPoisoned() const { return PoisonTicksLeft > 0; }
+	/** Ends any poison and shrugs off new doses for ImmunitySeconds. */
+	void CurePoison(float ImmunitySeconds);
+	bool IsPoisonImmune() const;
+	float GetPoisonImmunityLeft() const;
 	int32 GetPoisonSecondsLeft() const { return PoisonTicksLeft; }
 	/** Poison ticks dealt to anyone since the game started (for the self-test). */
 	static int32 GetPoisonTicksDealt();
@@ -144,6 +148,7 @@ protected:
 	void PoisonTick();
 	FTimerHandle PoisonTimer;
 	int32 PoisonTicksLeft = 0;
+	double PoisonImmuneUntil = 0.0;
 	float PoisonDamage = 0.f;
 	TWeakObjectPtr<AActor> PoisonSource;
 	double StunImmuneUntil = 0.0;

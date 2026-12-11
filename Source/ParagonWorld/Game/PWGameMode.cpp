@@ -245,7 +245,9 @@ void APWGameMode::MaybeDropInspiration(const APWEnemyCharacter* Enemy)
 	{
 		// Mostly the three basics; now and then one of the rarer two.
 		const float Roll = FMath::FRand();
-		const EPWInspiration Type = Roll < 0.10f ? EPWInspiration::Awaken
+		// The Hollow often carry the cure for their own venom.
+		const bool bPurge = Enemy->GetFaction() == EPWFaction::Hollow && FMath::FRand() < 0.4f;
+		const EPWInspiration Type = bPurge ? EPWInspiration::Purge : Roll < 0.10f ? EPWInspiration::Awaken
 			: (Roll < 0.25f ? EPWInspiration::BreakFree : static_cast<EPWInspiration>(FMath::RandRange(0, 2)));
 		PS->AddInspiration(Type);
 	}
@@ -628,6 +630,12 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 		{
 			Say(FString::Printf(TEXT("%d crates are still out there. Follow the marker and search each one."), FMath::Max(0, RecoverTarget - RecoverCount)));
 		}
+		else if (MissionType == EPWMissionType::Rescue)
+		{
+			Say(Hostage.IsValid() && Hostage->IsFollowing()
+				? FString::Printf(TEXT("Where is %s? Do not leave them behind out there."), *Hostage->GetHostageName())
+				: FString(TEXT("They are still holding the hostage. Follow the marker, deal with the captors, and bring them back to me.")));
+		}
 		else
 		{
 			Say(FText::Format(Contact->MissionReminder, LineArgs).ToString());
@@ -645,6 +653,10 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 		else if (MissionType == EPWMissionType::Defuse)
 		{
 			Say(TEXT("Not one of them went off. Whole blocks owe you their lives tonight, hero."));
+		}
+		else if (MissionType == EPWMissionType::Rescue)
+		{
+			Say(TEXT("Safe and sound. I will see they get home. That is one family sleeping easier tonight, hero."));
 		}
 		else
 		{
@@ -809,16 +821,23 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	static const TCHAR* const GiltBosses[] = {
 		TEXT("Aurelian Vance"), TEXT("High Templar Oryn"), TEXT("Lady Corvane"), TEXT("The Gilded Hand"),
 	};
-	// Hunts alternate between the two gangs.
+	static const TCHAR* const HollowBosses[] = {
+		TEXT("The Maw"), TEXT("Broodmother Ysk"), TEXT("Old Hunger"), TEXT("The Skitterking"),
+	};
+	// Hunts go round the three factions: Scrap Gang, Gilt Circle, the Hollow.
 	const int32 HuntIndex = (Done + 1) / 3;
-	const EPWFaction HuntFaction = (HuntIndex % 2) == 1 ? EPWFaction::Gilt : EPWFaction::Scrap;
+	const EPWFaction HuntFaction = (HuntIndex % 3) == 1 ? EPWFaction::Gilt : (HuntIndex % 3) == 2 ? EPWFaction::Hollow : EPWFaction::Scrap;
 	MissionType = EPWMissionType::BossHunt;
 	MissionGroup = Chosen;
-	MissionBossName = HuntFaction == EPWFaction::Gilt
-		? GiltBosses[(HuntIndex / 2) % UE_ARRAY_COUNT(GiltBosses)]
-		: ScrapBosses[(HuntIndex / 2) % UE_ARRAY_COUNT(ScrapBosses)];
+	MissionBossName = HuntFaction == EPWFaction::Gilt ? GiltBosses[(HuntIndex / 3) % UE_ARRAY_COUNT(GiltBosses)]
+		: HuntFaction == EPWFaction::Hollow ? HollowBosses[(HuntIndex / 3) % UE_ARRAY_COUNT(HollowBosses)]
+		: ScrapBosses[(HuntIndex / 3) % UE_ARRAY_COUNT(ScrapBosses)];
 	LastMissionFaction = HuntFaction;
 	Chosen->BeginMission(HeroLevel, FText::FromString(MissionBossName), HuntFaction);
+	if (HuntFaction == EPWFaction::Hollow)
+	{
+		return FString::Printf(TEXT("Something big has crawled out of the rifts, and the smaller ones follow it. The reports call it %s. I have marked the spot. Mind its bite."), *MissionBossName);
+	}
 	if (HuntFaction == EPWFaction::Gilt)
 	{
 		return FString::Printf(TEXT("The Gilt Circle is making a move. %s is leading it in person. I have marked the spot."), *MissionBossName);
