@@ -1058,6 +1058,49 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(PS->GetXPDebt() == SavedInt, TEXT("no XP debt for an Awaken revive"));
 		Victim = nullptr;
 	});
+	Add(TEXT("AI: a villain breaks and runs"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		Victim = nullptr;
+		if (!H) { return; }
+		// A fresh group on open ground, so the runner is certainly free to move.
+		APWEnemySpawnGroup* Group = StreetGroup.Get();
+		if (!Group) { Note(TEXT("no street group - skipped")); return; }
+		for (APWEnemyCharacter* E : AliveMembers(Group)) { E->Destroy(); }
+		Group->SpawnGroup();
+		APWEnemyCharacter* Runner = nullptr;
+		for (APWEnemyCharacter* E : AliveMembers(Group))
+		{
+			if (E->GetRank() == EPWEnemyRank::MeleeMinion) { Runner = E; break; }
+		}
+		APWEnemyAIController* AI = Runner ? Cast<APWEnemyAIController>(Runner->GetController()) : nullptr;
+		if (!AI) { Note(TEXT("no melee minion spawned - skipped")); return; }
+		RefillHero();
+		H->AddDamageResistance(1.f, 6.f);
+		FVector Out = Runner->GetActorLocation() - Group->GetActorLocation();
+		Out.Z = 0.f;
+		TeleportHero(Group->GetActorLocation() + FVector(0.f, 0.f, 120.f));
+		AI->Aggro(H);
+		AI->StartFleeing(3.f);
+		Check(AI->IsFleeing(), TEXT("villain starts fleeing"));
+		SavedA = FVector::Dist2D(Runner->GetActorLocation(), H->GetActorLocation());
+		Victim = Runner;
+	});
+	Add(TEXT("AI: runner gained distance"), 1.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !Victim.IsValid()) { return; }
+		const float Dist = FVector::Dist2D(Victim->GetActorLocation(), H->GetActorLocation());
+		if (const APWEnemyAIController* AI = Cast<APWEnemyAIController>(Cast<APawn>(Victim.Get())->GetController()))
+		{
+			const APWEnemyCharacter* E = Cast<APWEnemyCharacter>(Victim.Get());
+			Note(FString::Printf(TEXT("runner: aiTick=%d state=%d fleeing=%d stunned=%d moveMode=%d speed=%.0f vel=%.0f"), AI->IsActorTickEnabled() ? 1 : 0, static_cast<int32>(AI->GetState()), AI->IsFleeing() ? 1 : 0,
+				E->IsStunned() ? 1 : 0, static_cast<int32>(E->GetCharacterMovement()->MovementMode), E->GetCharacterMovement()->MaxWalkSpeed, E->GetVelocity().Size()));
+			Note(Describe(Victim.Get()));
+		}
+		Check(Dist > SavedA + 80.f, FString::Printf(TEXT("fleeing villain ran away from the hero (%.0f -> %.0f cm)"), SavedA, Dist));
+		Victim = nullptr;
+	});
 
 	Add(TEXT("Done"), 1.5f, [this]() {});
 }

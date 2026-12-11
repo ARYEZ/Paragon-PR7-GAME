@@ -42,6 +42,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Radar (top right): villains by con colour, contact, mission objective | `UI/PWHUD` |
 | Notoriety (O): four difficulty settings that raise villain level and group size, saved | `Game/PWPlayerState`, `AI/PWEnemySpawnGroup` |
 | Hero info screen (P): record, badge list, notoriety | `UI/PWHUD` |
+| Smarter villains: badly hurt minions may flee, gunners back away when crowded, idle groups wander their spot | `AI/PWEnemyAIController` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup

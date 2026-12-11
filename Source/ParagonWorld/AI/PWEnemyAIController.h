@@ -35,6 +35,10 @@ public:
 
 	EPWAIState GetState() const { return State; }
 
+	/** Run from the current target for Duration seconds (badly hurt minions do this by themselves, once). */
+	void StartFleeing(float Duration);
+	bool IsFleeing() const;
+
 protected:
 	virtual void OnPossess(APawn* InPawn) override;
 
@@ -61,4 +65,26 @@ protected:
 	float ThinkTimer = 0.f;
 	float RepathTimer = 0.f;
 	bool bUseDirectSteering = false;
+
+	/** Minions below this health fraction may break and run. */
+	UPROPERTY(EditAnywhere, Category = "AI")
+	float FleeHealthFraction = 0.25f;
+	UPROPERTY(EditAnywhere, Category = "AI")
+	float FleeChance = 0.4f;
+	/** Ranged villains back away when the hero gets this close. */
+	UPROPERTY(EditAnywhere, Category = "AI")
+	float KiteDistance = 380.f;
+
+	void TickWander();
+	void RestoreSpeed();
+	/** Heads for a reachable spot away from the target; falls back to steering straight away. */
+	void MoveAway(float Distance);
+	bool bSteerAway = false;
+
+	double FleeUntil = 0.0;
+	bool bFleeRolled = false;
+	double KiteUntil = 0.0;
+	double NextKiteTime = 0.0;
+	double NextWanderTime = 0.0;
+	float SavedWalkSpeed = 0.f;
 };

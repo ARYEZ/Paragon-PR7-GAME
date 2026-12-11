@@ -1,4 +1,8 @@
 #include "AI/PWEnemyAIController.h"
+#include "NavigationSystem.h"
+#include "Misc/CommandLine.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "UI/PWHUD.h"
 #include "AI/PWEnemySpawnGroup.h"
 #include "Characters/PWEnemyCharacter.h"
 #include "GAS/PWCombatLibrary.h"
@@ -41,6 +45,7 @@ void APWEnemyAIController::Aggro(AActor* Attacker, bool bAlertGroup)
 		return;
 	}
 
+	RestoreSpeed();
 	const bool bWasIdle = State != EPWAIState::Combat;
 	Target = NewTarget;
 	State = EPWAIState::Combat;
@@ -75,12 +80,26 @@ void APWEnemyAIController::Tick(float DeltaSeconds)
 	ThinkTimer -= DeltaSeconds;
 	RepathTimer -= DeltaSeconds;
 
+	// Fleeing and backing off are steered by hand: a path to "somewhere over there" is not reliable.
+	const bool bBackingOff = State == EPWAIState::Combat && Target.IsValid() && (IsFleeing() || GetWorld()->GetTimeSeconds() < KiteUntil);
+	if (bBackingOff && !bSteerAway)
+	{
+		// following a path picked by MoveAway
+	}
+	else if (bBackingOff)
+	{
+		FVector Away = Enemy->GetActorLocation() - Target->GetActorLocation();
+		Away.Z = 0.f;
+		Enemy->AddMovementInput(Away.GetSafeNormal(), 1.f);
+	}
 	// Direct steering needs input every frame.
+	else
 	if (bUseDirectSteering && State != EPWAIState::Idle)
 	{
 		const FVector Goal = (State == EPWAIState::Combat && Target.IsValid()) ? Target->GetActorLocation() : HomeLocation;
 		FVector Dir = Goal - Enemy->GetActorLocation();
 		Dir.Z = 0.f;
+
 		const float StopDist = State == EPWAIState::Combat ? Enemy->GetAttackRange() * 0.8f : 100.f;
 		if (Dir.Size() > StopDist)
 		{
@@ -116,6 +135,113 @@ void APWEnemyAIController::TickIdle()
 	{
 		Aggro(Player);
 	}
+	else if (State == EPWAIState::Idle)
+	{
+		TickWander();
+	}
+}
+
+void APWEnemyAIController::TickWander()
+{
+	// Idle villains shuffle about their spot instead of standing like statues.
+	static const bool bAllowed = !FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest"));
+	APWEnemyCharacter* Enemy = GetEnemy();
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!bAllowed || Enemy->GetRank() == EPWEnemyRank::Boss)
+	{
+		return;
+	}
+	if (NextWanderTime == 0.0)
+	{
+		NextWanderTime = Now + FMath::FRandRange(3.f, 12.f);
+		return;
+	}
+	if (Now < NextWanderTime)
+	{
+		return;
+	}
+	NextWanderTime = Now + FMath::FRandRange(6.f, 14.f);
+
+	UCharacterMovementComponent* Move = Enemy->GetCharacterMovement();
+	if (SavedWalkSpeed <= 0.f)
+	{
+		SavedWalkSpeed = Move->MaxWalkSpeed;
+	}
+	Move->MaxWalkSpeed = 140.f;
+	const FVector2D Offset = FMath::RandPointInCircle(260.f);
+	MoveToLocation(HomeLocation + FVector(Offset.X, Offset.Y, 0.f), 40.f);
+}
+
+void APWEnemyAIController::RestoreSpeed()
+{
+	if (SavedWalkSpeed > 0.f)
+	{
+		if (APWEnemyCharacter* Enemy = GetEnemy())
+		{
+			Enemy->GetCharacterMovement()->MaxWalkSpeed = SavedWalkSpeed;
+		}
+		SavedWalkSpeed = 0.f;
+	}
+}
+
+void APWEnemyAIController::MoveAway(float Distance)
+{
+	APWEnemyCharacter* Enemy = GetEnemy();
+	const APWCharacterBase* Threat = Target.Get();
+	bSteerAway = true;
+	if (!Enemy || !Threat)
+	{
+		return;
+	}
+	const FVector From = Enemy->GetActorLocation();
+	FVector Away = From - Threat->GetActorLocation();
+	Away.Z = 0.f;
+	Away = Away.GetSafeNormal();
+	if (Away.IsNearlyZero())
+	{
+		Away = Enemy->GetActorForwardVector();
+	}
+
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	if (!Nav)
+	{
+		StopMovement();
+		return;
+	}
+	// Straight away first, then fan out to either side until a walkable spot turns up.
+	static const float Angles[] = { 0.f, 40.f, -40.f, 80.f, -80.f, 120.f, -120.f };
+	const float CurrentDist = FVector::Dist2D(From, Threat->GetActorLocation());
+	for (const float Angle : Angles)
+	{
+		const FVector Goal = From + Away.RotateAngleAxis(Angle, FVector::UpVector) * Distance;
+		FNavLocation NavGoal;
+		if (Nav->ProjectPointToNavigation(Goal, NavGoal, FVector(150.f, 150.f, 400.f))
+			&& FVector::Dist2D(NavGoal.Location, Threat->GetActorLocation()) > CurrentDist + Distance * 0.3f
+			&& MoveToLocation(NavGoal.Location, 60.f) == EPathFollowingRequestResult::RequestSuccessful)
+		{
+			bSteerAway = false;
+			return;
+		}
+	}
+	StopMovement();
+}
+
+void APWEnemyAIController::StartFleeing(float Duration)
+{
+	APWEnemyCharacter* Enemy = GetEnemy();
+	if (!Enemy || Enemy->IsDead())
+	{
+		return;
+	}
+	bFleeRolled = true;
+	FleeUntil = GetWorld()->GetTimeSeconds() + Duration;
+	RepathTimer = 0.f;
+	APWHUD::AddFloatingText(Enemy, Enemy->GetActorLocation() + FVector(0.f, 0.f, 140.f), TEXT("flees!"), FLinearColor(0.8f, 0.8f, 1.f), 0.9f);
+}
+
+bool APWEnemyAIController::IsFleeing() const
+{
+	return GetWorld() && GetWorld()->GetTimeSeconds() < FleeUntil;
 }
 
 void APWEnemyAIController::TickCombat(float DeltaSeconds)
@@ -136,6 +262,44 @@ void APWEnemyAIController::TickCombat(float DeltaSeconds)
 
 	const FVector ToTarget = Victim->GetActorLocation() - Enemy->GetActorLocation();
 	const float Dist2D = ToTarget.Size2D();
+	const double Now = GetWorld()->GetTimeSeconds();
+	const bool bMinion = Enemy->GetRank() == EPWEnemyRank::MeleeMinion || Enemy->GetRank() == EPWEnemyRank::RangedMinion;
+
+	// Badly hurt minions sometimes lose their nerve.
+	if (bMinion && !bFleeRolled && Enemy->GetHealth() <= Enemy->GetMaxHealth() * FleeHealthFraction)
+	{
+		bFleeRolled = true;
+		static const bool bRandomFlee = !FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest"));
+		if (bRandomFlee && FMath::FRand() < FleeChance)
+		{
+			StartFleeing(4.f);
+		}
+	}
+	if (IsFleeing())
+	{
+		ClearFocus(EAIFocusPriority::Gameplay);
+		if (RepathTimer <= 0.f)
+		{
+			RepathTimer = 1.0f;
+			MoveAway(900.f);
+		}
+		return;
+	}
+
+	SetFocus(Victim);
+
+	// Gunners do not like company: step back, then carry on shooting.
+	if (Enemy->IsRanged() && Dist2D < KiteDistance && Now >= NextKiteTime)
+	{
+		KiteUntil = Now + 1.2;
+		NextKiteTime = Now + 4.0;
+		MoveAway(600.f);
+		return;
+	}
+	if (Now < KiteUntil)
+	{
+		return;
+	}
 	const float DistZ = FMath::Abs(ToTarget.Z);
 	const bool bHasSight = LineOfSightTo(Victim);
 
