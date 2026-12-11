@@ -1,0 +1,65 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/HUD.h"
+#include "PWHUD.generated.h"
+
+class APWPlayerCharacter;
+class APWPlayerState;
+class APWGameMode;
+class UPWGameplayAbility;
+class UFont;
+
+/**
+ * Canvas HUD (pure C++, no widget assets): vitals + XP, hotbar with
+ * endurance cost and cooldown sweep, crosshair, enemy nameplates,
+ * mission tracker, messages and the level-up power choice panel.
+ * Can be replaced with UMG later without touching gameplay code.
+ */
+UCLASS()
+class APWHUD : public AHUD
+{
+	GENERATED_BODY()
+
+public:
+	virtual void DrawHUD() override;
+
+	/** Floating combat text (damage / healing numbers) that rises from a world position. */
+	static void AddFloatingText(const UObject* WorldContext, const FVector& WorldLocation, const FString& Text, const FLinearColor& Color, float Scale = 1.f);
+
+	/** Brief red flash around the screen edge when the hero is hit. */
+	static void FlashDamage(const UObject* WorldContext);
+
+protected:
+	void DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS);
+	void DrawHotbar(const APWPlayerCharacter* Hero, const APWPlayerState* PS);
+	void DrawPowerButton(const APWPlayerCharacter* Hero, TSubclassOf<UPWGameplayAbility> Power, const FString& Key, float X, float Y, float Size);
+	void DrawCrosshair();
+	void DrawNameplates(const APWPlayerCharacter* Hero);
+	void DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM);
+	void DrawMessages(const APWGameMode* GM);
+	void DrawPowerChoice(const APWPlayerState* PS);
+	void DrawFloatingText(float DeltaSeconds);
+	void DrawDamageFlash();
+	void DrawInteractPrompt(const APWPlayerCharacter* Hero, const APWGameMode* GM);
+
+	void DrawBar(float X, float Y, float W, float H, float Fraction, const FLinearColor& Fill, const FString& Label);
+	void DrawTextCentered(const FString& Text, float CenterX, float Y, const FLinearColor& Color, float Scale = 1.f, UFont* Font = nullptr);
+	void DrawFrame(float X, float Y, float W, float H, const FLinearColor& Color, float Thickness = 2.f);
+
+	struct FFloatingText
+	{
+		FVector WorldLocation = FVector::ZeroVector;
+		FString Text;
+		FLinearColor Color = FLinearColor::White;
+		float Scale = 1.f;
+		float Age = 0.f;
+		float Drift = 0.f;
+	};
+	TArray<FFloatingText> FloatingTexts;
+	float LastHitTime = -100.f;
+
+	UFont* SmallFont() const;
+	UFont* MediumFont() const;
+	UFont* LargeFont() const;
+};

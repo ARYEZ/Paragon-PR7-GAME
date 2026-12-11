@@ -1,0 +1,94 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DeveloperSettings.h"
+#include "PWAssetSettings.generated.h"
+
+class USkeletalMesh;
+class UAnimInstance;
+class UAnimMontage;
+class UAnimSequenceBase;
+
+/** How a character type looks. Leave Mesh empty to use the placeholder cylinder. */
+USTRUCT(BlueprintType)
+struct FPWCharacterVisual
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Visual")
+	TSoftObjectPtr<USkeletalMesh> Mesh;
+
+	/** Animation Blueprint class for the mesh (needed for locomotion and montages). */
+	UPROPERTY(EditAnywhere, Category = "Visual")
+	TSoftClassPtr<UAnimInstance> AnimClass;
+
+	UPROPERTY(EditAnywhere, Category = "Visual")
+	float Scale = 1.f;
+
+	/** Paragon meshes face +Y, so they usually need -90. */
+	UPROPERTY(EditAnywhere, Category = "Visual")
+	float YawOffset = -90.f;
+
+	/** Extra vertical offset added after aligning the mesh to the bottom of the capsule. */
+	UPROPERTY(EditAnywhere, Category = "Visual")
+	float ZOffset = 0.f;
+
+	/** Optional socket that projectiles and beams start from (e.g. a hand socket). */
+	UPROPERTY(EditAnywhere, Category = "Visual")
+	FName MuzzleSocket;
+
+	// --- Simple animation: used only when Anim Class is empty (e.g. Paragon Minions, which ship no Anim BP) ---
+
+	UPROPERTY(EditAnywhere, Category = "Simple Animation")
+	TSoftObjectPtr<UAnimSequenceBase> IdleAnim;
+
+	/** Idle/Run blendspaces are not supported here; use a looping jog sequence. */
+	UPROPERTY(EditAnywhere, Category = "Simple Animation")
+	TSoftObjectPtr<UAnimSequenceBase> MoveAnim;
+
+	/** Played once whenever this character uses a power. */
+	UPROPERTY(EditAnywhere, Category = "Simple Animation")
+	TSoftObjectPtr<UAnimSequenceBase> AttackAnim;
+
+	UPROPERTY(EditAnywhere, Category = "Simple Animation")
+	TSoftObjectPtr<UAnimSequenceBase> DeathAnim;
+};
+
+/**
+ * Project Settings > Game > Paragon World Assets.
+ * Purchased Fab assets are hooked up here so no code references their paths
+ * and the repo builds without them.
+ */
+UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Paragon World Assets"))
+class UPWAssetSettings : public UDeveloperSettings
+{
+	GENERATED_BODY()
+
+public:
+	static const UPWAssetSettings* Get() { return GetDefault<UPWAssetSettings>(); }
+
+	virtual FName GetCategoryName() const override { return TEXT("Game"); }
+
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	FPWCharacterVisual Player;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	FPWCharacterVisual MeleeMinion;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	FPWCharacterVisual RangedMinion;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	FPWCharacterVisual Boss;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	FPWCharacterVisual Contact;
+
+	/**
+	 * Montages played when powers fire. Keys used by code:
+	 * MindBolt, PsionicLance, KineticBurst, TelekineticSlam, PsychicMend, PsychicScream,
+	 * MinionMelee, MinionShot, BossMelee, BossSlam
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Animation")
+	TMap<FName, TSoftObjectPtr<UAnimMontage>> PowerMontages;
+};

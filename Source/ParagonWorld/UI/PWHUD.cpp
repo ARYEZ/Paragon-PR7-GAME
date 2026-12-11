@@ -1,0 +1,406 @@
+#include "UI/PWHUD.h"
+#include "Characters/PWEnemyCharacter.h"
+#include "Characters/PWPlayerCharacter.h"
+#include "Game/PWContactNPC.h"
+#include "Game/PWGameMode.h"
+#include "Game/PWPlayerState.h"
+#include "GAS/PWGameplayAbility.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+
+namespace
+{
+	const FLinearColor PanelColor(0.f, 0.f, 0.f, 0.55f);
+	const FLinearColor HealthColor(0.15f, 0.8f, 0.25f);
+	const FLinearColor EnduranceColor(0.2f, 0.45f, 1.f);
+	const FLinearColor XPColor(0.85f, 0.7f, 0.15f);
+	const FLinearColor EnemyHealthColor(0.85f, 0.15f, 0.15f);
+}
+
+UFont* APWHUD::SmallFont() const { return GEngine->GetSmallFont(); }
+UFont* APWHUD::MediumFont() const { return GEngine->GetMediumFont(); }
+UFont* APWHUD::LargeFont() const { return GEngine->GetLargeFont(); }
+
+void APWHUD::DrawHUD()
+{
+	Super::DrawHUD();
+	if (!Canvas)
+	{
+		return;
+	}
+
+	APlayerController* PC = GetOwningPlayerController();
+	const APWPlayerState* PS = PC ? PC->GetPlayerState<APWPlayerState>() : nullptr;
+	const APWPlayerCharacter* Hero = Cast<APWPlayerCharacter>(GetOwningPawn());
+	const APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>();
+
+	if (Hero)
+	{
+		DrawDamageFlash();
+		DrawNameplates(Hero);
+		DrawFloatingText(RenderDelta);
+		if (!Hero->IsDead())
+		{
+			DrawCrosshair();
+		}
+		DrawVitals(Hero, PS);
+		DrawHotbar(Hero, PS);
+		DrawInteractPrompt(Hero, GM);
+	}
+	if (GM)
+	{
+		DrawMission(Hero, GM);
+		DrawMessages(GM);
+	}
+	if (PS)
+	{
+		DrawPowerChoice(PS);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Primitives
+// ---------------------------------------------------------------------------
+
+void APWHUD::DrawBar(float X, float Y, float W, float H, float Fraction, const FLinearColor& Fill, const FString& Label)
+{
+	DrawRect(PanelColor, X, Y, W, H);
+	DrawRect(Fill, X + 2.f, Y + 2.f, (W - 4.f) * FMath::Clamp(Fraction, 0.f, 1.f), H - 4.f);
+	if (!Label.IsEmpty())
+	{
+		DrawText(Label, FLinearColor::White, X + 6.f, Y + (H - 12.f) * 0.5f, SmallFont());
+	}
+}
+
+void APWHUD::DrawTextCentered(const FString& Text, float CenterX, float Y, const FLinearColor& Color, float Scale, UFont* Font)
+{
+	UFont* UseFont = Font ? Font : MediumFont();
+	float W = 0.f, H = 0.f;
+	GetTextSize(Text, W, H, UseFont, Scale);
+	DrawText(Text, Color, CenterX - W * 0.5f, Y, UseFont, Scale);
+}
+
+void APWHUD::DrawFrame(float X, float Y, float W, float H, const FLinearColor& Color, float T)
+{
+	DrawRect(Color, X, Y, W, T);
+	DrawRect(Color, X, Y + H - T, W, T);
+	DrawRect(Color, X, Y, T, H);
+	DrawRect(Color, X + W - T, Y, T, H);
+}
+
+// ---------------------------------------------------------------------------
+// Sections
+// ---------------------------------------------------------------------------
+
+void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
+{
+	const float X = 24.f, W = 320.f;
+	float Y = 24.f;
+
+	const int32 Level = PS ? PS->GetHeroLevel() : 1;
+	DrawText(FString::Printf(TEXT("%s   Level %d"), *Hero->GetCharacterName().ToString(), Level), FLinearColor::White, X, Y, MediumFont());
+	Y += 26.f;
+
+	DrawBar(X, Y, W, 22.f, Hero->GetMaxHealth() > 0.f ? Hero->GetHealth() / Hero->GetMaxHealth() : 0.f, HealthColor,
+		FString::Printf(TEXT("Health %d / %d"), FMath::RoundToInt(Hero->GetHealth()), FMath::RoundToInt(Hero->GetMaxHealth())));
+	Y += 26.f;
+
+	DrawBar(X, Y, W, 22.f, Hero->GetMaxEndurance() > 0.f ? Hero->GetEndurance() / Hero->GetMaxEndurance() : 0.f, EnduranceColor,
+		FString::Printf(TEXT("Endurance %d / %d"), FMath::RoundToInt(Hero->GetEndurance()), FMath::RoundToInt(Hero->GetMaxEndurance())));
+	Y += 26.f;
+
+	if (PS)
+	{
+		const bool bMax = PS->IsMaxLevel();
+		const float Fraction = bMax ? 1.f : static_cast<float>(PS->GetXP()) / FMath::Max(1, PS->GetXPForNextLevel());
+		DrawBar(X, Y, W, 14.f, Fraction, XPColor,
+			bMax ? FString(TEXT("MAX LEVEL")) : FString::Printf(TEXT("XP %d / %d"), PS->GetXP(), PS->GetXPForNextLevel()));
+	}
+
+	if (Hero->IsFlying())
+	{
+		DrawText(TEXT("FLYING  (Space up / C down)"), FLinearColor(0.4f, 0.9f, 1.f), X, Y + 22.f, SmallFont());
+	}
+}
+
+void APWHUD::DrawHotbar(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
+{
+	const TArray<TSubclassOf<UPWGameplayAbility>> Empty;
+	const TArray<TSubclassOf<UPWGameplayAbility>>& Powers = PS ? PS->GetPowers() : Empty;
+
+	const float Size = 64.f, Gap = 8.f;
+	const int32 Count = Powers.Num() + 1; // + travel power
+	const float TotalW = Count * Size + (Count - 1) * Gap + 24.f;
+	float X = (Canvas->ClipX - TotalW) * 0.5f;
+	const float Y = Canvas->ClipY - Size - 28.f;
+
+	DrawRect(PanelColor, X - 10.f, Y - 10.f, TotalW + 20.f, Size + 30.f);
+
+	for (int32 i = 0; i < Powers.Num(); ++i)
+	{
+		DrawPowerButton(Hero, Powers[i], FString::FromInt(i + 1), X, Y, Size);
+		X += Size + Gap;
+	}
+
+	X += 24.f; // separate the travel power
+	DrawPowerButton(Hero, Hero->GetTravelPower(), TEXT("F"), X, Y, Size);
+}
+
+void APWHUD::DrawPowerButton(const APWPlayerCharacter* Hero, TSubclassOf<UPWGameplayAbility> Power, const FString& Key, float X, float Y, float Size)
+{
+	if (!Power)
+	{
+		return;
+	}
+	const UPWGameplayAbility* CDO = Power->GetDefaultObject<UPWGameplayAbility>();
+
+	const float Remaining = Hero->GetCooldownRemaining(Power);
+	const float Duration = Hero->GetCooldownDuration(Power);
+	const bool bActive = Hero->IsPowerActive(Power);
+	const bool bCanAfford = Hero->GetEndurance() >= CDO->EnduranceCost;
+
+	FLinearColor Base = CDO->PowerColor * 0.55f;
+	Base.A = 0.9f;
+	if (!bCanAfford)
+	{
+		Base = FLinearColor(0.25f, 0.05f, 0.05f, 0.9f);
+	}
+	DrawRect(Base, X, Y, Size, Size);
+
+	// Cooldown: dark overlay that shrinks from the top as it recharges.
+	if (Remaining > 0.f && Duration > 0.f)
+	{
+		const float Fraction = Remaining / Duration;
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.65f), X, Y, Size, Size * Fraction);
+		DrawTextCentered(FString::Printf(TEXT("%.1f"), Remaining), X + Size * 0.5f, Y + Size * 0.5f - 10.f, FLinearColor::White, 1.f, MediumFont());
+	}
+
+	DrawFrame(X, Y, Size, Size, bActive ? FLinearColor(0.4f, 1.f, 1.f) : FLinearColor(1.f, 1.f, 1.f, 0.4f), bActive ? 3.f : 1.5f);
+
+	DrawText(Key, FLinearColor(1.f, 0.9f, 0.4f), X + 4.f, Y + 2.f, SmallFont());
+	if (CDO->EnduranceCost > 0.f)
+	{
+		const FString Cost = FString::Printf(TEXT("%d"), FMath::RoundToInt(CDO->EnduranceCost));
+		float W = 0.f, H = 0.f;
+		GetTextSize(Cost, W, H, SmallFont());
+		DrawText(Cost, bCanAfford ? EnduranceColor * 1.4f : FLinearColor(1.f, 0.3f, 0.3f), X + Size - W - 4.f, Y + 2.f, SmallFont());
+	}
+	DrawTextCentered(CDO->ShortName, X + Size * 0.5f, Y + Size + 2.f, FLinearColor::White, 1.f, SmallFont());
+}
+
+void APWHUD::DrawCrosshair()
+{
+	const float CX = Canvas->ClipX * 0.5f;
+	const float CY = Canvas->ClipY * 0.5f;
+	const FLinearColor C(1.f, 1.f, 1.f, 0.8f);
+	DrawRect(C, CX - 10.f, CY - 1.f, 7.f, 2.f);
+	DrawRect(C, CX + 3.f, CY - 1.f, 7.f, 2.f);
+	DrawRect(C, CX - 1.f, CY - 10.f, 2.f, 7.f);
+	DrawRect(C, CX - 1.f, CY + 3.f, 2.f, 7.f);
+}
+
+void APWHUD::DrawNameplates(const APWPlayerCharacter* Hero)
+{
+	const FVector HeroLoc = Hero->GetActorLocation();
+	for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It)
+	{
+		const APWEnemyCharacter* Enemy = *It;
+		if (Enemy->IsDead() || FVector::DistSquared(Enemy->GetActorLocation(), HeroLoc) > FMath::Square(4500.f))
+		{
+			continue;
+		}
+
+		const float HeadZ = Enemy->GetSimpleCollisionHalfHeight() + 30.f;
+		const FVector Screen = Project(Enemy->GetActorLocation() + FVector(0.f, 0.f, HeadZ), true);
+		if (Screen.Z <= 0.f)
+		{
+			continue; // behind the camera
+		}
+
+		const bool bBoss = Enemy->GetRank() == EPWEnemyRank::Boss;
+		const float W = bBoss ? 160.f : 90.f;
+		const float H = bBoss ? 10.f : 6.f;
+		const float Fraction = Enemy->GetMaxHealth() > 0.f ? Enemy->GetHealth() / Enemy->GetMaxHealth() : 0.f;
+
+		DrawTextCentered(FString::Printf(TEXT("%s  [%d]"), *Enemy->GetCharacterName().ToString(), Enemy->GetCharacterLevel()),
+			Screen.X, Screen.Y - 18.f, bBoss ? FLinearColor(1.f, 0.6f, 0.2f) : FLinearColor(1.f, 0.85f, 0.85f), 1.f, SmallFont());
+		DrawRect(PanelColor, Screen.X - W * 0.5f, Screen.Y, W, H);
+		DrawRect(EnemyHealthColor, Screen.X - W * 0.5f + 1.f, Screen.Y + 1.f, (W - 2.f) * Fraction, H - 2.f);
+	}
+}
+
+void APWHUD::DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM)
+{
+	const float W = 380.f;
+	const float X = Canvas->ClipX - W - 24.f;
+	const float Y = 24.f;
+
+	DrawRect(PanelColor, X, Y, W, 58.f);
+	DrawText(TEXT("MISSION"), FLinearColor(1.f, 0.85f, 0.2f), X + 10.f, Y + 6.f, SmallFont());
+
+	FString Objective = GM->GetMissionObjectiveText();
+	const AActor* Marker = GM->GetObjectiveActor();
+	if (Hero && Marker)
+	{
+		const float Meters = FVector::Dist(Hero->GetActorLocation(), Marker->GetActorLocation()) / 100.f;
+		Objective += FString::Printf(TEXT("  (%dm)"), FMath::RoundToInt(Meters));
+
+		// On-screen marker over the objective.
+		const FVector Screen = Project(Marker->GetActorLocation() + FVector(0.f, 0.f, 220.f), true);
+		if (Screen.Z > 0.f)
+		{
+			DrawTextCentered(TEXT("v"), Screen.X, Screen.Y, FLinearColor(1.f, 0.85f, 0.2f), 1.5f, MediumFont());
+		}
+	}
+	DrawText(Objective, FLinearColor::White, X + 10.f, Y + 26.f, MediumFont());
+}
+
+void APWHUD::DrawMessages(const APWGameMode* GM)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	float Y = Canvas->ClipY * 0.18f;
+	for (const FPWHudMessage& Msg : GM->GetMessages())
+	{
+		if (Msg.ExpireTime < Now)
+		{
+			continue;
+		}
+		const float Remaining = static_cast<float>(Msg.ExpireTime - Now);
+		FLinearColor Color = Msg.Color;
+		Color.A = FMath::Clamp(Remaining, 0.f, 1.f);
+		DrawTextCentered(Msg.Text, Canvas->ClipX * 0.5f, Y, Color, 1.f, MediumFont());
+		Y += 26.f;
+	}
+}
+
+void APWHUD::DrawPowerChoice(const APWPlayerState* PS)
+{
+	const TArray<TSubclassOf<UPWGameplayAbility>>& Choices = PS->GetPendingChoices();
+	if (Choices.Num() == 0)
+	{
+		return;
+	}
+
+	const float W = 520.f;
+	const float RowH = 56.f;
+	const float H = 50.f + RowH * Choices.Num();
+	const float X = (Canvas->ClipX - W) * 0.5f;
+	const float Y = Canvas->ClipY * 0.5f + 60.f;
+
+	DrawRect(FLinearColor(0.02f, 0.02f, 0.08f, 0.85f), X, Y, W, H);
+	DrawFrame(X, Y, W, H, FLinearColor(1.f, 0.85f, 0.2f), 2.f);
+	DrawTextCentered(TEXT("NEW POWER AVAILABLE - choose one"), X + W * 0.5f, Y + 12.f, FLinearColor(1.f, 0.85f, 0.2f), 1.f, MediumFont());
+
+	for (int32 i = 0; i < Choices.Num(); ++i)
+	{
+		if (!Choices[i])
+		{
+			continue;
+		}
+		const UPWGameplayAbility* CDO = Choices[i]->GetDefaultObject<UPWGameplayAbility>();
+		const float RowY = Y + 44.f + RowH * i;
+		DrawRect(CDO->PowerColor * 0.6f, X + 12.f, RowY + 4.f, 8.f, RowH - 12.f);
+		DrawText(FString::Printf(TEXT("[F%d]  %s"), i + 1, *CDO->PowerName.ToString()), FLinearColor::White, X + 30.f, RowY, MediumFont());
+		DrawText(FString::Printf(TEXT("%s   (End %d, Recharge %.0fs)"), *CDO->Description.ToString(), FMath::RoundToInt(CDO->EnduranceCost), CDO->CooldownDuration),
+			FLinearColor(0.8f, 0.8f, 0.8f), X + 30.f, RowY + 24.f, SmallFont());
+	}
+}
+
+void APWHUD::DrawInteractPrompt(const APWPlayerCharacter* Hero, const APWGameMode* GM)
+{
+	if (!GM || Hero->IsDead())
+	{
+		return;
+	}
+	if (const APWContactNPC* Contact = GM->FindContactInRange(Hero))
+	{
+		DrawTextCentered(FString::Printf(TEXT("[E] Talk to %s"), *Contact->GetContactName().ToString()),
+			Canvas->ClipX * 0.5f, Canvas->ClipY * 0.62f, FLinearColor(0.6f, 1.f, 0.7f), 1.f, MediumFont());
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Combat feedback
+// ---------------------------------------------------------------------------
+
+namespace
+{
+	APWHUD* FindLocalHUD(const UObject* WorldContext)
+	{
+		const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+		const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+		return PC ? Cast<APWHUD>(PC->GetHUD()) : nullptr;
+	}
+}
+
+void APWHUD::AddFloatingText(const UObject* WorldContext, const FVector& WorldLocation, const FString& Text, const FLinearColor& Color, float Scale)
+{
+	if (APWHUD* HUD = FindLocalHUD(WorldContext))
+	{
+		if (HUD->FloatingTexts.Num() > 60)
+		{
+			HUD->FloatingTexts.RemoveAt(0);
+		}
+		FFloatingText& Entry = HUD->FloatingTexts.AddDefaulted_GetRef();
+		Entry.WorldLocation = WorldLocation;
+		Entry.Text = Text;
+		Entry.Color = Color;
+		Entry.Scale = Scale;
+		Entry.Drift = FMath::FRandRange(-30.f, 30.f);
+	}
+}
+
+void APWHUD::FlashDamage(const UObject* WorldContext)
+{
+	if (APWHUD* HUD = FindLocalHUD(WorldContext))
+	{
+		HUD->LastHitTime = HUD->GetWorld()->GetTimeSeconds();
+	}
+}
+
+void APWHUD::DrawFloatingText(float DeltaSeconds)
+{
+	const float Lifetime = 1.1f;
+	for (int32 i = FloatingTexts.Num() - 1; i >= 0; --i)
+	{
+		FFloatingText& Entry = FloatingTexts[i];
+		Entry.Age += DeltaSeconds;
+		if (Entry.Age >= Lifetime)
+		{
+			FloatingTexts.RemoveAt(i);
+			continue;
+		}
+		const FVector Screen = Canvas->Project(Entry.WorldLocation);
+		if (Screen.Z <= 0.f)
+		{
+			continue;
+		}
+		const float T = Entry.Age / Lifetime;
+		FLinearColor Color = Entry.Color;
+		Color.A = 1.f - T * T;
+		DrawTextCentered(Entry.Text, Screen.X + Entry.Drift * T, Screen.Y - 70.f * T, Color, Entry.Scale, MediumFont());
+	}
+}
+
+void APWHUD::DrawDamageFlash()
+{
+	const float Since = GetWorld()->GetTimeSeconds() - LastHitTime;
+	const float Duration = 0.35f;
+	if (Since < 0.f || Since > Duration)
+	{
+		return;
+	}
+	const float Alpha = 0.22f * (1.f - Since / Duration);
+	const FLinearColor Color(0.9f, 0.05f, 0.05f, Alpha);
+	const float W = Canvas->ClipX;
+	const float H = Canvas->ClipY;
+	const float Edge = FMath::Max(14.f, H * 0.03f);
+	DrawRect(Color, 0.f, 0.f, W, Edge);
+	DrawRect(Color, 0.f, H - Edge, W, Edge);
+	DrawRect(Color, 0.f, Edge, Edge, H - Edge * 2.f);
+	DrawRect(Color, W - Edge, Edge, Edge, H - Edge * 2.f);
+}

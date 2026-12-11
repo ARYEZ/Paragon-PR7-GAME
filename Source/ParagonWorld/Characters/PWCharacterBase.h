@@ -1,0 +1,118 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "AbilitySystemInterface.h"
+#include "GameplayAbilitySpecHandle.h"
+#include "PWCharacterBase.generated.h"
+
+class UAbilitySystemComponent;
+class UPWAttributeSet;
+class UGameplayAbility;
+class UStaticMeshComponent;
+class UAnimSequenceBase;
+struct FPWCharacterVisual;
+
+/** Shared hero/villain character: GAS component, vitals, cooldown bookkeeping, death. */
+UCLASS(Abstract)
+class APWCharacterBase : public ACharacter, public IAbilitySystemInterface
+{
+	GENERATED_BODY()
+
+public:
+	APWCharacterBase();
+
+	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
+	virtual void PossessedBy(AController* NewController) override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	// --- Vitals ---
+	UFUNCTION(BlueprintPure, Category = "Stats") float GetHealth() const;
+	UFUNCTION(BlueprintPure, Category = "Stats") float GetMaxHealth() const;
+	UFUNCTION(BlueprintPure, Category = "Stats") float GetEndurance() const;
+	UFUNCTION(BlueprintPure, Category = "Stats") float GetMaxEndurance() const;
+	UFUNCTION(BlueprintPure, Category = "Stats") bool IsDead() const { return bDead; }
+	UFUNCTION(BlueprintPure, Category = "Stats") int32 GetCharacterLevel() const { return CharacterLevel; }
+	UFUNCTION(BlueprintPure, Category = "Stats") int32 GetTeamId() const { return TeamId; }
+	const FText& GetCharacterName() const { return CharacterName; }
+	bool IsUsingPlaceholder() const;
+	bool IsUsingSimpleAnim() const { return bUseSimpleAnim; }
+
+	void SetMaxVitals(float NewMaxHealth, float NewMaxEndurance, bool bRefill);
+	void AddEndurance(float Delta);
+
+	virtual void OnDamaged(float Amount, AActor* DamageInstigator);
+	virtual void HandleDeath(AActor* Killer);
+
+	// --- Powers ---
+	FGameplayAbilitySpecHandle GrantAbility(TSubclassOf<UGameplayAbility> AbilityClass);
+	/** Activates, or cancels if it is an active toggle. */
+	bool TryActivatePower(TSubclassOf<UGameplayAbility> AbilityClass);
+	bool IsPowerActive(TSubclassOf<UGameplayAbility> AbilityClass) const;
+
+	void StartCooldown(const UClass* AbilityClass, float Duration);
+	float GetCooldownRemaining(const UClass* AbilityClass) const;
+	float GetCooldownDuration(const UClass* AbilityClass) const;
+
+	/** Where powers should be aimed. Player: crosshair; AI: focus actor. */
+	virtual FVector GetAimPoint() const;
+	FVector GetMuzzleLocation() const;
+	void FaceTowards(const FVector& Point);
+	void PlayMontageByKey(FName Key);
+
+protected:
+	virtual void BeginPlay() override;
+
+	void InitAbilityActorInfo();
+	void ApplyVisual(const FPWCharacterVisual& Visual, const FLinearColor& PlaceholderColor);
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Abilities")
+	TObjectPtr<UAbilitySystemComponent> AbilitySystem;
+
+	UPROPERTY()
+	TObjectPtr<UPWAttributeSet> Attributes;
+
+	/** Shown when no skeletal mesh is configured. */
+	UPROPERTY(VisibleAnywhere, Category = "Visual")
+	TObjectPtr<UStaticMeshComponent> PlaceholderBody;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stats")
+	FText CharacterName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stats")
+	int32 TeamId = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stats")
+	int32 CharacterLevel = 1;
+
+	UPROPERTY(EditAnywhere, Category = "Stats")
+	float HealthRegenPerSecond = 0.f;
+
+	UPROPERTY(EditAnywhere, Category = "Stats")
+	float EnduranceRegenPerSecond = 5.f;
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Stats")
+	bool bDead = false;
+
+	FName MuzzleSocket;
+
+	// Simple single-node animation (no Anim BP)
+	void UpdateSimpleAnimation(float DeltaSeconds);
+	void PlaySimpleAnim(UAnimSequenceBase* Anim, bool bLoop);
+
+	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> SimpleIdle;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> SimpleMove;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> SimpleAttack;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> SimpleDeath;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> SimpleCurrent;
+	bool bUseSimpleAnim = false;
+	float SimpleOneShotRemaining = 0.f;
+
+private:
+	struct FCooldown
+	{
+		double EndTime = 0.0;
+		float Duration = 0.f;
+	};
+	TMap<FName, FCooldown> Cooldowns;
+};

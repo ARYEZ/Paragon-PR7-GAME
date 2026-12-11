@@ -1,0 +1,52 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "PWContactNPC.generated.h"
+
+class UCapsuleComponent;
+class USkeletalMeshComponent;
+class UStaticMeshComponent;
+
+/** Mission giver. Walk up and press E. */
+UCLASS()
+class APWContactNPC : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	APWContactNPC();
+
+	bool IsInRange(const AActor* Other) const;
+	const FText& GetContactName() const { return ContactName; }
+
+	UPROPERTY(EditAnywhere, Category = "Contact")
+	FText ContactName;
+
+	UPROPERTY(EditAnywhere, Category = "Contact", meta = (MultiLine = true))
+	FText MissionBriefing;
+
+	UPROPERTY(EditAnywhere, Category = "Contact", meta = (MultiLine = true))
+	FText MissionReminder;
+
+	UPROPERTY(EditAnywhere, Category = "Contact", meta = (MultiLine = true))
+	FText MissionDebrief;
+
+	UPROPERTY(EditAnywhere, Category = "Contact", meta = (MultiLine = true))
+	FText IdleLine;
+
+	UPROPERTY(EditAnywhere, Category = "Contact")
+	float InteractRange = 300.f;
+
+protected:
+	virtual void BeginPlay() override;
+
+	UPROPERTY(VisibleAnywhere, Category = "Contact")
+	TObjectPtr<UCapsuleComponent> Capsule;
+
+	UPROPERTY(VisibleAnywhere, Category = "Contact")
+	TObjectPtr<USkeletalMeshComponent> Mesh;
+
+	UPROPERTY(VisibleAnywhere, Category = "Contact")
+	TObjectPtr<UStaticMeshComponent> PlaceholderBody;
+};

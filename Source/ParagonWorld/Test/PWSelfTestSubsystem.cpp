@@ -1,0 +1,612 @@
+#include "Test/PWSelfTestSubsystem.h"
+#include "ParagonWorld.h"
+#include "AI/PWEnemyAIController.h"
+#include "AI/PWEnemySpawnGroup.h"
+#include "Characters/PWEnemyCharacter.h"
+#include "Characters/PWPlayerCharacter.h"
+#include "Game/PWContactNPC.h"
+#include "Game/PWGameMode.h"
+#include "Game/PWPlayerState.h"
+#include "GAS/PWCombatLibrary.h"
+#include "GAS/PWPlayerPowers.h"
+#include "AbilitySystemComponent.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimSingleNodeInstance.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/FileManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+#include "NavigationSystem.h"
+#include "GameFramework/Controller.h"
+
+bool UPWSelfTestSubsystem::ShouldCreateSubsystem(UObject* Outer) const
+{
+	if (!FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest")))
+	{
+		return false;
+	}
+	const UWorld* World = Cast<UWorld>(Outer);
+	return World && World->IsGameWorld();
+}
+
+TStatId UPWSelfTestSubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UPWSelfTestSubsystem, STATGROUP_Tickables);
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+APWPlayerCharacter* UPWSelfTestSubsystem::Hero() const
+{
+	return Cast<APWPlayerCharacter>(UGameplayStatics::GetPlayerPawn(GetWorld(), 0));
+}
+
+APWPlayerState* UPWSelfTestSubsystem::HeroState() const
+{
+	return Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(GetWorld(), 0));
+}
+
+APWGameMode* UPWSelfTestSubsystem::GM() const
+{
+	return GetWorld()->GetAuthGameMode<APWGameMode>();
+}
+
+APWEnemySpawnGroup* UPWSelfTestSubsystem::FindGroup(bool bMissionTarget) const
+{
+	for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
+	{
+		if (It->IsMissionTarget() == bMissionTarget && (bMissionTarget || AliveMembers(*It).Num() > 0))
+		{
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
+TArray<APWEnemyCharacter*> UPWSelfTestSubsystem::AliveMembers(const APWEnemySpawnGroup* Group) const
+{
+	TArray<APWEnemyCharacter*> Result;
+	if (Group)
+	{
+		for (const TWeakObjectPtr<APWEnemyCharacter>& Member : Group->GetMembers())
+		{
+			if (Member.IsValid() && !Member->IsDead())
+			{
+				Result.Add(Member.Get());
+			}
+		}
+	}
+	return Result;
+}
+
+void UPWSelfTestSubsystem::TeleportHero(const FVector& Location)
+{
+	if (APWPlayerCharacter* H = Hero())
+	{
+		H->GetCharacterMovement()->StopMovementImmediately();
+		H->SetActorLocation(Location + FVector(0.f, 0.f, 120.f), false, nullptr, ETeleportType::TeleportPhysics);
+	}
+}
+
+void UPWSelfTestSubsystem::RefillHero()
+{
+	if (APWPlayerCharacter* H = Hero())
+	{
+		H->SetMaxVitals(H->GetMaxHealth(), H->GetMaxEndurance(), true);
+	}
+}
+
+FString UPWSelfTestSubsystem::Describe(const APWCharacterBase* C) const
+{
+	if (!C)
+	{
+		return TEXT("<null>");
+	}
+	const USkeletalMeshComponent* Mesh = C->GetMesh();
+	const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
+	const UAnimInstance* Anim = Mesh ? Mesh->GetAnimInstance() : nullptr;
+	FString AnimDesc = Anim ? Anim->GetClass()->GetName() : TEXT("none");
+	if (UAnimSingleNodeInstance* Single = Cast<UAnimSingleNodeInstance>(const_cast<UAnimInstance*>(Anim)))
+	{
+		AnimDesc += FString::Printf(TEXT(" playing=%s"), *GetNameSafe(Single->GetCurrentAsset()));
+	}
+	const FBoxSphereBounds Bounds = Mesh ? Mesh->Bounds : FBoxSphereBounds();
+	const float CapsuleBottom = C->GetActorLocation().Z - C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	return FString::Printf(
+		TEXT("%s '%s' L%d HP %.0f/%.0f End %.0f/%.0f | mesh=%s visible=%d placeholder=%d simpleAnim=%d anim=[%s] | loc=%s capsuleBottomZ=%.0f meshBoundsZ=[%.0f..%.0f] boundsExtent=%s | move=%d vel=%.0f"),
+		*C->GetClass()->GetName(), *C->GetCharacterName().ToString(), C->GetCharacterLevel(),
+		C->GetHealth(), C->GetMaxHealth(), C->GetEndurance(), C->GetMaxEndurance(),
+		*GetNameSafe(Asset), Mesh ? Mesh->IsVisible() : 0, C->IsUsingPlaceholder(), C->IsUsingSimpleAnim(), *AnimDesc,
+		*C->GetActorLocation().ToCompactString(), CapsuleBottom,
+		Bounds.Origin.Z - Bounds.BoxExtent.Z, Bounds.Origin.Z + Bounds.BoxExtent.Z, *Bounds.BoxExtent.ToCompactString(),
+		static_cast<int32>(C->GetCharacterMovement()->MovementMode), C->GetVelocity().Size());
+}
+
+void UPWSelfTestSubsystem::Check(bool bCondition, const FString& What)
+{
+	(bCondition ? Passes : Fails)++;
+	const FString Line = FString::Printf(TEXT("  [%s] %s"), bCondition ? TEXT("PASS") : TEXT("FAIL"), *What);
+	Report += Line + LINE_TERMINATOR;
+	UE_LOG(LogParagonWorld, Display, TEXT("SELFTEST%s"), *Line);
+}
+
+void UPWSelfTestSubsystem::Note(const FString& Text)
+{
+	Report += TEXT("  - ") + Text + LINE_TERMINATOR;
+	UE_LOG(LogParagonWorld, Display, TEXT("SELFTEST  - %s"), *Text);
+}
+
+void UPWSelfTestSubsystem::Shot(const FString& Name)
+{
+	const FString File = OutDir / (Name + TEXT(".png"));
+	FScreenshotRequest::RequestScreenshot(File, true, false);
+	Note(FString::Printf(TEXT("screenshot %s.png"), *Name));
+}
+
+void UPWSelfTestSubsystem::Flush()
+{
+	FFileHelper::SaveStringToFile(Report, *(OutDir / TEXT("report.txt")));
+}
+
+void UPWSelfTestSubsystem::Add(const TCHAR* Name, float Delay, TFunction<void()> Run)
+{
+	FStep& Step = Steps.AddDefaulted_GetRef();
+	Step.Name = Name;
+	Step.Delay = Delay;
+	Step.Run = MoveTemp(Run);
+}
+
+void UPWSelfTestSubsystem::Finish()
+{
+	bFinished = true;
+	Report += FString::Printf(TEXT("%sRESULT: %d passed, %d failed%s"), LINE_TERMINATOR, Passes, Fails, LINE_TERMINATOR);
+	Flush();
+	UE_LOG(LogParagonWorld, Display, TEXT("SELFTEST RESULT: %d passed, %d failed"), Passes, Fails);
+	FPlatformMisc::RequestExit(false);
+}
+
+// ---------------------------------------------------------------------------
+// Tick
+// ---------------------------------------------------------------------------
+
+void UPWSelfTestSubsystem::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (bFinished || !GetWorld() || !GetWorld()->HasBegunPlay())
+	{
+		return;
+	}
+
+	if (!bBuilt)
+	{
+		if (!Hero())
+		{
+			return; // wait for the pawn
+		}
+		bBuilt = true;
+		OutDir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("SelfTest"));
+		IFileManager::Get().DeleteDirectory(*OutDir, false, true);
+		IFileManager::Get().MakeDirectory(*OutDir, true);
+		float Warmup = 20.f;
+		FParse::Value(FCommandLine::Get(), TEXT("PWSelfTestWarmup="), Warmup);
+		BuildSteps();
+		if (Steps.Num() > 0)
+		{
+			Steps[0].Delay = Warmup;
+		}
+		Report = FString::Printf(TEXT("Paragon World self-test  map=%s%s"), *GetWorld()->GetMapName(), LINE_TERMINATOR);
+	}
+
+	// Keep the crosshair on the current target.
+	if (AimTarget.IsValid())
+	{
+		if (APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0))
+		{
+			if (PC->PlayerCameraManager)
+			{
+				const FVector Cam = PC->PlayerCameraManager->GetCameraLocation();
+				PC->SetControlRotation((AimTarget->GetActorLocation() - Cam).Rotation());
+			}
+		}
+	}
+
+	if (!Steps.IsValidIndex(StepIndex))
+	{
+		Finish();
+		return;
+	}
+
+	StepTimer += DeltaTime;
+	FStep& Step = Steps[StepIndex];
+	if (StepTimer >= Step.Delay)
+	{
+		StepTimer = 0.f;
+		Report += FString::Printf(TEXT("%s[%02d] %s%s"), LINE_TERMINATOR, StepIndex, *Step.Name, LINE_TERMINATOR);
+		UE_LOG(LogParagonWorld, Display, TEXT("SELFTEST [%02d] %s"), StepIndex, *Step.Name);
+		Step.Run();
+		if (const APWPlayerCharacter* H = Hero())
+		{
+			const APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
+			FVector ViewLoc = FVector::ZeroVector; FRotator ViewRot = FRotator::ZeroRotator;
+			if (PC) { PC->GetPlayerViewPoint(ViewLoc, ViewRot); }
+			Note(FString::Printf(TEXT("CAM heroLoc=%s view=%s / %s | %s"), *H->GetActorLocation().ToCompactString(), *ViewLoc.ToCompactString(), *ViewRot.ToCompactString(), *H->GetCameraDebugString()));
+		}
+		Flush();
+		++StepIndex;
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Script
+// ---------------------------------------------------------------------------
+
+void UPWSelfTestSubsystem::BuildSteps()
+{
+	const TSubclassOf<UPWGameplayAbility> Bolt = UPWAbility_MindBolt::StaticClass();
+	const TSubclassOf<UPWGameplayAbility> Lance = UPWAbility_PsionicLance::StaticClass();
+	const TSubclassOf<UPWGameplayAbility> Burst = UPWAbility_KineticBurst::StaticClass();
+
+	Add(TEXT("Spawn state"), 20.f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		Check(H != nullptr, TEXT("hero pawn exists"));
+		Check(GM() != nullptr, TEXT("game mode is PWGameMode"));
+		Check(HeroState() != nullptr, TEXT("player state is PWPlayerState"));
+		if (!H) { return; }
+		Note(Describe(H));
+		Check(!H->IsUsingPlaceholder(), TEXT("hero uses a skeletal mesh (not placeholder)"));
+		Check(H->GetMesh()->GetAnimInstance() != nullptr, TEXT("hero has an anim instance"));
+		Check(H->GetCharacterMovement()->MovementMode == MOVE_Walking, TEXT("hero is standing on the ground (walking mode)"));
+		Check(HeroState() && HeroState()->GetPowers().Num() == 3, TEXT("hero starts with 3 powers"));
+		int32 Groups = 0, Enemies = 0, Contacts = 0;
+		for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It) { ++Groups; }
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { ++Enemies; }
+		for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It) { ++Contacts; }
+		Note(FString::Printf(TEXT("level has %d spawn groups, %d enemies, %d contacts"), Groups, Enemies, Contacts));
+		Check(Groups > 0 && Enemies > 0, TEXT("street enemies spawned at level start"));
+		const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+		const bool bHasNav = Nav && Nav->GetDefaultNavDataInstance() != nullptr;
+		Check(bHasNav, TEXT("level has a navmesh at runtime"));
+		if (bHasNav && H)
+		{
+			FNavLocation Out;
+			Check(Nav->ProjectPointToNavigation(H->GetActorLocation(), Out, FVector(200.f, 200.f, 400.f)), TEXT("navmesh covers the hero's spawn point"));
+		}
+		Shot(TEXT("01_spawn_back"));
+	});
+
+	Add(TEXT("Look at hero from the front"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
+		if (H && PC)
+		{
+			PC->SetControlRotation(FRotator(-10.f, H->GetActorRotation().Yaw + 180.f, 0.f));
+		}
+	});
+	Add(TEXT("Front screenshot"), 1.0f, [this]() { Shot(TEXT("02_spawn_front")); });
+
+	Add(TEXT("Flight on"), 0.7f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
+		if (!H || !PC) { return; }
+		PC->SetControlRotation(FRotator(-15.f, H->GetActorRotation().Yaw, 0.f));
+		SavedA = H->GetActorLocation().Z;
+		SavedB = H->GetEndurance();
+		Check(H->TryActivatePower(H->GetTravelPower()), TEXT("Flight activates"));
+	});
+	Add(TEXT("Flight ascend"), 0.3f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		Check(H->IsFlying(), TEXT("movement mode is Flying"));
+		H->GetCharacterMovement()->Velocity = FVector(0.f, 0.f, 900.f);
+	});
+	Add(TEXT("Flight check + off"), 1.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		Check(H->GetActorLocation().Z > SavedA + 80.f, FString::Printf(TEXT("hero rose while flying (%.0f -> %.0f)"), SavedA, H->GetActorLocation().Z));
+		Check(H->GetEndurance() < SavedB, FString::Printf(TEXT("flight drains endurance (%.1f -> %.1f)"), SavedB, H->GetEndurance()));
+		Shot(TEXT("03_flight"));
+		H->TryActivatePower(H->GetTravelPower());
+	});
+	Add(TEXT("Landed"), 2.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		Check(!H->IsFlying(), TEXT("flight toggles off"));
+		Check(H->GetCharacterMovement()->MovementMode == MOVE_Walking, TEXT("hero landed back on the ground"));
+	});
+
+	Add(TEXT("Teleport into a street group"), 0.3f, [this]()
+	{
+		StreetGroup = FindGroup(false);
+		Check(StreetGroup.IsValid(), TEXT("found a street spawn group with living enemies"));
+		if (!StreetGroup.IsValid()) { return; }
+		TArray<APWEnemyCharacter*> Alive = AliveMembers(StreetGroup.Get());
+		Note(FString::Printf(TEXT("group has %d living members"), Alive.Num()));
+		for (APWEnemyCharacter* E : Alive) { Note(Describe(E)); }
+		Victim = Alive.Num() > 0 ? Alive.Last() : nullptr; // ranged minions are spawned last
+		RefillHero();
+		TeleportHero(StreetGroup->GetActorLocation());
+		AimTarget = Victim;
+		float GroupHP = 0.f;
+		for (APWEnemyCharacter* E : Alive) { GroupHP += E->GetHealth(); }
+		SavedA = GroupHP;
+	});
+
+	Add(TEXT("Mind Bolt"), 1.0f, [this, Bolt]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		Note(Describe(H));
+		const float Before = H->GetEndurance();
+		Note(FString::Printf(TEXT("aim=%s muzzle=%s victim=%s"), *H->GetAimPoint().ToCompactString(), *H->GetMuzzleLocation().ToCompactString(), Victim.IsValid() ? *Victim->GetActorLocation().ToCompactString() : TEXT("-")));
+		Check(H->TryActivatePower(Bolt), TEXT("Mind Bolt activates"));
+		Check(FMath::IsNearlyEqual(Before - H->GetEndurance(), 5.f, 0.6f), FString::Printf(TEXT("Mind Bolt costs 5 endurance (spent %.1f)"), Before - H->GetEndurance()));
+		Check(H->GetCooldownRemaining(Bolt) > 0.f, TEXT("Mind Bolt goes on cooldown"));
+		Check(!H->TryActivatePower(Bolt), TEXT("Mind Bolt cannot fire again while recharging"));
+		Shot(TEXT("04_mind_bolt"));
+	});
+
+	Add(TEXT("Bolt hit + Psionic Lance"), 1.2f, [this, Lance]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		{
+			float Now = 0.f;
+			for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get())) { Now += E->GetHealth(); }
+			Check(Now < SavedA, FString::Printf(TEXT("Mind Bolt damaged the enemy under the crosshair (group HP %.0f -> %.0f)"), SavedA, Now));
+		}
+		if (Victim.IsValid())
+		{
+			const APWEnemyAIController* AI = Cast<APWEnemyAIController>(Victim->GetController());
+			Check(AI && AI->GetState() == EPWAIState::Combat, TEXT("target's AI entered combat"));
+		}
+		int32 InCombat = 0;
+		for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get()))
+		{
+			const APWEnemyAIController* AI = Cast<APWEnemyAIController>(E->GetController());
+			InCombat += (AI && AI->GetState() == EPWAIState::Combat) ? 1 : 0;
+		}
+		Check(InCombat >= 2, FString::Printf(TEXT("group aggro: %d members in combat"), InCombat));
+		float GroupHP = 0.f;
+		for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get())) { GroupHP += E->GetHealth(); }
+		SavedA = GroupHP;
+		SavedInt = AliveMembers(StreetGroup.Get()).Num();
+		Check(H->TryActivatePower(Lance), TEXT("Psionic Lance activates"));
+		Shot(TEXT("05_psionic_lance"));
+	});
+
+	Add(TEXT("Lance hit + Kinetic Burst"), 0.4f, [this, Lance, Burst]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		{
+			float GroupHP = 0.f;
+			for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get())) { GroupHP += E->GetHealth(); }
+			Check(GroupHP < SavedA || AliveMembers(StreetGroup.Get()).Num() < SavedInt, FString::Printf(TEXT("Psionic Lance damaged the enemy under the crosshair (group HP %.0f -> %.0f)"), SavedA, GroupHP));
+		}
+		Check(H->GetCooldownRemaining(Lance) > 10.f, TEXT("Psionic Lance has its long cooldown"));
+		float Total = 0.f;
+		for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get())) { Total += E->GetHealth(); }
+		SavedB = Total;
+		Check(H->TryActivatePower(Burst), TEXT("Kinetic Burst activates"));
+		float After = 0.f;
+		for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get())) { After += E->GetHealth(); }
+		Check(After < Total, FString::Printf(TEXT("Kinetic Burst damaged nearby enemies (group HP %.0f -> %.0f)"), Total, After));
+	});
+	Add(TEXT("Burst screenshot"), 0.15f, [this]() { Shot(TEXT("06_kinetic_burst")); });
+
+	Add(TEXT("Enemies fight back"), 4.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		Check(H->GetHealth() < H->GetMaxHealth(), FString::Printf(TEXT("enemies damaged the hero (HP %.0f/%.0f)"), H->GetHealth(), H->GetMaxHealth()));
+		for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get())) { Note(Describe(E)); }
+		Shot(TEXT("07_enemies_attacking"));
+	});
+
+	Add(TEXT("Defeat the group -> XP and level-up"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		const int32 LevelBefore = PS->GetHeroLevel();
+		const int32 XPBefore = PS->GetXP();
+		for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get()))
+		{
+			UPWCombatLibrary::ApplyDamage(H, E, 100000.f);
+		}
+		Check(AliveMembers(StreetGroup.Get()).Num() == 0, TEXT("all group members die from lethal damage"));
+		Check(PS->GetHeroLevel() > LevelBefore || PS->GetXP() > XPBefore, FString::Printf(TEXT("XP awarded (L%d %dxp -> L%d %dxp)"), LevelBefore, XPBefore, PS->GetHeroLevel(), PS->GetXP()));
+		Check(PS->GetHeroLevel() >= 2, TEXT("hero reached level 2"));
+		Check(PS->GetPendingChoices().Num() > 0, FString::Printf(TEXT("level-up offers a power choice (%d options)"), PS->GetPendingChoices().Num()));
+		Check(H->GetMaxHealth() > 200.f, FString::Printf(TEXT("max health grew with level (%.0f)"), H->GetMaxHealth()));
+		AimTarget = nullptr;
+	});
+	Add(TEXT("Level-up panel screenshot"), 1.0f, [this]() { Shot(TEXT("08_levelup_choice")); });
+	Add(TEXT("Choose new power"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || PS->GetPendingChoices().Num() == 0) { return; }
+		const TSubclassOf<UPWGameplayAbility> Chosen = PS->GetPendingChoices()[0];
+		Check(PS->ChoosePower(0), TEXT("ChoosePower succeeds"));
+		Check(PS->GetPowers().Num() == 4 && PS->GetPowers().Last() == Chosen, TEXT("chosen power added to hotbar slot 4"));
+		Check(H->GetAbilitySystemComponent()->FindAbilitySpecFromClass(Chosen) != nullptr, FString::Printf(TEXT("%s granted to the hero"), *GetNameSafe(Chosen)));
+	});
+
+	Add(TEXT("Go to contact"), 0.5f, [this]()
+	{
+		TActorIterator<APWContactNPC> It(GetWorld());
+		Check(static_cast<bool>(It), TEXT("level has a contact NPC"));
+		if (!It) { return; }
+		RefillHero();
+		TeleportHero(It->GetActorLocation() + It->GetActorForwardVector() * 180.f);
+		AimTarget = *It;
+	});
+	Add(TEXT("Accept mission"), 1.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM()) { return; }
+		Check(GM()->GetMissionState() == EPWMissionState::NotStarted, TEXT("mission not started before talking"));
+		Check(GM()->FindContactInRange(H) != nullptr, TEXT("contact is in interact range"));
+		Shot(TEXT("09_contact_prompt"));
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionState() == EPWMissionState::Active, TEXT("talking to the contact starts the mission"));
+		Note(FString::Printf(TEXT("objective: %s"), *GM()->GetMissionObjectiveText()));
+	});
+	Add(TEXT("Mission accepted screenshot"), 0.5f, [this]() { Shot(TEXT("10_mission_accepted")); });
+
+	Add(TEXT("Go to boss group"), 0.5f, [this]()
+	{
+		BossGroup = FindGroup(true);
+		Check(BossGroup.IsValid(), TEXT("level has a mission-target spawn group"));
+		if (!BossGroup.IsValid()) { return; }
+		Check(BossGroup->HasSpawned(), TEXT("mission group spawned when the mission was accepted"));
+		APWEnemyCharacter* Boss = nullptr;
+		for (APWEnemyCharacter* E : AliveMembers(BossGroup.Get()))
+		{
+			Note(Describe(E));
+			if (E->GetRank() == EPWEnemyRank::Boss) { Boss = E; }
+		}
+		Check(Boss != nullptr, TEXT("mission group contains a boss"));
+		Victim = Boss;
+		RefillHero();
+		// Freeze the group for a moment so the boss can be photographed standing still.
+		for (APWEnemyCharacter* E : AliveMembers(BossGroup.Get()))
+		{
+			if (AController* C = E->GetController()) { C->SetActorTickEnabled(false); C->StopMovement(); }
+			E->GetCharacterMovement()->StopMovementImmediately();
+		}
+		const FVector Anchor = Boss ? Boss->GetActorLocation() + Boss->GetActorForwardVector() * 450.f : BossGroup->GetActorLocation();
+		TeleportHero(Anchor);
+		AimTarget = Boss;
+	});
+	Add(TEXT("Boss portrait"), 1.5f, [this]()
+	{
+		if (Victim.IsValid()) { Note(Describe(Victim.Get())); }
+		Shot(TEXT("11_boss"));
+	});
+	Add(TEXT("Boss: unfreeze + Mind Bolt"), 0.3f, [this, Bolt]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		float Total = 0.f;
+		for (APWEnemyCharacter* E : AliveMembers(BossGroup.Get()))
+		{
+			if (AController* C = E->GetController()) { C->SetActorTickEnabled(true); }
+			Total += E->GetHealth();
+		}
+		SavedA = Total;
+		Check(H->TryActivatePower(Bolt), TEXT("Mind Bolt fires at the boss"));
+	});
+	Add(TEXT("Boss fight"), 4.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		float Total = 0.f;
+		for (APWEnemyCharacter* E : AliveMembers(BossGroup.Get())) { Total += E->GetHealth(); }
+		Check(Total < SavedA, FString::Printf(TEXT("Mind Bolt damaged the boss group (HP %.0f -> %.0f)"), SavedA, Total));
+		if (Victim.IsValid())
+		{
+			Note(Describe(Victim.Get()));
+			const APWEnemyAIController* AI = Cast<APWEnemyAIController>(Victim->GetController());
+			Check(AI && AI->GetState() == EPWAIState::Combat, TEXT("boss AI is in combat"));
+		}
+		Check(H->GetHealth() < H->GetMaxHealth(), FString::Printf(TEXT("boss group damaged the hero (HP %.0f/%.0f)"), H->GetHealth(), H->GetMaxHealth()));
+		Shot(TEXT("12_boss_fight"));
+	});
+	Add(TEXT("Defeat boss"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM()) { return; }
+		RefillHero();
+		for (APWEnemyCharacter* E : AliveMembers(BossGroup.Get()))
+		{
+			UPWCombatLibrary::ApplyDamage(H, E, 1000000.f);
+		}
+		Check(GM()->GetMissionState() == EPWMissionState::ReturnToContact, TEXT("defeating the boss advances the mission to 'return to contact'"));
+		Note(FString::Printf(TEXT("objective: %s"), *GM()->GetMissionObjectiveText()));
+		AimTarget = nullptr;
+	});
+	Add(TEXT("Boss death screenshot"), 1.5f, [this]() { Shot(TEXT("13_boss_defeated")); });
+	Add(TEXT("Return to contact"), 0.5f, [this]()
+	{
+		TActorIterator<APWContactNPC> It(GetWorld());
+		if (!It) { return; }
+		TeleportHero(It->GetActorLocation() + It->GetActorForwardVector() * 180.f);
+		AimTarget = *It;
+	});
+	Add(TEXT("Complete mission"), 1.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !GM() || !PS) { return; }
+		const int32 LevelBefore = PS->GetHeroLevel();
+		const int32 XPBefore = PS->GetXP();
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionState() == EPWMissionState::Complete, TEXT("returning to the contact completes the mission"));
+		Check(PS->GetHeroLevel() > LevelBefore || PS->GetXP() > XPBefore, FString::Printf(TEXT("mission XP reward granted (L%d %dxp -> L%d %dxp)"), LevelBefore, XPBefore, PS->GetHeroLevel(), PS->GetXP()));
+		AimTarget = nullptr;
+	});
+	Add(TEXT("Mission complete screenshot"), 0.5f, [this]() { Shot(TEXT("14_mission_complete")); });
+
+	Add(TEXT("Hero defeat"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); }
+		SavedInt = PS->GetPowers().Num();
+		APWEnemyCharacter* Killer = nullptr;
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It)
+		{
+			if (!It->IsDead()) { Killer = *It; break; }
+		}
+		if (!Killer)
+		{
+			Note(TEXT("no living enemy left to test hero defeat - skipped"));
+			return;
+		}
+		UPWCombatLibrary::ApplyDamage(Killer, H, 1000000.f);
+		Check(H->IsDead(), TEXT("hero dies from lethal damage"));
+		Victim = nullptr;
+	});
+	Add(TEXT("Defeat screenshot"), 1.5f, [this]() { Shot(TEXT("15_hero_defeated")); });
+	Add(TEXT("Respawn"), 5.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		Check(H && !H->IsDead(), TEXT("hero respawned alive"));
+		if (!H || !PS) { return; }
+		Note(Describe(H));
+		Check(PS->GetPowers().Num() == SavedInt, FString::Printf(TEXT("powers kept through respawn (%d)"), PS->GetPowers().Num()));
+		bool bAllGranted = true;
+		for (const TSubclassOf<UPWGameplayAbility>& P : PS->GetPowers())
+		{
+			bAllGranted &= H->GetAbilitySystemComponent()->FindAbilitySpecFromClass(P) != nullptr;
+		}
+		Check(bAllGranted, TEXT("all powers re-granted on the new pawn"));
+		Check(H->GetCharacterLevel() == PS->GetHeroLevel(), TEXT("level kept through respawn"));
+		Check(FMath::IsNearlyEqual(H->GetHealth(), H->GetMaxHealth(), 5.f), TEXT("respawned at full health"));
+		Shot(TEXT("16_respawned"));
+	});
+	Add(TEXT("Done"), 1.5f, [this]() {});
+}

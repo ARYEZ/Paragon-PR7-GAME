@@ -1,0 +1,300 @@
+#include "GAS/PWPlayerPowers.h"
+#include "GAS/PWCombatLibrary.h"
+#include "Actors/PWProjectile.h"
+#include "Actors/PWPowerVisual.h"
+#include "Characters/PWCharacterBase.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "TimerManager.h"
+
+#define LOCTEXT_NAMESPACE "PWPowers"
+
+namespace
+{
+	FVector AimDirection(APWCharacterBase* Character)
+	{
+		return (Character->GetAimPoint() - Character->GetMuzzleLocation()).GetSafeNormal();
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Mind Bolt
+// ---------------------------------------------------------------------------
+
+UPWAbility_MindBolt::UPWAbility_MindBolt()
+{
+	PowerName = LOCTEXT("MindBoltName", "Mind Bolt");
+	ShortName = TEXT("Bolt");
+	Description = LOCTEXT("MindBoltDesc", "Fast psionic shot at your target.");
+	EnduranceCost = 5.f;
+	CooldownDuration = 1.f;
+	MontageKey = TEXT("MindBolt");
+	PowerColor = FLinearColor(0.7f, 0.3f, 1.f);
+}
+
+bool UPWAbility_MindBolt::ExecutePower(APWCharacterBase* Character)
+{
+	Character->FaceTowards(Character->GetAimPoint());
+
+	const FVector Start = Character->GetMuzzleLocation();
+	const FVector Dir = AimDirection(Character);
+
+	FActorSpawnParameters Params;
+	Params.Owner = Character;
+	Params.Instigator = Character;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	if (APWProjectile* Projectile = Character->GetWorld()->SpawnActor<APWProjectile>(APWProjectile::StaticClass(), Start, Dir.Rotation(), Params))
+	{
+		Projectile->InitProjectile(Character, Damage, ProjectileSpeed, Dir, PowerColor);
+	}
+	return false;
+}
+
+// ---------------------------------------------------------------------------
+// Psionic Lance
+// ---------------------------------------------------------------------------
+
+UPWAbility_PsionicLance::UPWAbility_PsionicLance()
+{
+	PowerName = LOCTEXT("LanceName", "Psionic Lance");
+	ShortName = TEXT("Lance");
+	Description = LOCTEXT("LanceDesc", "Heavy beam that pierces every enemy in a line.");
+	EnduranceCost = 20.f;
+	CooldownDuration = 12.f;
+	MontageKey = TEXT("PsionicLance");
+	PowerColor = FLinearColor(0.3f, 0.6f, 1.f);
+}
+
+bool UPWAbility_PsionicLance::ExecutePower(APWCharacterBase* Character)
+{
+	UWorld* World = Character->GetWorld();
+	Character->FaceTowards(Character->GetAimPoint());
+
+	const FVector Start = Character->GetMuzzleLocation();
+	FVector End = Start + AimDirection(Character) * Range;
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(PsionicLance), false, Character);
+
+	// Walls stop the beam.
+	FHitResult WallHit;
+	if (World->LineTraceSingleByObjectType(WallHit, Start, End, FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+	{
+		End = WallHit.ImpactPoint;
+	}
+
+	// Every pawn along the beam gets hit once.
+	TArray<FHitResult> Hits;
+	World->SweepMultiByObjectType(Hits, Start, End, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(BeamRadius), Params);
+
+	TSet<AActor*> Damaged;
+	for (const FHitResult& Hit : Hits)
+	{
+		AActor* Target = Hit.GetActor();
+		if (Target && !Damaged.Contains(Target) && UPWCombatLibrary::ApplyDamage(Character, Target, Damage))
+		{
+			Damaged.Add(Target);
+		}
+	}
+
+	APWPowerVisual::SpawnBeam(Character, Start, End, 30.f, PowerColor, 0.35f);
+	return false;
+}
+
+// ---------------------------------------------------------------------------
+// Kinetic Burst
+// ---------------------------------------------------------------------------
+
+UPWAbility_KineticBurst::UPWAbility_KineticBurst()
+{
+	PowerName = LOCTEXT("BurstName", "Kinetic Burst");
+	ShortName = TEXT("Burst");
+	Description = LOCTEXT("BurstDesc", "Shockwave around you that damages and knocks enemies back.");
+	EnduranceCost = 15.f;
+	CooldownDuration = 8.f;
+	MontageKey = TEXT("KineticBurst");
+	PowerColor = FLinearColor(1.f, 0.8f, 0.3f);
+}
+
+bool UPWAbility_KineticBurst::ExecutePower(APWCharacterBase* Character)
+{
+	const FVector Center = Character->GetActorLocation();
+	for (APWCharacterBase* Target : UPWCombatLibrary::GetHostilesInSphere(Character, Center, Radius))
+	{
+		UPWCombatLibrary::ApplyDamage(Character, Target, Damage);
+		UPWCombatLibrary::Knockback(Target, Center, KnockbackStrength, KnockbackUp);
+	}
+	APWPowerVisual::SpawnPulse(Character, Center, Radius, PowerColor, 0.3f);
+	return false;
+}
+
+// ---------------------------------------------------------------------------
+// Flight
+// ---------------------------------------------------------------------------
+
+UPWAbility_Flight::UPWAbility_Flight()
+{
+	PowerName = LOCTEXT("FlightName", "Flight");
+	ShortName = TEXT("Fly");
+	Description = LOCTEXT("FlightDesc", "Toggle flight. Space to rise, C/Ctrl to descend. Drains endurance.");
+	EnduranceCost = 5.f;
+	CooldownDuration = 1.f;
+	bIsToggle = true;
+	PowerColor = FLinearColor(0.4f, 0.9f, 1.f);
+}
+
+bool UPWAbility_Flight::ExecutePower(APWCharacterBase* Character)
+{
+	UCharacterMovementComponent* Move = Character->GetCharacterMovement();
+	Move->MaxFlySpeed = FlySpeed;
+	Move->SetMovementMode(MOVE_Flying);
+
+	Character->GetWorld()->GetTimerManager().SetTimer(DrainTimer, this, &UPWAbility_Flight::DrainTick, 0.25f, true);
+	return true; // stay active until toggled off or out of endurance
+}
+
+void UPWAbility_Flight::DrainTick()
+{
+	APWCharacterBase* Character = GetPWCharacter(GetCurrentActorInfo());
+	if (!Character || Character->IsDead())
+	{
+		EndSelf(true);
+		return;
+	}
+
+	// Normal regen keeps running, so the net drain is EndurancePerSecond - regen.
+	const float Cost = EndurancePerSecond * 0.25f;
+	if (Character->GetEndurance() < Cost)
+	{
+		EndSelf(true);
+		return;
+	}
+	Character->AddEndurance(-Cost);
+}
+
+void UPWAbility_Flight::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled)
+{
+	if (APWCharacterBase* Character = GetPWCharacter(ActorInfo))
+	{
+		Character->GetWorld()->GetTimerManager().ClearTimer(DrainTimer);
+		UCharacterMovementComponent* Move = Character->GetCharacterMovement();
+		if (Move->MovementMode == MOVE_Flying)
+		{
+			Move->SetMovementMode(MOVE_Falling);
+		}
+	}
+	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
+}
+
+// ---------------------------------------------------------------------------
+// Telekinetic Slam
+// ---------------------------------------------------------------------------
+
+UPWAbility_TelekineticSlam::UPWAbility_TelekineticSlam()
+{
+	PowerName = LOCTEXT("SlamName", "Telekinetic Slam");
+	ShortName = TEXT("Slam");
+	Description = LOCTEXT("SlamDesc", "Grab the enemy under your crosshair and hurl them skyward.");
+	EnduranceCost = 12.f;
+	CooldownDuration = 6.f;
+	MontageKey = TEXT("TelekineticSlam");
+	PowerColor = FLinearColor(1.f, 0.4f, 0.8f);
+}
+
+APWCharacterBase* UPWAbility_TelekineticSlam::FindTarget(APWCharacterBase* Character) const
+{
+	const FVector Start = Character->GetMuzzleLocation();
+	const FVector End = Start + AimDirection(Character) * Range;
+
+	TArray<FHitResult> Hits;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(TelekineticSlam), false, Character);
+	Character->GetWorld()->SweepMultiByObjectType(Hits, Start, End, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(80.f), Params);
+
+	for (const FHitResult& Hit : Hits)
+	{
+		APWCharacterBase* Candidate = Cast<APWCharacterBase>(Hit.GetActor());
+		if (Candidate && !Candidate->IsDead() && UPWCombatLibrary::AreHostile(Character, Candidate))
+		{
+			return Candidate;
+		}
+	}
+	return nullptr;
+}
+
+bool UPWAbility_TelekineticSlam::CanExecutePower(APWCharacterBase* Character) const
+{
+	return FindTarget(Character) != nullptr;
+}
+
+bool UPWAbility_TelekineticSlam::ExecutePower(APWCharacterBase* Character)
+{
+	if (APWCharacterBase* Target = FindTarget(Character))
+	{
+		Character->FaceTowards(Target->GetActorLocation());
+		UPWCombatLibrary::ApplyDamage(Character, Target, Damage);
+		Target->LaunchCharacter(FVector(0.f, 0.f, LaunchUp), true, true);
+		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Target->GetActorLocation(), 12.f, PowerColor, 0.25f);
+		APWPowerVisual::SpawnPulse(Character, Target->GetActorLocation(), 120.f, PowerColor, 0.25f);
+	}
+	return false;
+}
+
+// ---------------------------------------------------------------------------
+// Psychic Mend
+// ---------------------------------------------------------------------------
+
+UPWAbility_PsychicMend::UPWAbility_PsychicMend()
+{
+	PowerName = LOCTEXT("MendName", "Psychic Mend");
+	ShortName = TEXT("Mend");
+	Description = LOCTEXT("MendDesc", "Heal yourself for 35% of your maximum health.");
+	EnduranceCost = 15.f;
+	CooldownDuration = 20.f;
+	MontageKey = TEXT("PsychicMend");
+	PowerColor = FLinearColor(0.3f, 1.f, 0.4f);
+}
+
+bool UPWAbility_PsychicMend::ExecutePower(APWCharacterBase* Character)
+{
+	UPWCombatLibrary::ApplyHealing(Character, Character, Character->GetMaxHealth() * HealFraction);
+	APWPowerVisual::SpawnPulse(Character, Character->GetActorLocation(), 150.f, PowerColor, 0.4f);
+	return false;
+}
+
+// ---------------------------------------------------------------------------
+// Psychic Scream
+// ---------------------------------------------------------------------------
+
+UPWAbility_PsychicScream::UPWAbility_PsychicScream()
+{
+	PowerName = LOCTEXT("ScreamName", "Psychic Scream");
+	ShortName = TEXT("Scream");
+	Description = LOCTEXT("ScreamDesc", "Cone of psychic force that hits every enemy in front of you.");
+	EnduranceCost = 18.f;
+	CooldownDuration = 10.f;
+	MontageKey = TEXT("PsychicScream");
+	PowerColor = FLinearColor(0.9f, 0.2f, 1.f);
+}
+
+bool UPWAbility_PsychicScream::ExecutePower(APWCharacterBase* Character)
+{
+	Character->FaceTowards(Character->GetAimPoint());
+
+	const FVector Origin = Character->GetActorLocation();
+	const FVector Forward = Character->GetActorForwardVector();
+	const float CosHalfAngle = FMath::Cos(FMath::DegreesToRadians(HalfAngleDegrees));
+
+	for (APWCharacterBase* Target : UPWCombatLibrary::GetHostilesInSphere(Character, Origin, Range))
+	{
+		const FVector ToTarget = (Target->GetActorLocation() - Origin).GetSafeNormal2D();
+		if (FVector::DotProduct(Forward.GetSafeNormal2D(), ToTarget) >= CosHalfAngle)
+		{
+			UPWCombatLibrary::ApplyDamage(Character, Target, Damage);
+		}
+	}
+
+	APWPowerVisual::SpawnPulse(Character, Origin + Forward * Range * 0.5f, Range * 0.45f, PowerColor, 0.3f);
+	return false;
+}
+
+#undef LOCTEXT_NAMESPACE

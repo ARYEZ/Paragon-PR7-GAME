@@ -1,0 +1,99 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Characters/PWEnemyCharacter.h"
+#include "PWEnemySpawnGroup.generated.h"
+
+class UBillboardComponent;
+class APWCharacterBase;
+
+/**
+ * Drop one in the level to get a pack of villains that aggro together.
+ * Tick "Is Mission Target" + "Spawn Boss" on the one inside the warehouse.
+ */
+UCLASS()
+class APWEnemySpawnGroup : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	APWEnemySpawnGroup();
+
+	UFUNCTION(BlueprintCallable, Category = "Spawn")
+	void SpawnGroup();
+
+	void AlertGroup(APWCharacterBase* Target, APWEnemyCharacter* SourceMember);
+	void OnMemberDied(APWEnemyCharacter* Member);
+
+	UFUNCTION(BlueprintPure, Category = "Spawn")
+	bool IsCleared() const;
+
+	bool IsMissionTarget() const { return bIsMissionTarget; }
+	bool SpawnsOnMissionStart() const { return bSpawnOnMissionStart; }
+	const FText& GetLocationName() const { return LocationName; }
+	const FText& GetBossName() const { return BossName; }
+	bool HasSpawned() const { return bHasSpawned; }
+	const TArray<TWeakObjectPtr<APWEnemyCharacter>>& GetMembers() const { return Members; }
+
+protected:
+	virtual void BeginPlay() override;
+
+	FVector FindSpawnPoint(int32 Index, int32 Count, float HalfHeight) const;
+	void SpawnOne(EPWEnemyRank Rank, const FVector& Location, const FText& NameOverride);
+
+	UPROPERTY(VisibleAnywhere, Category = "Spawn")
+	TObjectPtr<USceneComponent> Root;
+
+#if WITH_EDITORONLY_DATA
+	UPROPERTY(VisibleAnywhere, Category = "Spawn")
+	TObjectPtr<UBillboardComponent> Sprite;
+#endif
+
+	UPROPERTY(EditAnywhere, Category = "Spawn")
+	TSubclassOf<APWEnemyCharacter> EnemyClass;
+
+	UPROPERTY(EditAnywhere, Category = "Spawn", meta = (ClampMin = 0))
+	int32 NumMeleeMinions = 3;
+
+	UPROPERTY(EditAnywhere, Category = "Spawn", meta = (ClampMin = 0))
+	int32 NumRangedMinions = 2;
+
+	UPROPERTY(EditAnywhere, Category = "Spawn")
+	bool bSpawnBoss = false;
+
+	UPROPERTY(EditAnywhere, Category = "Spawn", meta = (EditCondition = "bSpawnBoss"))
+	FText BossName;
+
+	UPROPERTY(EditAnywhere, Category = "Spawn", meta = (ClampMin = 1))
+	int32 GroupLevel = 1;
+
+	UPROPERTY(EditAnywhere, Category = "Spawn")
+	float SpawnRadius = 450.f;
+
+	/** Spawn as soon as the level starts. Turn off for mission-only groups. */
+	UPROPERTY(EditAnywhere, Category = "Spawn")
+	bool bSpawnOnBeginPlay = true;
+
+	/** Spawn when the contact hands out the mission. */
+	UPROPERTY(EditAnywhere, Category = "Mission")
+	bool bSpawnOnMissionStart = false;
+
+	/** Killing this group's boss completes the mission objective. */
+	UPROPERTY(EditAnywhere, Category = "Mission")
+	bool bIsMissionTarget = false;
+
+	/** Used in mission text, e.g. "Defeat Kragmaw in the warehouse". */
+	UPROPERTY(EditAnywhere, Category = "Mission")
+	FText LocationName;
+
+	/** Re-spawn this long after the group is wiped (0 = never). Ignored for mission targets. */
+	UPROPERTY(EditAnywhere, Category = "Spawn")
+	float RespawnDelay = 60.f;
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Spawn")
+	TArray<TWeakObjectPtr<APWEnemyCharacter>> Members;
+
+	bool bHasSpawned = false;
+	FTimerHandle RespawnTimer;
+};

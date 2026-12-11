@@ -1,0 +1,73 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "PWSelfTestSubsystem.generated.h"
+
+class APWPlayerCharacter;
+class APWPlayerState;
+class APWGameMode;
+class APWEnemySpawnGroup;
+class APWEnemyCharacter;
+class APWCharacterBase;
+class UPWGameplayAbility;
+
+/**
+ * Automated playthrough used to verify the game without a human at the keyboard.
+ * Only exists when the game is launched with -PWSelfTest. It scripts the hero through
+ * spawn, flight, combat, level-up, the contact mission and death/respawn, takes
+ * screenshots and writes Saved/SelfTest/report.txt, then quits.
+ */
+UCLASS()
+class UPWSelfTestSubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool ShouldCreateSubsystem(UObject* Outer) const override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+
+private:
+	struct FStep
+	{
+		FString Name;
+		float Delay = 0.f;
+		TFunction<void()> Run;
+	};
+
+	void BuildSteps();
+	void Add(const TCHAR* Name, float Delay, TFunction<void()> Run);
+	void Check(bool bCondition, const FString& What);
+	void Note(const FString& Text);
+	void Shot(const FString& Name);
+	void Flush();
+	void Finish();
+
+	APWPlayerCharacter* Hero() const;
+	APWPlayerState* HeroState() const;
+	APWGameMode* GM() const;
+	APWEnemySpawnGroup* FindGroup(bool bMissionTarget) const;
+	TArray<APWEnemyCharacter*> AliveMembers(const APWEnemySpawnGroup* Group) const;
+	void TeleportHero(const FVector& Location);
+	void RefillHero();
+	FString Describe(const APWCharacterBase* Character) const;
+
+	TArray<FStep> Steps;
+	int32 StepIndex = 0;
+	float StepTimer = 0.f;
+	bool bBuilt = false;
+	bool bFinished = false;
+	int32 Passes = 0;
+	int32 Fails = 0;
+	FString Report;
+	FString OutDir;
+
+	TWeakObjectPtr<AActor> AimTarget;
+	TWeakObjectPtr<APWEnemySpawnGroup> StreetGroup;
+	TWeakObjectPtr<APWEnemySpawnGroup> BossGroup;
+	TWeakObjectPtr<APWEnemyCharacter> Victim;
+	float SavedA = 0.f;
+	float SavedB = 0.f;
+	int32 SavedInt = 0;
+};

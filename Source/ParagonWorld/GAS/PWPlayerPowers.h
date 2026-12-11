@@ -1,0 +1,135 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GAS/PWGameplayAbility.h"
+#include "PWPlayerPowers.generated.h"
+
+class APWCharacterBase;
+
+/** Fast psionic projectile. Cheap, short recharge. */
+UCLASS()
+class UPWAbility_MindBolt : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_MindBolt();
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 18.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float ProjectileSpeed = 4000.f;
+};
+
+/** Heavy piercing beam. Hits every enemy along the line, long recharge. */
+UCLASS()
+class UPWAbility_PsionicLance : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_PsionicLance();
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 75.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Range = 3500.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float BeamRadius = 45.f;
+};
+
+/** Point-blank AoE that damages and knocks enemies back. */
+UCLASS()
+class UPWAbility_KineticBurst : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_KineticBurst();
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 28.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Radius = 600.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float KnockbackStrength = 1400.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float KnockbackUp = 450.f;
+};
+
+/** Travel power toggle: switches to flying movement and drains endurance while on. */
+UCLASS()
+class UPWAbility_Flight : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_Flight();
+
+	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+	void DrainTick();
+
+	/** Gross drain; the hero's regen (6/s) still applies, so net is about -3/s. */
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float EndurancePerSecond = 9.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float FlySpeed = 1600.f;
+
+	FTimerHandle DrainTimer;
+};
+
+// ---------------------------------------------------------------------------
+// Level-up pool
+// ---------------------------------------------------------------------------
+
+/** Single-target telekinetic hit that hurls the enemy into the air. */
+UCLASS()
+class UPWAbility_TelekineticSlam : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_TelekineticSlam();
+
+protected:
+	virtual bool CanExecutePower(APWCharacterBase* Character) const override;
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+	APWCharacterBase* FindTarget(APWCharacterBase* Character) const;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 55.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Range = 2200.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float LaunchUp = 900.f;
+};
+
+/** Self heal. */
+UCLASS()
+class UPWAbility_PsychicMend : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_PsychicMend();
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float HealFraction = 0.35f;
+};
+
+/** Cone attack in front of the hero. */
+UCLASS()
+class UPWAbility_PsychicScream : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_PsychicScream();
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 35.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Range = 1000.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float HalfAngleDegrees = 35.f;
+};

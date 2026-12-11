@@ -1,0 +1,369 @@
+#include "Characters/PWPlayerCharacter.h"
+#include "ParagonWorld.h"
+#include "Core/PWAssetSettings.h"
+#include "Game/PWGameMode.h"
+#include "Game/PWPlayerState.h"
+#include "GAS/PWPlayerPowers.h"
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "InputModifiers.h"
+
+#define LOCTEXT_NAMESPACE "PWPlayer"
+
+APWPlayerCharacter::APWPlayerCharacter()
+{
+	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.f);
+
+	TeamId = PWTeam::Heroes;
+	CharacterName = LOCTEXT("HeroName", "Phase");
+	HealthRegenPerSecond = 2.f;
+	EnduranceRegenPerSecond = 6.f;
+	TravelPower = UPWAbility_Flight::StaticClass();
+
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	Move->MaxWalkSpeed = 600.f;
+	Move->JumpZVelocity = 700.f;
+	Move->AirControl = 0.5f;
+
+	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
+	CameraBoom->SetupAttachment(RootComponent);
+	CameraBoom->TargetArmLength = 450.f;
+	CameraBoom->SocketOffset = FVector(0.f, 70.f, 60.f);
+	CameraBoom->bUsePawnControlRotation = true;
+
+	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
+	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
+	FollowCamera->bUsePawnControlRotation = false;
+	// Heavy motion blur makes fast camera turns in combat unreadable.
+	FollowCamera->PostProcessSettings.bOverride_MotionBlurAmount = true;
+	FollowCamera->PostProcessSettings.MotionBlurAmount = 0.1f;
+
+	AutoPossessPlayer = EAutoReceiveInput::Disabled;
+}
+
+void APWPlayerCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	ApplyVisual(UPWAssetSettings::Get()->Player, FLinearColor(0.3f, 0.4f, 1.f));
+}
+
+void APWPlayerCharacter::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+	ApplyLevelStats(true);
+	SyncPowersFromPlayerState();
+}
+
+APWPlayerState* APWPlayerCharacter::GetPWPlayerState() const
+{
+	return GetPlayerState<APWPlayerState>();
+}
+
+void APWPlayerCharacter::ApplyLevelStats(bool bRefill)
+{
+	const APWPlayerState* PS = GetPWPlayerState();
+	CharacterLevel = PS ? PS->GetHeroLevel() : 1;
+	const float MaxHealth = 200.f + 25.f * (CharacterLevel - 1);
+	const float MaxEndurance = 100.f + 5.f * (CharacterLevel - 1);
+	SetMaxVitals(MaxHealth, MaxEndurance, bRefill);
+}
+
+void APWPlayerCharacter::SyncPowersFromPlayerState()
+{
+	if (const APWPlayerState* PS = GetPWPlayerState())
+	{
+		for (const TSubclassOf<UPWGameplayAbility>& Power : PS->GetPowers())
+		{
+			GrantAbility(Power);
+		}
+	}
+	GrantAbility(TravelPower);
+}
+
+bool APWPlayerCharacter::IsFlying() const
+{
+	return GetCharacterMovement()->MovementMode == MOVE_Flying;
+}
+
+FVector APWPlayerCharacter::GetAimPoint() const
+{
+	// Trace from the camera through the crosshair (screen center).
+	// Use the controller's cached view rather than the camera component: turning the hero to
+	// face a target drags the component along until the spring arm ticks again, which would
+	// make a second aim query in the same frame point somewhere else.
+	FVector CamLoc = FollowCamera->GetComponentLocation();
+	FVector CamDir = FollowCamera->GetForwardVector();
+	if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		FRotator ViewRot;
+		PC->GetPlayerViewPoint(CamLoc, ViewRot);
+		CamDir = ViewRot.Vector();
+	}
+	FVector End = CamLoc + CamDir * 10000.f;
+
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(PlayerAim), false, this);
+
+	// Scenery under the crosshair.
+	FHitResult Hit;
+	if (GetWorld()->LineTraceSingleByChannel(Hit, CamLoc, End, ECC_Visibility, Params))
+	{
+		// Ignore hits between the camera and the hero.
+		if (FVector::DotProduct(Hit.ImpactPoint - GetActorLocation(), CamDir) > 0.f)
+		{
+			End = Hit.ImpactPoint;
+		}
+	}
+
+	// Enemies under (or close to) the crosshair win over the scenery behind them. Without this
+	// the shot is aimed at a far wall and, because the camera sits over the shoulder, slides
+	// past a nearby enemy. The fat sweep doubles as a little aim assist.
+	const float HeroDepth = FMath::Max(0.f, FVector::DotProduct(GetActorLocation() - CamLoc, CamDir));
+	const FVector SweepStart = CamLoc + CamDir * (HeroDepth + 60.f);
+	if (FVector::DotProduct(End - SweepStart, CamDir) > 0.f)
+	{
+		TArray<FHitResult> Hits;
+		GetWorld()->SweepMultiByObjectType(Hits, SweepStart, End, FQuat::Identity,
+			FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(35.f), Params);
+		for (const FHitResult& PawnHit : Hits)
+		{
+			const APWCharacterBase* Other = Cast<APWCharacterBase>(PawnHit.GetActor());
+			if (Other && !Other->IsDead() && Other->GetTeamId() != GetTeamId())
+			{
+				return Other->GetActorLocation();
+			}
+		}
+	}
+	return End;
+}
+
+void APWPlayerCharacter::HandleDeath(AActor* Killer)
+{
+	Super::HandleDeath(Killer);
+
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		DisableInput(PC);
+	}
+	if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+	{
+		GM->OnPlayerDied(this);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Input
+// ---------------------------------------------------------------------------
+
+namespace
+{
+	UInputAction* MakeAction(UObject* Outer, const TCHAR* Name, EInputActionValueType Type)
+	{
+		UInputAction* Action = NewObject<UInputAction>(Outer, Name);
+		Action->ValueType = Type;
+		return Action;
+	}
+}
+
+void APWPlayerCharacter::BuildInput()
+{
+	InputContext = NewObject<UInputMappingContext>(this, TEXT("IMC_Hero"));
+
+	MoveAction = MakeAction(this, TEXT("IA_Move"), EInputActionValueType::Axis2D);
+	LookAction = MakeAction(this, TEXT("IA_Look"), EInputActionValueType::Axis2D);
+	AscendAction = MakeAction(this, TEXT("IA_Ascend"), EInputActionValueType::Boolean);
+	DescendAction = MakeAction(this, TEXT("IA_Descend"), EInputActionValueType::Boolean);
+	FlightAction = MakeAction(this, TEXT("IA_Flight"), EInputActionValueType::Boolean);
+	InteractAction = MakeAction(this, TEXT("IA_Interact"), EInputActionValueType::Boolean);
+
+	// WASD -> Axis2D (X = right, Y = forward), same layout as the UE template.
+	InputContext->MapKey(MoveAction, EKeys::D);
+	{
+		FEnhancedActionKeyMapping& Map = InputContext->MapKey(MoveAction, EKeys::A);
+		Map.Modifiers.Add(NewObject<UInputModifierNegate>(this));
+	}
+	{
+		FEnhancedActionKeyMapping& Map = InputContext->MapKey(MoveAction, EKeys::W);
+		Map.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(this));
+	}
+	{
+		FEnhancedActionKeyMapping& Map = InputContext->MapKey(MoveAction, EKeys::S);
+		Map.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(this));
+		Map.Modifiers.Add(NewObject<UInputModifierNegate>(this));
+	}
+	{
+		FEnhancedActionKeyMapping& Map = InputContext->MapKey(LookAction, EKeys::Mouse2D);
+		UInputModifierNegate* InvertY = NewObject<UInputModifierNegate>(this);
+		InvertY->bX = false;
+		InvertY->bY = true;
+		InvertY->bZ = false;
+		Map.Modifiers.Add(InvertY);
+	}
+
+	InputContext->MapKey(AscendAction, EKeys::SpaceBar);
+	InputContext->MapKey(DescendAction, EKeys::C);
+	InputContext->MapKey(DescendAction, EKeys::LeftControl);
+	InputContext->MapKey(FlightAction, EKeys::F);
+	InputContext->MapKey(InteractAction, EKeys::E);
+
+	const FKey PowerKeys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
+	PowerActions.Reset();
+	for (int32 i = 0; i < UE_ARRAY_COUNT(PowerKeys); ++i)
+	{
+		UInputAction* Action = MakeAction(this, *FString::Printf(TEXT("IA_Power%d"), i + 1), EInputActionValueType::Boolean);
+		InputContext->MapKey(Action, PowerKeys[i]);
+		PowerActions.Add(Action);
+	}
+
+	const FKey ChoiceKeys[] = { EKeys::F1, EKeys::F2, EKeys::F3 };
+	ChoiceActions.Reset();
+	for (int32 i = 0; i < UE_ARRAY_COUNT(ChoiceKeys); ++i)
+	{
+		UInputAction* Action = MakeAction(this, *FString::Printf(TEXT("IA_Choice%d"), i + 1), EInputActionValueType::Boolean);
+		InputContext->MapKey(Action, ChoiceKeys[i]);
+		ChoiceActions.Add(Action);
+	}
+}
+
+void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+	BuildInput();
+
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+		{
+			Subsystem->ClearAllMappings();
+			Subsystem->AddMappingContext(InputContext, 0);
+		}
+	}
+
+	UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(PlayerInputComponent);
+	if (!Input)
+	{
+		UE_LOG(LogParagonWorld, Error, TEXT("Input component is not an EnhancedInputComponent. Check Config/DefaultInput.ini."));
+		return;
+	}
+
+	Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &APWPlayerCharacter::OnMove);
+	Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &APWPlayerCharacter::OnLook);
+	Input->BindAction(AscendAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnAscendStarted);
+	Input->BindAction(AscendAction, ETriggerEvent::Triggered, this, &APWPlayerCharacter::OnAscendHeld);
+	Input->BindAction(AscendAction, ETriggerEvent::Completed, this, &APWPlayerCharacter::OnAscendReleased);
+	Input->BindAction(DescendAction, ETriggerEvent::Triggered, this, &APWPlayerCharacter::OnDescendHeld);
+	Input->BindAction(FlightAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleFlight);
+	Input->BindAction(InteractAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnInteract);
+
+	for (int32 i = 0; i < PowerActions.Num(); ++i)
+	{
+		Input->BindAction(PowerActions[i], ETriggerEvent::Started, this, &APWPlayerCharacter::OnPowerSlot, i);
+	}
+	for (int32 i = 0; i < ChoiceActions.Num(); ++i)
+	{
+		Input->BindAction(ChoiceActions[i], ETriggerEvent::Started, this, &APWPlayerCharacter::OnChoosePower, i);
+	}
+}
+
+void APWPlayerCharacter::OnMove(const FInputActionValue& Value)
+{
+	const FVector2D Axis = Value.Get<FVector2D>();
+	if (!Controller || bDead)
+	{
+		return;
+	}
+	const FRotator YawRotation(0.f, Controller->GetControlRotation().Yaw, 0.f);
+	const FRotationMatrix Matrix(YawRotation);
+	AddMovementInput(Matrix.GetUnitAxis(EAxis::X), Axis.Y);
+	AddMovementInput(Matrix.GetUnitAxis(EAxis::Y), Axis.X);
+}
+
+void APWPlayerCharacter::OnLook(const FInputActionValue& Value)
+{
+	const FVector2D Axis = Value.Get<FVector2D>();
+	AddControllerYawInput(Axis.X);
+	AddControllerPitchInput(Axis.Y);
+}
+
+void APWPlayerCharacter::OnAscendStarted()
+{
+	if (!IsFlying() && !bDead)
+	{
+		Jump();
+	}
+}
+
+void APWPlayerCharacter::OnAscendHeld()
+{
+	if (IsFlying())
+	{
+		AddMovementInput(FVector::UpVector, 1.f);
+	}
+}
+
+void APWPlayerCharacter::OnAscendReleased()
+{
+	StopJumping();
+}
+
+void APWPlayerCharacter::OnDescendHeld()
+{
+	if (IsFlying())
+	{
+		AddMovementInput(FVector::UpVector, -1.f);
+	}
+}
+
+void APWPlayerCharacter::OnPowerSlot(int32 SlotIndex)
+{
+	const APWPlayerState* PS = GetPWPlayerState();
+	if (PS && PS->GetPowers().IsValidIndex(SlotIndex))
+	{
+		TryActivatePower(PS->GetPowers()[SlotIndex]);
+	}
+}
+
+void APWPlayerCharacter::OnToggleFlight()
+{
+	TryActivatePower(TravelPower);
+}
+
+void APWPlayerCharacter::OnInteract()
+{
+	if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+	{
+		GM->TryInteract(this);
+	}
+}
+
+void APWPlayerCharacter::OnChoosePower(int32 ChoiceIndex)
+{
+	if (APWPlayerState* PS = GetPWPlayerState())
+	{
+		PS->ChoosePower(ChoiceIndex);
+	}
+}
+
+#undef LOCTEXT_NAMESPACE
+
+FString APWPlayerCharacter::GetCameraDebugString() const
+{
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	return FString::Printf(TEXT("ctrl=%s ctrlRot=%s viewTarget=%s | boomLoc=%s boomRot=%s camLoc=%s camRot=%s camActive=%d armDist=%.0f | actorRot=%s"),
+		*GetNameSafe(GetController()),
+		PC ? *PC->GetControlRotation().ToCompactString() : TEXT("-"),
+		PC ? *GetNameSafe(PC->GetViewTarget()) : TEXT("-"),
+		*CameraBoom->GetComponentLocation().ToCompactString(), *CameraBoom->GetComponentRotation().ToCompactString(),
+		*FollowCamera->GetComponentLocation().ToCompactString(), *FollowCamera->GetComponentRotation().ToCompactString(),
+		FollowCamera->IsActive(), FVector::Dist(FollowCamera->GetComponentLocation(), GetActorLocation()),
+		*GetActorRotation().ToCompactString());
+}

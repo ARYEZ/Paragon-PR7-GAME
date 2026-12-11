@@ -1,0 +1,52 @@
+# ---- Unreal generated ----
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/
+Plugins/*/Binaries/
+Plugins/*/Intermediate/
+
+# ---- IDE ----
+.vs/
+.vscode/
+.idea/
+*.sln
+*.slnx
+*.suo
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+*.vcxproj*
+*.xcodeproj
+*.xcworkspace
+
+# ---- Build products ----
+*.pdb
+*.dll
+*.exe
+*.lib
+*.obj
+
+# ---- Purchased / Fab marketplace content (never commit) ----
+# Folder names are matched case-insensitively on Windows (core.ignorecase).
+Content/ParagonPhase/
+Content/ParagonMinions/
+Content/ParagonGrux/
+Content/Paragon*/
+Content/DownTown/
+Content/Downtown/
+Content/Fab/
+Content/Megascans/
+Content/MSPresets/
+
+# ---- Misc ----
+*.tmp
+.DS_Store
+Thumbs.db
+
+# DownTown city pack lives here, plus the level copied from its demo map
+Content/PolyPixel/
+Content/Maps/Lvl_City.umap
+Content/Maps/Lvl_City_BuiltData.uasset

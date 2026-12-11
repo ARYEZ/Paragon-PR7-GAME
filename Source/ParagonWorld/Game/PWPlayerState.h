@@ -1,0 +1,65 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/PlayerState.h"
+#include "PWPlayerState.generated.h"
+
+class UPWGameplayAbility;
+
+/**
+ * Hero progression. Lives on the player state so it survives death/respawn.
+ * Each level-up offers a choice of new powers from PowerPool (F1/F2/F3).
+ */
+UCLASS()
+class APWPlayerState : public APlayerState
+{
+	GENERATED_BODY()
+
+public:
+	APWPlayerState();
+
+	UFUNCTION(BlueprintPure, Category = "Progression") int32 GetHeroLevel() const { return HeroLevel; }
+	UFUNCTION(BlueprintPure, Category = "Progression") int32 GetXP() const { return XP; }
+	UFUNCTION(BlueprintPure, Category = "Progression") int32 GetXPForNextLevel() const;
+	UFUNCTION(BlueprintPure, Category = "Progression") bool IsMaxLevel() const { return HeroLevel >= MaxLevel; }
+
+	const TArray<TSubclassOf<UPWGameplayAbility>>& GetPowers() const { return Powers; }
+	const TArray<TSubclassOf<UPWGameplayAbility>>& GetPendingChoices() const { return PendingChoices; }
+
+	UFUNCTION(BlueprintCallable, Category = "Progression")
+	void AddXP(int32 Amount);
+
+	/** Pick PendingChoices[Index]. Returns false if there is no pending choice. */
+	UFUNCTION(BlueprintCallable, Category = "Progression")
+	bool ChoosePower(int32 Index);
+
+protected:
+	void LevelUp();
+	void BuildChoices();
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Progression")
+	int32 HeroLevel = 1;
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Progression")
+	int32 XP = 0;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Progression")
+	int32 MaxLevel = 20;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Progression")
+	int32 ChoicesOffered = 2;
+
+	/** Hotbar order: slot 1 = Powers[0]. */
+	UPROPERTY(EditDefaultsOnly, Category = "Progression")
+	TArray<TSubclassOf<UPWGameplayAbility>> Powers;
+
+	/** Powers that can be offered on level-up. */
+	UPROPERTY(EditDefaultsOnly, Category = "Progression")
+	TArray<TSubclassOf<UPWGameplayAbility>> PowerPool;
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Progression")
+	TArray<TSubclassOf<UPWGameplayAbility>> PendingChoices;
+
+	/** Level-ups whose power pick hasn't been made yet. */
+	int32 UnspentPicks = 0;
+};

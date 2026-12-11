@@ -1,0 +1,109 @@
+#include "Actors/PWProjectile.h"
+#include "Actors/PWPowerVisual.h"
+#include "ParagonWorld.h"
+#include "GAS/PWCombatLibrary.h"
+#include "Characters/PWCharacterBase.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SphereComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/ProjectileMovementComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
+
+APWProjectile::APWProjectile()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	InitialLifeSpan = 3.f;
+
+	Collision = CreateDefaultSubobject<USphereComponent>(TEXT("Collision"));
+	Collision->InitSphereRadius(14.f);
+	Collision->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Collision->SetCollisionObjectType(ECC_WorldDynamic);
+	Collision->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Collision->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+	Collision->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+	Collision->SetGenerateOverlapEvents(true);
+	RootComponent = Collision;
+
+	Visual = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Visual"));
+	Visual->SetupAttachment(Collision);
+	Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Visual->SetRelativeScale3D(FVector(0.3f));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (Sphere.Succeeded())
+	{
+		Visual->SetStaticMesh(Sphere.Object);
+	}
+
+	Visual->CastShadow = false;
+
+	Glow = CreateDefaultSubobject<UPointLightComponent>(TEXT("Glow"));
+	Glow->SetupAttachment(Collision);
+	Glow->SetCastShadows(false);
+	Glow->SetIntensityUnits(ELightUnits::Unitless);
+	Glow->SetIntensity(3000.f);
+	Glow->SetAttenuationRadius(350.f);
+
+	Movement = CreateDefaultSubobject<UProjectileMovementComponent>(TEXT("Movement"));
+	Movement->UpdatedComponent = Collision;
+	Movement->ProjectileGravityScale = 0.f;
+	Movement->bRotationFollowsVelocity = true;
+	Movement->InitialSpeed = 3000.f;
+	Movement->MaxSpeed = 3000.f;
+}
+
+void APWProjectile::BeginPlay()
+{
+	Super::BeginPlay();
+	Collision->OnComponentBeginOverlap.AddDynamic(this, &APWProjectile::OnOverlap);
+	Collision->OnComponentHit.AddDynamic(this, &APWProjectile::OnHit);
+}
+
+void APWProjectile::InitProjectile(AActor* InSource, float InDamage, float Speed, const FVector& Direction, const FLinearColor& Color)
+{
+	Source = InSource;
+	Damage = InDamage;
+	if (InSource)
+	{
+		Collision->IgnoreActorWhenMoving(InSource, true);
+	}
+	Movement->InitialSpeed = Speed;
+	Movement->MaxSpeed = Speed;
+	Movement->Velocity = Direction.GetSafeNormal() * Speed;
+	UE_LOG(LogParagonWorld, Verbose, TEXT("Projectile from %s start %s dir %s speed %.0f"), *GetNameSafe(InSource), *GetActorLocation().ToCompactString(), *Direction.ToCompactString(), Speed);
+
+	APWPowerVisual::ApplyGlow(Visual, Color, 0.9f);
+	Glow->SetLightColor(Color);
+}
+
+void APWProjectile::OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
+{
+	UE_LOG(LogParagonWorld, Verbose, TEXT("Projectile overlap %s (%s) at %s"), *GetNameSafe(OtherActor), *GetNameSafe(OtherComp), *GetActorLocation().ToCompactString());
+	if (bConsumed || !OtherActor || OtherActor == Source.Get())
+	{
+		return;
+	}
+
+	const APWCharacterBase* Target = Cast<APWCharacterBase>(OtherActor);
+	if (!Target || Target->IsDead() || !UPWCombatLibrary::AreHostile(Source.Get(), OtherActor))
+	{
+		return; // pass through friends and corpses
+	}
+
+	bConsumed = true;
+	UPWCombatLibrary::ApplyDamage(Source.Get(), OtherActor, Damage);
+	APWPowerVisual::SpawnPulse(this, GetActorLocation(), 60.f, FLinearColor(1.f, 1.f, 1.f), 0.15f);
+	Destroy();
+}
+
+void APWProjectile::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit)
+{
+	UE_LOG(LogParagonWorld, Verbose, TEXT("Projectile blocked by %s (%s) at %s"), *GetNameSafe(OtherActor), *GetNameSafe(OtherComp), *GetActorLocation().ToCompactString());
+	if (!bConsumed)
+	{
+		bConsumed = true;
+		APWPowerVisual::SpawnPulse(this, GetActorLocation(), 40.f, FLinearColor(0.8f, 0.8f, 0.8f), 0.12f);
+		Destroy();
+	}
+}

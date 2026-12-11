@@ -1,0 +1,93 @@
+# Paragon World
+
+A single-player superhero action RPG in Unreal Engine 5.8 with C++ and the Gameplay Ability System.
+All gameplay is in C++, with no Blueprint frameworks and no required `.uasset` files: input, abilities,
+effects, AI and the HUD are all built in code. Fab assets (Paragon Phase / Minions / Grux, DownTown)
+are attached through **Project Settings → Game → Paragon World Assets**, and they are git-ignored.
+
+## Milestone 1 contents
+
+| System | Where |
+|---|---|
+| GAS core: attribute set (Health, Endurance, Damage/Healing meta), C++ damage/heal effects | `Source/ParagonWorld/GAS/` |
+| Endurance cost and cooldowns through the GAS CheckCost/ApplyCost/CheckCooldown/ApplyCooldown hooks | `PWGameplayAbility` |
+| **Mind Bolt** (key 1): fast projectile, 5 end, 1 s | `PWPlayerPowers` |
+| **Psionic Lance** (key 2): piercing beam, 20 end, 12 s | `PWPlayerPowers` |
+| **Kinetic Burst** (key 3): AoE knockback, 15 end, 8 s | `PWPlayerPowers` |
+| **Flight** (F): toggle that drains endurance; Space goes up, C/Ctrl goes down | `PWAbility_Flight` |
+| Level-up pool (pick with F1/F2): Telekinetic Slam, Psychic Mend, Psychic Scream | `PWPlayerPowers` |
+| Enemies: melee minion, ranged minion, boss (melee + ground pound) | `Characters/PWEnemyCharacter`, `GAS/PWEnemyPowers` |
+| AI: idle → aggro (sight, damage, or group alert) → chase/attack → leash home. Uses the navmesh when present, otherwise steers directly | `AI/PWEnemyAIController` |
+| Spawn groups that aggro together and respawn | `AI/PWEnemySpawnGroup` |
+| Contact mission "Defeat the boss in the warehouse" → return to contact → XP reward | `Game/PWGameMode`, `Game/PWContactNPC` |
+| XP, levels, stat growth, power choice (kept through respawn) | `Game/PWPlayerState` |
+| Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
+
+## First-time setup
+
+1. Install **Visual Studio 2022** with the *Game development with C++* workload.
+2. Right-click `ParagonWorld.uproject` → **Generate Visual Studio project files**, then open the project
+   (or build `ParagonWorldEditor | Win64 | Development` in VS).
+3. Add the Fab packs to this project from the Epic launcher (Fab library → *Add to project*).
+4. In **Project Settings → Game → Paragon World Assets**, set:
+   - `Player`: the Phase skeletal mesh and its Anim Blueprint
+   - `Melee Minion` / `Ranged Minion`: Paragon Minions meshes and anim BPs
+   - `Boss`: the Grux mesh and anim BP
+   - `Contact`: any humanoid mesh
+   - `Power Montages` (optional): keys `MindBolt`, `PsionicLance`, `KineticBurst`, `TelekineticSlam`,
+     `PsychicMend`, `PsychicScream`, `MinionMelee`, `MinionShot`, `BossMelee`, `BossSlam`
+
+   Any slot you leave empty shows as a colored placeholder cylinder, so the game stays playable without assets.
+   Paragon meshes usually need Yaw Offset −90 (the default).
+
+## Building the test level (DownTown)
+
+1. Open a DownTown map and **Save As** `Content/Maps/Lvl_City` (your own map is committed; the DownTown pack is not).
+2. In World Settings, set **GameMode Override** = `PWGameMode`, or clear it so the project default (`PWGameMode`) is used.
+3. Place a **Player Start**.
+4. Place a **Nav Mesh Bounds Volume** over the play area and press **P** to check the green navmesh.
+5. Place a **PWContactNPC** near the Player Start.
+6. Place a few **PWEnemySpawnGroup** actors on the streets for XP (the defaults are fine).
+7. In the warehouse, place a **PWEnemySpawnGroup** with:
+   `Spawn Boss` ✔, `Is Mission Target` ✔, `Spawn On Mission Start` ✔, `Location Name` = "the warehouse",
+   `Group Level` 2–3.
+8. Under Project Settings → Maps & Modes, set the Editor Startup and Game Default Map to `Lvl_City`.
+
+If the level has no contact, the mission is handed out automatically after 2 seconds, for quick testing.
+
+## Controls
+
+WASD move · Mouse aim · Space jump / fly up · C or Ctrl fly down · 1–9 powers · F flight ·
+E talk · F1/F2/F3 choose a power on level-up
+
+## Automated self-test
+
+The game can play itself and check that everything works (close the Unreal editor first):
+
+```powershell
+& "C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe" "C:\Users\ARYEZ\ParagonWorld\ParagonWorld.uproject" -game -windowed -ResX=1280 -ResY=720 -PWSelfTest -PWSelfTestWarmup=25 -nosound
+```
+
+It runs for about a minute (flight, all three powers, enemy AI, level-up and power choice, the contact
+mission, boss, defeat and respawn), then quits. Results land in `Saved/SelfTest/`: `report.txt`
+(PASS/FAIL per check) and numbered screenshots. The code is in `Source/ParagonWorld/Test/` and only
+activates with the `-PWSelfTest` flag.
+
+## Play-test checklist
+
+Press Play in the editor (or Alt+P) on `Lvl_City`, click in the viewport, then:
+
+1. Phase stands in the street, camera behind her, HUD visible (health, endurance, XP, hotbar, mission).
+2. WASD + mouse to move and look. `F` toggles flight (Space up, C down); endurance drains while flying.
+3. Walk towards a group of minions. Put the crosshair on one: `1` Mind Bolt, `2` Psionic Lance, `3` Kinetic Burst.
+   Yellow numbers = damage you deal, red numbers + red screen edge = damage you take.
+4. Defeating a group levels you up: press `F1` or `F2` to pick a new power (it lands on key `4`).
+5. Follow the mission tracker to Agent Veyra Holt, press `E`. The boss group appears; defeat the boss.
+6. Return to the agent and press `E` to complete the mission (+400 XP).
+7. If you are defeated you respawn after 4 seconds with your level and powers.
+
+## Git
+
+Purchased content folders (`Content/Paragon*`, `Content/PolyPixel`, `Content/Fab`, ...), the city level copied from the DownTown demo map (`Content/Maps/Lvl_City.umap`) and all build
+output are ignored in `.gitignore`. If you add maps or other binary assets of your own, consider Git LFS
+for `*.uasset` and `*.umap`.
