@@ -8,6 +8,7 @@
 #include "Characters/PWEnemyCharacter.h"
 #include "Characters/PWPlayerCharacter.h"
 #include "Game/PWContactNPC.h"
+#include "Actors/PWMissionObject.h"
 #include "Game/PWPlayerState.h"
 #include "UI/PWHUD.h"
 #include "Engine/World.h"
@@ -275,8 +276,47 @@ APWEnemySpawnGroup* APWGameMode::FindMissionTargetGroup() const
 	return nullptr;
 }
 
+APWMissionObject* APWGameMode::FindObjectInRange(const AActor* Player) const
+{
+	for (const TWeakObjectPtr<APWMissionObject>& Object : MissionObjects)
+	{
+		if (Object.IsValid() && Object->IsInRange(Player))
+		{
+			return Object.Get();
+		}
+	}
+	return nullptr;
+}
+
+void APWGameMode::OnObjectRecovered(APWMissionObject* Object)
+{
+	MissionObjects.RemoveAll([Object](const TWeakObjectPtr<APWMissionObject>& O) { return !O.IsValid() || O.Get() == Object; });
+	if (MissionType != EPWMissionType::Recover || MissionState != EPWMissionState::Active)
+	{
+		return;
+	}
+	++RecoverCount;
+	if (RecoverCount >= RecoverTarget)
+	{
+		ObjectiveDone(TEXT("All crates recovered"));
+	}
+	else
+	{
+		ShowMessage(FString::Printf(TEXT("Crate recovered (%d / %d). The marker shows the next one."), RecoverCount, RecoverTarget), FLinearColor(1.f, 0.85f, 0.2f), 5.f);
+	}
+}
+
 void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 {
+	if (MissionState == EPWMissionState::Active && MissionType == EPWMissionType::Recover)
+	{
+		if (APWMissionObject* Object = FindObjectInRange(Player))
+		{
+			Object->BeginSearch(Player);
+			return;
+		}
+	}
+
 	APWContactNPC* Contact = FindContactInRange(Player);
 	if (!Contact)
 	{
@@ -317,6 +357,10 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 		{
 			Say(FString::Printf(TEXT("%s is still out there. Follow the marker."), *MissionBossName));
 		}
+		else if (MissionType == EPWMissionType::Recover)
+		{
+			Say(FString::Printf(TEXT("%d crates are still out there. Follow the marker and search each one."), FMath::Max(0, RecoverTarget - RecoverCount)));
+		}
 		else
 		{
 			Say(FText::Format(Contact->MissionReminder, LineArgs).ToString());
@@ -326,6 +370,10 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 		if (MissionType == EPWMissionType::Sweep)
 		{
 			Say(TEXT("The streets are quieter already. Good work, hero."));
+		}
+		else if (MissionType == EPWMissionType::Recover)
+		{
+			Say(TEXT("Every core accounted for. The lab owes you one, hero."));
 		}
 		else
 		{
@@ -346,6 +394,16 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	MissionBossName.Reset();
 	SweepTarget = 0;
 	SweepCount = 0;
+	RecoverTarget = 0;
+	RecoverCount = 0;
+	for (const TWeakObjectPtr<APWMissionObject>& Old : MissionObjects)
+	{
+		if (Old.IsValid())
+		{
+			Old->Destroy();
+		}
+	}
+	MissionObjects.Reset();
 	// Later missions pay a good chunk of a level.
 	CurrentReward = (Done == 0 || !PS) ? MissionXPReward : FMath::Max(MissionXPReward, FMath::RoundToInt(PS->GetXPForNextLevel() * 0.6f));
 
@@ -360,18 +418,19 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 		}
 	}
 
-	// 2) Then alternate: street sweep, boss hunt, street sweep, ...
+	// 2) Then rotate: street sweep, boss hunt, recover the crates, street sweep, ...
 	TArray<APWEnemySpawnGroup*> Groups;
 	for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
 	{
 		Groups.Add(*It);
 	}
 
-	const bool bWantSweep = (Done % 2) == 1;
+	const int32 Turn = Done % 3;
+	const bool bWantSweep = Turn == 1;
 	if (bWantSweep || Groups.Num() == 0)
 	{
 		MissionType = EPWMissionType::Sweep;
-		SweepTarget = FMath::Min(6 + 2 * (Done / 2), 20);
+		SweepTarget = FMath::Min(6 + 2 * (Done / 3), 20);
 		return FString::Printf(TEXT("The scrap gangs are getting bold. Thin them out: defeat %d of them, anywhere in the city."), SweepTarget);
 	}
 
@@ -386,6 +445,35 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 		}
 	}
 	const TArray<APWEnemySpawnGroup*>& Pool = Preferred.Num() > 0 ? Preferred : Groups;
+
+	// Recover: crates hidden at up to three different hideouts.
+	if (Turn == 0 && Done > 0)
+	{
+		TArray<APWEnemySpawnGroup*> Hideouts = Pool;
+		for (int32 i = Hideouts.Num() - 1; i > 0; --i)
+		{
+			Hideouts.Swap(i, FMath::RandRange(0, i));
+		}
+		Hideouts.SetNum(FMath::Min(3, Hideouts.Num()));
+		for (APWEnemySpawnGroup* Hideout : Hideouts)
+		{
+			if (Hideout == EventGroup.Get())
+			{
+				continue;
+			}
+			if (APWMissionObject* Crate = GetWorld()->SpawnActor<APWMissionObject>(APWMissionObject::StaticClass(), Hideout->GetCentreSpot(50.f), FRotator::ZeroRotator))
+			{
+				MissionObjects.Add(Crate);
+			}
+		}
+		if (MissionObjects.Num() > 0)
+		{
+			MissionType = EPWMissionType::Recover;
+			RecoverTarget = MissionObjects.Num();
+			return FString::Printf(TEXT("A shipment of prototype shield cores was hijacked last night, and the gangs split the crates between %d hideouts. Search each crate and bring the cores home."), RecoverTarget);
+		}
+	}
+
 	APWEnemySpawnGroup* Chosen = Pool[FMath::RandRange(0, Pool.Num() - 1)];
 
 	static const TCHAR* const ScrapBosses[] = {
@@ -395,7 +483,7 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 		TEXT("Aurelian Vance"), TEXT("High Templar Oryn"), TEXT("Lady Corvane"), TEXT("The Gilded Hand"),
 	};
 	// Hunts alternate between the two gangs.
-	const int32 HuntIndex = Done / 2;
+	const int32 HuntIndex = (Done + 1) / 3;
 	const EPWFaction HuntFaction = (HuntIndex % 2) == 1 ? EPWFaction::Gilt : EPWFaction::Scrap;
 	MissionType = EPWMissionType::BossHunt;
 	MissionGroup = Chosen;
@@ -418,7 +506,7 @@ void APWGameMode::AcceptMission(APWContactNPC* Contact)
 	}
 
 	// The no-contact fallback comes straight here.
-	if (!MissionGroup.IsValid() && SweepTarget == 0)
+	if (!MissionGroup.IsValid() && SweepTarget == 0 && RecoverTarget == 0)
 	{
 		PrepareNextMission(Contact);
 	}
@@ -479,6 +567,10 @@ FString APWGameMode::GetMissionObjectiveText() const
 		{
 			return FString::Printf(TEXT("Defeat %s"), *MissionBossName);
 		}
+		if (MissionType == EPWMissionType::Recover)
+		{
+			return FString::Printf(TEXT("Recover the stolen crates  (%d / %d)"), RecoverCount, RecoverTarget);
+		}
 		else
 		{
 			const APWEnemySpawnGroup* Group = MissionGroup.Get();
@@ -506,6 +598,23 @@ AActor* APWGameMode::GetObjectiveActor() const
 		return It ? *It : nullptr;
 	}
 	case EPWMissionState::Active:
+		if (MissionType == EPWMissionType::Recover)
+		{
+			// The nearest crate still out there.
+			const APawn* Pawn = UGameplayStatics::GetPlayerPawn(this, 0);
+			AActor* Nearest = nullptr;
+			float BestSq = TNumericLimits<float>::Max();
+			for (const TWeakObjectPtr<APWMissionObject>& Object : MissionObjects)
+			{
+				const float DistSq = (Object.IsValid() && Pawn) ? FVector::DistSquared(Object->GetActorLocation(), Pawn->GetActorLocation()) : BestSq;
+				if (Object.IsValid() && (!Nearest || DistSq < BestSq))
+				{
+					BestSq = DistSq;
+					Nearest = Object.Get();
+				}
+			}
+			return Nearest;
+		}
 		if (const APWEnemySpawnGroup* Group = MissionGroup.Get())
 		{
 			// Point at the boss itself once it has been pulled away from its spot.

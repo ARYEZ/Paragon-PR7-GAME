@@ -1,0 +1,44 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "PWMissionObject.generated.h"
+
+class APWCharacterBase;
+class UPointLightComponent;
+class UStaticMeshComponent;
+
+/**
+ * A glowing object the hero has to find and search for a "recover" mission.
+ * Searching takes a moment and is interrupted by walking away or being hit.
+ */
+UCLASS()
+class APWMissionObject : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	APWMissionObject();
+
+	virtual void Tick(float DeltaSeconds) override;
+
+	bool IsInRange(const AActor* Player) const;
+	bool BeginSearch(APWCharacterBase* InSearcher);
+	bool IsBeingSearched() const { return Searcher.IsValid(); }
+	float GetSearchProgress() const { return SearchTime > 0.f ? FMath::Clamp(Elapsed / SearchTime, 0.f, 1.f) : 0.f; }
+
+protected:
+	virtual void BeginPlay() override;
+	void Interrupt(const TCHAR* Why);
+
+	UPROPERTY(VisibleAnywhere, Category = "Object") TObjectPtr<UStaticMeshComponent> Mesh;
+	UPROPERTY(VisibleAnywhere, Category = "Object") TObjectPtr<UPointLightComponent> Light;
+
+	UPROPERTY(EditAnywhere, Category = "Object") float SearchTime = 1.5f;
+	UPROPERTY(EditAnywhere, Category = "Object") float InteractRange = 280.f;
+
+	TWeakObjectPtr<APWCharacterBase> Searcher;
+	float Elapsed = 0.f;
+	float SearcherHealth = 0.f;
+	float Age = 0.f;
+};

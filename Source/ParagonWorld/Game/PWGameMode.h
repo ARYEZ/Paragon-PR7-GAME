@@ -8,6 +8,7 @@ class APWPlayerCharacter;
 class APWEnemyCharacter;
 class APWEnemySpawnGroup;
 class APWContactNPC;
+class APWMissionObject;
 
 UENUM(BlueprintType)
 enum class EPWMissionState : uint8
@@ -26,7 +27,9 @@ enum class EPWMissionType : uint8
 	/** Generated: a named boss takes over one of the street groups. */
 	BossHunt,
 	/** Generated: defeat a number of villains anywhere in the city. */
-	Sweep
+	Sweep,
+	/** Generated: find and search glowing crates hidden at several gang hideouts. */
+	Recover
 };
 
 USTRUCT()
@@ -66,6 +69,11 @@ public:
 	APWEnemySpawnGroup* GetMissionGroup() const { return MissionGroup.Get(); }
 	int32 GetSweepTarget() const { return SweepTarget; }
 	int32 GetSweepCount() const { return SweepCount; }
+	int32 GetRecoverTarget() const { return RecoverTarget; }
+	int32 GetRecoverCount() const { return RecoverCount; }
+	const TArray<TWeakObjectPtr<APWMissionObject>>& GetMissionObjects() const { return MissionObjects; }
+	APWMissionObject* FindObjectInRange(const AActor* Player) const;
+	void OnObjectRecovered(APWMissionObject* Object);
 	FString GetMissionObjectiveText() const;
 	/** Where the HUD's objective marker points. */
 	AActor* GetObjectiveActor() const;
@@ -116,6 +124,9 @@ protected:
 	FString MissionBossName;
 	int32 SweepTarget = 0;
 	int32 SweepCount = 0;
+	int32 RecoverTarget = 0;
+	int32 RecoverCount = 0;
+	TArray<TWeakObjectPtr<APWMissionObject>> MissionObjects;
 	int32 CurrentReward = 0;
 
 	TWeakObjectPtr<APWContactNPC> MissionContact;

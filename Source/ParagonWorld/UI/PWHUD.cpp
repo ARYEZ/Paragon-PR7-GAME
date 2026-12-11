@@ -1,4 +1,5 @@
 #include "UI/PWHUD.h"
+#include "Actors/PWMissionObject.h"
 #include "Characters/PWAllyCharacter.h"
 #include "CanvasTypes.h"
 #include "Engine/Canvas.h"
@@ -531,6 +532,22 @@ void APWHUD::DrawInteractPrompt(const APWPlayerCharacter* Hero, const APWGameMod
 {
 	if (!GM || Hero->IsDead())
 	{
+		return;
+	}
+	if (const APWMissionObject* Crate = (GM->GetMissionState() == EPWMissionState::Active && GM->GetMissionType() == EPWMissionType::Recover) ? GM->FindObjectInRange(Hero) : nullptr)
+	{
+		const float CX = Canvas->ClipX * 0.5f, CY = Canvas->ClipY * 0.62f;
+		const FLinearColor Gold(1.f, 0.85f, 0.2f);
+		if (Crate->IsBeingSearched())
+		{
+			DrawTextCentered(TEXT("Searching..."), CX, CY, Gold, 1.f, MediumFont());
+			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), CX - 110.f, CY + 30.f, 220.f, 12.f);
+			DrawRect(Gold, CX - 108.f, CY + 32.f, 216.f * Crate->GetSearchProgress(), 8.f);
+		}
+		else
+		{
+			DrawTextCentered(TEXT("[E] Search the stolen crate"), CX, CY, Gold, 1.f, MediumFont());
+		}
 		return;
 	}
 	if (const APWContactNPC* Contact = GM->FindContactInRange(Hero))

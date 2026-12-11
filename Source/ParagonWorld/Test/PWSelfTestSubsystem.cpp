@@ -1,4 +1,5 @@
 #include "Test/PWSelfTestSubsystem.h"
+#include "Actors/PWMissionObject.h"
 #include "GAS/PWEnemyPowers.h"
 #include "Characters/PWAllyCharacter.h"
 #include "ParagonWorld.h"
@@ -1301,6 +1302,80 @@ void UPWSelfTestSubsystem::BuildSteps()
 		}
 		Note(FString::Printf(TEXT("%d gangs were below the hero's level, %d caught up"), Behind, Raised));
 		Check(Behind == 0 || Raised > 0, TEXT("gangs left behind by level-ups catch up"));
+	});
+	Add(TEXT("Fourth mission: recover the crates"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !GM() || !PS) { return; }
+		while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); }
+		H->SetAutoAttack(false);
+		H->SetCurrentTarget(nullptr);
+		TActorIterator<APWContactNPC> Contact(GetWorld());
+		if (!Contact) { Note(TEXT("no contact - skipped")); return; }
+		RefillHero();
+		H->AddDamageResistance(1.f, 4.f);
+		H->SetActorLocation(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 150.f, false, nullptr, ETeleportType::TeleportPhysics);
+		Check(GM()->GetMissionState() == EPWMissionState::Complete && PS->GetMissionsCompleted() == 3, TEXT("three missions done before this one"));
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionType() == EPWMissionType::Recover && GM()->GetMissionState() == EPWMissionState::Active, FString::Printf(TEXT("fourth mission is a recover mission (%s)"), *GM()->GetMissionObjectiveText()));
+		Check(GM()->GetRecoverTarget() >= 1 && GM()->GetMissionObjects().Num() == GM()->GetRecoverTarget(), FString::Printf(TEXT("%d crates are hidden in the city"), GM()->GetRecoverTarget()));
+		APWMissionObject* Crate = GM()->GetMissionObjects().Num() > 0 ? GM()->GetMissionObjects()[0].Get() : nullptr;
+		if (!Crate) { return; }
+		Check(GM()->GetObjectiveActor() != nullptr && GM()->GetObjectiveActor()->IsA<APWMissionObject>(), TEXT("the objective marker points at a crate"));
+		H->GetCharacterMovement()->StopMovementImmediately();
+		H->SetActorLocation(Crate->GetActorLocation() + FVector(120.f, 0.f, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
+		GM()->TryInteract(H);
+		Check(Crate->IsBeingSearched(), TEXT("E next to a crate starts searching it"));
+		H->AddDamageResistance(0.f, 0.f);
+		AActor* Attacker = nullptr;
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It && !Attacker; ++It) { if (!It->IsDead()) { Attacker = *It; } }
+		SavedA = H->GetHealth();
+		UPWCombatLibrary::ApplyDamage(Attacker, H, 5.f);
+		Note(FString::Printf(TEXT("hero health %.0f -> %.0f"), SavedA, H->GetHealth()));
+	});
+	Add(TEXT("Search interrupted by damage"), 0.4f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM() || GM()->GetMissionType() != EPWMissionType::Recover) { return; }
+		APWMissionObject* Crate = GM()->FindObjectInRange(H);
+		Check(Crate && !Crate->IsBeingSearched() && GM()->GetRecoverCount() == 0, TEXT("being hit interrupts the search"));
+		RefillHero();
+		H->AddDamageResistance(1.f, 12.f);
+		GM()->TryInteract(H);
+		Shot(TEXT("22_recover_mission"));
+	});
+	for (int32 Round = 1; Round <= 3; ++Round)
+	{
+		static const TCHAR* const CrateSteps[] = { TEXT("Crate 1 searched"), TEXT("Crate 2 searched"), TEXT("Crate 3 searched") };
+		Add(CrateSteps[Round - 1], 2.2f, [this, Round]()
+		{
+			APWPlayerCharacter* H = Hero();
+			if (!H || !GM() || GM()->GetMissionType() != EPWMissionType::Recover) { return; }
+			const int32 Expected = FMath::Min(Round, GM()->GetRecoverTarget());
+			Check(GM()->GetRecoverCount() == Expected, FString::Printf(TEXT("crates recovered: %d / %d"), GM()->GetRecoverCount(), GM()->GetRecoverTarget()));
+			if (APWMissionObject* Next = Cast<APWMissionObject>(GM()->GetObjectiveActor()))
+			{
+				H->GetCharacterMovement()->StopMovementImmediately();
+				H->SetActorLocation(Next->GetActorLocation() + FVector(120.f, 0.f, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
+				RefillHero();
+				H->AddDamageResistance(1.f, 12.f);
+				GM()->TryInteract(H);
+				if (Round == 1) { Shot(TEXT("22b_recover_mission")); }
+			}
+		});
+	}
+	Add(TEXT("Recover mission handed in"), 0.3f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !GM() || !PS || GM()->GetMissionType() != EPWMissionType::Recover) { return; }
+		Check(GM()->GetMissionState() == EPWMissionState::ReturnToContact && GM()->GetMissionObjects().Num() == 0, TEXT("all crates found: return to the contact"));
+		TActorIterator<APWContactNPC> Contact(GetWorld());
+		if (!Contact) { return; }
+		H->SetActorLocation(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 150.f, false, nullptr, ETeleportType::TeleportPhysics);
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionState() == EPWMissionState::Complete && PS->GetMissionsCompleted() == 4, FString::Printf(TEXT("four missions completed (%d)"), PS->GetMissionsCompleted()));
 	});
 
 	Add(TEXT("Done"), 1.5f, [this]() {});

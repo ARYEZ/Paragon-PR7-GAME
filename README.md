@@ -51,6 +51,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Slows: Gilt Seer bolts cut run speed to 60% for 4 s; Break Free clears and blocks them | `Characters/PWCharacterBase`, `Actors/PWProjectile` |
 | Inspiration shop: on the enhancement screen (N), Z X V B buy Second Wind, Clear Mind, Surge and Break Free with influence | `Game/PWPlayerState` |
 | Street gangs catch up: idle gangs below the hero's level are replaced at the right level while out of sight | `AI/PWEnemySpawnGroup` |
+| Recover missions: glowing crates hidden at gang hideouts; E searches one (1.5 s, interrupted by damage or walking off). Missions rotate sweep, boss hunt, recover | `Actors/PWMissionObject`, `Game/PWGameMode` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup

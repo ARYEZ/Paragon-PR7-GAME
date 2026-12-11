@@ -47,6 +47,8 @@ public:
 	 * Only while the hero is too far away to see it happen, unless bForce.
 	 */
 	bool CatchUpToHero(bool bForce = false);
+	/** A clear spot on the ground in the middle of the group (for mission objects). */
+	FVector GetCentreSpot(float HalfHeight) const { return FindSpawnPoint(-1, 1, HalfHeight); }
 	bool SpawnsOnMissionStart() const { return bSpawnOnMissionStart; }
 	const FText& GetLocationName() const { return LocationName; }
 	const FText& GetBossName() const { return BossName; }
