@@ -42,7 +42,9 @@ bool UPWCombatLibrary::ApplyDamage(AActor* Source, AActor* Target, float BaseAmo
 	{
 		return false;
 	}
-	return ApplySetByCallerEffect(Source, Target, UPWDamageEffect::StaticClass(), UPWDamageEffect::MagnitudeName, BaseAmount * GetLevelScale(Source));
+	const APWCharacterBase* TargetCharacter = Cast<APWCharacterBase>(Target);
+	const float Taken = TargetCharacter ? 1.f - TargetCharacter->GetDamageResistance() : 1.f;
+	return ApplySetByCallerEffect(Source, Target, UPWDamageEffect::StaticClass(), UPWDamageEffect::MagnitudeName, BaseAmount * GetLevelScale(Source) * Taken);
 }
 
 bool UPWCombatLibrary::ApplyHealing(AActor* Source, AActor* Target, float Amount)

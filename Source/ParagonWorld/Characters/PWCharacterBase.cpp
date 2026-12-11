@@ -134,6 +134,43 @@ void APWCharacterBase::OnDamaged(float Amount, AActor* DamageInstigator)
 	}
 }
 
+void APWCharacterBase::Stun(float Duration)
+{
+	if (bDead || Duration <= 0.f)
+	{
+		return;
+	}
+	StunnedUntil = FMath::Max(StunnedUntil, GetWorld()->GetTimeSeconds() + Duration);
+	GetCharacterMovement()->StopMovementImmediately();
+	if (AController* C = GetController())
+	{
+		C->StopMovement();
+	}
+	const FVector Where = GetActorLocation() + FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 50.f);
+	APWHUD::AddFloatingText(this, Where, TEXT("HELD"), FLinearColor(0.7f, 0.5f, 1.f), 1.1f);
+}
+
+bool APWCharacterBase::IsStunned() const
+{
+	return !bDead && GetWorld() && GetWorld()->GetTimeSeconds() < StunnedUntil;
+}
+
+void APWCharacterBase::AddDamageResistance(float Fraction, float Duration)
+{
+	ResistanceFraction = FMath::Clamp(Fraction, 0.f, 0.9f);
+	ResistanceUntil = GetWorld()->GetTimeSeconds() + Duration;
+}
+
+float APWCharacterBase::GetDamageResistanceRemaining() const
+{
+	return GetWorld() ? FMath::Max(0.f, static_cast<float>(ResistanceUntil - GetWorld()->GetTimeSeconds())) : 0.f;
+}
+
+float APWCharacterBase::GetDamageResistance() const
+{
+	return GetDamageResistanceRemaining() > 0.f ? ResistanceFraction : 0.f;
+}
+
 void APWCharacterBase::HandleDeath(AActor* Killer)
 {
 	if (bDead)
@@ -187,7 +224,7 @@ FGameplayAbilitySpecHandle APWCharacterBase::GrantAbility(TSubclassOf<UGameplayA
 
 bool APWCharacterBase::TryActivatePower(TSubclassOf<UGameplayAbility> AbilityClass)
 {
-	if (bDead || !AbilitySystem || !AbilityClass)
+	if (bDead || !AbilitySystem || !AbilityClass || IsStunned())
 	{
 		return false;
 	}

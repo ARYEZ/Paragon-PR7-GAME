@@ -15,7 +15,9 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | **Psionic Lance** (key 2): piercing beam, 20 end, 12 s | `PWPlayerPowers` |
 | **Kinetic Burst** (key 3): AoE knockback, 15 end, 8 s | `PWPlayerPowers` |
 | **Flight** (F): toggle that drains endurance; Space goes up, C/Ctrl goes down | `PWAbility_Flight` |
-| Level-up pool (pick with F1/F2): Telekinetic Slam, Psychic Mend, Psychic Scream | `PWPlayerPowers` |
+| Level-up pool (pick with F1/F2): Telekinetic Slam, Psychic Mend, Psychic Scream, Mind Storm (AoE at the crosshair), Psi Barrier (half damage for 12 s), Mind Lock (holds an enemy for 6 s) | `PWPlayerPowers` |
+| Status effects: hold/stun and timed damage resistance | `Characters/PWCharacterBase` |
+| Saved progress: level, XP and powers are kept between sessions (`Saved/SaveGames/ParagonHero.sav`) | `Game/PWPlayerState`, `Game/PWSaveGame` |
 | Enemies: melee minion, ranged minion, boss (melee + ground pound) | `Characters/PWEnemyCharacter`, `GAS/PWEnemyPowers` |
 | AI: idle → aggro (sight, damage, or group alert) → chase/attack → leash home. Uses the navmesh when present, otherwise steers directly | `AI/PWEnemyAIController` |
 | Spawn groups that aggro together and respawn | `AI/PWEnemySpawnGroup` |
@@ -58,7 +60,10 @@ If the level has no contact, the mission is handed out automatically after 2 sec
 ## Controls
 
 WASD move · Mouse aim · Space jump / fly up · C or Ctrl fly down · 1–9 powers · F flight ·
-E talk · F1/F2/F3 choose a power on level-up
+E talk · F1/F2/F3 choose a power on level-up · H controls panel · F10 twice erases the saved hero
+and starts over at level 1
+
+The crosshair turns red when an enemy is under it; that enemy's nameplate gets a yellow frame.
 
 ## Automated self-test
 
@@ -71,7 +76,7 @@ The game can play itself and check that everything works (close the Unreal edito
 It runs for about a minute (flight, all three powers, enemy AI, level-up and power choice, the contact
 mission, boss, defeat and respawn), then quits. Results land in `Saved/SelfTest/`: `report.txt`
 (PASS/FAIL per check) and numbered screenshots. The code is in `Source/ParagonWorld/Test/` and only
-activates with the `-PWSelfTest` flag.
+activates with the `-PWSelfTest` flag. It never reads or writes your saved hero.
 
 ## Play-test checklist
 

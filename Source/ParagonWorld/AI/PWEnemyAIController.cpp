@@ -65,6 +65,13 @@ void APWEnemyAIController::Tick(float DeltaSeconds)
 		return;
 	}
 
+	if (Enemy->IsStunned())
+	{
+		StopMovement();
+		RepathTimer = 0.f;
+		return;
+	}
+
 	ThinkTimer -= DeltaSeconds;
 	RepathTimer -= DeltaSeconds;
 

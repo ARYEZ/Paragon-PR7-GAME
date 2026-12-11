@@ -24,6 +24,8 @@ class APWHUD : public AHUD
 public:
 	virtual void DrawHUD() override;
 
+	void ToggleHelp() { bShowHelp = !bShowHelp; }
+
 	/** Floating combat text (damage / healing numbers) that rises from a world position. */
 	static void AddFloatingText(const UObject* WorldContext, const FVector& WorldLocation, const FString& Text, const FLinearColor& Color, float Scale = 1.f);
 
@@ -34,7 +36,8 @@ protected:
 	void DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS);
 	void DrawHotbar(const APWPlayerCharacter* Hero, const APWPlayerState* PS);
 	void DrawPowerButton(const APWPlayerCharacter* Hero, TSubclassOf<UPWGameplayAbility> Power, const FString& Key, float X, float Y, float Size);
-	void DrawCrosshair();
+	void DrawCrosshair(bool bOnEnemy);
+	void DrawHelp();
 	void DrawNameplates(const APWPlayerCharacter* Hero);
 	void DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM);
 	void DrawMessages(const APWGameMode* GM);
@@ -58,6 +61,7 @@ protected:
 	};
 	TArray<FFloatingText> FloatingTexts;
 	float LastHitTime = -100.f;
+	bool bShowHelp = false;
 
 	UFont* SmallFont() const;
 	UFont* MediumFont() const;

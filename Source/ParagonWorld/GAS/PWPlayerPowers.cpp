@@ -3,6 +3,7 @@
 #include "Actors/PWProjectile.h"
 #include "Actors/PWPowerVisual.h"
 #include "Characters/PWCharacterBase.h"
+#include "Characters/PWEnemyCharacter.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "TimerManager.h"
@@ -14,6 +15,26 @@ namespace
 	FVector AimDirection(APWCharacterBase* Character)
 	{
 		return (Character->GetAimPoint() - Character->GetMuzzleLocation()).GetSafeNormal();
+	}
+
+	/** First living hostile along the aim line (fat sweep, so it is forgiving). */
+	APWCharacterBase* FindAimedHostile(APWCharacterBase* Character, float Range)
+	{
+		const FVector Start = Character->GetMuzzleLocation();
+		const FVector End = Start + AimDirection(Character) * Range;
+
+		TArray<FHitResult> Hits;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(PWAimedHostile), false, Character);
+		Character->GetWorld()->SweepMultiByObjectType(Hits, Start, End, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(80.f), Params);
+		for (const FHitResult& Hit : Hits)
+		{
+			APWCharacterBase* Candidate = Cast<APWCharacterBase>(Hit.GetActor());
+			if (Candidate && !Candidate->IsDead() && UPWCombatLibrary::AreHostile(Character, Candidate))
+			{
+				return Candidate;
+			}
+		}
+		return nullptr;
 	}
 }
 
@@ -294,6 +315,101 @@ bool UPWAbility_PsychicScream::ExecutePower(APWCharacterBase* Character)
 	}
 
 	APWPowerVisual::SpawnPulse(Character, Origin + Forward * Range * 0.5f, Range * 0.45f, PowerColor, 0.3f);
+	return false;
+}
+
+// ---------------------------------------------------------------------------
+// Mind Storm
+// ---------------------------------------------------------------------------
+
+UPWAbility_MindStorm::UPWAbility_MindStorm()
+{
+	PowerName = LOCTEXT("StormName", "Mind Storm");
+	ShortName = TEXT("Storm");
+	Description = LOCTEXT("StormDesc", "Psionic detonation at the spot under your crosshair. Hits everything nearby.");
+	EnduranceCost = 22.f;
+	CooldownDuration = 14.f;
+	MontageKey = TEXT("PsionicLance");
+	PowerColor = FLinearColor(0.35f, 0.5f, 1.f);
+}
+
+bool UPWAbility_MindStorm::ExecutePower(APWCharacterBase* Character)
+{
+	FVector Point = Character->GetAimPoint();
+	Character->FaceTowards(Point);
+
+	// Clamp to range.
+	const FVector Origin = Character->GetActorLocation();
+	const FVector Offset = Point - Origin;
+	if (Offset.SizeSquared() > FMath::Square(Range))
+	{
+		Point = Origin + Offset.GetSafeNormal() * Range;
+	}
+
+	for (APWCharacterBase* Target : UPWCombatLibrary::GetHostilesInSphere(Character, Point, Radius))
+	{
+		UPWCombatLibrary::ApplyDamage(Character, Target, Damage);
+	}
+
+	APWPowerVisual::SpawnBeam(Character, Point + FVector(0.f, 0.f, 1500.f), Point, 60.f, PowerColor, 0.35f);
+	APWPowerVisual::SpawnPulse(Character, Point + FVector(0.f, 0.f, 40.f), Radius, PowerColor, 0.45f);
+	return false;
+}
+
+// ---------------------------------------------------------------------------
+// Psi Barrier
+// ---------------------------------------------------------------------------
+
+UPWAbility_PsiBarrier::UPWAbility_PsiBarrier()
+{
+	PowerName = LOCTEXT("BarrierName", "Psi Barrier");
+	ShortName = TEXT("Barrier");
+	Description = LOCTEXT("BarrierDesc", "Wrap yourself in force: take half damage for 12 seconds.");
+	EnduranceCost = 15.f;
+	CooldownDuration = 30.f;
+	MontageKey = TEXT("KineticBurst");
+	PowerColor = FLinearColor(0.3f, 0.9f, 0.9f);
+}
+
+bool UPWAbility_PsiBarrier::ExecutePower(APWCharacterBase* Character)
+{
+	Character->AddDamageResistance(Resistance, Duration);
+	APWPowerVisual::SpawnPulse(Character, Character->GetActorLocation(), 130.f, PowerColor, 0.5f);
+	return false;
+}
+
+// ---------------------------------------------------------------------------
+// Mind Lock
+// ---------------------------------------------------------------------------
+
+UPWAbility_MindLock::UPWAbility_MindLock()
+{
+	PowerName = LOCTEXT("LockName", "Mind Lock");
+	ShortName = TEXT("Lock");
+	Description = LOCTEXT("LockDesc", "Seize the mind of the enemy under your crosshair: it cannot move or attack for 6 seconds.");
+	EnduranceCost = 10.f;
+	CooldownDuration = 12.f;
+	MontageKey = TEXT("TelekineticSlam");
+	PowerColor = FLinearColor(0.7f, 0.5f, 1.f);
+}
+
+bool UPWAbility_MindLock::CanExecutePower(APWCharacterBase* Character) const
+{
+	return FindAimedHostile(Character, Range) != nullptr;
+}
+
+bool UPWAbility_MindLock::ExecutePower(APWCharacterBase* Character)
+{
+	if (APWCharacterBase* Target = FindAimedHostile(Character, Range))
+	{
+		Character->FaceTowards(Target->GetActorLocation());
+		UPWCombatLibrary::ApplyDamage(Character, Target, Damage);
+		const APWEnemyCharacter* Enemy = Cast<APWEnemyCharacter>(Target);
+		const bool bBoss = Enemy && Enemy->GetRank() == EPWEnemyRank::Boss;
+		Target->Stun(bBoss ? BossHoldSeconds : HoldSeconds);
+		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Target->GetActorLocation(), 10.f, PowerColor, 0.3f);
+		APWPowerVisual::SpawnPulse(Character, Target->GetActorLocation(), 110.f, PowerColor, 0.4f);
+	}
 	return false;
 }
 

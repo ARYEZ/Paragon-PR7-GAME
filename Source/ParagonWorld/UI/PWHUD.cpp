@@ -45,7 +45,7 @@ void APWHUD::DrawHUD()
 		DrawFloatingText(RenderDelta);
 		if (!Hero->IsDead())
 		{
-			DrawCrosshair();
+			DrawCrosshair(Hero->GetAimedEnemy() != nullptr);
 		}
 		DrawVitals(Hero, PS);
 		DrawHotbar(Hero, PS);
@@ -59,6 +59,14 @@ void APWHUD::DrawHUD()
 	if (PS)
 	{
 		DrawPowerChoice(PS);
+	}
+	if (bShowHelp)
+	{
+		DrawHelp();
+	}
+	else
+	{
+		DrawText(TEXT("H - controls"), FLinearColor(1.f, 1.f, 1.f, 0.55f), 24.f, Canvas->ClipY - 28.f, SmallFont());
 	}
 }
 
@@ -121,9 +129,16 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 			bMax ? FString(TEXT("MAX LEVEL")) : FString::Printf(TEXT("XP %d / %d"), PS->GetXP(), PS->GetXPForNextLevel()));
 	}
 
+	Y += 22.f;
 	if (Hero->IsFlying())
 	{
-		DrawText(TEXT("FLYING  (Space up / C down)"), FLinearColor(0.4f, 0.9f, 1.f), X, Y + 22.f, SmallFont());
+		DrawText(TEXT("FLYING  (Space up / C down)"), FLinearColor(0.4f, 0.9f, 1.f), X, Y, SmallFont());
+		Y += 18.f;
+	}
+	if (Hero->GetDamageResistance() > 0.f)
+	{
+		DrawText(FString::Printf(TEXT("PSI BARRIER  -%d%% damage  (%ds)"), FMath::RoundToInt(Hero->GetDamageResistance() * 100.f), FMath::CeilToInt(Hero->GetDamageResistanceRemaining())),
+			FLinearColor(0.3f, 0.9f, 0.9f), X, Y, SmallFont());
 	}
 }
 
@@ -192,11 +207,11 @@ void APWHUD::DrawPowerButton(const APWPlayerCharacter* Hero, TSubclassOf<UPWGame
 	DrawTextCentered(CDO->ShortName, X + Size * 0.5f, Y + Size + 2.f, FLinearColor::White, 1.f, SmallFont());
 }
 
-void APWHUD::DrawCrosshair()
+void APWHUD::DrawCrosshair(bool bOnEnemy)
 {
 	const float CX = Canvas->ClipX * 0.5f;
 	const float CY = Canvas->ClipY * 0.5f;
-	const FLinearColor C(1.f, 1.f, 1.f, 0.8f);
+	const FLinearColor C = bOnEnemy ? FLinearColor(1.f, 0.25f, 0.2f, 1.f) : FLinearColor(1.f, 1.f, 1.f, 0.8f);
 	DrawRect(C, CX - 10.f, CY - 1.f, 7.f, 2.f);
 	DrawRect(C, CX + 3.f, CY - 1.f, 7.f, 2.f);
 	DrawRect(C, CX - 1.f, CY - 10.f, 2.f, 7.f);
@@ -206,10 +221,29 @@ void APWHUD::DrawCrosshair()
 void APWHUD::DrawNameplates(const APWPlayerCharacter* Hero)
 {
 	const FVector HeroLoc = Hero->GetActorLocation();
+	const APWCharacterBase* Aimed = Hero->IsDead() ? nullptr : Hero->GetAimedEnemy();
+
+	struct FPlate
+	{
+		const APWEnemyCharacter* Enemy = nullptr;
+		FVector Screen = FVector::ZeroVector;
+		float DistSq = 0.f;
+	};
+	TArray<FPlate> Plates;
+
 	for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It)
 	{
 		const APWEnemyCharacter* Enemy = *It;
-		if (Enemy->IsDead() || FVector::DistSquared(Enemy->GetActorLocation(), HeroLoc) > FMath::Square(4500.f))
+		if (Enemy->IsDead())
+		{
+			continue;
+		}
+		const float DistSq = FVector::DistSquared(Enemy->GetActorLocation(), HeroLoc);
+		const bool bBoss = Enemy->GetRank() == EPWEnemyRank::Boss;
+		const bool bHurt = Enemy->GetHealth() < Enemy->GetMaxHealth();
+		// Keep the screen calm: far-away, untouched minions do not get a plate.
+		const float MaxDist = (Enemy == Aimed || bBoss) ? 6000.f : (bHurt ? 4500.f : 2500.f);
+		if (DistSq > FMath::Square(MaxDist))
 		{
 			continue;
 		}
@@ -220,16 +254,59 @@ void APWHUD::DrawNameplates(const APWPlayerCharacter* Hero)
 		{
 			continue; // behind the camera
 		}
+		FPlate& Plate = Plates.AddDefaulted_GetRef();
+		Plate.Enemy = Enemy;
+		Plate.Screen = Screen;
+		Plate.DistSq = DistSq;
+	}
 
+	// Nearest first; plates that would land on top of an earlier one are nudged upward.
+	Plates.Sort([Aimed](const FPlate& A, const FPlate& B)
+	{
+		if ((A.Enemy == Aimed) != (B.Enemy == Aimed)) { return A.Enemy == Aimed; }
+		return A.DistSq < B.DistSq;
+	});
+
+	TArray<FBox2D> Used;
+	for (const FPlate& Plate : Plates)
+	{
+		const APWEnemyCharacter* Enemy = Plate.Enemy;
 		const bool bBoss = Enemy->GetRank() == EPWEnemyRank::Boss;
+		const bool bAimed = Enemy == Aimed;
 		const float W = bBoss ? 160.f : 90.f;
 		const float H = bBoss ? 10.f : 6.f;
 		const float Fraction = Enemy->GetMaxHealth() > 0.f ? Enemy->GetHealth() / Enemy->GetMaxHealth() : 0.f;
 
-		DrawTextCentered(FString::Printf(TEXT("%s  [%d]"), *Enemy->GetCharacterName().ToString(), Enemy->GetCharacterLevel()),
-			Screen.X, Screen.Y - 18.f, bBoss ? FLinearColor(1.f, 0.6f, 0.2f) : FLinearColor(1.f, 0.85f, 0.85f), 1.f, SmallFont());
-		DrawRect(PanelColor, Screen.X - W * 0.5f, Screen.Y, W, H);
-		DrawRect(EnemyHealthColor, Screen.X - W * 0.5f + 1.f, Screen.Y + 1.f, (W - 2.f) * Fraction, H - 2.f);
+		float X = Plate.Screen.X;
+		float Y = Plate.Screen.Y;
+		const float HalfW = FMath::Max(W, 130.f) * 0.5f;
+		for (int32 Try = 0; Try < 6; ++Try)
+		{
+			const FBox2D Box(FVector2D(X - HalfW, Y - 20.f), FVector2D(X + HalfW, Y + H + 2.f));
+			const bool bOverlap = Used.ContainsByPredicate([&Box](const FBox2D& Other) { return Box.Intersect(Other); });
+			if (!bOverlap)
+			{
+				break;
+			}
+			Y -= 30.f;
+		}
+		Used.Add(FBox2D(FVector2D(X - HalfW, Y - 20.f), FVector2D(X + HalfW, Y + H + 2.f)));
+
+		FLinearColor NameColor = bBoss ? FLinearColor(1.f, 0.6f, 0.2f) : FLinearColor(1.f, 0.85f, 0.85f);
+		FString Label = FString::Printf(TEXT("%s  [%d]"), *Enemy->GetCharacterName().ToString(), Enemy->GetCharacterLevel());
+		if (Enemy->IsStunned())
+		{
+			Label += TEXT("  (held)");
+			NameColor = FLinearColor(0.75f, 0.6f, 1.f);
+		}
+		if (bAimed)
+		{
+			NameColor = FLinearColor::White;
+			DrawFrame(X - W * 0.5f - 3.f, Y - 3.f, W + 6.f, H + 6.f, FLinearColor(1.f, 0.9f, 0.3f), 1.f);
+		}
+		DrawTextCentered(Label, X, Y - 18.f, NameColor, 1.f, SmallFont());
+		DrawRect(PanelColor, X - W * 0.5f, Y, W, H);
+		DrawRect(EnemyHealthColor, X - W * 0.5f + 1.f, Y + 1.f, (W - 2.f) * Fraction, H - 2.f);
 	}
 }
 
@@ -403,4 +480,36 @@ void APWHUD::DrawDamageFlash()
 	DrawRect(Color, 0.f, H - Edge, W, Edge);
 	DrawRect(Color, 0.f, Edge, Edge, H - Edge * 2.f);
 	DrawRect(Color, W - Edge, Edge, Edge, H - Edge * 2.f);
+}
+
+void APWHUD::DrawHelp()
+{
+	static const TCHAR* const Lines[][2] = {
+		{ TEXT("W A S D"), TEXT("Move") },
+		{ TEXT("Mouse"), TEXT("Look / aim (crosshair turns red on an enemy)") },
+		{ TEXT("Space"), TEXT("Jump   (fly up while flying)") },
+		{ TEXT("C / Ctrl"), TEXT("Fly down") },
+		{ TEXT("F"), TEXT("Toggle Flight") },
+		{ TEXT("1 - 9"), TEXT("Use the power in that hotbar slot") },
+		{ TEXT("E"), TEXT("Talk to your contact") },
+		{ TEXT("F1 F2 F3"), TEXT("Pick a new power when you level up") },
+		{ TEXT("F10 twice"), TEXT("Erase your saved hero and start over") },
+		{ TEXT("H"), TEXT("Close this panel") },
+	};
+	const int32 Count = UE_ARRAY_COUNT(Lines);
+	const float W = 560.f;
+	const float RowH = 24.f;
+	const float H = 56.f + Count * RowH;
+	const float X = (Canvas->ClipX - W) * 0.5f;
+	const float Y = (Canvas->ClipY - H) * 0.5f;
+
+	DrawRect(FLinearColor(0.02f, 0.02f, 0.06f, 0.88f), X, Y, W, H);
+	DrawFrame(X, Y, W, H, FLinearColor(1.f, 0.85f, 0.2f), 2.f);
+	DrawTextCentered(TEXT("CONTROLS"), X + W * 0.5f, Y + 10.f, FLinearColor(1.f, 0.85f, 0.2f), 1.f, MediumFont());
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const float RowY = Y + 44.f + i * RowH;
+		DrawText(Lines[i][0], FLinearColor(0.6f, 0.9f, 1.f), X + 24.f, RowY, MediumFont());
+		DrawText(Lines[i][1], FLinearColor::White, X + 170.f, RowY, MediumFont());
+	}
 }

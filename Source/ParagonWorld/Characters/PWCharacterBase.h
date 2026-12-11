@@ -41,6 +41,15 @@ public:
 	void SetMaxVitals(float NewMaxHealth, float NewMaxEndurance, bool bRefill);
 	void AddEndurance(float Delta);
 
+	// --- Status effects ---
+	/** Held in place: cannot move or use powers until the time runs out. */
+	void Stun(float Duration);
+	bool IsStunned() const;
+	/** Takes Fraction (0..1) less damage for Duration seconds. */
+	void AddDamageResistance(float Fraction, float Duration);
+	float GetDamageResistance() const;
+	float GetDamageResistanceRemaining() const;
+
 	virtual void OnDamaged(float Amount, AActor* DamageInstigator);
 	virtual void HandleDeath(AActor* Killer);
 
@@ -95,6 +104,10 @@ protected:
 	bool bDead = false;
 
 	FName MuzzleSocket;
+
+	double StunnedUntil = 0.0;
+	double ResistanceUntil = 0.0;
+	float ResistanceFraction = 0.f;
 
 	// Simple single-node animation (no Anim BP)
 	void UpdateSimpleAnimation(float DeltaSeconds);

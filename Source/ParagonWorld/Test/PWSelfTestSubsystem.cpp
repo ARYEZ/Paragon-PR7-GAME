@@ -9,6 +9,7 @@
 #include "Game/PWPlayerState.h"
 #include "GAS/PWCombatLibrary.h"
 #include "GAS/PWPlayerPowers.h"
+#include "UI/PWHUD.h"
 #include "AbilitySystemComponent.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimSingleNodeInstance.h"
@@ -299,6 +300,20 @@ void UPWSelfTestSubsystem::BuildSteps()
 	});
 	Add(TEXT("Front screenshot"), 1.0f, [this]() { Shot(TEXT("02_spawn_front")); });
 
+	Add(TEXT("Help overlay"), 0.3f, [this]()
+	{
+		APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
+		if (APWHUD* HUD = PC ? Cast<APWHUD>(PC->GetHUD()) : nullptr) { HUD->ToggleHelp(); }
+	});
+	Add(TEXT("Help overlay screenshot"), 0.4f, [this]()
+	{
+		Shot(TEXT("02b_help"));
+	});
+	Add(TEXT("Help overlay off"), 0.4f, [this]()
+	{
+		APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
+		if (APWHUD* HUD = PC ? Cast<APWHUD>(PC->GetHUD()) : nullptr) { HUD->ToggleHelp(); }
+	});
 	Add(TEXT("Flight on"), 0.7f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
@@ -421,6 +436,61 @@ void UPWSelfTestSubsystem::BuildSteps()
 		for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get())) { Note(Describe(E)); }
 		Shot(TEXT("07_enemies_attacking"));
 	});
+
+	Add(TEXT("Extra powers: Psi Barrier"), 0.3f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		TArray<APWEnemyCharacter*> Alive = AliveMembers(StreetGroup.Get());
+		if (!H || Alive.Num() == 0) { Note(TEXT("no living enemies left - skipped")); return; }
+		RefillHero();
+		H->GrantAbility(UPWAbility_PsiBarrier::StaticClass());
+		H->GrantAbility(UPWAbility_MindLock::StaticClass());
+		H->GrantAbility(UPWAbility_MindStorm::StaticClass());
+		Victim = Alive[0];
+		AimTarget = Victim;
+		Check(H->TryActivatePower(UPWAbility_PsiBarrier::StaticClass()), TEXT("Psi Barrier activates"));
+		Check(FMath::IsNearlyEqual(H->GetDamageResistance(), 0.5f, 0.01f), TEXT("Psi Barrier gives 50% damage resistance"));
+		const float Before = H->GetHealth();
+		UPWCombatLibrary::ApplyDamage(Alive[0], H, 20.f);
+		Check(FMath::IsNearlyEqual(Before - H->GetHealth(), 10.f, 1.5f), FString::Printf(TEXT("a 20 damage hit only costs about 10 health behind the barrier (lost %.1f)"), Before - H->GetHealth()));
+	});
+	Add(TEXT("Extra powers: Mind Lock"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || AliveMembers(StreetGroup.Get()).Num() == 0) { return; }
+		Check(H->TryActivatePower(UPWAbility_MindLock::StaticClass()), TEXT("Mind Lock activates on the enemy under the crosshair"));
+		Victim = nullptr;
+		for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get()))
+		{
+			if (E->IsStunned()) { Victim = E; }
+		}
+		Check(Victim.IsValid(), TEXT("Mind Lock holds an enemy"));
+		if (Victim.IsValid())
+		{
+			Check(!Victim->TryActivatePower(Victim->GetPrimaryAttack()), TEXT("a held enemy cannot attack"));
+			SavedLoc = Victim->GetActorLocation();
+		}
+	});
+	Add(TEXT("Extra powers: held enemy + Mind Storm"), 1.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		if (Victim.IsValid() && !Victim->IsDead())
+		{
+			Check(Victim->IsStunned(), TEXT("enemy is still held after 1.5 seconds"));
+			Check(FVector::Dist2D(Victim->GetActorLocation(), SavedLoc) < 30.f, FString::Printf(TEXT("held enemy stayed put (moved %.0f)"), FVector::Dist2D(Victim->GetActorLocation(), SavedLoc)));
+		}
+		Shot(TEXT("07b_mind_lock"));
+		float Before = 0.f;
+		const int32 CountBefore = AliveMembers(StreetGroup.Get()).Num();
+		for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get())) { Before += E->GetHealth(); }
+		if (CountBefore == 0) { return; }
+		Check(H->TryActivatePower(UPWAbility_MindStorm::StaticClass()), TEXT("Mind Storm activates"));
+		float After = 0.f;
+		for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get())) { After += E->GetHealth(); }
+		Check(After < Before || AliveMembers(StreetGroup.Get()).Num() < CountBefore, FString::Printf(TEXT("Mind Storm damaged enemies at the crosshair (group HP %.0f -> %.0f)"), Before, After));
+	});
+	Add(TEXT("Mind Storm screenshot"), 0.15f, [this]() { Shot(TEXT("07c_mind_storm")); });
 
 	Add(TEXT("Defeat the group -> XP and level-up"), 0.5f, [this]()
 	{

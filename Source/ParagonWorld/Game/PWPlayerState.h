@@ -33,6 +33,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Progression")
 	bool ChoosePower(int32 Index);
 
+	// --- Saved progress (level, XP, powers). Disabled during the automated self-test. ---
+	void SaveProgress() const;
+	bool LoadProgress();
+	void EraseSavedProgress();
+	static bool IsSavingEnabled();
+
+	virtual void PostInitializeComponents() override;
+	virtual void BeginPlay() override;
+
 protected:
 	void LevelUp();
 	void BuildChoices();
@@ -62,4 +71,6 @@ protected:
 
 	/** Level-ups whose power pick hasn't been made yet. */
 	int32 UnspentPicks = 0;
+
+	bool bLoadedFromSave = false;
 };

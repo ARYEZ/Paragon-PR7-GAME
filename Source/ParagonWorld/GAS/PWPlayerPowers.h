@@ -133,3 +133,55 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float Range = 1000.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float HalfAngleDegrees = 35.f;
 };
+
+/** Area attack at the point under the crosshair. */
+UCLASS()
+class UPWAbility_MindStorm : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_MindStorm();
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 45.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Radius = 450.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Range = 3000.f;
+};
+
+/** Defensive buff: take less damage for a while. */
+UCLASS()
+class UPWAbility_PsiBarrier : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_PsiBarrier();
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Resistance = 0.5f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Duration = 12.f;
+};
+
+/** Control: holds the enemy under the crosshair helpless. Bosses shake it off quickly. */
+UCLASS()
+class UPWAbility_MindLock : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_MindLock();
+
+protected:
+	virtual bool CanExecutePower(APWCharacterBase* Character) const override;
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 12.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Range = 2500.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float HoldSeconds = 6.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float BossHoldSeconds = 2.f;
+};

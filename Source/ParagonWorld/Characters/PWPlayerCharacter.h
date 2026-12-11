@@ -15,7 +15,8 @@ class APWPlayerState;
 /**
  * The hero. Input is built in C++ at runtime (no input assets):
  *   WASD move, mouse look, Space jump / fly up, C or Ctrl fly down,
- *   1-9 hotbar powers, F flight, E talk to contact, F1-F3 pick level-up power.
+ *   1-9 hotbar powers, F flight, E talk to contact, F1-F3 pick level-up power,
+ *   H controls help, F10 twice to start a new hero.
  */
 UCLASS()
 class APWPlayerCharacter : public APWCharacterBase
@@ -28,6 +29,8 @@ public:
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual FVector GetAimPoint() const override;
+	/** Living enemy under (or very near) the crosshair, if any. */
+	APWCharacterBase* GetAimedEnemy() const;
 	virtual void HandleDeath(AActor* Killer) override;
 
 	/** Grants any powers the player state owns that this pawn does not have yet. */
@@ -58,6 +61,13 @@ protected:
 	void OnToggleFlight();
 	void OnInteract();
 	void OnChoosePower(int32 ChoiceIndex);
+	void OnToggleHelp();
+	void OnNewHero();
+
+	/** Computes the crosshair ray result: scenery point and the enemy under the crosshair. */
+	FVector TraceAim(APWCharacterBase*& OutEnemy) const;
+
+	double LastNewHeroPress = -100.0;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<USpringArmComponent> CameraBoom;
@@ -75,6 +85,8 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> DescendAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> FlightAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> InteractAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> HelpAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> NewHeroAction;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInputAction>> PowerActions;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInputAction>> ChoiceActions;
 };

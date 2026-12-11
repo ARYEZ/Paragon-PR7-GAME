@@ -70,4 +70,5 @@ private:
 	float SavedA = 0.f;
 	float SavedB = 0.f;
 	int32 SavedInt = 0;
+	FVector SavedLoc = FVector::ZeroVector;
 };

@@ -1,5 +1,7 @@
 #include "Characters/PWPlayerCharacter.h"
 #include "ParagonWorld.h"
+#include "Kismet/GameplayStatics.h"
+#include "UI/PWHUD.h"
 #include "Core/PWAssetSettings.h"
 #include "Game/PWGameMode.h"
 #include "Game/PWPlayerState.h"
@@ -94,8 +96,9 @@ bool APWPlayerCharacter::IsFlying() const
 	return GetCharacterMovement()->MovementMode == MOVE_Flying;
 }
 
-FVector APWPlayerCharacter::GetAimPoint() const
+FVector APWPlayerCharacter::TraceAim(APWCharacterBase*& OutEnemy) const
 {
+	OutEnemy = nullptr;
 	// Trace from the camera through the crosshair (screen center).
 	// Use the controller's cached view rather than the camera component: turning the hero to
 	// face a target drags the component along until the spring arm ticks again, which would
@@ -135,14 +138,28 @@ FVector APWPlayerCharacter::GetAimPoint() const
 			FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(35.f), Params);
 		for (const FHitResult& PawnHit : Hits)
 		{
-			const APWCharacterBase* Other = Cast<APWCharacterBase>(PawnHit.GetActor());
+			APWCharacterBase* Other = Cast<APWCharacterBase>(PawnHit.GetActor());
 			if (Other && !Other->IsDead() && Other->GetTeamId() != GetTeamId())
 			{
+				OutEnemy = Other;
 				return Other->GetActorLocation();
 			}
 		}
 	}
 	return End;
+}
+
+FVector APWPlayerCharacter::GetAimPoint() const
+{
+	APWCharacterBase* Enemy = nullptr;
+	return TraceAim(Enemy);
+}
+
+APWCharacterBase* APWPlayerCharacter::GetAimedEnemy() const
+{
+	APWCharacterBase* Enemy = nullptr;
+	TraceAim(Enemy);
+	return Enemy;
 }
 
 void APWPlayerCharacter::HandleDeath(AActor* Killer)
@@ -183,6 +200,8 @@ void APWPlayerCharacter::BuildInput()
 	DescendAction = MakeAction(this, TEXT("IA_Descend"), EInputActionValueType::Boolean);
 	FlightAction = MakeAction(this, TEXT("IA_Flight"), EInputActionValueType::Boolean);
 	InteractAction = MakeAction(this, TEXT("IA_Interact"), EInputActionValueType::Boolean);
+	HelpAction = MakeAction(this, TEXT("IA_Help"), EInputActionValueType::Boolean);
+	NewHeroAction = MakeAction(this, TEXT("IA_NewHero"), EInputActionValueType::Boolean);
 
 	// WASD -> Axis2D (X = right, Y = forward), same layout as the UE template.
 	InputContext->MapKey(MoveAction, EKeys::D);
@@ -213,6 +232,8 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(DescendAction, EKeys::LeftControl);
 	InputContext->MapKey(FlightAction, EKeys::F);
 	InputContext->MapKey(InteractAction, EKeys::E);
+	InputContext->MapKey(HelpAction, EKeys::H);
+	InputContext->MapKey(NewHeroAction, EKeys::F10);
 
 	const FKey PowerKeys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
 	PowerActions.Reset();
@@ -263,6 +284,8 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(DescendAction, ETriggerEvent::Triggered, this, &APWPlayerCharacter::OnDescendHeld);
 	Input->BindAction(FlightAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleFlight);
 	Input->BindAction(InteractAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnInteract);
+	Input->BindAction(HelpAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleHelp);
+	Input->BindAction(NewHeroAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnNewHero);
 
 	for (int32 i = 0; i < PowerActions.Num(); ++i)
 	{
@@ -351,6 +374,38 @@ void APWPlayerCharacter::OnChoosePower(int32 ChoiceIndex)
 	{
 		PS->ChoosePower(ChoiceIndex);
 	}
+}
+
+void APWPlayerCharacter::OnToggleHelp()
+{
+	if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		if (APWHUD* HUD = Cast<APWHUD>(PC->GetHUD()))
+		{
+			HUD->ToggleHelp();
+		}
+	}
+}
+
+void APWPlayerCharacter::OnNewHero()
+{
+	// Destructive, so it takes two presses within three seconds.
+	const double Now = GetWorld()->GetTimeSeconds();
+	APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>();
+	if (Now - LastNewHeroPress > 3.0)
+	{
+		LastNewHeroPress = Now;
+		if (GM)
+		{
+			GM->ShowMessage(TEXT("Press F10 again to erase your saved hero and start over at level 1."), FLinearColor(1.f, 0.5f, 0.3f), 3.f);
+		}
+		return;
+	}
+	if (APWPlayerState* PS = GetPWPlayerState())
+	{
+		PS->EraseSavedProgress();
+	}
+	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)));
 }
 
 #undef LOCTEXT_NAMESPACE

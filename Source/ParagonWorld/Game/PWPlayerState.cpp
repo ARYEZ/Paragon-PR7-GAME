@@ -1,8 +1,12 @@
-﻿#include "Game/PWPlayerState.h"
+#include "Game/PWPlayerState.h"
 #include "Characters/PWPlayerCharacter.h"
 #include "Game/PWGameMode.h"
 #include "GAS/PWPlayerPowers.h"
 #include "Engine/World.h"
+#include "Game/PWSaveGame.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 APWPlayerState::APWPlayerState()
 {
@@ -15,6 +19,9 @@ APWPlayerState::APWPlayerState()
 		UPWAbility_TelekineticSlam::StaticClass(),
 		UPWAbility_PsychicMend::StaticClass(),
 		UPWAbility_PsychicScream::StaticClass(),
+		UPWAbility_MindStorm::StaticClass(),
+		UPWAbility_PsiBarrier::StaticClass(),
+		UPWAbility_MindLock::StaticClass(),
 	};
 }
 
@@ -41,6 +48,7 @@ void APWPlayerState::AddXP(int32 Amount)
 	{
 		XP = 0;
 	}
+	SaveProgress();
 }
 
 void APWPlayerState::LevelUp()
@@ -126,5 +134,119 @@ bool APWPlayerState::ChoosePower(int32 Index)
 			UnspentPicks = 0;
 		}
 	}
+	SaveProgress();
 	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Saved progress
+// ---------------------------------------------------------------------------
+
+namespace
+{
+	// -PWSelfTestSave lets the automated playthrough exercise saving in its own throwaway slot.
+	const bool bPWTestSlot = FParse::Param(FCommandLine::Get(), TEXT("PWSelfTestSave"));
+	const TCHAR* const PWSaveSlot = bPWTestSlot ? TEXT("ParagonHeroSelfTest") : TEXT("ParagonHero");
+}
+
+bool APWPlayerState::IsSavingEnabled()
+{
+	// The automated playthrough must always start from a fresh level 1 hero and must not
+	// overwrite the player's real progress.
+	static const bool bSelfTest = FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest"));
+	return !bSelfTest || bPWTestSlot;
+}
+
+void APWPlayerState::SaveProgress() const
+{
+	if (!IsSavingEnabled())
+	{
+		return;
+	}
+	UPWSaveGame* Save = NewObject<UPWSaveGame>();
+	Save->HeroLevel = HeroLevel;
+	Save->XP = XP;
+	Save->UnspentPicks = UnspentPicks;
+	for (const TSubclassOf<UPWGameplayAbility>& Power : Powers)
+	{
+		if (Power)
+		{
+			Save->Powers.Add(FSoftClassPath(Power.Get()));
+		}
+	}
+	UGameplayStatics::SaveGameToSlot(Save, PWSaveSlot, 0);
+}
+
+bool APWPlayerState::LoadProgress()
+{
+	if (!IsSavingEnabled() || !UGameplayStatics::DoesSaveGameExist(PWSaveSlot, 0))
+	{
+		return false;
+	}
+	const UPWSaveGame* Save = Cast<UPWSaveGame>(UGameplayStatics::LoadGameFromSlot(PWSaveSlot, 0));
+	if (!Save)
+	{
+		return false;
+	}
+
+	TArray<TSubclassOf<UPWGameplayAbility>> Loaded;
+	for (const FSoftClassPath& Path : Save->Powers)
+	{
+		UClass* Class = Path.TryLoadClass<UPWGameplayAbility>();
+		if (Class && !Loaded.Contains(Class))
+		{
+			Loaded.Add(Class);
+		}
+	}
+	if (Loaded.Num() < 3)
+	{
+		return false; // damaged or outdated save: keep the defaults
+	}
+
+	HeroLevel = FMath::Clamp(Save->HeroLevel, 1, MaxLevel);
+	XP = FMath::Max(0, Save->XP);
+	Powers = Loaded;
+	UnspentPicks = FMath::Max(0, Save->UnspentPicks);
+	PendingChoices.Reset();
+	if (UnspentPicks > 0)
+	{
+		BuildChoices();
+		if (PendingChoices.Num() == 0)
+		{
+			UnspentPicks = 0;
+		}
+	}
+	return true;
+}
+
+void APWPlayerState::EraseSavedProgress()
+{
+	UGameplayStatics::DeleteGameInSlot(PWSaveSlot, 0);
+}
+
+void APWPlayerState::PostInitializeComponents()
+{
+	Super::PostInitializeComponents();
+	// Loaded this early so the hero pawn sees the right level and powers when it is possessed.
+	if (GetWorld() && GetWorld()->IsGameWorld())
+	{
+		bLoadedFromSave = LoadProgress();
+	}
+}
+
+void APWPlayerState::BeginPlay()
+{
+	Super::BeginPlay();
+	if (bLoadedFromSave)
+	{
+		if (APWPlayerCharacter* Hero = GetPawn<APWPlayerCharacter>())
+		{
+			Hero->ApplyLevelStats(true);
+			Hero->SyncPowersFromPlayerState();
+		}
+		if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+		{
+			GM->ShowMessage(FString::Printf(TEXT("Welcome back. Level %d hero loaded. (F10 twice starts a new hero.)"), HeroLevel), FLinearColor(0.6f, 0.9f, 1.f), 6.f);
+		}
+	}
 }
