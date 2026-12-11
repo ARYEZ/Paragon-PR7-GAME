@@ -198,6 +198,10 @@ void APWPlayerState::SaveProgress() const
 	Save->Defeats = Defeats;
 	Save->BossDefeats = BossDefeats;
 	Save->Badges = Badges;
+	Save->Places = Places;
+	Save->MonsterDefeats = MonsterDefeats;
+	Save->BombMissions = BombMissions;
+	Save->VillainsTurned = VillainsTurned;
 	Save->MissionsCompleted = MissionsCompleted;
 	for (const EPWInspiration Type : Inspirations)
 	{
@@ -261,6 +265,10 @@ bool APWPlayerState::LoadProgress()
 	Defeats = FMath::Max(0, Save->Defeats);
 	BossDefeats = FMath::Max(0, Save->BossDefeats);
 	Badges = Save->Badges;
+	Places = Save->Places;
+	MonsterDefeats = FMath::Max(0, Save->MonsterDefeats);
+	BombMissions = FMath::Max(0, Save->BombMissions);
+	VillainsTurned = FMath::Max(0, Save->VillainsTurned);
 	MissionsCompleted = FMath::Max(0, Save->MissionsCompleted);
 	Enhancements.Reset();
 	for (int32 i = 0; i < Save->EnhancedPowers.Num() && i < Save->EnhancementSlots.Num(); ++i)
@@ -348,14 +356,49 @@ void APWPlayerState::AddInfluence(int32 Amount)
 	Influence = FMath::Max(0, Influence + Amount);
 }
 
-void APWPlayerState::RecordDefeat(bool bBoss)
+void APWPlayerState::RecordDefeat(bool bBoss, bool bMonster)
 {
 	++Defeats;
 	if (bBoss)
 	{
 		++BossDefeats;
 	}
+	if (bMonster)
+	{
+		++MonsterDefeats;
+	}
 	CheckBadges();
+}
+
+void APWPlayerState::RecordBombMission()
+{
+	++BombMissions;
+	CheckBadges();
+}
+
+void APWPlayerState::RecordVillainTurned()
+{
+	++VillainsTurned;
+	CheckBadges();
+}
+
+int32 APWPlayerState::GetPlaceCount() const
+{
+	return FMath::CountBits(static_cast<uint32>(Places));
+}
+
+bool APWPlayerState::DiscoverPlace(int32 Index)
+{
+	if (Index < 0 || Index >= NumPlaces || HasPlace(Index))
+	{
+		return false;
+	}
+	Places |= (1 << Index);
+	AddInfluence(250);
+	AddXP(FMath::Max(50, GetXPForNextLevel() / 10));
+	CheckBadges();
+	SaveProgress();
+	return true;
 }
 
 int32 APWPlayerState::GetBadgeCount() const
@@ -367,7 +410,8 @@ FString APWPlayerState::GetBadgeName(int32 Index)
 {
 	static const TCHAR* const Names[NumBadges] = {
 		TEXT("Street Sweeper"), TEXT("Gang Buster"), TEXT("Kingbreaker"), TEXT("Trusted Ally"),
-		TEXT("City Champion"), TEXT("Rising Star"), TEXT("Paragon") };
+		TEXT("City Champion"), TEXT("Rising Star"), TEXT("Paragon"),
+		TEXT("Bomb Squad"), TEXT("Puppet Master"), TEXT("Monster Slayer"), TEXT("Sightseer"), TEXT("Urban Explorer") };
 	return Index >= 0 && Index < NumBadges ? Names[Index] : FString();
 }
 
@@ -375,7 +419,9 @@ FString APWPlayerState::GetBadgeRequirement(int32 Index)
 {
 	static const TCHAR* const Text[NumBadges] = {
 		TEXT("Defeat 25 villains"), TEXT("Defeat 100 villains"), TEXT("Defeat a boss"), TEXT("Complete 3 missions"),
-		TEXT("Complete 10 missions"), TEXT("Reach level 5"), TEXT("Reach level 10") };
+		TEXT("Complete 10 missions"), TEXT("Reach level 5"), TEXT("Reach level 10"),
+		TEXT("Defuse every bomb in a bomb scare"), TEXT("Turn 10 villains with Turncoat"), TEXT("Defeat a giant monster"),
+		TEXT("Find a hidden place in the city"), TEXT("Find all 5 hidden places") };
 	return Index >= 0 && Index < NumBadges ? Text[Index] : FString();
 }
 
@@ -383,7 +429,8 @@ void APWPlayerState::CheckBadges()
 {
 	const bool bMet[NumBadges] = {
 		Defeats >= 25, Defeats >= 100, BossDefeats >= 1, MissionsCompleted >= 3,
-		MissionsCompleted >= 10, HeroLevel >= 5, HeroLevel >= 10 };
+		MissionsCompleted >= 10, HeroLevel >= 5, HeroLevel >= 10,
+		BombMissions >= 1, VillainsTurned >= 10, MonsterDefeats >= 1, GetPlaceCount() >= 1, GetPlaceCount() >= NumPlaces };
 	for (int32 i = 0; i < NumBadges; ++i)
 	{
 		if (bMet[i] && !HasBadge(i))

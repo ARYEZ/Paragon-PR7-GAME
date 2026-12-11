@@ -15,6 +15,7 @@
 #include "NavigationPath.h"
 #include "AI/PWEnemyAIController.h"
 #include "Actors/PWMissionObject.h"
+#include "Actors/PWExplorationMarker.h"
 #include "Game/PWPlayerState.h"
 #include "UI/PWHUD.h"
 #include "Engine/World.h"
@@ -102,6 +103,9 @@ void APWGameMode::BeginPlay()
 
 	ExpandNavigation();
 	APWPowerVisual::PreloadEffects();
+	// (A moment later: the saved hero has to be loaded first, to know which places are already found.)
+	FTimerHandle PlacesHandle;
+	GetWorldTimerManager().SetTimer(PlacesHandle, this, &APWGameMode::SpawnExplorationMarkers, 1.f, false);
 
 	NextEventTime = GetWorld()->GetTimeSeconds() + FMath::FRandRange(75.f, 120.f);
 	GetWorldTimerManager().SetTimer(EventTimer, this, &APWGameMode::UpdateStreetEvent, 1.f, true);
@@ -189,7 +193,7 @@ void APWGameMode::OnEnemyKilled(APWEnemyCharacter* Enemy, AActor* Killer)
 	if (APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0)))
 	{
 		PS->AddInfluence(Enemy->GetXPReward());
-		PS->RecordDefeat(Enemy->GetRank() == EPWEnemyRank::Boss || Enemy->GetRank() == EPWEnemyRank::Monster);
+		PS->RecordDefeat(Enemy->GetRank() == EPWEnemyRank::Boss || Enemy->GetRank() == EPWEnemyRank::Monster, Enemy->GetRank() == EPWEnemyRank::Monster);
 		PS->AddXP(Enemy->GetXPReward());
 	}
 
@@ -380,6 +384,132 @@ void APWGameMode::OnObjectRecovered(APWMissionObject* Object)
 	else
 	{
 		ShowMessage(FString::Printf(TEXT("Crate recovered (%d / %d). The marker shows the next one."), RecoverCount, RecoverTarget), FLinearColor(1.f, 0.85f, 0.2f), 5.f);
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Exploration
+// ---------------------------------------------------------------------------
+
+void APWGameMode::SpawnExplorationMarkers()
+{
+	if (bPlacedExplorationMarkers)
+	{
+		return;
+	}
+	bPlacedExplorationMarkers = true;
+
+	// The part of the city the game is played in: everything the level designer placed, plus a margin.
+	FBox Area(ForceInit);
+	float StreetZ = 0.f;
+	bool bHaveStreet = false;
+	FVector Start = FVector::ZeroVector;
+	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+	{
+		Area += It->GetActorLocation();
+		if (!bHaveStreet)
+		{
+			Start = It->GetActorLocation();
+			StreetZ = Start.Z - 100.f;
+			bHaveStreet = true;
+		}
+	}
+	for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It) { Area += It->GetActorLocation(); }
+	for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It) { Area += It->GetActorLocation(); }
+	if (!Area.IsValid || !bHaveStreet)
+	{
+		return;
+	}
+	Area = Area.ExpandBy(FVector(2500.f, 2500.f, 0.f));
+
+	const FCollisionObjectQueryParams Scenery(ECC_WorldStatic);
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	struct FSpot { FVector Ground; bool bRoof; };
+	TArray<FSpot> Spots;
+	int32 Roofs = 0;
+
+	auto GroundAt = [this, &Scenery, StreetZ](float X, float Y, FHitResult& Hit)
+	{
+		return GetWorld()->LineTraceSingleByObjectType(Hit, FVector(X, Y, StreetZ + 30000.f), FVector(X, Y, StreetZ - 2000.f), Scenery) && Hit.ImpactNormal.Z > 0.9f;
+	};
+
+	// Always the same dice, so a place found last week is still the same place today.
+	FRandomStream Dice(20261211);
+	for (int32 Try = 0; Try < 1200 && Spots.Num() < APWPlayerState::NumPlaces; ++Try)
+	{
+		const float X = Dice.FRandRange(Area.Min.X, Area.Max.X);
+		const float Y = Dice.FRandRange(Area.Min.Y, Area.Max.Y);
+		FHitResult Hit;
+		if (!GroundAt(X, Y, Hit))
+		{
+			continue;
+		}
+		const FVector Ground = Hit.ImpactPoint;
+		const float Height = Ground.Z - StreetZ;
+		// Rooftops first (three of them, low enough to reach); streets fill the rest, and all of it late on.
+		const bool bRoof = Height > 1200.f && Height < 7000.f && Roofs < 3;
+		const bool bStreet = FMath::Abs(Height) < 200.f && (Spots.Num() - Roofs < APWPlayerState::NumPlaces - 3 || Try > 700);
+		if (!bRoof && !bStreet)
+		{
+			continue;
+		}
+		// Room to stand, a flat patch around it, and not next door to the start or to another place.
+		if (GetWorld()->OverlapAnyTestByObjectType(Ground + FVector(0.f, 0.f, 170.f), FQuat::Identity, Scenery, FCollisionShape::MakeSphere(120.f)))
+		{
+			continue;
+		}
+		bool bFlat = true;
+		for (const FVector2D& Offset : { FVector2D(200.f, 0.f), FVector2D(-200.f, 0.f), FVector2D(0.f, 200.f), FVector2D(0.f, -200.f) })
+		{
+			FHitResult Side;
+			bFlat &= GroundAt(X + Offset.X, Y + Offset.Y, Side) && FMath::Abs(Side.ImpactPoint.Z - Ground.Z) < 40.f;
+		}
+		bool bCrowded = FVector::Dist2D(Ground, Start) < 3000.f;
+		for (const FSpot& Other : Spots)
+		{
+			bCrowded |= FVector::Dist2D(Ground, Other.Ground) < 2500.f;
+		}
+		if (!bFlat || bCrowded)
+		{
+			continue;
+		}
+		if (!bRoof)
+		{
+			FNavLocation OnNav;
+			if (Nav && !Nav->ProjectPointToNavigation(Ground, OnNav, FVector(150.f, 150.f, 300.f)))
+			{
+				continue; // a street the hero cannot walk to is not much of a discovery
+			}
+		}
+		Spots.Add({ Ground, bRoof });
+		Roofs += bRoof ? 1 : 0;
+	}
+
+	static const TCHAR* const RoofNames[] = { TEXT("Skyline Perch"), TEXT("Pigeon's Rest"), TEXT("The High Ledge"), TEXT("Cloudwatch"), TEXT("Gargoyle's Seat") };
+	static const TCHAR* const StreetNames[] = { TEXT("The Far Corner"), TEXT("Quiet Crossing"), TEXT("Lamplighter's Row"), TEXT("Old Tram Stop"), TEXT("Echo Alley") };
+	const APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	for (int32 i = 0; i < Spots.Num(); ++i)
+	{
+		if (PS && PS->HasPlace(i))
+		{
+			continue; // found on an earlier visit
+		}
+		if (APWExplorationMarker* Marker = GetWorld()->SpawnActor<APWExplorationMarker>(APWExplorationMarker::StaticClass(), Spots[i].Ground + FVector(0.f, 0.f, 300.f), FRotator::ZeroRotator))
+		{
+			Marker->Setup(i, Spots[i].bRoof, Spots[i].bRoof ? RoofNames[i % UE_ARRAY_COUNT(RoofNames)] : StreetNames[i % UE_ARRAY_COUNT(StreetNames)]);
+			ExplorationMarkers.Add(Marker);
+		}
+	}
+	UE_LOG(LogParagonWorld, Display, TEXT("Exploration: %d places chosen (%d rooftops), %d still to find"), Spots.Num(), Roofs, ExplorationMarkers.Num());
+}
+
+void APWGameMode::OnPlaceDiscovered(APWExplorationMarker* Marker)
+{
+	ExplorationMarkers.RemoveAll([Marker](const TWeakObjectPtr<APWExplorationMarker>& M) { return !M.IsValid() || M.Get() == Marker; });
+	APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	if (Marker && PS && PS->DiscoverPlace(Marker->GetPlaceIndex()))
+	{
+		ShowMessage(FString::Printf(TEXT("Place discovered: %s  (%d / %d)   +250 influence"), *Marker->GetPlaceName(), PS->GetPlaceCount(), APWPlayerState::NumPlaces), FLinearColor(0.4f, 0.95f, 1.f), 7.f);
 	}
 }
 
@@ -691,6 +821,10 @@ void APWGameMode::CompleteMission(APWContactNPC* Contact)
 		PS->AddInfluence(CurrentReward);
 		PS->AddXP(CurrentReward);
 		PS->RecordMissionComplete();
+		if (MissionType == EPWMissionType::Defuse)
+		{
+			PS->RecordBombMission();
+		}
 	}
 	// Now and then the gang you just humiliated comes looking for payback.
 	if (PWRandomBehavioursEnabled() && MissionType != EPWMissionType::Sweep && GetMissionsCompleted() >= 3 && FMath::FRand() < 0.5f)

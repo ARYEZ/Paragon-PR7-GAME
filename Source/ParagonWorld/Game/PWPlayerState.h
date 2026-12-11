@@ -65,8 +65,19 @@ public:
 	int32 GetInfluence() const { return Influence; }
 	void AddInfluence(int32 Amount);
 	int32 GetDefeats() const { return Defeats; }
-	void RecordDefeat(bool bBoss);
-	static const int32 NumBadges = 7;
+	void RecordDefeat(bool bBoss, bool bMonster = false);
+	void RecordBombMission();
+	void RecordVillainTurned();
+	int32 GetVillainsTurned() const { return VillainsTurned; }
+
+	// --- Exploration: places in the city worth finding ---
+	static const int32 NumPlaces = 5;
+	bool HasPlace(int32 Index) const { return (Places & (1 << Index)) != 0; }
+	int32 GetPlaceCount() const;
+	/** Marks a place as found and pays the finder's reward. False when it was already known. */
+	bool DiscoverPlace(int32 Index);
+
+	static const int32 NumBadges = 12;
 	bool HasBadge(int32 Index) const { return (Badges & (1 << Index)) != 0; }
 	int32 GetBadgeCount() const;
 	static FString GetBadgeName(int32 Index);
@@ -170,6 +181,10 @@ protected:
 	int32 Defeats = 0;
 	int32 BossDefeats = 0;
 	int32 Badges = 0;
+	int32 Places = 0;
+	int32 MonsterDefeats = 0;
+	int32 BombMissions = 0;
+	int32 VillainsTurned = 0;
 	int32 MissionsCompleted = 0;
 	TArray<EPWInspiration> Inspirations;
 };

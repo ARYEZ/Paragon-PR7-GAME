@@ -2,6 +2,7 @@
 #include "GAS/PWPlayerPowers.h"
 #include "AI/PWEnemyAIController.h"
 #include "Actors/PWMissionObject.h"
+#include "Actors/PWExplorationMarker.h"
 #include "Characters/PWAllyCharacter.h"
 #include "CanvasTypes.h"
 #include "Engine/Canvas.h"
@@ -468,6 +469,22 @@ void APWHUD::DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 			DrawObjectiveArrow(MarkerLoc);
 		}
 	}
+	// Hidden places: a label on the pillar of light once the hero is within 120 m of it.
+	for (const TWeakObjectPtr<APWExplorationMarker>& Place : GM->GetExplorationMarkers())
+	{
+		if (!Hero || !Place.IsValid())
+		{
+			continue;
+		}
+		const float Meters = FVector::Dist(Hero->GetActorLocation(), Place->GetFootLocation()) / 100.f;
+		const FVector PlaceScreen = Project(Place->GetActorLocation() + FVector(0.f, 0.f, 340.f), true);
+		if (Meters < 120.f && PlaceScreen.Z > 0.f && PlaceScreen.X > 0.f && PlaceScreen.X < Canvas->ClipX && PlaceScreen.Y > 0.f && PlaceScreen.Y < Canvas->ClipY)
+		{
+			DrawTextCentered(FString::Printf(TEXT("? unexplored place%s  (%dm)"), Place->IsRooftop() ? TEXT(" - rooftop") : TEXT(""), FMath::RoundToInt(Meters)),
+				PlaceScreen.X, PlaceScreen.Y, FLinearColor(0.4f, 0.95f, 1.f), 1.f, SmallFont());
+		}
+	}
+
 	// A running clock turns the objective red for its last half minute.
 	const float TimeLeft = GM->GetMissionTimeLeft();
 	const bool bUrgent = TimeLeft > 0.f && TimeLeft < 30.f && FMath::Fmod(TimeLeft, 1.f) > 0.4f;

@@ -63,6 +63,9 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Artillery villains (Scrap Mortar / Gilt Bombard) join street gangs from level 5: slow, long range, shells land 1.5 s after a red warning ring appears | `GAS/PWEnemyPowers`, `AI/PWEnemySpawnGroup` |
 | Timed "defuse the bombs" missions (the fifth mission, then every sixth): a clock on the mission panel, and the first mission that can be failed. A failed mission pays nothing and the contact offers a different job | `Game/PWGameMode`, `Actors/PWMissionObject` |
 | Turncoat (pool power): the target villain is confused for 15 s and fights its own gang, which fights back; the gang does not notice the hero. Bosses and giant monsters are only dazed | `GAS/PWPlayerPowers`, `Characters/PWEnemyCharacter`, `AI/PWEnemyAIController` |
+| Exploration: five hidden places (three on rooftops) marked by pillars of light, chosen the same way every session; finding one pays influence and XP | `Actors/PWExplorationMarker`, `Game/PWGameMode` |
+| Five more badges (12 in all): Bomb Squad, Puppet Master, Monster Slayer, Sightseer, Urban Explorer | `Game/PWPlayerState` |
+| Villains that snag on street furniture hop over it or step around it, and gather beneath a hero who is in the air instead of walking into walls | `AI/PWEnemyAIController` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -168,6 +171,8 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
     "Turncoat" confuses one villain: it attacks its own gang for 15 seconds and its name turns green. You cannot
     hurt it while it is on your side. Try it on a lieutenant before the gang has seen you.
     Take "Psionic Echo" from a level-up choice: it summons a copy of the hero that fights beside you for 30 seconds.
+    Look for tall pale-blue pillars of light: five hidden places, three of them on rooftops (fly up). Walk into
+    a pillar to claim it. `P` lists the twelve badges.
 24. Villains shout when they spot you (speech bubble and combat log), and should now walk around fences and
     buildings to reach you instead of getting stuck on them.
 25. Listen: the hero and the boss have voice sounds (cast, pain, defeat). These have not been checked by ear yet,

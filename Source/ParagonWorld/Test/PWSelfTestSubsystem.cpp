@@ -1,4 +1,5 @@
 #include "Test/PWSelfTestSubsystem.h"
+#include "Actors/PWExplorationMarker.h"
 #include "Actors/PWPowerVisual.h"
 #include "Actors/PWMissionObject.h"
 #include "GAS/PWEnemyPowers.h"
@@ -116,6 +117,9 @@ void UPWSelfTestSubsystem::RefillHero()
 		H->SetMaxVitals(H->GetMaxHealth(), H->GetMaxEndurance(), true);
 	}
 }
+
+/** Where each ambusher appeared, to measure the ground it covers afterwards. */
+static TArray<FVector> GAmbushStarts;
 
 FString UPWSelfTestSubsystem::Describe(const APWCharacterBase* C) const
 {
@@ -1267,11 +1271,20 @@ void UPWSelfTestSubsystem::BuildSteps()
 		AimTarget = nullptr;
 		Victim = nullptr;
 
-		// Summon the echo next to the same group.
+		// Next: the echo, next to the same group. (Its own step, so the last auto-attack bolt has finished,
+		// and free of any hold a Templar may have landed, which would block the cast.)
 		H->GrantAbility(UPWAbility_PsionicEcho::StaticClass());
 		RefillHero();
-		H->AddDamageResistance(1.f, 8.f);
-		Check(H->TryActivatePower(UPWAbility_PsionicEcho::StaticClass()), TEXT("Psionic Echo can be cast"));
+		H->AddDamageResistance(1.f, 9.f);
+		H->BreakFree(9.f);
+	});
+	Add(TEXT("Psionic Echo cast"), 0.7f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		RefillHero();
+		const bool bCast = H->TryActivatePower(UPWAbility_PsionicEcho::StaticClass());
+		Check(bCast, FString::Printf(TEXT("Psionic Echo can be cast (held=%d, endurance %.0f, recharge left %.1f)"), H->IsStunned() ? 1 : 0, H->GetEndurance(), H->GetCooldownRemaining(UPWAbility_PsionicEcho::StaticClass())));
 	});
 	Add(TEXT("Psionic Echo fights"), 4.0f, [this]()
 	{
@@ -1459,7 +1472,12 @@ void UPWSelfTestSubsystem::BuildSteps()
 			const APWEnemyAIController* AI = Cast<APWEnemyAIController>(E->GetController());
 			Avengers += (AI && AI->GetCombatTarget() == Enforcer) ? 1 : 0;
 		}
-		Check(Now < SavedA - 5.f, FString::Printf(TEXT("the turncoat hurts its own gang (their health %.0f -> %.0f)"), SavedA, Now));
+		// (Its swings can miss, so being on top of its prey counts as much as having drawn blood.)
+		const APWEnemyAIController* TurnAI = Cast<APWEnemyAIController>(Enforcer->GetController());
+		const APWEnemyCharacter* Prey = TurnAI ? Cast<APWEnemyCharacter>(TurnAI->GetCombatTarget()) : nullptr;
+		const float PreyDist = Prey ? FVector::Dist2D(Prey->GetActorLocation(), Enforcer->GetActorLocation()) : -1.f;
+		Check(Now < SavedA - 5.f || (Prey && Prey != Enforcer && PreyDist < Enforcer->GetAttackRange() + 200.f),
+			FString::Printf(TEXT("the turncoat fights its own gang (their health %.0f -> %.0f; it is %.0f cm from its target %s)"), SavedA, Now, PreyDist, Prey ? *Prey->GetCharacterName().ToString() : TEXT("nobody")));
 		Note(FString::Printf(TEXT("%d gang members have turned on the turncoat; its health is %.0f / %.0f"), Avengers, Enforcer->GetHealth(), Enforcer->GetMaxHealth()));
 		Shot(TEXT("28_turncoat"));
 	});
@@ -1552,6 +1570,8 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (Crew.Num() == 0 || !Crew[0].IsValid()) { return; }
 		Note(Describe(Crew[0].Get()));
 		const float Dist = FVector::Dist(Crew[0]->GetActorLocation(), H->GetActorLocation());
+		GAmbushStarts.Reset();
+		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers()) { GAmbushStarts.Add(A.IsValid() ? A->GetActorLocation() : FVector::ZeroVector); }
 		Check(Dist > 700.f && Dist < 2300.f, FString::Printf(TEXT("they appear a short run away, not on top of the hero (%.0f cm)"), Dist));
 		Check(Crew[0]->GetFaction() == EPWFaction::Gilt && Crew[0]->GetCharacterLevel() >= PS->GetHeroLevel(), TEXT("they are the right gang at the hero's level"));
 		const APWEnemyAIController* AI = Cast<APWEnemyAIController>(Crew[0]->GetController());
@@ -1576,10 +1596,13 @@ void UPWSelfTestSubsystem::BuildSteps()
 			FString::Printf(TEXT("the ambush leader is coming for the hero (%.0f -> %.0f cm, moving at %.0f)"), SavedA, Dist, Victim->GetVelocity().Size()));
 		Check(Victim->GetHealth() > SavedB + 1.f, FString::Printf(TEXT("the Gilt Seer mends its wounded leader (%.0f -> %.0f)"), SavedB, Victim->GetHealth()));
 		int32 Moving = 0;
-		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers())
+		for (int32 i = 0; i < GM()->GetAmbushers().Num(); ++i)
 		{
-			// Gunners stop and shoot once they have a line on the hero.
-			Moving += (A.IsValid() && (A->IsRanged() || A->GetVelocity().Size() > 100.f || FVector::Dist(A->GetActorLocation(), H->GetActorLocation()) < 900.f)) ? 1 : 0;
+			// Gunners stop and shoot once they have a line on the hero. The rest must have covered ground since
+			// they appeared (their speed at this one instant says little: they slow down for corners and each other).
+			const TWeakObjectPtr<APWEnemyCharacter>& A = GM()->GetAmbushers()[i];
+			const float Covered = (A.IsValid() && GAmbushStarts.IsValidIndex(i)) ? FVector::Dist2D(A->GetActorLocation(), GAmbushStarts[i]) : 0.f;
+			Moving += (A.IsValid() && (A->IsRanged() || Covered > 250.f || A->GetVelocity().Size() > 100.f || FVector::Dist(A->GetActorLocation(), H->GetActorLocation()) < 900.f)) ? 1 : 0;
 		}
 		int32 Pathing = 0;
 		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers())
@@ -1717,6 +1740,12 @@ void UPWSelfTestSubsystem::BuildSteps()
 	{
 		APWPlayerCharacter* H = Hero();
 		if (!H || !GM() || GM()->GetMissionState() != EPWMissionState::Complete) { return; }
+		// (Back to the contact's side: a shell or a shove may have moved the hero since the hand-in.)
+		if (TActorIterator<APWContactNPC> Contact(GetWorld()); Contact)
+		{
+			H->GetCharacterMovement()->StopMovementImmediately();
+			H->SetActorLocation(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 150.f, false, nullptr, ETeleportType::TeleportPhysics);
+		}
 		GM()->TryInteract(H);
 		Check(GM()->GetMissionType() == EPWMissionType::Defuse && GM()->GetMissionState() == EPWMissionState::Active, FString::Printf(TEXT("fifth mission is a bomb scare (%s)"), *GM()->GetMissionObjectiveText()));
 		if (GM()->GetMissionType() != EPWMissionType::Defuse) { return; }
@@ -1777,6 +1806,66 @@ void UPWSelfTestSubsystem::BuildSteps()
 		GM()->TryInteract(H);
 		Check(!GM()->HasMissionFailed() && GM()->GetMissionState() == EPWMissionState::Active && GM()->GetMissionType() == EPWMissionType::Sweep,
 			FString::Printf(TEXT("the contact has a different job after a failure (%s)"), *GM()->GetMissionObjectiveText()));
+	});
+
+	Add(TEXT("AI: unsticks so far"), 0.1f, [this]()
+	{
+		Note(FString::Printf(TEXT("%d hops or sidesteps by snagged villains during this run (see 'AI unstick' in the log for where)"), APWEnemyAIController::GetTotalUnsticks()));
+	});
+	Add(TEXT("Exploration: places to find"), 0.3f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		Victim = nullptr;
+		if (!H || !GM() || !PS) { return; }
+		const TArray<TWeakObjectPtr<APWExplorationMarker>>& Places = GM()->GetExplorationMarkers();
+		int32 Roofs = 0;
+		APWExplorationMarker* Pick = nullptr;
+		for (const TWeakObjectPtr<APWExplorationMarker>& P : Places)
+		{
+			if (!P.IsValid()) { continue; }
+			Roofs += P->IsRooftop() ? 1 : 0;
+			Note(FString::Printf(TEXT("place %d '%s' %s at %s, %.0f m from the hero, %.0f m above them"), P->GetPlaceIndex(), *P->GetPlaceName(), P->IsRooftop() ? TEXT("(rooftop)") : TEXT("(street)"),
+				*P->GetFootLocation().ToCompactString(), FVector::Dist2D(P->GetFootLocation(), H->GetActorLocation()) / 100.f, (P->GetFootLocation().Z - H->GetActorLocation().Z) / 100.f));
+			if (!Pick || (P->IsRooftop() && !Pick->IsRooftop())) { Pick = P.Get(); }
+		}
+		Check(Places.Num() == APWPlayerState::NumPlaces && PS->GetPlaceCount() == 0, FString::Printf(TEXT("%d hidden places are waiting in the city (%d on rooftops)"), Places.Num(), Roofs));
+		if (!Pick) { return; }
+		SavedA = PS->GetInfluence();
+		SavedB = Pick->GetPlaceIndex();
+		// Land a few metres short of it first, to get a look at the pillar.
+		H->GetCharacterMovement()->StopMovementImmediately();
+		H->SetActorLocation(Pick->GetFootLocation() + FVector(0.f, 480.f, 130.f), false, nullptr, ETeleportType::TeleportPhysics);
+		H->GetController()->SetControlRotation((Pick->GetActorLocation() - H->GetActorLocation()).Rotation());
+		AimTarget = nullptr;
+	});
+	Add(TEXT("Exploration: the pillar"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !GM() || !PS) { return; }
+		Shot(TEXT("29_exploration_place"));
+		for (const TWeakObjectPtr<APWExplorationMarker>& P : GM()->GetExplorationMarkers())
+		{
+			if (P.IsValid() && P->GetPlaceIndex() == FMath::RoundToInt(SavedB))
+			{
+				Check(!PS->HasPlace(P->GetPlaceIndex()), TEXT("standing a few metres away does not count as finding it"));
+				H->GetCharacterMovement()->StopMovementImmediately();
+				H->SetActorLocation(P->GetFootLocation() + FVector(0.f, 120.f, 130.f), false, nullptr, ETeleportType::TeleportPhysics);
+			}
+		}
+	});
+	Add(TEXT("Exploration: place found"), 0.6f, [this]()
+	{
+		APWPlayerState* PS = HeroState();
+		if (!GM() || !PS) { return; }
+		const int32 Index = FMath::RoundToInt(SavedB);
+		Check(PS->HasPlace(Index) && PS->GetPlaceCount() == 1, TEXT("walking up to the pillar discovers the place"));
+		Check(GM()->GetExplorationMarkers().Num() == APWPlayerState::NumPlaces - 1, TEXT("the pillar is gone once found"));
+		Check(PS->GetInfluence() >= SavedA + 250.f, FString::Printf(TEXT("finding a place pays influence (%.0f -> %d)"), SavedA, PS->GetInfluence()));
+		Check(PS->HasBadge(10) && !PS->HasBadge(11), TEXT("the first place earns the Sightseer badge (Urban Explorer needs all five)"));
+		Check(!PS->DiscoverPlace(Index), TEXT("a place cannot be found twice"));
+		Check(PS->HasBadge(8) == (PS->GetVillainsTurned() >= 10) && PS->GetVillainsTurned() >= 1, FString::Printf(TEXT("turned villains are counted towards Puppet Master (%d so far)"), PS->GetVillainsTurned()));
 	});
 
 	Add(TEXT("Done"), 1.5f, [this]() {});

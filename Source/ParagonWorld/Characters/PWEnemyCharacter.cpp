@@ -1,4 +1,6 @@
 #include "Characters/PWEnemyCharacter.h"
+#include "Kismet/GameplayStatics.h"
+#include "Game/PWPlayerState.h"
 #include "TimerManager.h"
 #include "Actors/PWPowerVisual.h"
 #include "UI/PWHUD.h"
@@ -312,6 +314,10 @@ bool APWEnemyCharacter::Confuse(float Duration)
 	GetWorldTimerManager().SetTimer(ConfuseTimer, this, &APWEnemyCharacter::EndConfuse, Duration, false);
 	if (!bAlready)
 	{
+		if (APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0)))
+		{
+			PS->RecordVillainTurned();
+		}
 		const FLinearColor Color(0.85f, 0.55f, 1.f);
 		APWHUD::AddFloatingText(this, GetActorLocation() + FVector(0.f, 0.f, GetSimpleCollisionHalfHeight() + 40.f), TEXT("CONFUSED"), Color, 1.2f);
 		APWHUD::AddCombatLog(this, FString::Printf(TEXT("%s is CONFUSED: fights its own gang (%.0fs)."), *GetCharacterName().ToString(), Duration), Color);

@@ -93,4 +93,16 @@ protected:
 	double NextKiteTime = 0.0;
 	double NextWanderTime = 0.0;
 	float SavedWalkSpeed = 0.f;
+
+	/** Snagged on a bollard or a fence post while trying to move: hop over it, or step sideways and path again. */
+	float StuckTime = 0.f;
+	double SidestepUntil = 0.0;
+	FVector SidestepDir = FVector::ZeroVector;
+	bool bSidestepLeft = false;
+	int32 Sidesteps = 0;
+
+public:
+	int32 GetSidesteps() const { return Sidesteps; }
+	/** Every hop or sidestep by any villain since the game started (for the self-test). */
+	static int32 GetTotalUnsticks();
 };

@@ -39,6 +39,13 @@ APWCharacterBase* APWEnemyAIController::FindPlayerTarget() const
 	return (Player && !Player->IsDead()) ? Player : nullptr;
 }
 
+static int32 GTotalUnsticks = 0;
+
+int32 APWEnemyAIController::GetTotalUnsticks()
+{
+	return GTotalUnsticks;
+}
+
 APWCharacterBase* APWEnemyAIController::FindVillainTarget(float Radius) const
 {
 	const APWEnemyCharacter* Enemy = GetEnemy();
@@ -130,6 +137,53 @@ void APWEnemyAIController::Tick(float DeltaSeconds)
 
 	ThinkTimer -= DeltaSeconds;
 	RepathTimer -= DeltaSeconds;
+
+	// Street furniture the navmesh knows nothing about (bollards, posts, low planters) can hold a villain in
+	// place while it is trying to get somewhere. Notice that, then hop over the thing or step around it.
+	const double NowSeconds = GetWorld()->GetTimeSeconds();
+	const bool bTryingToMove = GetMoveStatus() == EPathFollowingStatus::Moving || (bUseDirectSteering && State != EPWAIState::Idle);
+	if (NowSeconds < SidestepUntil)
+	{
+		Enemy->AddMovementInput(SidestepDir, 1.f);
+	}
+	else if (State != EPWAIState::Idle && bTryingToMove && !Enemy->GetCharacterMovement()->IsFalling() && Enemy->GetVelocity().SizeSquared2D() < FMath::Square(100.f))
+	{
+		const FVector Goal = (State == EPWAIState::Combat && Target.IsValid()) ? Target->GetActorLocation() : HomeLocation;
+		const bool bFarFromGoal = FVector::Dist2D(Goal, Enemy->GetActorLocation()) > Enemy->GetAttackRange() * 1.2f + 100.f;
+		StuckTime = bFarFromGoal ? StuckTime + DeltaSeconds : 0.f;
+		if (StuckTime > 0.7f)
+		{
+			StuckTime = 0.f;
+			++Sidesteps;
+			++GTotalUnsticks;
+			UE_LOG(LogParagonWorld, Display, TEXT("AI unstick #%d: %s %s at %s"), Sidesteps, *Enemy->GetCharacterName().ToString(), (Sidesteps % 2 == 1) ? TEXT("hops") : TEXT("sidesteps"), *Enemy->GetActorLocation().ToCompactString());
+			// Head for the next corner of the path when there is one, else straight for the goal.
+			FVector Ahead = (Goal - Enemy->GetActorLocation()).GetSafeNormal2D();
+			if (GetMoveStatus() == EPathFollowingStatus::Moving && GetPathFollowingComponent())
+			{
+				const FVector ToCorner = (GetPathFollowingComponent()->GetCurrentTargetLocation() - Enemy->GetActorLocation()).GetSafeNormal2D();
+				Ahead = ToCorner.IsNearlyZero() ? Ahead : ToCorner;
+			}
+			if (Sidesteps % 2 == 1)
+			{
+				// First answer: jump it. Clears anything up to waist height.
+				Enemy->LaunchCharacter(Ahead * 420.f + FVector(0.f, 0.f, 540.f), true, true);
+				RepathTimer = 1.2f;
+			}
+			else
+			{
+				bSidestepLeft = !bSidestepLeft;
+				SidestepDir = Ahead.RotateAngleAxis(bSidestepLeft ? -75.f : 75.f, FVector::UpVector);
+				SidestepUntil = NowSeconds + 0.6;
+				StopMovement();
+				RepathTimer = 0.6f;
+			}
+		}
+	}
+	else
+	{
+		StuckTime = 0.f;
+	}
 
 	// Fleeing and backing off are steered by hand: a path to "somewhere over there" is not reliable.
 	const bool bBackingOff = State == EPWAIState::Combat && Target.IsValid() && (IsFleeing() || GetWorld()->GetTimeSeconds() < KiteUntil);
@@ -441,9 +495,21 @@ void APWEnemyAIController::TickReturning()
 
 void APWEnemyAIController::MoveTowards(const FVector& Location, AActor* GoalActor, float AcceptanceRadius)
 {
-	const EPathFollowingRequestResult::Type Result = GoalActor
+	EPathFollowingRequestResult::Type Result = GoalActor
 		? MoveToActor(GoalActor, AcceptanceRadius)
 		: MoveToLocation(Location, AcceptanceRadius);
+
+	// A hero in the air or on a ledge has no spot on the navmesh, so the path fails. Head for the ground
+	// beneath them instead: better to gather under the hero than to walk into the nearest wall.
+	if (Result == EPathFollowingRequestResult::Failed && GoalActor)
+	{
+		FNavLocation Below;
+		const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+		if (Nav && Nav->ProjectPointToNavigation(GoalActor->GetActorLocation(), Below, FVector(400.f, 400.f, 6000.f)))
+		{
+			Result = MoveToLocation(Below.Location, AcceptanceRadius);
+		}
+	}
 
 	// No navmesh (or unreachable, e.g. a flying hero): steer directly.
 	bUseDirectSteering = (Result == EPathFollowingRequestResult::Failed);
