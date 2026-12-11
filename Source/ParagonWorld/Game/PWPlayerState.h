@@ -63,6 +63,10 @@ public:
 	/** Pick PendingChoices[Index]. Returns false if there is no pending choice. */
 	UFUNCTION(BlueprintCallable, Category = "Progression")
 	bool ChoosePower(int32 Index);
+	/** Two trays of nine: the most powers a hero can know. Level-ups past that give free enhancements. */
+	static const int32 MaxPowers = 18;
+	/** Teaches a power outright (self-test and future rewards). False if already known or the trays are full. */
+	bool LearnPower(TSubclassOf<UPWGameplayAbility> Power);
 
 	// --- XP debt: defeat adds debt, and half of all XP earned pays it off first ---
 	int32 GetXPDebt() const { return XPDebt; }

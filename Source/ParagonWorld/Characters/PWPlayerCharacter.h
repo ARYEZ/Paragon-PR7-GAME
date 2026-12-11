@@ -46,6 +46,14 @@ public:
 	void SetEnhanceScreenOpen(bool bOpen) { bEnhanceScreen = bOpen; }
 	/** Auto-attack (G): the first hotbar power fires by itself on your selected target whenever it is ready. */
 	bool IsAutoAttacking() const { return bAutoAttack; }
+
+	/** Power trays: the number keys drive nine powers at a time. Tray 0 is powers 1-9, tray 1 is 10-18. */
+	static const int32 TraySize = 9;
+	int32 GetActiveTray() const { return ActiveTray; }
+	int32 GetTrayCount() const;
+	void SwapTray();
+	/** What number key KeyIndex + 1 does right now (also used by the self-test). */
+	void PressPowerKey(int32 KeyIndex) { OnPowerSlot(KeyIndex); }
 	void SetAutoAttack(bool bEnable) { bAutoAttack = bEnable; }
 
 	/** Hero info screen (P): record, badges and notoriety. */
@@ -106,6 +114,8 @@ protected:
 	void OnAscendReleased();
 	void OnDescendHeld();
 	void OnPowerSlot(int32 SlotIndex);
+	int32 ActiveTray = 0;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> SwapTrayAction;
 	void OnToggleFlight();
 	void OnInteract();
 	void OnChoosePower(int32 ChoiceIndex);

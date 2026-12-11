@@ -81,9 +81,9 @@ void APWPlayerState::LevelUp()
 
 	FString Message = FString::Printf(TEXT("Level up! You are now level %d."), HeroLevel);
 
-	// Only offer a pick if there is something left to learn and a free hotbar slot.
+	// Only offer a pick if there is something left to learn and a free slot on the power trays.
 	const bool bPoolHasPowers = PowerPool.ContainsByPredicate([this](const TSubclassOf<UPWGameplayAbility>& P) { return !Powers.Contains(P); });
-	if (bPoolHasPowers && Powers.Num() + UnspentPicks < 9)
+	if (bPoolHasPowers && Powers.Num() + UnspentPicks < MaxPowers)
 	{
 		++UnspentPicks;
 		if (PendingChoices.Num() == 0)
@@ -94,7 +94,7 @@ void APWPlayerState::LevelUp()
 	}
 	else
 	{
-		// The hotbar is full: later levels make the powers you have better instead.
+		// Nothing left to learn: later levels make the powers you have better instead.
 		++FreeEnhancements;
 		Message += TEXT(" You earned a free enhancement (N).");
 	}
@@ -126,6 +126,22 @@ void APWPlayerState::BuildChoices()
 	{
 		PendingChoices.Add(Available[i]);
 	}
+}
+
+bool APWPlayerState::LearnPower(TSubclassOf<UPWGameplayAbility> Power)
+{
+	if (!Power || Powers.Contains(Power) || Powers.Num() >= MaxPowers)
+	{
+		return false;
+	}
+	Powers.Add(Power);
+	PendingChoices.Remove(Power);
+	if (APWPlayerCharacter* Hero = GetPawn<APWPlayerCharacter>())
+	{
+		Hero->SyncPowersFromPlayerState();
+	}
+	SaveProgress();
+	return true;
 }
 
 bool APWPlayerState::ChoosePower(int32 Index)

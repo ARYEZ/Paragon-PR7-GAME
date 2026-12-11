@@ -248,22 +248,57 @@ void APWHUD::DrawHotbar(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 	const TArray<TSubclassOf<UPWGameplayAbility>> Empty;
 	const TArray<TSubclassOf<UPWGameplayAbility>>& Powers = PS ? PS->GetPowers() : Empty;
 
+	// Nine powers to a tray. The tray the number keys drive sits at the bottom; the others stack above
+	// it, smaller and without key numbers, so their recharge can still be watched.
+	const int32 PerTray = APWPlayerCharacter::TraySize;
+	const int32 Trays = Hero->GetTrayCount();
+	const int32 Active = FMath::Clamp(Hero->GetActiveTray(), 0, Trays - 1);
 	const float Size = 64.f, Gap = 8.f;
-	const int32 Count = Powers.Num() + 1; // + travel power
+	const int32 First = Active * PerTray;
+	const int32 InTray = FMath::Clamp(Powers.Num() - First, 0, PerTray);
+	const int32 Count = FMath::Max(InTray, Trays > 1 ? PerTray : 0) + 1; // + travel power
 	const float TotalW = Count * Size + (Count - 1) * Gap + 24.f;
-	float X = (Canvas->ClipX - TotalW) * 0.5f;
+	const float Left = (Canvas->ClipX - TotalW) * 0.5f;
+	float X = Left;
 	const float Y = Canvas->ClipY - Size - 28.f;
 
 	DrawRect(PanelColor, X - 10.f, Y - 10.f, TotalW + 20.f, Size + 30.f);
 
-	for (int32 i = 0; i < Powers.Num(); ++i)
+	for (int32 i = 0; i < InTray; ++i)
 	{
-		DrawPowerButton(Hero, Powers[i], FString::FromInt(i + 1), X, Y, Size);
+		DrawPowerButton(Hero, Powers[First + i], FString::FromInt(i + 1), X, Y, Size);
 		X += Size + Gap;
 	}
 
-	X += 24.f; // separate the travel power
+	X = Left + (Count - 1) * (Size + Gap) + 24.f; // separate the travel power
 	DrawPowerButton(Hero, Hero->GetTravelPower(), TEXT("F"), X, Y, Size);
+
+	if (Trays > 1)
+	{
+		const float Small = 44.f;
+		float RowY = Y - 10.f - Small - 22.f;
+		for (int32 Tray = 0; Tray < Trays; ++Tray)
+		{
+			if (Tray == Active)
+			{
+				continue;
+			}
+			const int32 TrayFirst = Tray * PerTray;
+			const int32 TrayCount = FMath::Clamp(Powers.Num() - TrayFirst, 0, PerTray);
+			const float RowW = TrayCount * (Small + Gap) + 150.f;
+			DrawRect(PanelColor, Left - 10.f, RowY - 6.f, RowW, Small + 26.f);
+			float RX = Left;
+			for (int32 i = 0; i < TrayCount; ++i)
+			{
+				DrawPowerButton(Hero, Powers[TrayFirst + i], FString(), RX, RowY, Small);
+				RX += Small + Gap;
+			}
+			DrawText(FString::Printf(TEXT("Tray %d  -  Y swaps"), Tray + 1), FLinearColor(1.f, 1.f, 1.f, 0.7f), RX + 6.f, RowY + 12.f, SmallFont());
+			RowY -= Small + 30.f;
+		}
+		// Which tray the number keys drive, above the travel button where the stacked rows do not reach.
+		DrawText(FString::Printf(TEXT("Tray %d"), Active + 1), FLinearColor(1.f, 0.85f, 0.2f), X + 8.f, Y - 30.f, SmallFont());
+	}
 }
 
 void APWHUD::DrawPowerButton(const APWPlayerCharacter* Hero, TSubclassOf<UPWGameplayAbility> Power, const FString& Key, float X, float Y, float Size)
@@ -743,6 +778,7 @@ void APWHUD::DrawHelp()
 		{ TEXT("Z X V B"), TEXT("Use an inspiration from the tray") },
 		{ TEXT("Q"), TEXT("Use your temporary power (earned from some missions)") },
 		{ TEXT("1 - 9"), TEXT("Use that power on your target") },
+		{ TEXT("Y"), TEXT("Swap power tray (once you know more than nine powers)") },
 		{ TEXT("E"), TEXT("Talk to your contact / search a mission crate") },
 		{ TEXT("F1 F2 F3"), TEXT("Pick a new power when you level up") },
 		{ TEXT("F10 twice"), TEXT("Erase your saved hero and start over") },
@@ -852,7 +888,7 @@ void APWHUD::DrawInspirations(const APWPlayerState* PS)
 	const float X0 = 24.f;
 	float Y = Canvas->ClipY - Size - 60.f;
 	// On a narrow window a full hotbar reaches this corner: move the tray above it.
-	const int32 Buttons = PS->GetPowers().Num() + 1;
+	const int32 Buttons = FMath::Min(PS->GetPowers().Num(), APWPlayerCharacter::TraySize) + 1;
 	const float HotbarLeft = (Canvas->ClipX - (Buttons * 64.f + (Buttons - 1) * 8.f + 24.f)) * 0.5f - 10.f;
 	const float TempWidth = PS->GetTempPower() != EPWTempPower::None ? 118.f : 0.f;
 	if (HotbarLeft < X0 + APWPlayerState::MaxInspirations * (Size + Gap) + 8.f + TempWidth)
@@ -929,8 +965,11 @@ void APWHUD::DrawObjectiveArrow(const FVector& WorldLocation)
 void APWHUD::DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
 {
 	const TArray<TSubclassOf<UPWGameplayAbility>>& Powers = PS->GetPowers();
+	// One tray of powers at a time: the one the number keys drive.
+	const int32 TrayFirst = FMath::Clamp(Hero->GetActiveTray(), 0, Hero->GetTrayCount() - 1) * APWPlayerCharacter::TraySize;
+	const int32 TrayEnd = FMath::Min(Powers.Num(), TrayFirst + APWPlayerCharacter::TraySize);
 	const float W = 640.f, RowH = 30.f;
-	const float H = 220.f + RowH * Powers.Num();
+	const float H = 220.f + RowH * FMath::Max(1, TrayEnd - TrayFirst);
 	const float X = (Canvas->ClipX - W) * 0.5f;
 	const float Y = FMath::Max(90.f, (Canvas->ClipY - H) * 0.5f - 20.f);
 	const FLinearColor Gold(1.f, 0.85f, 0.2f);
@@ -943,9 +982,13 @@ void APWHUD::DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerSta
 			: FString::Printf(TEXT("Influence: %s"), *FText::AsNumber(PS->GetInfluence()).ToString()),
 		X + W * 0.5f, Y + 34.f, FLinearColor::White, 1.f, SmallFont());
 
-	const int32 Selected = FMath::Clamp(Hero->GetEnhanceSelection(), 0, FMath::Max(0, Powers.Num() - 1));
+	const int32 Selected = FMath::Clamp(Hero->GetEnhanceSelection(), TrayFirst, FMath::Max(TrayFirst, TrayEnd - 1));
+	if (Hero->GetTrayCount() > 1)
+	{
+		DrawText(FString::Printf(TEXT("Tray %d of %d  -  Y for the other"), Hero->GetActiveTray() + 1, Hero->GetTrayCount()), FLinearColor(0.8f, 0.8f, 0.8f), X + 18.f, Y + 34.f, SmallFont());
+	}
 	float RowY = Y + 62.f;
-	for (int32 i = 0; i < Powers.Num(); ++i, RowY += RowH)
+	for (int32 i = TrayFirst; i < TrayEnd; ++i, RowY += RowH)
 	{
 		if (!Powers[i])
 		{
@@ -956,7 +999,7 @@ void APWHUD::DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerSta
 		{
 			DrawRect(FLinearColor(1.f, 0.85f, 0.2f, 0.18f), X + 8.f, RowY - 3.f, W - 16.f, RowH - 2.f);
 		}
-		DrawText(FString::Printf(TEXT("[%d]  %s"), i + 1, *CDO->PowerName.ToString()), i == Selected ? Gold : FLinearColor::White, X + 18.f, RowY, SmallFont());
+		DrawText(FString::Printf(TEXT("[%d]  %s"), i - TrayFirst + 1, *CDO->PowerName.ToString()), i == Selected ? Gold : FLinearColor::White, X + 18.f, RowY, SmallFont());
 
 		// Three slots.
 		const TArray<EPWEnhancement>& Slots = PS->GetEnhancements(Powers[i]);

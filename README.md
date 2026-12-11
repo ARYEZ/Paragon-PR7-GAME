@@ -68,6 +68,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Villains that snag on street furniture hop over it or step around it, and gather beneath a hero who is in the air instead of walking into walls | `AI/PWEnemyAIController` |
 | Temporary powers as mission rewards, on `Q`: Shield Core (3 uses, from recover missions: heal and 60% damage resistance for 15 s) and Blast Charge (3 uses, from bomb scares: a heavy blast with knockback). One is carried at a time; saved with the hero | `Game/PWPlayerState` |
 | Hush (pool power): the target and every villain within 6 m fall asleep for 20 s (bosses 5 s); the first hit wakes a sleeper, a hold replaces the sleep | `GAS/PWPlayerPowers`, `Characters/PWCharacterBase` |
+| Power trays: a hero can know up to 18 powers (was 9). The number keys drive one tray of nine, `Y` swaps trays, and the other tray stays visible above the hotbar. The enhancement screen lists the active tray | `Characters/PWPlayerCharacter`, `UI/PWHUD` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -106,7 +107,7 @@ If the level has no contact, the mission is handed out automatically after 2 sec
 
 WASD move · Mouse aim · Space jump / fly up · C or Ctrl fly down · 1–9 powers · F flight ·
 Tab next target · Left click target the enemy under the crosshair · Shift sprint on/off ·
-Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
+Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · Y swap power tray · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
 F10 twice erases the saved hero and starts over at level 1
 
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With
@@ -179,6 +180,7 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
     Take "Psionic Echo" from a level-up choice: it summons a copy of the hero that fights beside you for 30 seconds.
     Look for tall pale-blue pillars of light: five hidden places, three of them on rooftops (fly up). Walk into
     a pillar to claim it. `P` lists the twelve badges.
+    Once you know a tenth power a second tray appears above the hotbar: `Y` swaps which tray keys 1-9 use.
 24. Villains shout when they spot you (speech bubble and combat log), and should now walk around fences and
     buildings to reach you instead of getting stuck on them.
 25. Listen: the hero and the boss have voice sounds (cast, pain, defeat). These have not been checked by ear yet,

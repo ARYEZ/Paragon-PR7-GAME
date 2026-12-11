@@ -626,6 +626,9 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(EnhanceAction, EKeys::N);
 	CycleTravelAction = MakeAction(this, TEXT("IA_CycleTravel"), EInputActionValueType::Boolean);
 	InputContext->MapKey(CycleTravelAction, EKeys::T);
+	SwapTrayAction = MakeAction(this, TEXT("IA_SwapTray"), EInputActionValueType::Boolean);
+	InputContext->MapKey(SwapTrayAction, EKeys::Y);
+	InputContext->MapKey(SwapTrayAction, EKeys::Tilde);
 	RestAction = MakeAction(this, TEXT("IA_Rest"), EInputActionValueType::Boolean);
 	InputContext->MapKey(RestAction, EKeys::R);
 	TempPowerAction = MakeAction(this, TEXT("IA_TempPower"), EInputActionValueType::Boolean);
@@ -698,6 +701,7 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(RestAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleRest);
 	Input->BindAction(TempPowerAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnUseTempPower);
 	Input->BindAction(CycleTravelAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleTravel);
+	Input->BindAction(SwapTrayAction, ETriggerEvent::Started, this, &APWPlayerCharacter::SwapTray);
 	Input->BindAction(EnhanceAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleEnhance);
 	Input->BindAction(InfoAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleInfo);
 	Input->BindAction(AutoAttackAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleAutoAttack);
@@ -779,7 +783,22 @@ void APWPlayerCharacter::OnDescendHeld()
 
 void APWPlayerCharacter::OnPowerSlot(int32 SlotIndex)
 {
-	UsePowerSlot(SlotIndex);
+	UsePowerSlot(SlotIndex + ActiveTray * TraySize);
+}
+
+int32 APWPlayerCharacter::GetTrayCount() const
+{
+	const APWPlayerState* PS = GetPWPlayerState();
+	return PS ? FMath::Max(1, FMath::DivideAndRoundUp(PS->GetPowers().Num(), TraySize)) : 1;
+}
+
+void APWPlayerCharacter::SwapTray()
+{
+	ActiveTray = (ActiveTray + 1) % GetTrayCount();
+	if (bEnhanceScreen)
+	{
+		EnhanceSelection = ActiveTray * TraySize; // the screen lists the tray the number keys drive
+	}
 }
 
 void APWPlayerCharacter::OnToggleFlight()

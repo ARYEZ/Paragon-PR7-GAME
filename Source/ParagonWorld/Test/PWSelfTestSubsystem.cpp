@@ -1567,6 +1567,50 @@ void UPWSelfTestSubsystem::BuildSteps()
 		for (APWEnemyCharacter* E : AliveMembers(Group)) { E->Destroy(); }
 		Group->SpawnGroup();
 	});
+	Add(TEXT("Power trays"), 0.4f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Note(FString::Printf(TEXT("the hero knows %d powers at this point"), PS->GetPowers().Num()));
+		if (PS->GetPowers().Num() <= APWPlayerCharacter::TraySize)
+		{
+			Check(H->GetTrayCount() == 1, TEXT("nine powers or fewer fit one tray"));
+			H->SwapTray();
+			Check(H->GetActiveTray() == 0, TEXT("with one tray, swapping changes nothing"));
+		}
+		// Learn the newest pool powers on top, enough to spill into a second tray.
+		for (const TSubclassOf<UPWGameplayAbility> Extra : { TSubclassOf<UPWGameplayAbility>(UPWAbility_Turncoat::StaticClass()), TSubclassOf<UPWGameplayAbility>(UPWAbility_Hush::StaticClass()),
+			TSubclassOf<UPWGameplayAbility>(UPWAbility_MindfireAura::StaticClass()), TSubclassOf<UPWGameplayAbility>(UPWAbility_PsionicEcho::StaticClass()), TSubclassOf<UPWGameplayAbility>(UPWAbility_Focus::StaticClass()) })
+		{
+			if (PS->GetPowers().Num() < 12) { PS->LearnPower(Extra); }
+		}
+		Check(PS->GetPowers().Num() > APWPlayerCharacter::TraySize && PS->GetPowers().Num() <= APWPlayerState::MaxPowers, FString::Printf(TEXT("a hero can know more than nine powers (%d now, %d at most)"), PS->GetPowers().Num(), APWPlayerState::MaxPowers));
+		Check(!PS->LearnPower(PS->GetPowers()[0]), TEXT("a power cannot be learned twice"));
+		Check(H->GetTrayCount() == 2 && H->GetActiveTray() == 0, FString::Printf(TEXT("%d powers need two trays"), PS->GetPowers().Num()));
+		H->SwapTray();
+		Check(H->GetActiveTray() == 1, TEXT("Y swaps to the second tray"));
+		// Key 1 now drives the tenth power: pick it by number on the enhancement screen, which shows the choice.
+		const TSubclassOf<UPWGameplayAbility> Tenth = PS->GetPowers()[APWPlayerCharacter::TraySize];
+		H->SetEnhanceScreenOpen(true);
+		H->PressPowerKey(0);
+		Check(H->GetEnhanceSelection() == APWPlayerCharacter::TraySize, FString::Printf(TEXT("key 1 on tray 2 is power 10 (%s)"), *Tenth->GetDefaultObject<UPWGameplayAbility>()->ShortName));
+		Shot(TEXT("32_power_trays"));
+	});
+	Add(TEXT("Power trays: picture"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		H->SetEnhanceScreenOpen(false);
+		Shot(TEXT("33_power_trays_hotbar"));
+	});
+	Add(TEXT("Power trays: back to the first"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || H->GetTrayCount() < 2) { return; }
+		H->SwapTray();
+		Check(H->GetActiveTray() == 0, TEXT("Y again returns to the first tray"));
+	});
 	Add(TEXT("Navigation coverage"), 0.3f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
