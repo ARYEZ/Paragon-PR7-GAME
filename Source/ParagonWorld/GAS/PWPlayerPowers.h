@@ -20,6 +20,12 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 18.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float ProjectileSpeed = 4000.f;
+	/** Particle effects by short name (APWPowerVisual::SpawnEffect); None = no effect. */
+	FName CastEffect = TEXT("BoltCast");
+	FName TrailEffect = TEXT("BoltTrail");
+	FName ImpactEffect = TEXT("BoltImpact");
+	FName WorldHitEffect = TEXT("BoltHitWorld");
+
 	/** Optional slow applied to whoever the bolt hits. */
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float SlowFraction = 0.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float SlowDuration = 0.f;

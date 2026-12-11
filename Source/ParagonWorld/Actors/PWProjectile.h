@@ -18,6 +18,11 @@ public:
 	APWProjectile();
 
 	/** With a HomingTarget the bolt steers to that character and only affects it (City of Heroes style: attacks go to the target). */
+	/** Optional particle effects (see APWPowerVisual::SpawnEffect): a trail that follows the bolt and bursts where it lands. */
+	void SetEffects(FName Trail, FName Impact, FName WorldHit);
+	FName ImpactEffect;
+	FName WorldHitEffect;
+
 	/** Optional: whoever this hits is slowed. */
 	float SlowFraction = 0.f;
 	float SlowDuration = 0.f;

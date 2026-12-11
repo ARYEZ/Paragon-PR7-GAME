@@ -25,6 +25,17 @@ public:
 	static APWPowerVisual* SpawnBeam(const UObject* WorldContext, const FVector& Start, const FVector& End, float Width, const FLinearColor& Color, float Duration);
 	static APWPowerVisual* SpawnPulse(const UObject* WorldContext, const FVector& Center, float Radius, const FLinearColor& Color, float Duration);
 
+	/**
+	 * Plays one of the asset packs' particle effects by short name ("BoltImpact", "Burst", ...).
+	 * Unknown names and missing assets do nothing, so the game still runs without the packs.
+	 * Attached effects live as long as what they are attached to; loose ones are cleaned up after a few seconds.
+	 */
+	static class UParticleSystemComponent* SpawnEffect(const UObject* WorldContext, FName Key, const FVector& Location,
+		const FRotator& Rotation = FRotator::ZeroRotator, float Scale = 1.f, USceneComponent* AttachTo = nullptr);
+	static int32 GetEffectsPlayed();
+	/** Loads every effect up front so the first use in a fight does not hitch. */
+	static void PreloadEffects();
+
 	/** Gives any basic-shape mesh a glowing see-through look in the given color. */
 	static UMaterialInstanceDynamic* ApplyGlow(UStaticMeshComponent* Component, const FLinearColor& Color, float Opacity);
 

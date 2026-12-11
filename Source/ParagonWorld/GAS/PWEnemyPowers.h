@@ -25,6 +25,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float Knockback = 0.f;
 	/** Holds whoever it hits for this long. */
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float StunDuration = 0.f;
+
+	/** Particle effect where the blow lands (APWPowerVisual::SpawnEffect). */
+	FName HitEffect = TEXT("MeleeHit");
 };
 
 /** Gilt Blade: light and fast. */

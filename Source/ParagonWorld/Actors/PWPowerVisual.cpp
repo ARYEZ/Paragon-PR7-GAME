@@ -1,4 +1,8 @@
 #include "Actors/PWPowerVisual.h"
+#include "TimerManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Particles/ParticleSystemComponent.h"
+#include "Particles/ParticleSystem.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInterface.h"
@@ -83,6 +87,90 @@ APWPowerVisual* APWPowerVisual::SpawnPulse(const UObject* WorldContext, const FV
 		Visual->InitGlow(Color, 0.3f, FMath::Clamp(Radius * 1.5f, 200.f, 1500.f));
 	}
 	return Visual;
+}
+
+namespace
+{
+	int32 GEffectsPlayed = 0;
+
+	const TMap<FName, const TCHAR*>& GetEffectPaths()
+	{
+		static const TMap<FName, const TCHAR*> Paths = {
+			{ TEXT("BoltCast"),        TEXT("/Game/ParagonPhase/FX/Particles/Abilities/Primary/FX/P_PhasePrimaryCastR.P_PhasePrimaryCastR") },
+			{ TEXT("BoltTrail"),       TEXT("/Game/ParagonPhase/FX/Particles/Abilities/Primary/FX/P_PhaseProjectileRibbons.P_PhaseProjectileRibbons") },
+			{ TEXT("BoltImpact"),      TEXT("/Game/ParagonPhase/FX/Particles/Abilities/Primary/FX/P_PhasePrimaryImpact.P_PhasePrimaryImpact") },
+			{ TEXT("BoltHitWorld"),    TEXT("/Game/ParagonPhase/FX/Particles/Abilities/Primary/FX/P_PhasePrimaryHitWorld.P_PhasePrimaryHitWorld") },
+			{ TEXT("BeamImpact"),      TEXT("/Game/ParagonPhase/FX/Particles/Abilities/Beam/FX/P_BeamImpactDamage.P_BeamImpactDamage") },
+			{ TEXT("Burst"),           TEXT("/Game/ParagonPhase/FX/Particles/Abilities/Flash/FX/P_PhaseFlash.P_PhaseFlash") },
+			{ TEXT("TargetHit"),       TEXT("/Game/ParagonPhase/FX/Particles/Abilities/Link/FX/P_PhaseLinkImpact.P_PhaseLinkImpact") },
+			{ TEXT("SelfBuff"),        TEXT("/Game/ParagonPhase/FX/Particles/Abilities/Link/FX/P_PhaseLinkActivate.P_PhaseLinkActivate") },
+			{ TEXT("MeleeHit"),        TEXT("/Game/ParagonMinions/FX/Particles/Minions/Minion_melee/FX/Impacts/P_Minion_Impact_Default.P_Minion_Impact_Default") },
+			{ TEXT("EnemyBoltImpact"), TEXT("/Game/ParagonMinions/FX/Particles/Minions/Minion_melee/FX/Impacts/P_Minion_Impact_Default.P_Minion_Impact_Default") },
+			{ TEXT("BossHit"),         TEXT("/Game/ParagonGrux/FX/Particles/Abilities/Primary/FX/P_Grux_Melee_SucessfulImpact.P_Grux_Melee_SucessfulImpact") },
+			{ TEXT("BossSlam"),        TEXT("/Game/ParagonGrux/FX/Particles/Abilities/HardKnocks/FX/P_Hardknocks_AOE.P_Hardknocks_AOE") },
+			{ TEXT("MonsterSlam"),     TEXT("/Game/ParagonMinions/FX/Particles/Buffs/Buff_Red/FX/P_Buff_Red_BigSmash_Impact.P_Buff_Red_BigSmash_Impact") },
+		};
+		return Paths;
+	}
+
+	UParticleSystem* FindEffect(FName Key)
+	{
+		// Loaded once and kept: a null entry means "looked, not there".
+		static TMap<FName, TWeakObjectPtr<UParticleSystem>> Loaded;
+		if (const TWeakObjectPtr<UParticleSystem>* Known = Loaded.Find(Key))
+		{
+			return Known->Get();
+		}
+		const TCHAR* const* Path = GetEffectPaths().Find(Key);
+		UParticleSystem* Effect = Path ? LoadObject<UParticleSystem>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+		if (Effect)
+		{
+			Effect->AddToRoot(); // never garbage collected, so no reload hitch mid-fight
+		}
+		Loaded.Add(Key, Effect);
+		return Effect;
+	}
+}
+
+UParticleSystemComponent* APWPowerVisual::SpawnEffect(const UObject* WorldContext, FName Key, const FVector& Location, const FRotator& Rotation, float Scale, USceneComponent* AttachTo)
+{
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	UParticleSystem* Effect = (World && !Key.IsNone()) ? FindEffect(Key) : nullptr;
+	if (!Effect)
+	{
+		return nullptr;
+	}
+	UParticleSystemComponent* Component = AttachTo
+		? UGameplayStatics::SpawnEmitterAttached(Effect, AttachTo, NAME_None, FVector::ZeroVector, FRotator::ZeroRotator, FVector(Scale), EAttachLocation::KeepRelativeOffset, true)
+		: UGameplayStatics::SpawnEmitterAtLocation(World, Effect, Location, Rotation, FVector(Scale), true);
+	if (Component && !AttachTo)
+	{
+		// Some of the packs' effects loop forever; nothing loose outlives the moment it was for.
+		TWeakObjectPtr<UParticleSystemComponent> Weak(Component);
+		FTimerHandle Handle;
+		World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateLambda([Weak]()
+		{
+			if (Weak.IsValid())
+			{
+				Weak->DestroyComponent();
+			}
+		}), 4.f, false);
+	}
+	GEffectsPlayed += Component ? 1 : 0;
+	return Component;
+}
+
+void APWPowerVisual::PreloadEffects()
+{
+	for (const TPair<FName, const TCHAR*>& Entry : GetEffectPaths())
+	{
+		FindEffect(Entry.Key);
+	}
+}
+
+int32 APWPowerVisual::GetEffectsPlayed()
+{
+	return GEffectsPlayed;
 }
 
 UMaterialInstanceDynamic* APWPowerVisual::ApplyGlow(UStaticMeshComponent* Component, const FLinearColor& Color, float Opacity)

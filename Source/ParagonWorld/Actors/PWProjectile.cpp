@@ -128,7 +128,15 @@ void APWProjectile::OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Other
 		}
 	}
 	APWPowerVisual::SpawnPulse(this, GetActorLocation(), 60.f, FLinearColor(1.f, 1.f, 1.f), 0.15f);
+	APWPowerVisual::SpawnEffect(this, ImpactEffect, GetActorLocation(), (-GetVelocity()).Rotation());
 	Destroy();
+}
+
+void APWProjectile::SetEffects(FName Trail, FName Impact, FName WorldHit)
+{
+	ImpactEffect = Impact;
+	WorldHitEffect = WorldHit;
+	APWPowerVisual::SpawnEffect(this, Trail, GetActorLocation(), GetActorRotation(), 1.f, GetRootComponent());
 }
 
 void APWProjectile::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit)
@@ -138,6 +146,7 @@ void APWProjectile::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPri
 	{
 		bConsumed = true;
 		APWPowerVisual::SpawnPulse(this, GetActorLocation(), 40.f, FLinearColor(0.8f, 0.8f, 0.8f), 0.12f);
+		APWPowerVisual::SpawnEffect(this, WorldHitEffect, GetActorLocation(), Hit.ImpactNormal.Rotation());
 		Destroy();
 	}
 }

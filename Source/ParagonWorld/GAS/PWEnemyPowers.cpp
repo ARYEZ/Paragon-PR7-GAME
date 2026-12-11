@@ -1,4 +1,5 @@
 #include "GAS/PWEnemyPowers.h"
+#include "Characters/PWEnemyCharacter.h"
 #include "GAS/PWCombatLibrary.h"
 #include "Actors/PWPowerVisual.h"
 #include "Characters/PWCharacterBase.h"
@@ -26,8 +27,9 @@ bool UPWAbility_EnemyMelee::ExecutePower(APWCharacterBase* Character)
 	const float HitKnockback = Knockback;
 	const float HitStun = StunDuration;
 	const FLinearColor Color = PowerColor;
+	const FName Effect = HitEffect;
 
-	auto DoHit = [WeakCharacter, HitDamage, HitRange, HitKnockback, HitStun, Color]()
+	auto DoHit = [WeakCharacter, HitDamage, HitRange, HitKnockback, HitStun, Color, Effect]()
 	{
 		APWCharacterBase* Attacker = WeakCharacter.Get();
 		if (!Attacker || Attacker->IsDead())
@@ -48,6 +50,7 @@ bool UPWAbility_EnemyMelee::ExecutePower(APWCharacterBase* Character)
 			}
 		}
 		APWPowerVisual::SpawnPulse(Attacker, Center, HitRange * 0.35f, Color, 0.15f);
+		APWPowerVisual::SpawnEffect(Attacker, Effect, Center, Attacker->GetActorRotation());
 	};
 
 	if (HitDelay > 0.f)
@@ -71,6 +74,7 @@ UPWAbility_BossMelee::UPWAbility_BossMelee()
 	Knockback = 700.f;
 	CooldownDuration = 2.2f;
 	MontageKey = TEXT("BossMelee");
+	HitEffect = TEXT("BossHit");
 }
 
 UPWAbility_LieutenantMelee::UPWAbility_LieutenantMelee()
@@ -93,6 +97,10 @@ UPWAbility_EnemyBolt::UPWAbility_EnemyBolt()
 	CooldownDuration = 2.2f;
 	MontageKey = TEXT("MinionShot");
 	PowerColor = FLinearColor(1.f, 0.35f, 0.1f);
+	CastEffect = NAME_None;
+	TrailEffect = NAME_None;
+	ImpactEffect = TEXT("EnemyBoltImpact");
+	WorldHitEffect = NAME_None;
 }
 
 UPWAbility_GiltMelee::UPWAbility_GiltMelee()
@@ -166,6 +174,9 @@ bool UPWAbility_BossSlam::ExecutePower(APWCharacterBase* Character)
 			UPWCombatLibrary::Knockback(Target, Center, Push, PushUp);
 		}
 		APWPowerVisual::SpawnPulse(Boss, Center, HitRadius, Color, 0.25f);
+		const APWEnemyCharacter* Slammer = Cast<APWEnemyCharacter>(Boss);
+		APWPowerVisual::SpawnEffect(Boss, (Slammer && Slammer->GetRank() == EPWEnemyRank::Monster) ? FName(TEXT("MonsterSlam")) : FName(TEXT("BossSlam")),
+			Center - FVector(0.f, 0.f, Boss->GetSimpleCollisionHalfHeight()));
 	}), WindUp, false);
 	return false;
 }

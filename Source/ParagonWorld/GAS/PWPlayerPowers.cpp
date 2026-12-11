@@ -66,6 +66,8 @@ bool UPWAbility_MindBolt::ExecutePower(APWCharacterBase* Character)
 		Projectile->InitProjectile(Character, Damage, ProjectileSpeed, Dir, PowerColor, (Target && UPWCombatLibrary::AreHostile(Character, Target)) ? Target : nullptr);
 		Projectile->SlowFraction = SlowFraction;
 		Projectile->SlowDuration = SlowDuration;
+		Projectile->SetEffects(TrailEffect, ImpactEffect, WorldHitEffect);
+		APWPowerVisual::SpawnEffect(Character, CastEffect, Start, Dir.Rotation());
 	}
 	return false;
 }
@@ -118,6 +120,7 @@ bool UPWAbility_PsionicLance::ExecutePower(APWCharacterBase* Character)
 	}
 
 	APWPowerVisual::SpawnBeam(Character, Start, End, 30.f, PowerColor, 0.35f);
+	APWPowerVisual::SpawnEffect(Character, TEXT("BeamImpact"), End);
 	return false;
 }
 
@@ -145,6 +148,7 @@ bool UPWAbility_KineticBurst::ExecutePower(APWCharacterBase* Character)
 		UPWCombatLibrary::Knockback(Target, Center, KnockbackStrength, KnockbackUp);
 	}
 	APWPowerVisual::SpawnPulse(Character, Center, Radius, PowerColor, 0.3f);
+	APWPowerVisual::SpawnEffect(Character, TEXT("Burst"), Center);
 	return false;
 }
 
@@ -310,6 +314,7 @@ bool UPWAbility_TelekineticSlam::ExecutePower(APWCharacterBase* Character)
 		Target->LaunchCharacter(FVector(0.f, 0.f, LaunchUp), true, true);
 		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Target->GetActorLocation(), 12.f, PowerColor, 0.25f);
 		APWPowerVisual::SpawnPulse(Character, Target->GetActorLocation(), 120.f, PowerColor, 0.25f);
+		APWPowerVisual::SpawnEffect(Character, TEXT("TargetHit"), Target->GetActorLocation());
 	}
 	return false;
 }
@@ -333,6 +338,7 @@ bool UPWAbility_PsychicMend::ExecutePower(APWCharacterBase* Character)
 {
 	UPWCombatLibrary::ApplyHealing(Character, Character, Character->GetMaxHealth() * HealFraction);
 	APWPowerVisual::SpawnPulse(Character, Character->GetActorLocation(), 150.f, PowerColor, 0.4f);
+	APWPowerVisual::SpawnEffect(Character, TEXT("SelfBuff"), Character->GetActorLocation());
 	return false;
 }
 
@@ -369,6 +375,7 @@ bool UPWAbility_PsychicScream::ExecutePower(APWCharacterBase* Character)
 	}
 
 	APWPowerVisual::SpawnPulse(Character, Origin + Forward * Range * 0.5f, Range * 0.45f, PowerColor, 0.3f);
+	APWPowerVisual::SpawnEffect(Character, TEXT("Burst"), Origin + Forward * 200.f, Forward.Rotation());
 	return false;
 }
 
@@ -413,6 +420,7 @@ bool UPWAbility_MindStorm::ExecutePower(APWCharacterBase* Character)
 
 	APWPowerVisual::SpawnBeam(Character, Point + FVector(0.f, 0.f, 1500.f), Point, 60.f, PowerColor, 0.35f);
 	APWPowerVisual::SpawnPulse(Character, Point + FVector(0.f, 0.f, 40.f), Radius, PowerColor, 0.45f);
+	APWPowerVisual::SpawnEffect(Character, TEXT("Burst"), Point + FVector(0.f, 0.f, 60.f));
 	return false;
 }
 
@@ -435,6 +443,7 @@ bool UPWAbility_PsiBarrier::ExecutePower(APWCharacterBase* Character)
 {
 	Character->AddDamageResistance(Resistance, Duration);
 	APWPowerVisual::SpawnPulse(Character, Character->GetActorLocation(), 130.f, PowerColor, 0.5f);
+	APWPowerVisual::SpawnEffect(Character, TEXT("SelfBuff"), Character->GetActorLocation());
 	return false;
 }
 
@@ -471,6 +480,7 @@ bool UPWAbility_MindLock::ExecutePower(APWCharacterBase* Character)
 		Target->Stun(bBoss ? BossHoldSeconds : HoldSeconds);
 		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Target->GetActorLocation(), 10.f, PowerColor, 0.3f);
 		APWPowerVisual::SpawnPulse(Character, Target->GetActorLocation(), 110.f, PowerColor, 0.4f);
+		APWPowerVisual::SpawnEffect(Character, TEXT("TargetHit"), Target->GetActorLocation());
 	}
 	return false;
 }
@@ -509,6 +519,7 @@ bool UPWAbility_DrainPsyche::ExecutePower(APWCharacterBase* Character)
 			Character->AddEndurance(EnduranceGain);
 			UPWCombatLibrary::ApplyHealing(Character, Character, Character->GetMaxHealth() * HealthFractionGain);
 			APWPowerVisual::SpawnPulse(Character, Character->GetActorLocation(), 100.f, PowerColor, 0.4f);
+			APWPowerVisual::SpawnEffect(Character, TEXT("SelfBuff"), Character->GetActorLocation());
 		}
 	}
 	return false;
@@ -536,6 +547,7 @@ bool UPWAbility_DreadWave::ExecutePower(APWCharacterBase* Character)
 		Target->Stun(bBoss ? BossHoldSeconds : HoldSeconds);
 	}
 	APWPowerVisual::SpawnPulse(Character, Center, Radius, PowerColor, 0.5f);
+	APWPowerVisual::SpawnEffect(Character, TEXT("Burst"), Center);
 	return false;
 }
 
@@ -553,6 +565,7 @@ bool UPWAbility_Focus::ExecutePower(APWCharacterBase* Character)
 {
 	Character->AddDamageBoost(DamageBonus, Duration);
 	APWPowerVisual::SpawnPulse(Character, Character->GetActorLocation(), 130.f, PowerColor, 0.4f);
+	APWPowerVisual::SpawnEffect(Character, TEXT("SelfBuff"), Character->GetActorLocation());
 	return false;
 }
 

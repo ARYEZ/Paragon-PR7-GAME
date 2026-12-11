@@ -55,6 +55,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Ambushes: after some boss hunts and recover missions a four-villain crew spawns a short run away and comes straight for the hero | `Game/PWGameMode` |
 | Battle cries: the villain who spots the hero shouts a line (speech bubble and combat log) | `Characters/PWEnemyCharacter`, `UI/PWHUD` |
 | City-wide navigation: at startup the level's nav bounds are stretched over every gang, contact and player start and the navmesh rebuilds (runtime generation is Dynamic), so villains path around buildings and fences | `Game/PWGameMode`, `Config/DefaultEngine.ini` |
+| Particle effects from the asset packs layered on the placeholder glows: bolt cast, trail and impact, beam impact, burst flash, buff and hold effects, villain hits, boss and monster slams. Missing packs are skipped silently | `Actors/PWPowerVisual` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup

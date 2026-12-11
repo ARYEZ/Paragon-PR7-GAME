@@ -82,6 +82,7 @@ void APWGameMode::BeginPlay()
 	Super::BeginPlay();
 
 	ExpandNavigation();
+	APWPowerVisual::PreloadEffects();
 
 	NextEventTime = GetWorld()->GetTimeSeconds() + FMath::FRandRange(75.f, 120.f);
 	GetWorldTimerManager().SetTimer(EventTimer, this, &APWGameMode::UpdateStreetEvent, 1.f, true);
