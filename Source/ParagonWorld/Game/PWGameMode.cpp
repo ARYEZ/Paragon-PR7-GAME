@@ -1,4 +1,5 @@
 #include "Game/PWGameMode.h"
+#include "Misc/CommandLine.h"
 #include "Actors/PWPowerVisual.h"
 #include "AbilitySystemComponent.h"
 #include "GAS/PWAttributeSet.h"
@@ -28,6 +29,9 @@ APWGameMode::APWGameMode()
 void APWGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+
+	NextEventTime = GetWorld()->GetTimeSeconds() + FMath::FRandRange(75.f, 120.f);
+	GetWorldTimerManager().SetTimer(EventTimer, this, &APWGameMode::UpdateStreetEvent, 1.f, true);
 
 	// Marketplace demo maps often ship with an auto-playing fly-through cinematic that steals
 	// the camera from the hero. Stop them now and again shortly after (level blueprints may
@@ -515,6 +519,94 @@ AActor* APWGameMode::GetObjectiveActor() const
 		return MissionContact.Get();
 	default:
 		return nullptr;
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Street events
+// ---------------------------------------------------------------------------
+
+bool APWGameMode::StartStreetEvent(APWEnemySpawnGroup* Group, float Duration)
+{
+	if (!Group || EventGroup.IsValid() || Group == MissionGroup.Get() || Group->IsCleared())
+	{
+		return false;
+	}
+	EventGroup = Group;
+	EventEndTime = GetWorld()->GetTimeSeconds() + Duration;
+	const FString Where = Group->GetLocationName().IsEmpty() ? FString(TEXT("nearby")) : FString::Printf(TEXT("at %s"), *Group->GetLocationName().ToString());
+	ShowMessage(FString::Printf(TEXT("Police band: %s causing trouble %s. Stop them within %d seconds for a bonus! (orange marker on the radar)"),
+		*APWEnemyCharacter::GetFactionName(Group->GetFaction()), *Where, FMath::RoundToInt(Duration)), FLinearColor(1.f, 0.6f, 0.2f), 8.f);
+	return true;
+}
+
+float APWGameMode::GetEventTimeRemaining() const
+{
+	return EventGroup.IsValid() ? FMath::Max(0.f, static_cast<float>(EventEndTime - GetWorld()->GetTimeSeconds())) : 0.f;
+}
+
+FString APWGameMode::GetEventText() const
+{
+	const APWEnemySpawnGroup* Group = EventGroup.Get();
+	if (!Group)
+	{
+		return FString();
+	}
+	const int32 Seconds = FMath::CeilToInt(GetEventTimeRemaining());
+	return FString::Printf(TEXT("Stop the %s  %d:%02d"), *APWEnemyCharacter::GetFactionName(Group->GetFaction()), Seconds / 60, Seconds % 60);
+}
+
+void APWGameMode::UpdateStreetEvent()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+
+	if (APWEnemySpawnGroup* Group = EventGroup.Get())
+	{
+		if (Group->IsCleared())
+		{
+			EventGroup = nullptr;
+			++EventsCompleted;
+			NextEventTime = Now + FMath::FRandRange(90.f, 150.f);
+			if (PS)
+			{
+				const int32 Influence = 100 + 40 * PS->GetHeroLevel();
+				const int32 XP = PS->IsMaxLevel() ? 0 : FMath::RoundToInt(PS->GetXPForNextLevel() * 0.2f);
+				ShowMessage(FString::Printf(TEXT("Street event cleared! +%d XP, +%d influence"), XP, Influence), FLinearColor(0.5f, 1.f, 0.5f), 6.f);
+				PS->AddInfluence(Influence);
+				PS->AddXP(XP);
+			}
+		}
+		else if (Now >= EventEndTime)
+		{
+			EventGroup = nullptr;
+			NextEventTime = Now + FMath::FRandRange(60.f, 120.f);
+			ShowMessage(TEXT("Too late - the villains finished their business. No bonus this time."), FLinearColor(1.f, 0.6f, 0.4f), 5.f);
+		}
+		return;
+	}
+
+	// Time for a new one? (The self-test starts its own.)
+	static const bool bRandomEvents = !FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest"));
+	const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!bRandomEvents || Now < NextEventTime || !Hero)
+	{
+		return;
+	}
+	NextEventTime = Now + 30.f; // try again soon if nothing suitable is found
+
+	TArray<APWEnemySpawnGroup*> Candidates;
+	for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
+	{
+		const float Dist = FVector::Dist(It->GetActorLocation(), Hero->GetActorLocation());
+		if (*It != MissionGroup.Get() && !It->IsMissionTarget() && !It->IsCleared() && Dist > 2500.f && Dist < 30000.f)
+		{
+			Candidates.Add(*It);
+		}
+	}
+	if (Candidates.Num() > 0)
+	{
+		StartStreetEvent(Candidates[FMath::RandRange(0, Candidates.Num() - 1)]);
 	}
 }
 

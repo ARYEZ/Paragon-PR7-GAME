@@ -1,4 +1,5 @@
 #include "UI/PWHUD.h"
+#include "AI/PWEnemySpawnGroup.h"
 #include "Characters/PWEnemyCharacter.h"
 #include "Characters/PWPlayerCharacter.h"
 #include "Game/PWContactNPC.h"
@@ -409,6 +410,23 @@ void APWHUD::DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 		}
 	}
 	DrawText(Objective, FLinearColor::White, X + 10.f, Y + 26.f, MediumFont());
+
+	// Street event, under the radar.
+	if (const APWEnemySpawnGroup* Event = GM->GetEventGroup())
+	{
+		const FLinearColor Orange(1.f, 0.6f, 0.2f);
+		const float EW = 260.f;
+		const float EX = Canvas->ClipX - EW - 24.f;
+		const float EY = 256.f;
+		DrawRect(PanelColor, EX, EY, EW, 46.f);
+		DrawText(TEXT("STREET EVENT"), Orange, EX + 10.f, EY + 4.f, SmallFont());
+		FString Line = GM->GetEventText();
+		if (Hero)
+		{
+			Line += FString::Printf(TEXT("  (%dm)"), FMath::RoundToInt(FVector::Dist(Hero->GetActorLocation(), Event->GetActorLocation()) / 100.f));
+		}
+		DrawText(Line, FLinearColor::White, EX + 10.f, EY + 22.f, SmallFont());
+	}
 }
 
 void APWHUD::DrawMessages(const APWGameMode* GM)
@@ -892,6 +910,12 @@ void APWHUD::DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 	{
 		const FVector2D P = ToRadar(Objective->GetActorLocation(), true, bInside);
 		DrawFrame(P.X - 5.f, P.Y - 5.f, 10.f, 10.f, FLinearColor(1.f, 0.85f, 0.2f), 2.f);
+	}
+
+	if (const APWEnemySpawnGroup* Event = GM ? GM->GetEventGroup() : nullptr)
+	{
+		const FVector2D P = ToRadar(Event->GetActorLocation(), true, bInside);
+		DrawFrame(P.X - 6.f, P.Y - 6.f, 12.f, 12.f, FLinearColor(1.f, 0.6f, 0.2f), 2.f);
 	}
 
 	// The hero: a small arrowhead pointing up.

@@ -69,6 +69,15 @@ public:
 	FString GetMissionObjectiveText() const;
 	/** Where the HUD's objective marker points. */
 	AActor* GetObjectiveActor() const;
+
+	// --- Street events: "villains spotted at X", clear them before the clock runs out for a bonus ---
+	bool StartStreetEvent(APWEnemySpawnGroup* Group, float Duration = 150.f);
+	APWEnemySpawnGroup* GetEventGroup() const { return EventGroup.Get(); }
+	float GetEventTimeRemaining() const;
+	FString GetEventText() const;
+	int32 GetEventsCompleted() const { return EventsCompleted; }
+	/** Runs once a second. */
+	void UpdateStreetEvent();
 	APWContactNPC* FindContactInRange(const AActor* Player) const;
 
 protected:
@@ -105,6 +114,12 @@ protected:
 	int32 CurrentReward = 0;
 
 	TWeakObjectPtr<APWContactNPC> MissionContact;
+
+	TWeakObjectPtr<APWEnemySpawnGroup> EventGroup;
+	double EventEndTime = 0.0;
+	double NextEventTime = 0.0;
+	int32 EventsCompleted = 0;
+	FTimerHandle EventTimer;
 	TArray<FPWHudMessage> Messages;
 
 public:

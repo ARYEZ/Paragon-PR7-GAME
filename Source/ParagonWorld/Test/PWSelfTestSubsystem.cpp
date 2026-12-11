@@ -1125,6 +1125,29 @@ void UPWSelfTestSubsystem::BuildSteps()
 		const int32 Inf = PS->GetInfluence();
 		Check(PS->BuyEnhancement(PS->GetPowers()[0], EPWEnhancement::Damage) && PS->GetInfluence() == Inf && PS->GetFreeEnhancements() == Free,
 			TEXT("a free enhancement is used before influence"));
+
+		// Street event on the group that is standing here.
+		APWEnemySpawnGroup* Group = StreetGroup.Get();
+		if (Group && GM())
+		{
+			Check(GM()->StartStreetEvent(Group, 60.f) && GM()->GetEventGroup() == Group && GM()->GetEventTimeRemaining() > 50.f, FString::Printf(TEXT("street event starts (%s)"), *GM()->GetEventText()));
+			SavedInt = PS->GetInfluence();
+			BossGroup = Group;
+		}
+	});
+	Add(TEXT("Street event: screenshot, then clear the group"), 1.2f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !BossGroup.IsValid()) { return; }
+		Shot(TEXT("18_street_event"));
+		for (APWEnemyCharacter* E : AliveMembers(BossGroup.Get())) { UPWCombatLibrary::ApplyDamage(H, E, 1000000.f); }
+	});
+	Add(TEXT("Street event: reward"), 1.5f, [this]()
+	{
+		APWPlayerState* PS = HeroState();
+		if (!PS || !GM() || !BossGroup.IsValid()) { return; }
+		Check(GM()->GetEventGroup() == nullptr && GM()->GetEventsCompleted() == 1, TEXT("clearing the group completes the event"));
+		Check(PS->GetInfluence() > SavedInt + 100, FString::Printf(TEXT("event pays a bonus on top of the defeats (%d -> %d influence)"), SavedInt, PS->GetInfluence()));
 		Victim = nullptr;
 	});
 
