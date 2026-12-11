@@ -2367,5 +2367,60 @@ void UPWSelfTestSubsystem::BuildSteps()
 	{
 		if (HeroState() && HeroState()->GetPatrolXP() > 0) { Shot(TEXT("41_patrol_xp")); }
 	});
+	Add(TEXT("Second contact"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		TActorIterator<APWContactNPC> First(GetWorld());
+		APWContactNPC* Rift = GM() ? GM()->GetRiftContact() : nullptr;
+		Check(Rift != nullptr && Rift->bRiftContact, TEXT("a second contact has set up elsewhere in the city"));
+		if (!H || !PS || !First || !Rift) { return; }
+		Note(FString::Printf(TEXT("%s stands %.0f m from %s, %.0f cm higher"), *Rift->GetContactName().ToString(), FVector::Dist(Rift->GetActorLocation(), First->GetActorLocation()) / 100.f, *First->GetContactName().ToString(),
+			Rift->GetActorLocation().Z - First->GetActorLocation().Z));
+		Check(FMath::Abs(Rift->GetActorLocation().Z - First->GetActorLocation().Z) < 120.f, TEXT("at street level, like the first"));
+		Check(*First != Rift && FVector::Dist(Rift->GetActorLocation(), First->GetActorLocation()) > 2500.f, TEXT("well away from the first"));
+		if (GM()->GetMissionState() == EPWMissionState::Active || GM()->GetMissionState() == EPWMissionState::ReturnToContact) { GM()->AbandonMission(); }
+		RefillHero();
+		H->BreakFree(30.f);
+		TeleportHero(Rift->GetActorLocation() + Rift->GetActorForwardVector() * 180.f);
+		// Too green: she sends the hero away.
+		const int32 RealMin = Rift->MinLevel;
+		Rift->MinLevel = PS->GetHeroLevel() + 1;
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionState() != EPWMissionState::Active, FString::Printf(TEXT("she will not work with a hero below level %d"), Rift->MinLevel));
+		Rift->MinLevel = RealMin;
+		GM()->TryInteract(H);
+		APWEnemyCharacter* Boss = GM()->GetMissionGroup() ? GM()->GetMissionGroup()->GetBoss() : nullptr;
+		Check(GM()->GetMissionState() == EPWMissionState::Active && GM()->GetMissionType() == EPWMissionType::BossHunt && Boss && Boss->GetFaction() == EPWFaction::Hollow,
+			FString::Printf(TEXT("her first job is a Hollow beast hunt (%s)"), *GM()->GetMissionObjectiveText()));
+		// Step back for the picture.
+		TeleportHero(Rift->GetActorLocation() + Rift->GetActorForwardVector() * 420.f);
+		AimTarget = Rift;
+	});
+	Add(TEXT("Second contact: picture"), 0.8f, [this]()
+	{
+		if (GM() && GM()->GetRiftContact()) { Shot(TEXT("42_second_contact")); }
+		AimTarget = nullptr;
+	});
+	Add(TEXT("Second contact: the job"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		TActorIterator<APWContactNPC> First(GetWorld());
+		APWContactNPC* Rift = GM() ? GM()->GetRiftContact() : nullptr;
+		APWEnemyCharacter* Boss = (GM() && GM()->GetMissionGroup()) ? GM()->GetMissionGroup()->GetBoss() : nullptr;
+		if (!H || !First || !Rift || !Boss || GM()->GetMissionType() != EPWMissionType::BossHunt) { return; }
+		UPWCombatLibrary::ApplyDamage(H, Boss, 1000000000.f);
+		Check(GM()->GetMissionState() == EPWMissionState::ReturnToContact && GM()->GetObjectiveActor() == Rift, TEXT("with the beast down, the marker leads back to her"));
+		TeleportHero(First->GetActorLocation() + First->GetActorForwardVector() * 180.f);
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionState() == EPWMissionState::ReturnToContact, TEXT("the first contact will not sign off someone else's job"));
+		TeleportHero(Rift->GetActorLocation() + Rift->GetActorForwardVector() * 180.f);
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionState() == EPWMissionState::Complete && GM()->GetRiftJobsDone() == 1, TEXT("she pays out for her own job"));
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionType() == EPWMissionType::Rescue && GM()->GetHostage() != nullptr, FString::Printf(TEXT("her next job is a rescue (%s)"), *GM()->GetMissionObjectiveText()));
+		GM()->AbandonMission();
+		RefillHero();
+	});
 	Add(TEXT("Done"), 1.5f, [this]() {});
 }

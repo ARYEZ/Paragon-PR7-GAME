@@ -76,6 +76,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Summon Familiar (pool power): a Psi Familiar at the hero's level follows you and blasts villains for 60 s (recharge 90 s). Villains ignore it, it catches up if left behind, only one at a time, and it fades when its time is up | `GAS/PWPlayerPowers`, `Characters/PWEnemyCharacter`, `AI/PWEnemyAIController` |
 | Four more badges (16 in all): Rescuer, Guardian Angel, Exterminator and Summoner. Allies show as blue dots on the radar | `Game/PWPlayerState`, `UI/PWHUD` |
 | Patrol XP: time away from the game builds a bonus pool (5% of a level per hour, up to one level). While any is left, XP earned is worth half as much again. Shown on the XP bar and the info screen | `Game/PWPlayerState` |
+| Second contact: Dr. Maren Okafor, a rift researcher placed by code in a quiet street away from the first contact (a teal placeholder pillar; shown on the map and radar). She only works with heroes of level 4+, and her jobs are all about the Hollow: a beast hunt, then a rescue, in turn. A contact will not sign off another contact's job | `Game/PWGameMode`, `Game/PWContactNPC` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -194,6 +195,7 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
     to it, then walk back to the contact and check that it keeps up (it catches up in one step if you fly off).
     "Summon Familiar" (shown as "Pet") calls a small blue wisp labelled "(your ally)". Check that it shoots
     at villains on its own, follows you when you walk or fly away, and vanishes after a minute.
+    From level 4, open the map (`M`) and visit the second contact, Dr. Maren Okafor, for Hollow jobs.
 24. Villains shout when they spot you (speech bubble and combat log), and should now walk around fences and
     buildings to reach you instead of getting stuck on them.
 25. Listen: the hero and the boss have voice sounds (cast, pain, defeat). These have not been checked by ear yet,

@@ -107,6 +107,8 @@ void APWGameMode::BeginPlay()
 	// (A moment later: the saved hero has to be loaded first, to know which places are already found.)
 	FTimerHandle PlacesHandle;
 	GetWorldTimerManager().SetTimer(PlacesHandle, this, &APWGameMode::SpawnExplorationMarkers, 1.f, false);
+	FTimerHandle RiftHandle;
+	GetWorldTimerManager().SetTimer(RiftHandle, this, &APWGameMode::SpawnRiftContact, 2.f, false);
 
 	NextEventTime = GetWorld()->GetTimeSeconds() + FMath::FRandRange(75.f, 120.f);
 	GetWorldTimerManager().SetTimer(EventTimer, this, &APWGameMode::UpdateStreetEvent, 1.f, true);
@@ -339,6 +341,78 @@ void APWGameMode::RespawnPlayer(AController* Controller)
 // ---------------------------------------------------------------------------
 // Mission
 // ---------------------------------------------------------------------------
+
+void APWGameMode::SpawnRiftContact()
+{
+	if (RiftContact.IsValid())
+	{
+		return;
+	}
+	const APWContactNPC* First = nullptr;
+	for (TActorIterator<APWContactNPC> It(GetWorld()); It && !First; ++It)
+	{
+		First = *It;
+	}
+	if (!First)
+	{
+		return; // a level with no contact gets no second one either
+	}
+
+	// A walkable spot some way from the first contact, as far from the gangs' corners as the streets allow.
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	FVector Best = FVector::ZeroVector;
+	float BestScore = -1.f;
+	for (int32 Dir = 0; Dir < 16; ++Dir)
+	{
+		for (const float Distance : { 3000.f, 4200.f, 5400.f })
+		{
+			const FVector Probe = First->GetActorLocation() + FRotator(0.f, Dir * 22.5f, 0.f).Vector() * Distance;
+			FNavLocation OnNav;
+			if (!Nav || !Nav->ProjectPointToNavigation(Probe, OnNav, FVector(200.f, 200.f, 600.f)))
+			{
+				continue;
+			}
+			// (Rooftops and ledges have navmesh too: stay at street level, where the hero can walk to from the first contact.)
+			FNavLocation FirstOnNav;
+			if (!Nav->ProjectPointToNavigation(First->GetActorLocation(), FirstOnNav, FVector(200.f, 200.f, 400.f)) || FMath::Abs(OnNav.Location.Z - FirstOnNav.Location.Z) > 60.f)
+			{
+				continue;
+			}
+			const UNavigationPath* Route = UNavigationSystemV1::FindPathToLocationSynchronously(GetWorld(), FirstOnNav.Location, OnNav.Location);
+			if (!Route || !Route->IsValid() || Route->IsPartial())
+			{
+				continue;
+			}
+			float Nearest = TNumericLimits<float>::Max();
+			for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
+			{
+				Nearest = FMath::Min(Nearest, FVector::Dist2D(It->GetActorLocation(), OnNav.Location));
+			}
+			if (Nearest > BestScore)
+			{
+				BestScore = Nearest;
+				Best = OnNav.Location;
+			}
+		}
+	}
+	if (BestScore < 0.f)
+	{
+		return;
+	}
+
+	const FVector Where = Best + FVector(0.f, 0.f, 94.f);
+	const FRotator Facing(0.f, (First->GetActorLocation() - Where).Rotation().Yaw, 0.f);
+	APWContactNPC* Rift = GetWorld()->SpawnActorDeferred<APWContactNPC>(APWContactNPC::StaticClass(), FTransform(Facing, Where), this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (Rift)
+	{
+		Rift->ContactName = FText::FromString(TEXT("Dr. Maren Okafor"));
+		Rift->bRiftContact = true;
+		Rift->MinLevel = 4;
+		Rift->PlaceholderColor = FLinearColor(0.3f, 0.9f, 0.9f);
+		Rift->FinishSpawning(FTransform(Facing, Where));
+		RiftContact = Rift;
+	}
+}
 
 APWContactNPC* APWGameMode::FindContactInRange(const AActor* Player) const
 {
@@ -613,6 +687,20 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 		: ((Group && !Group->GetBossName().IsEmpty()) ? Group->GetBossName() : FText::FromString(TEXT("Kragmaw the Crusher"))));
 	LineArgs.Add(TEXT("Location"), (Group && !Group->GetLocationName().IsEmpty()) ? Group->GetLocationName() : FText::FromString(TEXT("the warehouse")));
 
+	// A contact who does not know the hero yet, or who did not give out the job in hand.
+	const APWPlayerState* TalkPS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	const bool bBetweenJobs = MissionState == EPWMissionState::NotStarted || MissionState == EPWMissionState::Complete;
+	if (bBetweenJobs && TalkPS && TalkPS->GetHeroLevel() < Contact->MinLevel)
+	{
+		Say(FString::Printf(TEXT("I have read about you. But what I am working on would get a beginner killed. Come back when you are level %d."), Contact->MinLevel));
+		return;
+	}
+	if (!bBetweenJobs && MissionContact.IsValid() && MissionContact.Get() != Contact)
+	{
+		Say(FString::Printf(TEXT("You are on a job for %s. Finish that first; I will still be here."), *MissionContact->GetContactName().ToString()));
+		return;
+	}
+
 	switch (MissionState)
 	{
 	case EPWMissionState::NotStarted:
@@ -671,6 +759,10 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 		{
 			Say(TEXT("Safe and sound. I will see they get home. That is one family sleeping easier tonight, hero."));
 		}
+		else if (Contact->bRiftContact)
+		{
+			Say(FString::Printf(TEXT("%s is dead? Then the rift will close on its own. Bring me a claw next time; I have theories to test."), *MissionBossName));
+		}
 		else
 		{
 			Say(FText::Format(Contact->MissionDebrief, LineArgs).ToString());
@@ -709,8 +801,11 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	// Later missions pay a good chunk of a level.
 	CurrentReward = (Done == 0 || !PS) ? MissionXPReward : FMath::Max(MissionXPReward, FMath::RoundToInt(PS->GetXPForNextLevel() * 0.6f));
 
+	// The rift researcher's jobs are all about the Hollow: a beast hunt, then a rescue, and round again.
+	const bool bRift = Contact && Contact->bRiftContact;
+
 	// 1) The authored mission, the first time.
-	if (Done == 0)
+	if (Done == 0 && !bRift)
 	{
 		if (APWEnemySpawnGroup* Authored = FindMissionTargetGroup())
 		{
@@ -729,8 +824,8 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 
 	const int32 Turn = Done % 3;
 	// Every other sweep slot is a bomb scare instead (but never straight after failing one).
-	const bool bWantDefuse = Turn == 1 && ((Done / 3) % 2) == 1 && !bMissionFailed && Groups.Num() > 0;
-	const bool bWantSweep = Turn == 1 && !bWantDefuse;
+	const bool bWantDefuse = !bRift && Turn == 1 && ((Done / 3) % 2) == 1 && !bMissionFailed && Groups.Num() > 0;
+	const bool bWantSweep = !bRift && Turn == 1 && !bWantDefuse;
 	auto MakeSweep = [this, Done]()
 	{
 		MissionType = EPWMissionType::Sweep;
@@ -755,7 +850,7 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	const TArray<APWEnemySpawnGroup*>& Pool = Preferred.Num() > 0 ? Preferred : Groups;
 
 	// Rescue: every other "crate" slot from the seventh mission on, a gang has grabbed someone instead.
-	if (bForceRescueNext || (Turn == 0 && Done >= 6 && ((Done / 3) % 2) == 0))
+	if (bForceRescueNext || (bRift && (RiftJobsDone % 2) == 1) || (!bRift && Turn == 0 && Done >= 6 && ((Done / 3) % 2) == 0))
 	{
 		bForceRescueNext = false;
 		static const TCHAR* const Citizens[] = {
@@ -784,7 +879,7 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	}
 
 	// Recover / defuse: crates or bombs hidden at up to three different hideouts.
-	if ((Turn == 0 && Done > 0) || bWantDefuse)
+	if (!bRift && ((Turn == 0 && Done > 0) || bWantDefuse))
 	{
 		TArray<APWEnemySpawnGroup*> Hideouts = Pool;
 		for (int32 i = Hideouts.Num() - 1; i > 0; --i)
@@ -838,7 +933,7 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 		TEXT("The Maw"), TEXT("Broodmother Ysk"), TEXT("Old Hunger"), TEXT("The Skitterking"),
 	};
 	// Hunts go round the three factions: Scrap Gang, Gilt Circle, the Hollow.
-	const int32 HuntIndex = (Done + 1) / 3;
+	const int32 HuntIndex = bRift ? 2 + 3 * (RiftJobsDone / 2) : (Done + 1) / 3;
 	const EPWFaction HuntFaction = (HuntIndex % 3) == 1 ? EPWFaction::Gilt : (HuntIndex % 3) == 2 ? EPWFaction::Hollow : EPWFaction::Scrap;
 	MissionType = EPWMissionType::BossHunt;
 	MissionGroup = Chosen;
@@ -847,6 +942,10 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 		: ScrapBosses[(HuntIndex / 3) % UE_ARRAY_COUNT(ScrapBosses)];
 	LastMissionFaction = HuntFaction;
 	Chosen->BeginMission(HeroLevel, FText::FromString(MissionBossName), HuntFaction);
+	if (bRift)
+	{
+		return FString::Printf(TEXT("My instruments have been screaming all morning. A rift opened and something came through: the survivors call it %s. I have marked where it nests. Put it down, and mind its bite."), *MissionBossName);
+	}
 	if (HuntFaction == EPWFaction::Hollow)
 	{
 		return FString::Printf(TEXT("Something big has crawled out of the rifts, and the smaller ones follow it. The reports call it %s. I have marked the spot. Mind its bite."), *MissionBossName);
@@ -911,6 +1010,10 @@ void APWGameMode::CompleteMission(APWContactNPC* Contact)
 		PS->AddInfluence(CurrentReward);
 		PS->AddXP(CurrentReward);
 		PS->RecordMissionComplete();
+		if (Contact && Contact->bRiftContact)
+		{
+			++RiftJobsDone;
+		}
 		// Some jobs leave the hero with a little something to use later.
 		if (MissionType == EPWMissionType::Defuse)
 		{
@@ -1231,6 +1334,11 @@ void APWGameMode::AbandonMission()
 		Group->Retire();
 	}
 	MissionGroup = nullptr;
+	if (Hostage.IsValid() && !Hostage->IsSafe())
+	{
+		Hostage->Destroy();
+	}
+	Hostage = nullptr;
 	MissionState = EPWMissionState::NotStarted;
 }
 

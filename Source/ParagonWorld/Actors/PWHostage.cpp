@@ -51,7 +51,7 @@ void APWHostage::BeginPlay()
 		Mesh->SetRelativeScale3D(FVector(Visual.Scale * 0.92f));
 		PlaceholderBody->SetVisibility(false);
 	}
-	else if (UMaterialInstanceDynamic* MID = PlaceholderBody->CreateDynamicMaterialInstance(0))
+	else if (UMaterialInstanceDynamic* MID = PlaceholderBody->CreateDynamicMaterialInstance(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"))))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.3f, 0.7f, 1.f));
 	}

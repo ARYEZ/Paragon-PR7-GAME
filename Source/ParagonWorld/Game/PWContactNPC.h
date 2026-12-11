@@ -38,6 +38,17 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Contact")
 	float InteractRange = 300.f;
 
+	/** Heroes below this level are told to come back later. */
+	UPROPERTY(EditAnywhere, Category = "Contact")
+	int32 MinLevel = 1;
+
+	/** A rift researcher: every job is about the Hollow (beast hunts and rescues, turn about). */
+	UPROPERTY(EditAnywhere, Category = "Contact")
+	bool bRiftContact = false;
+
+	/** Placeholder body colour when no model is configured. */
+	FLinearColor PlaceholderColor = FLinearColor(0.2f, 0.9f, 0.4f);
+
 protected:
 	virtual void BeginPlay() override;
 

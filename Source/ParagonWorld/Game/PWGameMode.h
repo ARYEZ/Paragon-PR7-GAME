@@ -127,6 +127,10 @@ public:
 	/** Runs once a second. */
 	void UpdateStreetEvent();
 	APWContactNPC* FindContactInRange(const AActor* Player) const;
+	/** The second contact, placed by code in a quiet corner away from the first. Null until it has been placed. */
+	APWContactNPC* GetRiftContact() const { return RiftContact.Get(); }
+	void SpawnRiftContact();
+	int32 GetRiftJobsDone() const { return RiftJobsDone; }
 
 protected:
 	/**
@@ -174,6 +178,8 @@ protected:
 	int32 CurrentReward = 0;
 
 	TWeakObjectPtr<APWContactNPC> MissionContact;
+	TWeakObjectPtr<APWContactNPC> RiftContact;
+	int32 RiftJobsDone = 0;
 
 	TWeakObjectPtr<APWEnemySpawnGroup> EventGroup;
 	TWeakObjectPtr<APWEnemyCharacter> EventMonster;

@@ -59,9 +59,10 @@ void APWContactNPC::BeginPlay()
 		Mesh->SetRelativeScale3D(FVector(Visual.Scale));
 		PlaceholderBody->SetVisibility(false);
 	}
-	else if (UMaterialInstanceDynamic* MID = PlaceholderBody->CreateDynamicMaterialInstance(0))
+	// (The basic shape material is the one with a "Color" parameter; the cylinder's default has none.)
+	else if (UMaterialInstanceDynamic* MID = PlaceholderBody->CreateDynamicMaterialInstance(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"))))
 	{
-		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.2f, 0.9f, 0.4f));
+		MID->SetVectorParameterValue(TEXT("Color"), PlaceholderColor);
 	}
 }
 
