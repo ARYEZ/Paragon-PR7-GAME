@@ -99,6 +99,11 @@ public:
 	APWContactNPC* FindContactInRange(const AActor* Player) const;
 
 protected:
+	/**
+	 * The demo city's navmesh only covers a few blocks, so villains outside it cannot path around
+	 * obstacles. Stretches the level's nav bounds over the whole play area and lets it rebuild.
+	 */
+	void ExpandNavigation();
 	void AcceptMission(APWContactNPC* Contact);
 	/** Decides what the next mission is and returns the contact's briefing line for it. */
 	FString PrepareNextMission(APWContactNPC* Contact);

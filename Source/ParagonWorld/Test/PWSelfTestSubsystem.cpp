@@ -32,6 +32,8 @@
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 #include "NavigationSystem.h"
+#include "Navigation/PathFollowingComponent.h"
+#include "NavigationPath.h"
 #include "GameFramework/Controller.h"
 
 bool UPWSelfTestSubsystem::ShouldCreateSubsystem(UObject* Outer) const
@@ -954,7 +956,8 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWPlayerCharacter* H = Hero();
 		APWPlayerState* PS = HeroState();
 		if (!H || !PS) { return; }
-		Check(H->GetCharacterMovement()->MaxWalkSpeed > 1500.f, FString::Printf(TEXT("Super Speed raises run speed (%.0f)"), H->GetCharacterMovement()->MaxWalkSpeed));
+		// A stray Gilt bolt may have slowed the hero: compare against the unslowed speed.
+		Check(H->GetCharacterMovement()->MaxWalkSpeed / H->GetSlowFactor() > 1500.f, FString::Printf(TEXT("Super Speed raises run speed (%.0f, slow x%.1f)"), H->GetCharacterMovement()->MaxWalkSpeed, H->GetSlowFactor()));
 		H->CycleTravelPower();
 		Check(H->GetTravelPower() == UPWAbility_Flight::StaticClass() && PS->GetTravelChoice() == 0, TEXT("cycling returns to Flight"));
 
@@ -1282,6 +1285,47 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Shot(TEXT("21_psionic_echo"));
 		Victim = nullptr;
 	});
+	Add(TEXT("Navigation coverage"), 0.3f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+		if (!H || !Nav || !Nav->GetDefaultNavDataInstance()) { Note(TEXT("no navmesh")); return; }
+		const FBox Bounds = Nav->GetDefaultNavDataInstance()->GetBounds();
+		Note(FString::Printf(TEXT("navmesh bounds min=%s max=%s"), *Bounds.Min.ToCompactString(), *Bounds.Max.ToCompactString()));
+		Note(FString::Printf(TEXT("navmesh build in progress=%d, remaining tasks=%d"), Nav->IsNavigationBuildInProgress() ? 1 : 0, Nav->GetNumRemainingBuildTasks()));
+		FNavLocation Out;
+		const bool bHeroOn = Nav->ProjectPointToNavigation(H->GetActorLocation(), Out, FVector(150.f, 150.f, 300.f));
+		int32 On = 0, Total = 0;
+		for (int32 X = -10; X <= 10; ++X)
+		{
+			for (int32 Y = -10; Y <= 10; ++Y)
+			{
+				++Total;
+				On += Nav->ProjectPointToNavigation(H->GetActorLocation() + FVector(X * 400.f, Y * 400.f, 0.f), Out, FVector(150.f, 150.f, 300.f)) ? 1 : 0;
+			}
+		}
+		Note(FString::Printf(TEXT("hero at %s on navmesh=%d; %d of %d grid points (80 m square) are on the navmesh"), *H->GetActorLocation().ToCompactString(), bHeroOn ? 1 : 0, On, Total));
+		Check(bHeroOn && On > Total / 2, TEXT("the navmesh covers the streets around the hero"));
+		TActorIterator<APWContactNPC> Contact(GetWorld());
+		if (Contact)
+		{
+			Note(FString::Printf(TEXT("contact at %s on navmesh=%d"), *Contact->GetActorLocation().ToCompactString(),
+				Nav->ProjectPointToNavigation(Contact->GetActorLocation(), Out, FVector(150.f, 150.f, 300.f)) ? 1 : 0));
+		}
+		int32 Reachable = 0, GroupCount = 0;
+		for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
+		{
+			++GroupCount;
+			FNavLocation From;
+			const bool bOn = Nav->ProjectPointToNavigation(It->GetActorLocation(), From, FVector(200.f, 200.f, 400.f));
+			const UNavigationPath* Path = bOn ? UNavigationSystemV1::FindPathToLocationSynchronously(GetWorld(), From.Location, H->GetActorLocation()) : nullptr;
+			const bool bPath = Path && Path->IsValid() && !Path->IsPartial();
+			Reachable += bPath ? 1 : 0;
+			Note(FString::Printf(TEXT("group at %s: on navmesh=%d, path to hero=%d partial=%d (%.0f cm, straight %.0f)"), *It->GetActorLocation().ToCompactString(), bOn ? 1 : 0, bPath ? 1 : 0,
+				(Path && Path->IsPartial()) ? 1 : 0, bPath ? Path->GetPathLength() : 0.f, FVector::Dist(It->GetActorLocation(), H->GetActorLocation())));
+		}
+		Check(GroupCount == 0 || Reachable * 2 >= GroupCount, FString::Printf(TEXT("villains can find a walking route to the hero (%d of %d gangs)"), Reachable, GroupCount));
+	});
 	Add(TEXT("Ambush"), 0.5f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
@@ -1318,6 +1362,23 @@ void UPWSelfTestSubsystem::BuildSteps()
 		{
 			// Gunners stop and shoot once they have a line on the hero.
 			Moving += (A.IsValid() && (A->IsRanged() || A->GetVelocity().Size() > 100.f || FVector::Dist(A->GetActorLocation(), H->GetActorLocation()) < 900.f)) ? 1 : 0;
+		}
+		int32 Pathing = 0;
+		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers())
+		{
+			const APWEnemyAIController* AI = A.IsValid() ? Cast<APWEnemyAIController>(A->GetController()) : nullptr;
+			Pathing += (AI && AI->GetMoveStatus() == EPathFollowingStatus::Moving) ? 1 : 0;
+		}
+		Note(FString::Printf(TEXT("%d of %d ambushers are following a navmesh path"), Pathing, GM()->GetAmbushers().Num()));
+		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers())
+		{
+			const APWEnemyAIController* AI = A.IsValid() ? Cast<APWEnemyAIController>(A->GetController()) : nullptr;
+			if (Moving != GM()->GetAmbushers().Num() && AI)
+			{
+				Note(FString::Printf(TEXT("%s: state=%d fleeing=%d moveStatus=%d speed=%.0f vel=%.0f stunned=%d dist=%.0f mode=%d hp=%.0f/%.0f"), *A->GetCharacterName().ToString(),
+					static_cast<int32>(AI->GetState()), AI->IsFleeing() ? 1 : 0, static_cast<int32>(AI->GetMoveStatus()), A->GetCharacterMovement()->MaxWalkSpeed, A->GetVelocity().Size(), A->IsStunned() ? 1 : 0,
+					FVector::Dist(A->GetActorLocation(), H->GetActorLocation()), static_cast<int32>(A->GetCharacterMovement()->MovementMode.GetValue()), A->GetHealth(), A->GetMaxHealth()));
+			}
 		}
 		Check(Moving == GM()->GetAmbushers().Num(), FString::Printf(TEXT("every ambusher is on the move or already in the fight (%d of %d)"), Moving, GM()->GetAmbushers().Num()));
 		AimTarget = Victim.Get();

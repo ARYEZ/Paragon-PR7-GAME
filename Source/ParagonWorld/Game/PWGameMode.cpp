@@ -9,6 +9,8 @@
 #include "Characters/PWPlayerCharacter.h"
 #include "Game/PWContactNPC.h"
 #include "NavigationSystem.h"
+#include "GameFramework/PlayerStart.h"
+#include "NavMesh/NavMeshBoundsVolume.h"
 #include "NavigationPath.h"
 #include "AI/PWEnemyAIController.h"
 #include "Actors/PWMissionObject.h"
@@ -30,9 +32,56 @@ APWGameMode::APWGameMode()
 	HUDClass = APWHUD::StaticClass();
 }
 
+void APWGameMode::ExpandNavigation()
+{
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	TActorIterator<ANavMeshBoundsVolume> VolumeIt(GetWorld());
+	if (!Nav || !VolumeIt)
+	{
+		return;
+	}
+	ANavMeshBoundsVolume* Volume = *VolumeIt;
+
+	// Everywhere the game takes place, plus room to chase and flee.
+	FBox Area(ForceInit);
+	for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It) { Area += It->GetActorLocation(); }
+	for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It) { Area += It->GetActorLocation(); }
+	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It) { Area += It->GetActorLocation(); }
+	if (!Area.IsValid)
+	{
+		return;
+	}
+	Area = Area.ExpandBy(FVector(5000.f, 5000.f, 0.f));
+	Area.Min.Z -= 600.f;
+	Area.Max.Z += 1200.f;
+
+	const FBox Current = Volume->GetComponentsBoundingBox(true);
+	if (!Current.IsValid || Current.IsInside(Area))
+	{
+		return;
+	}
+	const FBox Wanted = Current + Area;
+	const FVector CurrentSize = Current.GetSize();
+	const FVector WantedSize = Wanted.GetSize();
+	if (CurrentSize.GetMin() < 1.f)
+	{
+		return;
+	}
+	if (USceneComponent* VolumeRoot = Volume->GetRootComponent())
+	{
+		VolumeRoot->SetMobility(EComponentMobility::Movable);
+	}
+	Volume->SetActorScale3D(Volume->GetActorScale3D() * (WantedSize / CurrentSize));
+	Volume->AddActorWorldOffset(Wanted.GetCenter() - Volume->GetComponentsBoundingBox(true).GetCenter());
+	Nav->OnNavigationBoundsUpdated(Volume);
+	UE_LOG(LogParagonWorld, Display, TEXT("Navigation bounds stretched from %s to %s"), *CurrentSize.ToCompactString(), *Volume->GetComponentsBoundingBox(true).GetSize().ToCompactString());
+}
+
 void APWGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+
+	ExpandNavigation();
 
 	NextEventTime = GetWorld()->GetTimeSeconds() + FMath::FRandRange(75.f, 120.f);
 	GetWorldTimerManager().SetTimer(EventTimer, this, &APWGameMode::UpdateStreetEvent, 1.f, true);
@@ -728,10 +777,21 @@ bool APWGameMode::StartAmbush(EPWFaction Faction)
 				continue; // a rooftop, a pit, or nothing there at all
 			}
 			const FVector Chest = Ground.ImpactPoint + FVector(0.f, 0.f, 110.f);
-			if (GetWorld()->OverlapAnyTestByObjectType(Chest + FVector(0.f, 0.f, 30.f), FQuat::Identity, Scenery, FCollisionShape::MakeSphere(120.f), TraceParams)
-				|| GetWorld()->SweepTestByObjectType(Chest, Hero->GetActorLocation(), FQuat::Identity, Scenery, FCollisionShape::MakeSphere(45.f), TraceParams))
+			if (GetWorld()->OverlapAnyTestByObjectType(Chest + FVector(0.f, 0.f, 30.f), FQuat::Identity, Scenery, FCollisionShape::MakeSphere(120.f), TraceParams))
 			{
-				continue; // inside something, or a wall or fence is in the way
+				continue; // inside something
+			}
+			// Either a clear run at the hero, or a walking route that is not a huge detour.
+			bool bCanReach = !GetWorld()->SweepTestByObjectType(Chest, Hero->GetActorLocation(), FQuat::Identity, Scenery, FCollisionShape::MakeSphere(45.f), TraceParams);
+			FNavLocation NavLocation;
+			if (!bCanReach && Nav && Nav->ProjectPointToNavigation(Ground.ImpactPoint, NavLocation, FVector(100.f, 100.f, 200.f)))
+			{
+				const UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(this, NavLocation.Location, Hero->GetActorLocation());
+				bCanReach = Path && Path->IsValid() && !Path->IsPartial() && Path->GetPathLength() < Distances[d] * 2.2f;
+			}
+			if (!bCanReach)
+			{
+				continue;
 			}
 			Spot = Ground.ImpactPoint;
 			bFound = true;

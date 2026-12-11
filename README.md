@@ -54,6 +54,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Recover missions: glowing crates hidden at gang hideouts; E searches one (1.5 s, interrupted by damage or walking off). Missions rotate sweep, boss hunt, recover | `Actors/PWMissionObject`, `Game/PWGameMode` |
 | Ambushes: after some boss hunts and recover missions a four-villain crew spawns a short run away and comes straight for the hero | `Game/PWGameMode` |
 | Battle cries: the villain who spots the hero shouts a line (speech bubble and combat log) | `Characters/PWEnemyCharacter`, `UI/PWHUD` |
+| City-wide navigation: at startup the level's nav bounds are stretched over every gang, contact and player start and the navmesh rebuilds (runtime generation is Dynamic), so villains path around buildings and fences | `Game/PWGameMode`, `Config/DefaultEngine.ini` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
