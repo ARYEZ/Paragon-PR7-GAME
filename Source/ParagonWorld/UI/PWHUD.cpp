@@ -820,6 +820,7 @@ void APWHUD::DrawHelp()
 		{ TEXT("1 - 9"), TEXT("Use that power on your target") },
 		{ TEXT("Y"), TEXT("Swap power tray (once you know more than nine powers)") },
 		{ TEXT("M"), TEXT("City map") },
+		{ TEXT("J"), TEXT("Emote (press again for the next one)") },
 		{ TEXT("E"), TEXT("Talk to your contact / search a mission crate") },
 		{ TEXT("F1 F2 F3"), TEXT("Pick a new power when you level up") },
 		{ TEXT("F10 twice"), TEXT("Erase your saved hero and start over") },

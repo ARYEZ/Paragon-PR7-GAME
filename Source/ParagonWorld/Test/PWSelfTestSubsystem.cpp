@@ -2409,7 +2409,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWContactNPC* Rift = GM() ? GM()->GetRiftContact() : nullptr;
 		APWEnemyCharacter* Boss = (GM() && GM()->GetMissionGroup()) ? GM()->GetMissionGroup()->GetBoss() : nullptr;
 		if (!H || !First || !Rift || !Boss || GM()->GetMissionType() != EPWMissionType::BossHunt) { return; }
-		UPWCombatLibrary::ApplyDamage(H, Boss, 1000000000.f);
+		UPWCombatLibrary::ApplyDamage(H, Boss, 100000000.f);
 		Check(GM()->GetMissionState() == EPWMissionState::ReturnToContact && GM()->GetObjectiveActor() == Rift, TEXT("with the beast down, the marker leads back to her"));
 		TeleportHero(First->GetActorLocation() + First->GetActorForwardVector() * 180.f);
 		GM()->TryInteract(H);
@@ -2421,6 +2421,26 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(GM()->GetMissionType() == EPWMissionType::Rescue && GM()->GetHostage() != nullptr, FString::Printf(TEXT("her next job is a rescue (%s)"), *GM()->GetMissionObjectiveText()));
 		GM()->AbandonMission();
 		RefillHero();
+	});
+	Add(TEXT("Emotes"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		Check(APWPlayerCharacter::GetEmoteCount() == 4, FString::Printf(TEXT("the hero has four emotes (%d)"), APWPlayerCharacter::GetEmoteCount()));
+		if (H->GetCharacterMovement()->IsFalling()) { Note(TEXT("hero is in the air: skipping the emote")); return; }
+		H->BreakFree(10.f);
+		Check(H->PlayEmote(0) && H->IsEmoting(), FString::Printf(TEXT("J plays an emote (%s)"), *APWPlayerCharacter::GetEmoteName(0)));
+	});
+	Add(TEXT("Emotes: picture"), 0.9f, [this]()
+	{
+		if (Hero() && Hero()->IsEmoting()) { Shot(TEXT("43_emote")); }
+	});
+	Add(TEXT("Emotes: end"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !H->IsEmoting()) { return; }
+		H->PlayEmote(3);
+		Check(H->IsEmoting(), TEXT("a second emote replaces the first"));
 	});
 	Add(TEXT("Done"), 1.5f, [this]() {});
 }

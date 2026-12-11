@@ -1,4 +1,7 @@
 #include "Characters/PWPlayerCharacter.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimInstance.h"
 #include "Actors/PWPowerVisual.h"
 #include "ParagonWorld.h"
 #include "Kismet/GameplayStatics.h"
@@ -413,6 +416,80 @@ void APWPlayerCharacter::SetMapOpen(bool bOpen)
 	}
 }
 
+int32 APWPlayerCharacter::GetEmoteCount()
+{
+	return UPWAssetSettings::Get()->HeroEmotes.Num();
+}
+
+FString APWPlayerCharacter::GetEmoteName(int32 Index)
+{
+	static const TCHAR* const Names[] = { TEXT("Talk to the hand"), TEXT("Give me a break"), TEXT("Headphones"), TEXT("No, no, no") };
+	return Index >= 0 && Index < UE_ARRAY_COUNT(Names) ? Names[Index] : FString::Printf(TEXT("Emote %d"), Index + 1);
+}
+
+bool APWPlayerCharacter::IsEmoting() const
+{
+	const UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	return Anim && EmoteMontage && Anim->Montage_IsPlaying(EmoteMontage);
+}
+
+void APWPlayerCharacter::StopEmote()
+{
+	UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (Anim && EmoteMontage && Anim->Montage_IsPlaying(EmoteMontage))
+	{
+		Anim->Montage_Stop(0.2f, EmoteMontage);
+	}
+	EmoteMontage = nullptr;
+}
+
+bool APWPlayerCharacter::PlayEmote(int32 Index)
+{
+	const UPWAssetSettings* Settings = UPWAssetSettings::Get();
+	UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (!Anim || bDead || IsStunned() || !Settings->HeroEmotes.IsValidIndex(Index) || GetCharacterMovement()->IsFalling())
+	{
+		return false;
+	}
+	UAnimSequence* Gesture = Settings->HeroEmotes[Index].LoadSynchronous();
+	if (!Gesture)
+	{
+		return false;
+	}
+	// Play it where the power animations play: whatever slot those montages were authored for.
+	FName Slot = TEXT("DefaultSlot");
+	for (const TPair<FName, TSoftObjectPtr<UAnimMontage>>& Pair : Settings->PowerMontages)
+	{
+		const UAnimMontage* Known = Pair.Value.LoadSynchronous();
+		if (Known && Known->SlotAnimTracks.Num() > 0)
+		{
+			Slot = Known->SlotAnimTracks[0].SlotName;
+			break;
+		}
+	}
+	SetResting(false);
+	EmoteMontage = Anim->PlaySlotAnimationAsDynamicMontage(Gesture, Slot, 0.25f, 0.25f, 1.f, 1);
+	return EmoteMontage != nullptr;
+}
+
+void APWPlayerCharacter::OnEmote()
+{
+	const int32 Count = GetEmoteCount();
+	if (Count <= 0)
+	{
+		return;
+	}
+	const int32 Index = NextEmote % Count;
+	if (PlayEmote(Index))
+	{
+		NextEmote = Index + 1;
+		if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+		{
+			GM->ShowMessage(FString::Printf(TEXT("Emote: %s   (J for the next one)"), *GetEmoteName(Index)), FLinearColor(0.8f, 0.8f, 1.f), 2.5f);
+		}
+	}
+}
+
 void APWPlayerCharacter::OnToggleMap()
 {
 	SetMapOpen(!bMapScreen);
@@ -641,6 +718,8 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(NotorietyAction, EKeys::O);
 	EnhanceAction = MakeAction(this, TEXT("IA_Enhance"), EInputActionValueType::Boolean);
 	InputContext->MapKey(EnhanceAction, EKeys::N);
+	EmoteAction = MakeAction(this, TEXT("IA_Emote"), EInputActionValueType::Boolean);
+	InputContext->MapKey(EmoteAction, EKeys::J);
 	MapAction = MakeAction(this, TEXT("IA_Map"), EInputActionValueType::Boolean);
 	InputContext->MapKey(MapAction, EKeys::M);
 	CycleTravelAction = MakeAction(this, TEXT("IA_CycleTravel"), EInputActionValueType::Boolean);
@@ -723,6 +802,7 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(SwapTrayAction, ETriggerEvent::Started, this, &APWPlayerCharacter::SwapTray);
 	Input->BindAction(EnhanceAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleEnhance);
 	Input->BindAction(MapAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleMap);
+	Input->BindAction(EmoteAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnEmote);
 	Input->BindAction(InfoAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleInfo);
 	Input->BindAction(AutoAttackAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleAutoAttack);
 	Input->BindAction(NotorietyAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleNotoriety);
@@ -754,6 +834,10 @@ void APWPlayerCharacter::OnMove(const FInputActionValue& Value)
 	if (IsStunned())
 	{
 		return; // held
+	}
+	if (EmoteMontage && Axis.SizeSquared() > 0.04f)
+	{
+		StopEmote(); // walking off ends the gesture
 	}
 	if (!Axis.IsNearlyZero(0.2f))
 	{

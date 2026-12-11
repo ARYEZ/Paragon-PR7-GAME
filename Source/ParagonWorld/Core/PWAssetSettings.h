@@ -126,4 +126,8 @@ public:
 	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Animation")
 	TMap<FName, TSoftObjectPtr<UAnimMontage>> PowerMontages;
+
+	/** Hero emotes (J cycles through them): plain animation sequences, played in the same slot as the power montages. */
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	TArray<TSoftObjectPtr<class UAnimSequence>> HeroEmotes;
 };

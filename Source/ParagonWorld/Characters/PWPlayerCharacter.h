@@ -44,6 +44,12 @@ public:
 	bool IsEnhanceScreenOpen() const { return bEnhanceScreen; }
 	int32 GetEnhanceSelection() const { return EnhanceSelection; }
 	void SetEnhanceScreenOpen(bool bOpen) { bEnhanceScreen = bOpen; }
+	/** Emotes (J): plays the next gesture from the asset settings. Moving or using a power cuts it short. */
+	bool PlayEmote(int32 Index);
+	bool IsEmoting() const;
+	static int32 GetEmoteCount();
+	static FString GetEmoteName(int32 Index);
+
 	/** City map (M). */
 	bool IsMapOpen() const { return bMapScreen; }
 	void SetMapOpen(bool bOpen);
@@ -125,6 +131,11 @@ protected:
 	void OnToggleHelp();
 	void OnToggleEnhance();
 	void OnToggleMap();
+	void OnEmote();
+	void StopEmote();
+	int32 NextEmote = 0;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> EmoteAction;
+	UPROPERTY(Transient) TObjectPtr<class UAnimMontage> EmoteMontage;
 	bool bMapScreen = false;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> MapAction;
 	void OnToggleInfo();
