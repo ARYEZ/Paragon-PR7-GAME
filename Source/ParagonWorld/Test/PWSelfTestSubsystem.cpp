@@ -1611,6 +1611,74 @@ void UPWSelfTestSubsystem::BuildSteps()
 		H->SwapTray();
 		Check(H->GetActiveTray() == 0, TEXT("Y again returns to the first tray"));
 	});
+	Add(TEXT("The Hollow"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		Victim = nullptr;
+		if (!H || !GM()) { return; }
+		RefillHero();
+		H->BreakFree(10.f);
+		Check(GM()->StartAmbush(EPWFaction::Hollow) && GM()->GetAmbushers().Num() == 4, TEXT("a pack of Hollow creatures can appear"));
+		APWEnemyCharacter* Biter = nullptr; APWEnemyCharacter* Wisp = nullptr; APWEnemyCharacter* Brute = nullptr;
+		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers())
+		{
+			if (!A.IsValid()) { continue; }
+			Note(Describe(A.Get()));
+			if (A->GetRank() == EPWEnemyRank::MeleeMinion) { Biter = A.Get(); }
+			if (A->GetRank() == EPWEnemyRank::RangedMinion) { Wisp = A.Get(); }
+			if (A->GetRank() == EPWEnemyRank::Lieutenant) { Brute = A.Get(); }
+		}
+		Check(Biter && Wisp && Brute && Biter->GetFaction() == EPWFaction::Hollow, TEXT("the pack has a biter, a wisp and a brute"));
+		if (!Biter || !Wisp || !Brute) { return; }
+		Check(Biter->GetCharacterName().ToString() == TEXT("Hollow Biter") && Wisp->GetCharacterName().ToString() == TEXT("Hollow Wisp") && Brute->GetCharacterName().ToString() == TEXT("Hollow Brute"), TEXT("they carry the Hollow names"));
+
+		// The wisp's gaze drinks endurance.
+		const float EndBefore = H->GetEndurance();
+		Wisp->SetActorLocation(H->GetActorLocation() + H->GetActorForwardVector() * 700.f, false, nullptr, ETeleportType::TeleportPhysics);
+		if (APWEnemyAIController* AI = Cast<APWEnemyAIController>(Wisp->GetController())) { AI->Aggro(H, false); }
+		Wisp->TryActivatePower(Wisp->GetPrimaryAttack());
+		Check(H->GetEndurance() < EndBefore - 5.f, FString::Printf(TEXT("a Hollow Wisp drains the hero's endurance (%.0f -> %.0f)"), EndBefore, H->GetEndurance()));
+
+		// Venom: a dose ticks once a second.
+		SavedA = APWCharacterBase::GetPoisonTicksDealt();
+		H->AddPoison(2.f, 3, Biter);
+		Check(H->IsPoisoned() && H->GetPoisonSecondsLeft() == 3, TEXT("a bite leaves the hero poisoned for a few seconds"));
+		Victim = Brute;
+		// Gather the pack in the open in front of the hero for the picture.
+		TeleportHero(Brute->GetActorLocation());
+		int32 Slot = 0;
+		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers())
+		{
+			if (A.IsValid())
+			{
+				A->SetActorLocation(H->GetActorLocation() + H->GetActorForwardVector() * 520.f + H->GetActorRightVector() * (Slot++ - 1.5f) * 230.f, false, nullptr, ETeleportType::TeleportPhysics);
+				A->Stun(4.f);
+			}
+		}
+	});
+	Add(TEXT("The Hollow: picture"), 1.2f, [this]()
+	{
+		if (Victim.IsValid()) { Shot(TEXT("34_hollow")); }
+	});
+	Add(TEXT("The Hollow: venom and spores"), 2.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemyCharacter* Brute = Cast<APWEnemyCharacter>(Victim.Get());
+		Victim = nullptr;
+		if (!H || !GM()) { return; }
+		Check(APWCharacterBase::GetPoisonTicksDealt() >= SavedA + 3 && !H->IsPoisoned(), FString::Printf(TEXT("the venom ticked and wore off (%d ticks)"), APWCharacterBase::GetPoisonTicksDealt() - FMath::RoundToInt(SavedA)));
+		if (Brute && !Brute->IsDead())
+		{
+			Brute->SetActorLocation(H->GetActorLocation() + H->GetActorRightVector() * 220.f, false, nullptr, ETeleportType::TeleportPhysics);
+			UPWCombatLibrary::ApplyDamage(H, Brute, 100000000.f);
+			Check(Brute->IsDead() && H->IsPoisoned(), TEXT("a Hollow Brute bursts into spores that poison a hero standing next to it"));
+		}
+		for (const TWeakObjectPtr<APWEnemyCharacter>& A : GM()->GetAmbushers())
+		{
+			if (A.IsValid() && !A->IsDead()) { A->Destroy(); }
+		}
+		RefillHero();
+	});
 	Add(TEXT("Navigation coverage"), 0.3f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();

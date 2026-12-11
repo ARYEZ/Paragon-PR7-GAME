@@ -92,6 +92,16 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual GiltLieutenant;
 
+	/** Third villain faction (the Hollow: rift creatures). Empty meshes fall back to the first faction's look. */
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	FPWCharacterVisual HollowMelee;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	FPWCharacterVisual HollowRanged;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	FPWCharacterVisual HollowLieutenant;
+
 	/** Artillery villains (mortars). Empty meshes fall back to the ranged minion's look. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual Siege;

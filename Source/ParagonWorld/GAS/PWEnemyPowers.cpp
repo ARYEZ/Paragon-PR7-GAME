@@ -28,10 +28,12 @@ bool UPWAbility_EnemyMelee::ExecutePower(APWCharacterBase* Character)
 	const float HitRange = Range;
 	const float HitKnockback = Knockback;
 	const float HitStun = StunDuration;
+	const float HitPoison = PoisonPerSecond;
+	const int32 HitPoisonSeconds = PoisonSeconds;
 	const FLinearColor Color = PowerColor;
 	const FName Effect = HitEffect;
 
-	auto DoHit = [WeakCharacter, HitDamage, HitRange, HitKnockback, HitStun, Color, Effect]()
+	auto DoHit = [WeakCharacter, HitDamage, HitRange, HitKnockback, HitStun, HitPoison, HitPoisonSeconds, Color, Effect]()
 	{
 		APWCharacterBase* Attacker = WeakCharacter.Get();
 		if (!Attacker || Attacker->IsDead())
@@ -42,6 +44,10 @@ bool UPWAbility_EnemyMelee::ExecutePower(APWCharacterBase* Character)
 		for (APWCharacterBase* Target : UPWCombatLibrary::GetHostilesInSphere(Attacker, Center, HitRange * 0.6f))
 		{
 			const bool bHit = UPWCombatLibrary::ApplyDamage(Attacker, Target, HitDamage);
+			if (bHit && HitPoison > 0.f)
+			{
+				Target->AddPoison(HitPoison, HitPoisonSeconds, Attacker);
+			}
 			if (bHit && HitStun > 0.f)
 			{
 				Target->Stun(HitStun);
@@ -237,6 +243,52 @@ bool UPWAbility_BossSlam::ExecutePower(APWCharacterBase* Character)
 		APWPowerVisual::SpawnEffect(Boss, (Slammer && Slammer->GetRank() == EPWEnemyRank::Monster) ? FName(TEXT("MonsterSlam")) : FName(TEXT("BossSlam")),
 			Center - FVector(0.f, 0.f, Boss->GetSimpleCollisionHalfHeight()));
 	}), WindUp, false);
+	return false;
+}
+
+// ---------------------------------------------------------------------------
+// The Hollow
+// ---------------------------------------------------------------------------
+
+UPWAbility_HollowBite::UPWAbility_HollowBite()
+{
+	PowerName = LOCTEXT("BiteName", "Venomous Bite");
+	Damage = 5.f;
+	Range = 190.f;
+	CooldownDuration = 2.0f;
+	PoisonPerSecond = 3.f;
+	PoisonSeconds = 5;
+	PowerColor = FLinearColor(0.5f, 1.f, 0.3f);
+}
+
+UPWAbility_WispDrain::UPWAbility_WispDrain()
+{
+	PowerName = LOCTEXT("WispName", "Draining Gaze");
+	ShortName = TEXT("Drain");
+	EnduranceCost = 0.f;
+	CooldownDuration = 3.5f;
+	MontageKey = TEXT("MinionShot");
+	PowerColor = FLinearColor(0.4f, 0.8f, 1.f);
+}
+
+bool UPWAbility_WispDrain::ExecutePower(APWCharacterBase* Character)
+{
+	APWCharacterBase* Target = Character->GetPowerTarget();
+	if (!Target || FVector::Dist(Target->GetActorLocation(), Character->GetActorLocation()) > Range)
+	{
+		return false;
+	}
+	Character->FaceTowards(Target->GetActorLocation());
+	APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Target->GetActorLocation(), 9.f, PowerColor, 0.4f);
+	if (UPWCombatLibrary::ApplyDamage(Character, Target, Damage))
+	{
+		Target->AddEndurance(-EnduranceDrain);
+		APWPowerVisual::SpawnEffect(Character, TEXT("EnemyBoltImpact"), Target->GetActorLocation());
+		if (Target->IsPlayerHero())
+		{
+			APWHUD::AddCombatLog(Character, FString::Printf(TEXT("%s drains %.0f of your endurance."), *Character->GetCharacterName().ToString(), EnduranceDrain), PowerColor);
+		}
+	}
 	return false;
 }
 

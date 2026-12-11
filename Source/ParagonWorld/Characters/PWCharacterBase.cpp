@@ -1,4 +1,6 @@
 #include "Characters/PWCharacterBase.h"
+#include "GAS/PWCombatLibrary.h"
+#include "TimerManager.h"
 #include "ParagonWorld.h"
 #include "Core/PWAssetSettings.h"
 #include "UI/PWHUD.h"
@@ -186,6 +188,53 @@ float APWCharacterBase::GetSlowRemaining() const
 float APWCharacterBase::GetSlowFactor() const
 {
 	return GetSlowRemaining() > 0.f ? 1.f - SlowFraction : 1.f;
+}
+
+static int32 GPoisonTicksDealt = 0;
+
+int32 APWCharacterBase::GetPoisonTicksDealt()
+{
+	return GPoisonTicksDealt;
+}
+
+void APWCharacterBase::AddPoison(float DamagePerSecond, int32 Seconds, AActor* Source)
+{
+	if (bDead || DamagePerSecond <= 0.f || Seconds <= 0 || !Source)
+	{
+		return;
+	}
+	const bool bFresh = !IsPoisoned();
+	PoisonDamage = FMath::Max(bFresh ? 0.f : PoisonDamage, DamagePerSecond);
+	PoisonTicksLeft = FMath::Max(PoisonTicksLeft, Seconds);
+	PoisonSource = Source;
+	if (bFresh)
+	{
+		GetWorldTimerManager().SetTimer(PoisonTimer, this, &APWCharacterBase::PoisonTick, 1.f, true);
+		APWHUD::AddFloatingText(this, GetActorLocation() + FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 50.f), TEXT("POISONED"), FLinearColor(0.5f, 1.f, 0.3f), 1.1f);
+	}
+}
+
+void APWCharacterBase::PoisonTick()
+{
+	AActor* Source = PoisonSource.Get();
+	if (bDead || PoisonTicksLeft <= 0 || !Source)
+	{
+		// (The venom dies with its maker's last trace: no source, no more damage.)
+		PoisonTicksLeft = 0;
+		GetWorldTimerManager().ClearTimer(PoisonTimer);
+		return;
+	}
+	--PoisonTicksLeft;
+	++GPoisonTicksDealt;
+	{
+		// Venom already in the blood does not "miss".
+		TGuardValue<bool> Sure(UPWCombatLibrary::bAlwaysHit, true);
+		UPWCombatLibrary::ApplyDamage(Source, this, PoisonDamage);
+	}
+	if (PoisonTicksLeft <= 0)
+	{
+		GetWorldTimerManager().ClearTimer(PoisonTimer);
+	}
 }
 
 void APWCharacterBase::Sleep(float Duration)

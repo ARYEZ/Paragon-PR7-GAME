@@ -193,6 +193,11 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 		DrawText(TEXT("HELD - you cannot move or act"), FLinearColor(1.f, 0.9f, 0.3f), X, Y, SmallFont());
 		Y += 18.f;
 	}
+	if (Hero->IsPoisoned())
+	{
+		DrawText(FString::Printf(TEXT("POISONED  losing health  (%ds)"), Hero->GetPoisonSecondsLeft()), FLinearColor(0.5f, 1.f, 0.3f), X, Y, SmallFont());
+		Y += 18.f;
+	}
 	if (Hero->IsPowerActive(UPWAbility_MindfireAura::StaticClass()))
 	{
 		DrawText(TEXT("MINDFIRE AURA  burning nearby villains"), FLinearColor(1.f, 0.55f, 0.9f), X, Y, SmallFont());
@@ -843,6 +848,7 @@ void APWHUD::DrawTargetWindow(const APWPlayerCharacter* Hero)
 	if (Target->IsAsleep())             { StatusTags.Emplace(TEXT("ASLEEP - a hit wakes it"), FLinearColor(0.6f, 0.75f, 1.f)); }
 	else if (Target->IsStunned())       { StatusTags.Emplace(TEXT("HELD"), FLinearColor(0.7f, 0.6f, 1.f)); }
 	if (Target->GetSlowRemaining() > 0.f) { StatusTags.Emplace(TEXT("SLOWED"), FLinearColor(1.f, 0.9f, 0.3f)); }
+	if (Target->IsPoisoned())           { StatusTags.Emplace(TEXT("POISONED"), FLinearColor(0.5f, 1.f, 0.3f)); }
 	if (Enemy && Enemy->IsConfused())   { StatusTags.Emplace(FString::Printf(TEXT("CONFUSED %.0fs"), Enemy->GetConfuseRemaining()), FLinearColor(0.85f, 0.55f, 1.f)); }
 	if (Enemy && Enemy->IsEnraged())    { StatusTags.Emplace(TEXT("ENRAGED +50% damage"), FLinearColor(1.f, 0.3f, 0.2f)); }
 	if (Enemy && Enemy->GetSupportPower()) { StatusTags.Emplace(TEXT("HEALER"), FLinearColor(0.75f, 1.f, 0.45f)); }

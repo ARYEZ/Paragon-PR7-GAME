@@ -27,7 +27,9 @@ enum class EPWFaction : uint8
 	/** Scrap gangs: slow, heavy hitters. */
 	Scrap,
 	/** The Gilt Circle: quicker, lighter blows, and Templars whose strikes stun. */
-	Gilt
+	Gilt,
+	/** The Hollow: creatures from the rifts. Venomous bites, wisps that drain endurance, brutes that burst. */
+	Hollow
 };
 
 /** Villain. Rank decides stats, powers, look and XP reward. */

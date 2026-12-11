@@ -1,4 +1,5 @@
 #include "Characters/PWEnemyCharacter.h"
+#include "GAS/PWCombatLibrary.h"
 #include "Kismet/GameplayStatics.h"
 #include "Game/PWPlayerState.h"
 #include "TimerManager.h"
@@ -65,9 +66,12 @@ bool APWEnemyCharacter::Bark(bool bForce)
 	case EPWEnemyRank::Monster: Line = TEXT("RRRAAAAGH!"); break;
 	case EPWEnemyRank::Boss:    Line = BossLines[FMath::RandRange(0, UE_ARRAY_COUNT(BossLines) - 1)]; break;
 	default:
-		Line = Faction == EPWFaction::Gilt
-			? GiltLines[FMath::RandRange(0, UE_ARRAY_COUNT(GiltLines) - 1)]
-			: ScrapLines[FMath::RandRange(0, UE_ARRAY_COUNT(ScrapLines) - 1)];
+		{
+			static const TCHAR* const HollowLines[] = { TEXT("Hsssss!"), TEXT("*a wet, rattling screech*"), TEXT("*chittering*"), TEXT("Skreeee!") };
+			Line = Faction == EPWFaction::Hollow ? HollowLines[FMath::RandRange(0, UE_ARRAY_COUNT(HollowLines) - 1)]
+				: Faction == EPWFaction::Gilt ? GiltLines[FMath::RandRange(0, UE_ARRAY_COUNT(GiltLines) - 1)]
+				: ScrapLines[FMath::RandRange(0, UE_ARRAY_COUNT(ScrapLines) - 1)];
+		}
 		break;
 	}
 	LastBarkTime = Now;
@@ -78,7 +82,7 @@ bool APWEnemyCharacter::Bark(bool bForce)
 
 FString APWEnemyCharacter::GetFactionName(EPWFaction InFaction)
 {
-	return InFaction == EPWFaction::Gilt ? TEXT("Gilt Circle") : TEXT("Scrap Gang");
+	return InFaction == EPWFaction::Hollow ? TEXT("Hollow") : InFaction == EPWFaction::Gilt ? TEXT("Gilt Circle") : TEXT("Scrap Gang");
 }
 
 void APWEnemyCharacter::BeginPlay()
@@ -94,6 +98,8 @@ void APWEnemyCharacter::ApplyRankDefaults()
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	const float OldHalfHeight = Capsule->GetScaledCapsuleHalfHeight();
 	const bool bGilt = Faction == EPWFaction::Gilt;
+	const bool bHollow = Faction == EPWFaction::Hollow;
+	const FLinearColor HollowTint(0.45f, 0.9f, 0.4f);
 
 	switch (Rank)
 	{
@@ -111,6 +117,15 @@ void APWEnemyCharacter::ApplyRankDefaults()
 			BaseMaxHealth = 55.f;
 			PrimaryAttack = UPWAbility_GiltMelee::StaticClass();
 			Move->MaxWalkSpeed = 520.f;
+		}
+		if (bHollow)
+		{
+			CharacterName = LOCTEXT("HollowMelee", "Hollow Biter");
+			BaseMaxHealth = 60.f;
+			PrimaryAttack = UPWAbility_HollowBite::StaticClass();
+			Move->MaxWalkSpeed = 500.f;
+			ApplyVisual(!Settings->HollowMelee.Mesh.IsNull() ? Settings->HollowMelee : Settings->MeleeMinion, HollowTint);
+			break;
 		}
 		ApplyVisual(bGilt && !Settings->GiltMelee.Mesh.IsNull() ? Settings->GiltMelee : Settings->MeleeMinion, bGilt ? FLinearColor(0.9f, 0.75f, 0.2f) : FLinearColor(0.8f, 0.2f, 0.2f));
 		break;
@@ -130,6 +145,16 @@ void APWEnemyCharacter::ApplyRankDefaults()
 			PrimaryAttack = UPWAbility_GiltBolt::StaticClass();
 			SupportPower = UPWAbility_GiltMend::StaticClass();
 		}
+		if (bHollow)
+		{
+			CharacterName = LOCTEXT("HollowRanged", "Hollow Wisp");
+			BaseMaxHealth = 45.f;
+			PrimaryAttack = UPWAbility_WispDrain::StaticClass();
+			AttackRange = 1200.f;
+			SupportPower = nullptr;
+			ApplyVisual(!Settings->HollowRanged.Mesh.IsNull() ? Settings->HollowRanged : Settings->RangedMinion, HollowTint);
+			break;
+		}
 		ApplyVisual(bGilt && !Settings->GiltRanged.Mesh.IsNull() ? Settings->GiltRanged : Settings->RangedMinion, bGilt ? FLinearColor(1.f, 0.85f, 0.3f) : FLinearColor(1.f, 0.5f, 0.1f));
 		break;
 
@@ -148,7 +173,17 @@ void APWEnemyCharacter::ApplyRankDefaults()
 			BaseMaxHealth = 200.f;
 			PrimaryAttack = UPWAbility_TemplarStrike::StaticClass();
 		}
-		if (bGilt && !Settings->GiltLieutenant.Mesh.IsNull())
+		if (bHollow)
+		{
+			CharacterName = LOCTEXT("HollowLieutenant", "Hollow Brute");
+			BaseMaxHealth = 240.f;
+			PrimaryAttack = UPWAbility_LieutenantMelee::StaticClass();
+		}
+		if (bHollow && !Settings->HollowLieutenant.Mesh.IsNull())
+		{
+			ApplyVisual(Settings->HollowLieutenant, HollowTint);
+		}
+		else if (bGilt && !Settings->GiltLieutenant.Mesh.IsNull())
 		{
 			ApplyVisual(Settings->GiltLieutenant, FLinearColor(0.9f, 0.75f, 0.2f));
 		}
@@ -357,6 +392,19 @@ float APWEnemyCharacter::GetConfuseRemaining() const
 void APWEnemyCharacter::HandleDeath(AActor* Killer)
 {
 	Super::HandleDeath(Killer);
+
+	// A Hollow Brute bursts into a cloud of spores: do not be standing next to it when it goes down.
+	if (Faction == EPWFaction::Hollow && Rank == EPWEnemyRank::Lieutenant && !IsConfused())
+	{
+		const FLinearColor Spores(0.5f, 1.f, 0.3f);
+		const float Radius = 380.f;
+		for (APWCharacterBase* Near : UPWCombatLibrary::GetHostilesInSphere(this, GetActorLocation(), Radius))
+		{
+			Near->AddPoison(5.f, 6, this);
+		}
+		APWPowerVisual::SpawnPulse(this, GetActorLocation(), Radius, Spores, 1.2f);
+		APWHUD::AddCombatLog(this, FString::Printf(TEXT("%s bursts into a cloud of spores!"), *GetCharacterName().ToString()), Spores);
+	}
 
 	if (AController* AI = GetController())
 	{

@@ -77,6 +77,13 @@ public:
 
 	/** Ends any hold and shrugs off new ones for ImmunityDuration seconds. */
 	void BreakFree(float ImmunityDuration);
+	/** Poison: DamagePerSecond every second for Seconds seconds. A new dose replaces a weaker or shorter one. */
+	void AddPoison(float DamagePerSecond, int32 Seconds, AActor* Source);
+	bool IsPoisoned() const { return PoisonTicksLeft > 0; }
+	int32 GetPoisonSecondsLeft() const { return PoisonTicksLeft; }
+	/** Poison ticks dealt to anyone since the game started (for the self-test). */
+	static int32 GetPoisonTicksDealt();
+
 	/** Sleep: helpless like a hold, but the first hit that lands wakes the sleeper. */
 	void Sleep(float Duration);
 	bool IsAsleep() const { return bAsleep && IsStunned(); }
@@ -133,6 +140,12 @@ protected:
 
 	double StunnedUntil = 0.0;
 	bool bAsleep = false;
+
+	void PoisonTick();
+	FTimerHandle PoisonTimer;
+	int32 PoisonTicksLeft = 0;
+	float PoisonDamage = 0.f;
+	TWeakObjectPtr<AActor> PoisonSource;
 	double StunImmuneUntil = 0.0;
 	double SlowUntil = 0.0;
 	float SlowFraction = 0.f;

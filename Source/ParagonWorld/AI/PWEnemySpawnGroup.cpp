@@ -125,7 +125,8 @@ void APWEnemySpawnGroup::SpawnGroup()
 	}
 	else if (bRandomFaction && !bBoss && PWRandomBehavioursEnabled())
 	{
-		CurrentFaction = FMath::FRand() < 0.4f ? EPWFaction::Gilt : EPWFaction::Scrap;
+		const float Roll = FMath::FRand();
+		CurrentFaction = Roll < 0.25f ? EPWFaction::Hollow : Roll < 0.55f ? EPWFaction::Gilt : EPWFaction::Scrap;
 	}
 	else
 	{
@@ -142,7 +143,7 @@ void APWEnemySpawnGroup::SpawnGroup()
 
 	// From level 5 the gangs bring artillery. It stands in the ring with the rest: the middle of a
 	// hideout is where mission crates and bombs go.
-	const bool bSiege = Level >= 5 && !bBoss && Melee + Lieutenants + NumRangedMinions >= 3;
+	const bool bSiege = Level >= 5 && !bBoss && CurrentFaction != EPWFaction::Hollow && Melee + Lieutenants + NumRangedMinions >= 3;
 	const int32 Ring = Melee + Lieutenants + NumRangedMinions + (bSiege ? 1 : 0);
 	int32 Index = 0;
 

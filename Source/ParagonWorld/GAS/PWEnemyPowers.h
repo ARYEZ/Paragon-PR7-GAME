@@ -25,6 +25,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float Knockback = 0.f;
 	/** Holds whoever it hits for this long. */
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float StunDuration = 0.f;
+	/** Venom: damage per second for PoisonSeconds after a hit that lands. */
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float PoisonPerSecond = 0.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") int32 PoisonSeconds = 0;
 
 	/** Particle effect where the blow lands (APWPowerVisual::SpawnEffect). */
 	FName HitEffect = TEXT("MeleeHit");
@@ -151,4 +154,32 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float Radius = 260.f;
 	/** Seconds between the warning ring appearing and the shell landing. */
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float FlightTime = 1.5f;
+};
+
+/** Hollow Biter: a quick, weak bite that leaves venom behind. */
+UCLASS()
+class UPWAbility_HollowBite : public UPWAbility_EnemyMelee
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_HollowBite();
+};
+
+/** Hollow Wisp: a beam that does little damage but drinks the target's endurance. */
+UCLASS()
+class UPWAbility_WispDrain : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_WispDrain();
+	float GetEnduranceDrain() const { return EnduranceDrain; }
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 5.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float EnduranceDrain = 10.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Range = 1500.f;
 };
