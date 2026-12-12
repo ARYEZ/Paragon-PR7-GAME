@@ -42,4 +42,6 @@ public:
 
 	/** Set by the automated self-test so scripted checks are deterministic. */
 	static bool bAlwaysHit;
+	/** Off in the scripted tests, whose damage sums must not drift with the hero's Resonance stacks. */
+	static bool bResonance;
 };

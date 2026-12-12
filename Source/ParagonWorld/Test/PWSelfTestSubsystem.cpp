@@ -219,6 +219,7 @@ void UPWSelfTestSubsystem::Tick(float DeltaTime)
 		float Warmup = 20.f;
 		FParse::Value(FCommandLine::Get(), TEXT("PWSelfTestWarmup="), Warmup);
 		UPWCombatLibrary::bAlwaysHit = true; // scripted checks must not depend on dice
+		UPWCombatLibrary::bResonance = false; // nor on how many hits came before (switched on for its own check)
 		// Collect garbage far more often than the default 61 s: a model or material that is still being
 		// drawn after its last user is gone then crashes the test here, not a player three minutes in.
 		if (IConsoleVariable* GCInterval = IConsoleManager::Get().FindConsoleVariable(TEXT("gc.TimeBetweenPurgingPendingKillObjects")))
@@ -2769,6 +2770,56 @@ void UPWSelfTestSubsystem::BuildSteps()
 	{
 		if (Hero()) { Hero()->SetJournalOpen(false); }
 		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (!It->IsDead() && Hero() && FVector::Dist(It->GetActorLocation(), Hero()->GetActorLocation()) < 1500.f) { It->Stun(2.f); } }
+	});
+	Add(TEXT("Resonance"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		const FTransform At(FRotator::ZeroRotator, H->GetActorLocation() + H->GetActorForwardVector() * 500.f + FVector(0.f, 0.f, 40.f));
+		APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		if (!V) { return; }
+		V->SetupEnemy(EPWEnemyRank::Boss, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+		V->FinishSpawning(At);
+		V->Stun(30.f);
+		Victim = V;
+		AimTarget = V;
+		H->ClearResonance();
+		UPWCombatLibrary::bResonance = true;
+		const float Plain = H->GetDamageMultiplier();
+		const float Before = V->GetHealth();
+		UPWCombatLibrary::ApplyDamage(H, V, 10.f);
+		SavedA = Before - V->GetHealth(); // what a plain hit does
+		SavedB = Plain;
+		Check(H->GetResonanceStacks() == 1, FString::Printf(TEXT("a landed attack starts Resonance (%d stack)"), H->GetResonanceStacks()));
+		UPWCombatLibrary::ApplyDamage(H, V, 10.f);
+		Check(H->GetResonanceStacks() == 1, TEXT("hits in the same instant count once (an area power is one stack)"));
+	});
+	Add(TEXT("Resonance: second stack"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWCharacterBase* V = Cast<APWCharacterBase>(Victim.Get());
+		if (!H || !V) { return; }
+		const float Before = V->GetHealth();
+		UPWCombatLibrary::ApplyDamage(H, V, 10.f);
+		const float Dealt = Before - V->GetHealth();
+		Check(H->GetResonanceStacks() == 2 && Dealt > SavedA * 1.03f && Dealt < SavedA * 1.05f, FString::Printf(TEXT("the next hit is 4%% stronger and adds a stack (%.1f -> %.1f)"), SavedA, Dealt));
+		for (int32 i = 0; i < 8; ++i) { H->AddResonance(); }
+		Check(H->GetResonanceStacks() == 2, TEXT("stacks cannot be rushed"));
+	});
+	Add(TEXT("Resonance: picture"), 0.5f, [this]()
+	{
+		if (Hero()) { Shot(TEXT("49_resonance")); }
+	});
+	Add(TEXT("Resonance: cap"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		H->ClearResonance();
+		Check(H->GetResonanceStacks() == 0 && FMath::IsNearlyEqual(H->GetDamageMultiplier(), SavedB, 0.001f), TEXT("without stacks damage is back to normal"));
+		UPWCombatLibrary::bResonance = false;
+		if (Victim.IsValid()) { Victim->Destroy(); }
+		Victim = nullptr;
+		AimTarget = nullptr;
 	});
 	Add(TEXT("Accuracy enhancement"), 0.6f, [this]()
 	{

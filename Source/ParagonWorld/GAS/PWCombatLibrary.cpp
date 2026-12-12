@@ -40,6 +40,7 @@ namespace
 }
 
 bool UPWCombatLibrary::bAlwaysHit = false;
+bool UPWCombatLibrary::bResonance = true;
 
 float UPWCombatLibrary::GetHitChance(const AActor* Source, const AActor* Target)
 {
@@ -88,9 +89,14 @@ bool UPWCombatLibrary::ApplyDamage(AActor* Source, AActor* Target, float BaseAmo
 		}
 		return false;
 	}
-	const APWCharacterBase* SourceCharacter = Cast<APWCharacterBase>(Source);
+	APWCharacterBase* SourceCharacter = Cast<APWCharacterBase>(Source);
 	const float Taken = TargetCharacter ? 1.f - TargetCharacter->GetDamageResistance() : 1.f;
-	return ApplySetByCallerEffect(Source, Target, UPWDamageEffect::StaticClass(), UPWDamageEffect::MagnitudeName, BaseAmount * GetLevelScale(Source) * Taken * (SourceCharacter ? SourceCharacter->GetDamageMultiplier() : 1.f));
+	const float Multiplier = SourceCharacter ? SourceCharacter->GetDamageMultiplier() : 1.f;
+	if (bResonance && SourceCharacter && SourceCharacter->IsPlayerHero() && BaseAmount > 0.f)
+	{
+		SourceCharacter->AddResonance(); // counts from the next hit on
+	}
+	return ApplySetByCallerEffect(Source, Target, UPWDamageEffect::StaticClass(), UPWDamageEffect::MagnitudeName, BaseAmount * GetLevelScale(Source) * Taken * Multiplier);
 }
 
 bool UPWCombatLibrary::ApplyHealing(AActor* Source, AActor* Target, float Amount)

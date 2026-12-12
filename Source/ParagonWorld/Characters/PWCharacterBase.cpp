@@ -319,7 +319,33 @@ float APWCharacterBase::GetDamageBoostRemaining() const
 
 float APWCharacterBase::GetDamageMultiplier() const
 {
-	return GetDamageBoostRemaining() > 0.f ? 1.f + DamageBoostFraction : 1.f;
+	return (GetDamageBoostRemaining() > 0.f ? 1.f + DamageBoostFraction : 1.f) * (1.f + ResonancePerStack * GetResonanceStacks());
+}
+
+void APWCharacterBase::AddResonance()
+{
+	if (!GetWorld())
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now - ResonanceLastGain < 0.4)
+	{
+		return;
+	}
+	ResonanceStacks = FMath::Min(MaxResonanceStacks, GetResonanceStacks() + 1);
+	ResonanceUntil = Now + ResonanceDuration;
+	ResonanceLastGain = Now;
+}
+
+int32 APWCharacterBase::GetResonanceStacks() const
+{
+	return GetResonanceRemaining() > 0.f ? ResonanceStacks : 0;
+}
+
+float APWCharacterBase::GetResonanceRemaining() const
+{
+	return GetWorld() ? FMath::Max(0.f, static_cast<float>(ResonanceUntil - GetWorld()->GetTimeSeconds())) : 0.f;
 }
 
 void APWCharacterBase::HandleDeath(AActor* Killer)

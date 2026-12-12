@@ -54,6 +54,16 @@ public:
 	float GetDamageMultiplier() const;
 	float GetDamageBoostRemaining() const;
 
+	// --- Resonance: the hero's inherent power. Each landed attack adds a stack of bonus damage that fades if the hero stops attacking. ---
+	static const int32 MaxResonanceStacks = 5;
+	static constexpr float ResonancePerStack = 0.04f;
+	static constexpr float ResonanceDuration = 8.f;
+	/** One more stack (at most one every 0.4 s, so an area power counts once) and the timer starts over. */
+	void AddResonance();
+	void ClearResonance() { ResonanceStacks = 0; ResonanceUntil = 0.0; }
+	int32 GetResonanceStacks() const;
+	float GetResonanceRemaining() const;
+
 	virtual void OnDamaged(float Amount, AActor* DamageInstigator);
 	virtual void HandleDeath(AActor* Killer);
 
@@ -164,6 +174,9 @@ protected:
 	float ResistanceFraction = 0.f;
 	double DamageBoostUntil = 0.0;
 	float DamageBoostFraction = 0.f;
+	int32 ResonanceStacks = 0;
+	double ResonanceUntil = 0.0;
+	double ResonanceLastGain = -100.0;
 
 	// Simple single-node animation (no Anim BP)
 	void UpdateSimpleAnimation(float DeltaSeconds);

@@ -271,8 +271,14 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 	}
 	if (Hero->GetDamageBoostRemaining() > 0.f)
 	{
-		DrawText(FString::Printf(TEXT("DAMAGE BOOST  +%d%%  (%ds)"), FMath::RoundToInt((Hero->GetDamageMultiplier() - 1.f) * 100.f), FMath::CeilToInt(Hero->GetDamageBoostRemaining())),
+		DrawText(FString::Printf(TEXT("DAMAGE BOOST  +%d%%  (%ds)"), FMath::RoundToInt((Hero->GetDamageMultiplier() / (1.f + APWCharacterBase::ResonancePerStack * Hero->GetResonanceStacks()) - 1.f) * 100.f), FMath::CeilToInt(Hero->GetDamageBoostRemaining())),
 			FLinearColor(1.f, 0.4f, 0.3f), X, Y, SmallFont());
+		Y += 18.f;
+	}
+	if (Hero->GetResonanceStacks() > 0)
+	{
+		DrawText(FString::Printf(TEXT("RESONANCE  +%d%% damage  x%d  (%ds)"), FMath::RoundToInt(APWCharacterBase::ResonancePerStack * Hero->GetResonanceStacks() * 100.f), Hero->GetResonanceStacks(), FMath::CeilToInt(Hero->GetResonanceRemaining())),
+			FLinearColor(1.f, 0.55f, 0.35f), X, Y, SmallFont());
 		Y += 18.f;
 	}
 	if (Hero->GetDamageResistance() > 0.f)
@@ -847,6 +853,7 @@ void APWHUD::DrawHelp()
 		{ TEXT("M"), TEXT("City map") },
 		{ TEXT("L"), TEXT("Mission journal") },
 		{ TEXT("U"), TEXT("Change your title (earned by level and badges)") },
+		{ TEXT("-"), TEXT("Resonance (always on): each attack that lands adds +4% damage, up to +20%; fades after 8 s without a hit") },
 		{ TEXT("J"), TEXT("Emote (press again for the next one)") },
 		{ TEXT("E"), TEXT("Talk to your contact / search a mission crate") },
 		{ TEXT("F1 F2 F3"), TEXT("Pick a new power when you level up") },
