@@ -1024,6 +1024,8 @@ int32 APWPlayerState::GetInspirationPrice(EPWInspiration Type)
 	case EPWInspiration::ClearMind:  return 150;
 	case EPWInspiration::Surge:      return 250;
 	case EPWInspiration::BreakFree:  return 300;
+	case EPWInspiration::LuckyBreak: return 300;
+	case EPWInspiration::IronHide:   return 300;
 	default:                         return 0; // Awaken and Purge only drop from villains
 	}
 }

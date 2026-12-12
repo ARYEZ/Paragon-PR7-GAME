@@ -100,6 +100,8 @@ public:
 	void UseChoiceKey(int32 ChoiceIndex);
 	/** Z X V B: uses that tray slot, or buys an inspiration while the enhancement screen is open. */
 	void UseInspirationKey(int32 Slot);
+	/** The self-test presses the shop's G (4) and J (5) through the same handlers the keys use. */
+	void OnShopKeyForTest(int32 Item) { if (Item == 4) { OnToggleAutoAttack(); } else if (Item == 5) { OnEmote(); } }
 	APWCharacterBase* GetCurrentTarget() const;
 	void SetCurrentTarget(APWCharacterBase* NewTarget);
 	/** Selects the next enemy in front of the camera, nearest first. */

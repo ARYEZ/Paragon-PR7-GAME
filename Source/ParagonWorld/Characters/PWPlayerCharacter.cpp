@@ -716,6 +716,11 @@ bool APWPlayerCharacter::PlayEmote(int32 Index)
 
 void APWPlayerCharacter::OnEmote()
 {
+	if (IsEnhanceScreenOpen())
+	{
+		UseInspirationKey(5); // the shop's sixth item
+		return;
+	}
 	const int32 Count = GetEmoteCount();
 	if (Count <= 0)
 	{
@@ -739,6 +744,11 @@ void APWPlayerCharacter::OnToggleMap()
 
 void APWPlayerCharacter::OnToggleAutoAttack()
 {
+	if (IsEnhanceScreenOpen())
+	{
+		UseInspirationKey(4); // the shop's fifth item
+		return;
+	}
 	bAutoAttack = !bAutoAttack;
 	const APWPlayerState* PS = GetPWPlayerState();
 	if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
@@ -904,7 +914,9 @@ void APWPlayerCharacter::UseInspirationKey(int32 Slot)
 	}
 	if (IsEnhanceScreenOpen())
 	{
-		static const EPWInspiration ForSale[] = { EPWInspiration::SecondWind, EPWInspiration::ClearMind, EPWInspiration::Surge, EPWInspiration::BreakFree };
+		// (Z X V B, then G and J: the shop sells six and the tray only has four keys.)
+		static const EPWInspiration ForSale[] = { EPWInspiration::SecondWind, EPWInspiration::ClearMind, EPWInspiration::Surge, EPWInspiration::BreakFree,
+			EPWInspiration::LuckyBreak, EPWInspiration::IronHide };
 		if (Slot >= 0 && Slot < UE_ARRAY_COUNT(ForSale))
 		{
 			PS->BuyInspiration(ForSale[Slot]);

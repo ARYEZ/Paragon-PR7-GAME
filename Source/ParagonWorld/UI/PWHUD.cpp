@@ -623,7 +623,14 @@ void APWHUD::DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 		DrawRect(PanelColor, EX, EY, EW, 46.f);
 		DrawText(GM->IsRiftOpen() ? TEXT("RIFT") : GM->IsRobbery() ? TEXT("ROBBERY") : GM->IsMonsterEvent() ? TEXT("CITY ALERT") : TEXT("STREET EVENT"), Orange, EX + 10.f, EY + 4.f, SmallFont());
 		FString Line = GM->GetEventText();
-		if (Hero)
+		const APWEnemyCharacter* Runner = GM->IsBagmanRunning() ? GM->GetRobberyBagman() : nullptr;
+		if (Hero && Runner)
+		{
+			// Two distances matter in a chase: say plainly which is which.
+			Line = FString::Printf(TEXT("Bagman %d m from you, %d m from his getaway"), FMath::RoundToInt(FVector::Dist(Hero->GetActorLocation(), Runner->GetActorLocation()) / 100.f),
+				FMath::RoundToInt(FVector::Dist2D(Runner->GetActorLocation(), GM->GetRobberyGetaway()) / 100.f));
+		}
+		else if (Hero)
 		{
 			Line += FString::Printf(TEXT("  (%dm)"), FMath::RoundToInt(FVector::Dist(Hero->GetActorLocation(), GM->GetEventLocation()) / 100.f));
 		}
@@ -965,7 +972,7 @@ void APWHUD::DrawHelp()
 		{ TEXT("Shift"), TEXT("Toggle Sprint") },
 		{ TEXT("P"), TEXT("Hero info: record, badges, notoriety") },
 		{ TEXT("O"), TEXT("Notoriety: make villains tougher (and worth more)") },
-		{ TEXT("N"), TEXT("Enhancements, and the inspiration shop (Z X V B there)") },
+		{ TEXT("N"), TEXT("Enhancements, and the inspiration shop (Z X V B G J there)") },
 		{ TEXT("G"), TEXT("Auto-attack: power 1 fires by itself at your target") },
 		{ TEXT("R"), TEXT("Rest: recover health and endurance while standing still") },
 		{ TEXT("1-9 (recharging)"), TEXT("Queue the power; press again to cancel") },
@@ -1183,7 +1190,7 @@ void APWHUD::DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerSta
 	const int32 TrayFirst = FMath::Clamp(Hero->GetActiveTray(), 0, Hero->GetTrayCount() - 1) * APWPlayerCharacter::TraySize;
 	const int32 TrayEnd = FMath::Min(Powers.Num(), TrayFirst + APWPlayerCharacter::TraySize);
 	const float W = 640.f, RowH = 30.f;
-	const float H = 244.f + RowH * FMath::Max(1, TrayEnd - TrayFirst);
+	const float H = 264.f + RowH * FMath::Max(1, TrayEnd - TrayFirst);
 	const float X = (Canvas->ClipX - W) * 0.5f;
 	const float Y = FMath::Max(90.f, (Canvas->ClipY - H) * 0.5f - 20.f);
 	const FLinearColor Gold = PR7Accent; // (name kept from the old gold chrome)
@@ -1254,16 +1261,17 @@ void APWHUD::DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerSta
 	RowY += 46.f;
 	DrawTextCentered(FString::Printf(TEXT("Buy inspirations (tray %d/%d):"), PS->GetInspirations().Num(), APWPlayerState::MaxInspirations), X + W * 0.5f, RowY, FLinearColor(0.8f, 0.8f, 0.8f), 1.f, SmallFont());
 	RowY += 20.f;
-	static const EPWInspiration ForSale[] = { EPWInspiration::SecondWind, EPWInspiration::ClearMind, EPWInspiration::Surge, EPWInspiration::BreakFree };
-	static const TCHAR* const SaleKeys[] = { TEXT("Z"), TEXT("X"), TEXT("V"), TEXT("B") };
-	const float SaleW = W / 4.f;
-	for (int32 t = 0; t < 4; ++t)
+	static const EPWInspiration ForSale[] = { EPWInspiration::SecondWind, EPWInspiration::ClearMind, EPWInspiration::Surge, EPWInspiration::BreakFree,
+		EPWInspiration::LuckyBreak, EPWInspiration::IronHide };
+	static const TCHAR* const SaleKeys[] = { TEXT("Z"), TEXT("X"), TEXT("V"), TEXT("B"), TEXT("G"), TEXT("J") };
+	const float SaleW = W / 3.f; // two rows of three
+	for (int32 t = 0; t < UE_ARRAY_COUNT(ForSale); ++t)
 	{
 		const int32 Price = APWPlayerState::GetInspirationPrice(ForSale[t]);
 		const bool bCan = PS->GetInfluence() >= Price && PS->GetInspirations().Num() < APWPlayerState::MaxInspirations;
 		FLinearColor Color = APWPlayerState::GetInspirationColor(ForSale[t]);
 		Color.A = bCan ? 1.f : 0.45f;
-		DrawTextCentered(FString::Printf(TEXT("[%s] %s  %d"), SaleKeys[t], *APWPlayerState::GetInspirationName(ForSale[t]), Price), X + SaleW * (t + 0.5f), RowY, Color, 1.f, SmallFont());
+		DrawTextCentered(FString::Printf(TEXT("[%s] %s  %d"), SaleKeys[t], *APWPlayerState::GetInspirationName(ForSale[t]), Price), X + SaleW * ((t % 3) + 0.5f), RowY + 20.f * (t / 3), Color, 1.f, SmallFont());
 	}
 	{
 		const int32 Picked = PS->GetPickedPowerCount();

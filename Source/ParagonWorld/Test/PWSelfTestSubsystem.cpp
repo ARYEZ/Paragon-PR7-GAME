@@ -1277,8 +1277,16 @@ void UPWSelfTestSubsystem::BuildSteps()
 			Check(PS->GetInspirations().Num() == 2 && PS->GetInspirations()[0] == EPWInspiration::SecondWind && PS->GetInspirations()[1] == EPWInspiration::BreakFree,
 				TEXT("Z and B buy a Second Wind and a Break Free on the enhancement screen"));
 			Check(PS->GetInfluence() == Start - 450, FString::Printf(TEXT("they cost 150 + 300 influence (%d -> %d)"), Start, PS->GetInfluence()));
-			H->UseInspirationKey(1);
-			H->UseInspirationKey(1);
+			{
+				// The fifth and sixth items (the G and J keys there) are the two defensive ones.
+				const int32 ShopStart = PS->GetInfluence();
+				PS->AddInfluence(600);
+				H->OnShopKeyForTest(4);
+				H->OnShopKeyForTest(5);
+				const bool bDefensive = PS->GetInspirations().Num() == 4 && PS->GetInspirations()[2] == EPWInspiration::LuckyBreak && PS->GetInspirations()[3] == EPWInspiration::IronHide
+					&& PS->GetInfluence() == ShopStart && !H->IsAutoAttacking();
+				Check(bDefensive, FString::Printf(TEXT("G and J buy a Lucky Break and an Iron Hide there, 300 each (tray %d)"), PS->GetInspirations().Num()));
+			}
 			const int32 Full = PS->GetInfluence();
 			H->UseInspirationKey(2);
 			Check(PS->GetInspirations().Num() == 4 && PS->GetInfluence() == Full, TEXT("a full tray buys nothing and charges nothing"));
