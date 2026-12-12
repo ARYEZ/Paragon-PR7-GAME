@@ -75,6 +75,7 @@ private:
 	double ProbeStart = 0.0;
 	double ProbeEnd = 0.0;
 	int32 ProbeGang = 0;
+	int32 ProbeLeft = 0;
 	int32 ProbeOutcome = 0; // 0 still fighting, 1 gang beaten, 2 hero nearly beaten
 	float ProbeHealthLeft = 0.f;
 	void ProbeTick();

@@ -99,6 +99,9 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Fight probe in the self-test: a bot plays the hero with only the three starting powers and real dice against a street gang at its level, and the report gets a `BALANCE:` line (time to win, health left) | `Test/PWSelfTestSubsystem` |
 | Mind Veil (level-up pool toggle): villains notice a veiled hero only from 30% of their normal range; the first hit from the veil is an "AMBUSH!" for 1.5x damage and ends it | `GAS/PWPlayerPowers`, `GAS/PWCombatLibrary`, `AI/PWEnemyAIController` |
 | Primary power sets (`F5` on the hero info screen): Psionics (Mind Bolt, Psionic Lance, Kinetic Burst) or Cinder (Ember Dart, Searing Lance, Flashfire: less damage up front, villains burn for 3-4 s, no knockback). Free at level 1, then the respec price; enhancements in the swapped powers are refunded | `Game/PWPlayerState`, `GAS/PWPlayerPowers` |
+| Ranged villains need a clear line of fire, not just sight: a gunner whose shot is blocked by a car or a corner walks round it instead of standing behind it shooting the car | `AI/PWEnemyAIController` |
+| A new hero's first bosses (hero level 4 or lower, lowest notoriety) keep a small crew: two brawlers, no gunners | `AI/PWEnemySpawnGroup` |
+| New-player probe (`-PWSelfTest -PWNewPlayerProbe`): a short separate run in which a bot plays a brand-new hero through two street gangs and the first mission's boss gang, and reports a `BALANCE:` line for each | `Test/PWSelfTestSubsystem` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup

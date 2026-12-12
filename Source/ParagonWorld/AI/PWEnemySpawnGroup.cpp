@@ -140,11 +140,20 @@ void APWEnemySpawnGroup::SpawnGroup()
 		++Lieutenants; // a brawler gets promoted
 		--Melee;
 	}
+	int32 Ranged = NumRangedMinions;
+	// A new hero's first bosses keep a small crew: two brawlers, no gunners, nobody promoted. (A bot playing a
+	// level 2-3 hero with the starting powers was floored by the full crew in 13-21 seconds, five times of five.)
+	if (bBoss && GetHeroLevel() <= 4 && Notoriety == 0)
+	{
+		Lieutenants = NumLieutenants;
+		Melee = FMath::Min(NumMeleeMinions, 2);
+		Ranged = 0;
+	}
 
 	// From level 5 the gangs bring artillery. It stands in the ring with the rest: the middle of a
 	// hideout is where mission crates and bombs go.
-	const bool bSiege = Level >= 5 && !bBoss && CurrentFaction != EPWFaction::Hollow && Melee + Lieutenants + NumRangedMinions >= 3;
-	const int32 Ring = Melee + Lieutenants + NumRangedMinions + (bSiege ? 1 : 0);
+	const bool bSiege = Level >= 5 && !bBoss && CurrentFaction != EPWFaction::Hollow && Melee + Lieutenants + Ranged >= 3;
+	const int32 Ring = Melee + Lieutenants + Ranged + (bSiege ? 1 : 0);
 	int32 Index = 0;
 
 	if (bBoss)
@@ -160,7 +169,7 @@ void APWEnemySpawnGroup::SpawnGroup()
 	{
 		SpawnOne(EPWEnemyRank::MeleeMinion, Level, FindSpawnPoint(Index++, Ring, 90.f), FText::GetEmpty());
 	}
-	for (int32 i = 0; i < NumRangedMinions; ++i)
+	for (int32 i = 0; i < Ranged; ++i)
 	{
 		SpawnOne(EPWEnemyRank::RangedMinion, Level, FindSpawnPoint(Index++, Ring, 90.f), FText::GetEmpty());
 	}

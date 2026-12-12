@@ -197,6 +197,7 @@ void UPWSelfTestSubsystem::ProbeTick()
 		ProbeOutcome = Alive.Num() == 0 ? 1 : 2;
 		ProbeEnd = GetWorld()->GetTimeSeconds();
 		ProbeHealthLeft = HealthLeft;
+		ProbeLeft = Alive.Num();
 		H->AddDamageResistance(1.f, 20.f); // the probe is over: nobody finishes the hero off
 		for (APWEnemyCharacter* E : Alive) { E->Destroy(); }
 		GetWorld()->GetTimerManager().ClearTimer(ProbeTimer);
@@ -210,7 +211,13 @@ void UPWSelfTestSubsystem::ProbeTick()
 	}
 	H->SetCurrentTarget(Nearest);
 	AimTarget = Nearest;
-	const float Dist = FVector::Dist(Nearest->GetActorLocation(), H->GetActorLocation());
+	float Dist = FVector::Dist(Nearest->GetActorLocation(), H->GetActorLocation());
+	if (Dist > 2000.f)
+	{
+		// A villain that ran off or went home: a player would walk after it.
+		TeleportHero(Nearest->GetActorLocation() + (H->GetActorLocation() - Nearest->GetActorLocation()).GetSafeNormal2D() * 900.f);
+		Dist = 900.f;
+	}
 	const int32 Order[3] = { Dist < 450.f ? 2 : 1, 1, 0 };
 	for (const int32 Slot : Order)
 	{
@@ -347,6 +354,83 @@ void UPWSelfTestSubsystem::BuildSteps()
 	const TSubclassOf<UPWGameplayAbility> Bolt = UPWAbility_MindBolt::StaticClass();
 	const TSubclassOf<UPWGameplayAbility> Lance = UPWAbility_PsionicLance::StaticClass();
 	const TSubclassOf<UPWGameplayAbility> Burst = UPWAbility_KineticBurst::StaticClass();
+
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWNewPlayerProbe")))
+	{
+		// A different, short run: a bot plays a brand-new hero through its first fights (two street gangs, then the
+		// first mission's boss gang) with the three starting powers and real dice. Nothing is checked; the report
+		// gets one BALANCE line per fight.
+		for (int32 Round = 0; Round < 3; ++Round)
+		{
+			Add(TEXT("New player: fight"), Round == 0 ? 20.f : 6.f, [this, Round]()
+			{
+				APWPlayerCharacter* H = Hero();
+				if (!H || !GM()) { return; }
+				GM()->CancelEvents();
+				APWEnemySpawnGroup* Group = nullptr;
+				if (Round == 2)
+				{
+					Group = FindGroup(true);
+				}
+				else
+				{
+					// The street gang nearest the contact: the one a new player meets first.
+					FVector Home = H->GetActorLocation();
+					{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { Home = Contact->GetActorLocation(); } }
+					for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
+					{
+						if (!It->IsMissionTarget() && (!Group || FVector::DistSquared(It->GetActorLocation(), Home) < FVector::DistSquared(Group->GetActorLocation(), Home))) { Group = *It; }
+					}
+				}
+				StreetGroup = Group;
+				if (!Group) { Note(TEXT("no gang found")); ProbeGang = 0; return; }
+				for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId() && It->GetSpawnGroup() != Group) { It->Destroy(); } }
+				if (AliveMembers(Group).Num() == 0) { Group->SpawnGroup(); }
+				const TArray<APWEnemyCharacter*> Gang = AliveMembers(Group);
+				ProbeGang = Gang.Num();
+				Note(FString::Printf(TEXT("%s: level %d hero (%.0f health) against %d villains"), Round == 2 ? TEXT("first mission's boss gang") : TEXT("street gang by the contact"), H->GetCharacterLevel(), H->GetMaxHealth(), ProbeGang));
+				for (APWEnemyCharacter* E : Gang) { Note(Describe(E)); }
+				if (ProbeGang == 0) { return; }
+				RefillHero();
+				H->ClearDamageResistance();
+				H->BreakFree(0.f);
+				H->ClearResonance();
+				const FVector Centre = Group->GetCentreSpot(88.f);
+				TeleportHero(Centre + (H->GetActorLocation() - Centre).GetSafeNormal2D() * 1100.f);
+				UPWCombatLibrary::bAlwaysHit = false;
+				UPWCombatLibrary::bResonance = true;
+				ProbeOutcome = 0;
+				ProbeStart = GetWorld()->GetTimeSeconds();
+				GetWorld()->GetTimerManager().SetTimer(ProbeTimer, this, &UPWSelfTestSubsystem::ProbeTick, 0.25f, true);
+			});
+			Add(TEXT("New player: result"), 60.f, [this]()
+			{
+				APWPlayerCharacter* H = Hero();
+				APWEnemySpawnGroup* Group = StreetGroup.Get();
+				GetWorld()->GetTimerManager().ClearTimer(ProbeTimer);
+				if (!H || !Group || ProbeGang == 0) { return; }
+				const int32 Left = AliveMembers(Group).Num();
+				if (ProbeOutcome == 1) { Note(FString::Printf(TEXT("BALANCE: won in %.0f s with %.0f%% health left (hero now level %d)"), ProbeEnd - ProbeStart, ProbeHealthLeft * 100.f, H->GetCharacterLevel())); }
+				else if (ProbeOutcome == 2) { Note(FString::Printf(TEXT("BALANCE: beaten after %.0f s (gang of %d, %d still standing)"), ProbeEnd - ProbeStart, ProbeGang, ProbeLeft)); }
+				else { Note(FString::Printf(TEXT("BALANCE: still fighting after 60 s: %d of %d villains left, hero at %.0f%% health"), Left, ProbeGang, 100.f * H->GetHealth() / FMath::Max(1.f, H->GetMaxHealth()))); }
+				for (APWEnemyCharacter* E : AliveMembers(Group))
+				{
+					const APWEnemyAIController* AI = Cast<APWEnemyAIController>(E->GetController());
+					FHitResult Wall;
+					const bool bBlocked = GetWorld()->LineTraceSingleByChannel(Wall, H->GetActorLocation(), E->GetActorLocation(), ECC_Visibility, FCollisionQueryParams(NAME_None, false, H));
+					Note(FString::Printf(TEXT("left standing: %s %.0f/%.0f health, %.0f m from the hero (hero Z %.0f, villain Z %.0f), AI state %d, target %s, fleeing %d, held %d, in the way: %s; endurance %.0f, power 1 recharge %.1f"),
+						*E->GetCharacterName().ToString(), E->GetHealth(), E->GetMaxHealth(), FVector::Dist(E->GetActorLocation(), H->GetActorLocation()) / 100.f, H->GetActorLocation().Z, E->GetActorLocation().Z,
+						AI ? static_cast<int32>(AI->GetState()) : -1, (AI && AI->GetCombatTarget()) ? *AI->GetCombatTarget()->GetName() : TEXT("none"), (AI && AI->IsFleeing()) ? 1 : 0, E->IsStunned() ? 1 : 0,
+						(bBlocked && Wall.GetActor() && Wall.GetActor() != E) ? *Wall.GetActor()->GetName() : TEXT("nothing"), H->GetEndurance(), HeroState() ? H->GetCooldownRemaining(HeroState()->GetPowers()[0]) : -1.f));
+				}
+				for (APWEnemyCharacter* E : AliveMembers(Group)) { E->Destroy(); }
+				AimTarget = nullptr;
+				RefillHero();
+			});
+		}
+		Add(TEXT("Done"), 1.5f, [this]() {});
+		return;
+	}
 
 	Add(TEXT("Spawn state"), 20.f, [this]()
 	{
@@ -812,7 +896,16 @@ void UPWSelfTestSubsystem::BuildSteps()
 		{
 			if (E->GetRank() == EPWEnemyRank::Lieutenant) { bLieutenant = true; Note(Describe(E)); }
 		}
-		Check(bLieutenant || PS->GetHeroLevel() < 3, TEXT("higher-level groups include a lieutenant"));
+		const int32 Guards = AliveMembers(BossGroup.Get()).Num() - 1;
+		if (PS->GetHeroLevel() <= 4 && PS->GetNotoriety() == 0)
+		{
+			const bool bSmallCrew = !bLieutenant && Guards <= 2;
+			Check(bSmallCrew, FString::Printf(TEXT("a new hero's boss keeps a small crew (%d guards, no lieutenant)"), Guards));
+		}
+		else
+		{
+			Check(bLieutenant, TEXT("higher-level groups include a lieutenant"));
+		}
 		Check(GM()->GetObjectiveActor() == Boss, TEXT("mission marker points at the boss"));
 		Check(BossGroup->GetFaction() == EPWFaction::Gilt && Boss->GetFaction() == EPWFaction::Gilt, TEXT("this hunt is against the second faction (Gilt Circle)"));
 		for (APWEnemyCharacter* E : AliveMembers(BossGroup.Get()))

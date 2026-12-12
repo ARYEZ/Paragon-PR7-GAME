@@ -497,7 +497,18 @@ void APWEnemyAIController::TickCombat(float DeltaSeconds)
 		return;
 	}
 	const float DistZ = FMath::Abs(ToTarget.Z);
-	const bool bHasSight = LineOfSightTo(Victim);
+	bool bHasSight = LineOfSightTo(Victim);
+	if (bHasSight && Enemy->IsRanged())
+	{
+		// Seeing the hero's head over a car roof is not a clear shot: the bolt leaves from the chest and hits the car.
+		FCollisionObjectQueryParams Solid;
+		Solid.AddObjectTypesToQuery(ECC_WorldStatic);
+		Solid.AddObjectTypesToQuery(ECC_WorldDynamic);
+		FCollisionQueryParams ShotParams(SCENE_QUERY_STAT(ClearShot), false, Enemy);
+		ShotParams.AddIgnoredActor(Victim);
+		FHitResult Block;
+		bHasSight = !GetWorld()->LineTraceSingleByObjectType(Block, Enemy->GetMuzzleLocation(), Victim->GetActorLocation(), Solid, ShotParams);
+	}
 
 	// Support comes first: a healer looks after its wounded before shooting.
 	if (Enemy->GetSupportPower() && Enemy->GetCooldownRemaining(Enemy->GetSupportPower()) <= 0.f && UPWAbility_GiltMend::FindPatient(Enemy))
@@ -534,7 +545,10 @@ void APWEnemyAIController::TickCombat(float DeltaSeconds)
 	if (RepathTimer <= 0.f)
 	{
 		RepathTimer = 0.5f;
-		MoveTowards(Victim->GetActorLocation(), Victim, Range * 0.6f);
+		// A gunner close enough to shoot but with a car or a corner in the way has to come round it. Closing only to
+		// its comfortable range would leave it standing behind the car for good, in a fight nobody can finish.
+		const bool bBlockedShot = Enemy->IsRanged() && !bHasSight && ToTarget.Size() <= Range;
+		MoveTowards(Victim->GetActorLocation(), Victim, bBlockedShot ? 150.f : Range * 0.6f);
 	}
 }
 
