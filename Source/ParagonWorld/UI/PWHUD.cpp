@@ -615,7 +615,7 @@ void APWHUD::DrawMessages(const APWGameMode* GM, bool bScreenOpen)
 	const double Now = GetWorld()->GetTimeSeconds();
 	// With a screen open the lines move to the top edge, above the screen's title, and only the newest one shows (a second would sit on the title).
 	float Y = bScreenOpen ? 6.f : Canvas->ClipY * 0.18f;
-	const float WrapW = bScreenOpen ? FMath::Min(440.f, Canvas->ClipX - 80.f) : FMath::Min(760.f, Canvas->ClipX - 80.f);
+	const float WrapW = bScreenOpen ? FMath::Min(520.f, Canvas->ClipX - 80.f) : FMath::Min(760.f, Canvas->ClipX - 80.f);
 	// Only the five newest messages: a longer stack would run into the panels below it.
 	int32 Live = 0;
 	for (const FPWHudMessage& Msg : GM->GetMessages())
@@ -640,6 +640,12 @@ void APWHUD::DrawMessages(const APWGameMode* GM, bool bScreenOpen)
 		// A long line (a contact's briefing) is wrapped so it stays clear of the panels at the sides.
 		TArray<FString> Lines;
 		WrapText(Msg.Text, MediumFont(), WrapW, Lines);
+		if (bScreenOpen && Lines.Num() > 1)
+		{
+			// Only one line fits above an open screen's title: the rest is cut, and shows in full once the screen closes.
+			Lines.SetNum(1);
+			Lines[0] += TEXT(" ...");
+		}
 		for (const FString& Row : Lines)
 		{
 			float TW = 0.f, TH = 0.f;

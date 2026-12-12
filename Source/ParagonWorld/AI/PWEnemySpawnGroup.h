@@ -51,6 +51,7 @@ public:
 	FVector GetCentreSpot(float HalfHeight) const { return FindSpawnPoint(-1, 1, HalfHeight); }
 	bool SpawnsOnMissionStart() const { return bSpawnOnMissionStart; }
 	const FText& GetLocationName() const { return LocationName; }
+	void SetLocationName(const FText& InName) { LocationName = InName; }
 	const FText& GetBossName() const { return BossName; }
 	bool HasSpawned() const { return bHasSpawned; }
 	const TArray<TWeakObjectPtr<APWEnemyCharacter>>& GetMembers() const { return Members; }

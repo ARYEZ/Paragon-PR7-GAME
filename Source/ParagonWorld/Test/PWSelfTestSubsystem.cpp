@@ -2503,6 +2503,18 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWPlayerCharacter* H = Hero();
 		if (!H || !GM() || GM()->GetMissionType() != EPWMissionType::Rescue) { return; }
 		Check(GM()->GetMissionState() == EPWMissionState::ReturnToContact && GM()->GetRescuesDone() >= 1, FString::Printf(TEXT("bringing the hostage to the contact finishes the job (%s)"), *GM()->GetMissionObjectiveText()));
+		{
+			// With more gangs about, a shell or a shove can move the hero off the contact between steps: this check is
+			// about the hand-in, so stand next to the contact again first.
+			TActorIterator<APWContactNPC> Home(GetWorld());
+			if (Home)
+			{
+				const float Away = FVector::Dist2D(H->GetActorLocation(), Home->GetActorLocation());
+				if (Away > 250.f || H->IsStunned()) { Note(FString::Printf(TEXT("hero was %.0f cm from the contact (held %d): moved back beside the contact"), Away, H->IsStunned() ? 1 : 0)); }
+				H->BreakFree(5.f);
+				TeleportHero(Home->GetActorLocation() + Home->GetActorForwardVector() * 180.f);
+			}
+		}
 		GM()->TryInteract(H);
 		Check(GM()->GetMissionState() == EPWMissionState::Complete, TEXT("the contact pays out for the rescue"));
 		RefillHero();

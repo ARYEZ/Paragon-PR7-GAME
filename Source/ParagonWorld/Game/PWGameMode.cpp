@@ -427,7 +427,24 @@ void APWGameMode::SpawnExtraGangs()
 		return;
 	}
 
-	static const TCHAR* const Names[] = { TEXT("SALT ROW"), TEXT("FOUNDRY LANE"), TEXT("THE UNDERPASS"), TEXT("COPPER STREET") };
+	// Several hangouts in the level share one place name, which makes the map and the mission briefings ambiguous:
+	// every one after the first gets a name of its own.
+	{
+		static const TCHAR* const Spare[] = { TEXT("ASH COURT"), TEXT("HARBOR STREET"), TEXT("THE CROSSING"), TEXT("LANTERN ROW"), TEXT("MILLER'S YARD"), TEXT("THE ARCADE") };
+		TSet<FString> Taken;
+		int32 NextSpare = 0;
+		for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
+		{
+			const FString Key = It->GetLocationName().ToString().ToUpper();
+			if ((Key.IsEmpty() || Taken.Contains(Key)) && NextSpare < UE_ARRAY_COUNT(Spare))
+			{
+				It->SetLocationName(FText::FromString(Spare[NextSpare++]));
+			}
+			Taken.Add(It->GetLocationName().ToString().ToUpper());
+		}
+	}
+
+	static const TCHAR* const Names[] = { TEXT("SALT ROW"), TEXT("FOUNDRY LANE"), TEXT("STATION SQUARE"), TEXT("COPPER STREET") };
 	for (const TCHAR* Name : Names)
 	{
 		// The walkable street-level spot farthest from every gang and contact there is so far.
@@ -1044,9 +1061,17 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 		{
 			Taken->Setup(ArcPart == 2 ? (bRift ? TEXT("Tomas Edevane") : TEXT("Isolde Marrow")) : Citizens[RescuesDone % UE_ARRAY_COUNT(Citizens)]);
 			// A hostage nobody is guarding is no rescue: if the hero already cleared this corner, the gang is back.
-			const bool bGuarded = Den->GetMembers().ContainsByPredicate([](const TWeakObjectPtr<APWEnemyCharacter>& M) { return M.IsValid() && !M->IsDead(); });
+			// Guarding means standing near the hostage: members who are blocks away chasing something do not count.
+			const FVector HeldAt = Taken->GetActorLocation();
+			const bool bGuarded = Den->GetMembers().ContainsByPredicate([HeldAt](const TWeakObjectPtr<APWEnemyCharacter>& M)
+				{ return M.IsValid() && !M->IsDead() && FVector::DistSquared(M->GetActorLocation(), HeldAt) < FMath::Square(2500.f); });
 			if (!bGuarded)
 			{
+				const TArray<TWeakObjectPtr<APWEnemyCharacter>> Stragglers = Den->GetMembers();
+				for (const TWeakObjectPtr<APWEnemyCharacter>& M : Stragglers)
+				{
+					if (M.IsValid() && !M->IsDead()) { M->Destroy(); }
+				}
 				Den->SpawnGroup();
 			}
 			Hostage = Taken;
