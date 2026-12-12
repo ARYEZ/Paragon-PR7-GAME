@@ -104,7 +104,9 @@ public:
 	/** Ends any hold and shrugs off new ones for ImmunityDuration seconds. */
 	void BreakFree(float ImmunityDuration);
 	/** Poison: DamagePerSecond every second for Seconds seconds. A new dose replaces a weaker or shorter one. */
-	void AddPoison(float DamagePerSecond, int32 Seconds, AActor* Source);
+	void AddPoison(float DamagePerSecond, int32 Seconds, AActor* Source, bool bBurn = false);
+	/** The same damage over time, shown as fire (the Cinder power set). */
+	bool IsBurning() const { return PoisonTicksLeft > 0 && bPoisonIsBurn; }
 	bool IsPoisoned() const { return PoisonTicksLeft > 0; }
 	/** Ends any poison and shrugs off new doses for ImmunitySeconds. */
 	void CurePoison(float ImmunitySeconds);
@@ -182,6 +184,7 @@ protected:
 	int32 PoisonTicksLeft = 0;
 	double PoisonImmuneUntil = 0.0;
 	float PoisonDamage = 0.f;
+	bool bPoisonIsBurn = false;
 	TWeakObjectPtr<AActor> PoisonSource;
 	double StunImmuneUntil = 0.0;
 	double SlowUntil = 0.0;

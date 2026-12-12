@@ -2995,6 +2995,76 @@ void UPWSelfTestSubsystem::BuildSteps()
 	{
 		if (Hero()) { Hero()->SetJournalOpen(false); }
 	});
+	Add(TEXT("Power sets"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || !GM()) { return; }
+		GM()->CancelEvents();
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		PS->AddInfluence(100000);
+		const int32 Known = PS->GetPowers().Num();
+		const TSubclassOf<UPWGameplayAbility> OldFirst = PS->GetPowers()[0];
+		const bool bPsi = PS->GetPowerSet() == 0 && OldFirst == UPWAbility_MindBolt::StaticClass();
+		Check(bPsi, TEXT("a hero starts with the Psionics set"));
+		PS->BuyEnhancement(OldFirst, EPWEnhancement::Damage);
+		int32 Slotted = 0;
+		for (int32 i = 0; i < APWPlayerState::NumStarterPowers; ++i) { Slotted += PS->GetEnhancements(PS->GetPowers()[i]).Num(); }
+		const int32 Free = PS->GetFreeEnhancements();
+		const bool bSwapped = PS->SetPowerSet(1) && PS->GetPowerSet() == 1 && PS->GetPowers().Num() == Known
+			&& PS->GetPowers()[0] == UPWAbility_EmberDart::StaticClass() && PS->GetPowers()[1] == UPWAbility_SearingLance::StaticClass() && PS->GetPowers()[2] == UPWAbility_Flashfire::StaticClass();
+		Check(bSwapped, TEXT("changing to the Cinder set swaps the three starting powers and keeps the rest"));
+		const bool bAbilities = H->GetAbilitySystemComponent()->FindAbilitySpecFromClass(UPWAbility_Flashfire::StaticClass()) && !H->GetAbilitySystemComponent()->FindAbilitySpecFromClass(UPWAbility_KineticBurst::StaticClass());
+		Check(bAbilities, TEXT("the hero can use the new powers and no longer has the old ones"));
+		const bool bRefund = PS->GetFreeEnhancements() == Free + Slotted && PS->GetEnhancements(OldFirst).Num() == 0;
+		Check(bRefund, FString::Printf(TEXT("enhancements in the old powers come back as free ones (%d)"), Slotted));
+		// A villain next to the hero, and fire in every direction.
+		const FTransform At(FRotator::ZeroRotator, H->GetActorLocation() + H->GetActorForwardVector() * 350.f + FVector(0.f, 0.f, 40.f));
+		APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		if (!V) { return; }
+		V->SetupEnemy(EPWEnemyRank::Boss, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+		V->FinishSpawning(At);
+		Victim = V;
+		RefillHero();
+		H->BreakFree(10.f);
+		H->AddDamageResistance(1.f, 8.f);
+		SavedA = V->GetHealth();
+		const bool bUsed = H->TryActivatePower(UPWAbility_Flashfire::StaticClass());
+		Check(bUsed, TEXT("Flashfire can be used"));
+		H->SetInfoScreenOpen(true);
+		Shot(TEXT("55_power_sets"));
+	});
+	Add(TEXT("Power sets: burning"), 1.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemyCharacter* V = Victim.Get();
+		if (!H || !V) { return; }
+		H->SetInfoScreenOpen(false);
+		const bool bBurning = V->IsBurning() && V->GetHealth() < SavedA;
+		Check(bBurning, FString::Printf(TEXT("Flashfire hurts a villain next to the hero and sets it alight (%.0f -> %.0f)"), SavedA, V->GetHealth()));
+		const bool bStayed = FVector::Dist2D(V->GetActorLocation(), H->GetActorLocation()) < 900.f;
+		Check(bStayed, TEXT("Flashfire does not knock villains back"));
+		SavedB = V->GetHealth();
+	});
+	Add(TEXT("Power sets: back to Psionics"), 2.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		if (APWEnemyCharacter* V = Victim.Get())
+		{
+			const bool bTicked = V->GetHealth() < SavedB - 0.5f;
+			Check(bTicked, FString::Printf(TEXT("a burning villain keeps losing health (%.0f -> %.0f)"), SavedB, V->GetHealth()));
+			V->Destroy();
+		}
+		const bool bBack = PS->SetPowerSet(0) && PS->GetPowerSet() == 0 && PS->GetPowers()[0] == UPWAbility_MindBolt::StaticClass()
+			&& H->GetAbilitySystemComponent()->FindAbilitySpecFromClass(UPWAbility_KineticBurst::StaticClass()) && !H->GetAbilitySystemComponent()->FindAbilitySpecFromClass(UPWAbility_Flashfire::StaticClass());
+		Check(bBack, TEXT("changing back restores the Psionics powers"));
+		H->ClearDamageResistance();
+		H->BreakFree(10.f);
+		RefillHero();
+	});
 	Add(TEXT("Mind Veil"), 0.8f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();

@@ -122,6 +122,13 @@ void APWProjectile::OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Other
 
 	bConsumed = true;
 	const bool bLanded = UPWCombatLibrary::ApplyDamage(Source.Get(), OtherActor, Damage);
+	if (bLanded && BurnSeconds > 0)
+	{
+		if (APWCharacterBase* Struck = Cast<APWCharacterBase>(OtherActor))
+		{
+			Struck->AddPoison(BurnPerSecond, BurnSeconds, Source.Get(), true);
+		}
+	}
 	if (bLanded && SlowDuration > 0.f)
 	{
 		if (APWCharacterBase* Struck = Cast<APWCharacterBase>(OtherActor))

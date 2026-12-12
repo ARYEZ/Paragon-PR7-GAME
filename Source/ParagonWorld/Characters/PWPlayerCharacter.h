@@ -158,10 +158,13 @@ protected:
 	void OnCycleTitle();
 	void OnRespec();
 	void OnCycleArchetype();
+	void OnCyclePowerSet();
 	UPROPERTY(Transient) TObjectPtr<UInputAction> TitleAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> RespecAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> ArchetypeAction;
 	double ArchetypeArmedUntil = 0.0;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> PowerSetAction;
+	double PowerSetArmedUntil = 0.0;
 	double RespecArmedUntil = 0.0;
 	bool bJournalScreen = false;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> JournalAction;

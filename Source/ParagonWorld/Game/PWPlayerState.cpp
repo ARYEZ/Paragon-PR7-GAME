@@ -248,6 +248,85 @@ bool APWPlayerState::SetArchetype(int32 NewArchetype)
 	return true;
 }
 
+TArray<TSubclassOf<UPWGameplayAbility>> APWPlayerState::GetStarterPowers(int32 Set)
+{
+	if (Set == 1)
+	{
+		return { UPWAbility_EmberDart::StaticClass(), UPWAbility_SearingLance::StaticClass(), UPWAbility_Flashfire::StaticClass() };
+	}
+	return { UPWAbility_MindBolt::StaticClass(), UPWAbility_PsionicLance::StaticClass(), UPWAbility_KineticBurst::StaticClass() };
+}
+
+int32 APWPlayerState::GetPowerSet() const
+{
+	return (Powers.Num() > 0 && Powers[0] == UPWAbility_EmberDart::StaticClass()) ? 1 : 0;
+}
+
+FString APWPlayerState::GetPowerSetName(int32 Set)
+{
+	return Set == 1 ? TEXT("Cinder") : TEXT("Psionics");
+}
+
+FString APWPlayerState::GetPowerSetSummary(int32 Set)
+{
+	return Set == 1 ? TEXT("Ember Dart, Searing Lance, Flashfire: less damage at first, villains keep burning") : TEXT("Mind Bolt, Psionic Lance, Kinetic Burst: damage up front and a knockback");
+}
+
+bool APWPlayerState::SetPowerSet(int32 NewSet)
+{
+	NewSet = FMath::Clamp(NewSet, 0, NumPowerSets - 1);
+	if (NewSet == GetPowerSet() || Powers.Num() < NumStarterPowers)
+	{
+		return false;
+	}
+	APWGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<APWGameMode>() : nullptr;
+	const int32 Cost = GetArchetypeChangeCost();
+	if (Influence < Cost)
+	{
+		if (GM)
+		{
+			GM->ShowMessage(FString::Printf(TEXT("Changing power set costs %d influence (you have %d)."), Cost, Influence), FLinearColor(1.f, 0.6f, 0.4f), 4.f);
+		}
+		return false;
+	}
+	Influence -= Cost;
+
+	// The three starting powers are swapped one for one; enhancements in the old ones come back as free ones.
+	const TArray<TSubclassOf<UPWGameplayAbility>> NewPowers = GetStarterPowers(NewSet);
+	TArray<TSubclassOf<UPWGameplayAbility>> Removed;
+	int32 Refunded = 0;
+	for (int32 i = 0; i < NumStarterPowers; ++i)
+	{
+		if (Powers[i])
+		{
+			Removed.Add(Powers[i]);
+			if (const TArray<EPWEnhancement>* Slots = Enhancements.Find(Powers[i]->GetFName()))
+			{
+				Refunded += Slots->Num();
+			}
+			Enhancements.Remove(Powers[i]->GetFName());
+		}
+		Powers[i] = NewPowers[i];
+	}
+	FreeEnhancements += Refunded;
+	if (APWPlayerCharacter* Hero = GetPawn<APWPlayerCharacter>())
+	{
+		Hero->ForgetPowers(Removed);
+		for (const TSubclassOf<UPWGameplayAbility>& Power : NewPowers)
+		{
+			Hero->GrantAbility(Power);
+		}
+	}
+	if (GM)
+	{
+		GM->ShowMessage(Refunded > 0
+			? FString::Printf(TEXT("Power set: %s. %d free enhancements to re-slot (N)."), *GetPowerSetName(NewSet), Refunded)
+			: FString::Printf(TEXT("Power set: %s."), *GetPowerSetName(NewSet)), FLinearColor(1.f, 0.85f, 0.2f), 5.f);
+	}
+	SaveProgress();
+	return true;
+}
+
 FString APWPlayerState::GetTipText(int32 Tip)
 {
 	static const TCHAR* const Tips[NumTips] = {

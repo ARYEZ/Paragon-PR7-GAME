@@ -68,6 +68,8 @@ bool UPWAbility_MindBolt::ExecutePower(APWCharacterBase* Character)
 		Projectile->InitProjectile(Character, Damage, ProjectileSpeed, Dir, PowerColor, (Target && UPWCombatLibrary::CanAttack(Character, Target)) ? Target : nullptr);
 		Projectile->SlowFraction = SlowFraction;
 		Projectile->SlowDuration = SlowDuration;
+		Projectile->BurnPerSecond = BurnPerSecond;
+		Projectile->BurnSeconds = BurnSeconds;
 		Projectile->SetEffects(TrailEffect, ImpactEffect, WorldHitEffect);
 		APWPowerVisual::SpawnEffect(Character, CastEffect, Start, Dir.Rotation());
 	}
@@ -118,6 +120,7 @@ bool UPWAbility_PsionicLance::ExecutePower(APWCharacterBase* Character)
 		if (Target && !Damaged.Contains(Target) && UPWCombatLibrary::ApplyDamage(Character, Target, Damage))
 		{
 			Damaged.Add(Target);
+			if (APWCharacterBase* Struck = BurnSeconds > 0 ? Cast<APWCharacterBase>(Target) : nullptr) { Struck->AddPoison(BurnPerSecond, BurnSeconds, Character, true); }
 		}
 	}
 
@@ -146,12 +149,51 @@ bool UPWAbility_KineticBurst::ExecutePower(APWCharacterBase* Character)
 	const FVector Center = Character->GetActorLocation();
 	for (APWCharacterBase* Target : UPWCombatLibrary::GetHostilesInSphere(Character, Center, Radius))
 	{
-		UPWCombatLibrary::ApplyDamage(Character, Target, Damage);
-		UPWCombatLibrary::Knockback(Target, Center, KnockbackStrength, KnockbackUp);
+		const bool bLanded = UPWCombatLibrary::ApplyDamage(Character, Target, Damage);
+		if (KnockbackStrength > 0.f) { UPWCombatLibrary::Knockback(Target, Center, KnockbackStrength, KnockbackUp); }
+		if (bLanded && BurnSeconds > 0) { Target->AddPoison(BurnPerSecond, BurnSeconds, Character, true); }
 	}
 	APWPowerVisual::SpawnPulse(Character, Center, Radius, PowerColor, 0.3f);
 	APWPowerVisual::SpawnEffect(Character, TEXT("Burst"), Center);
 	return false;
+}
+
+// ---------------------------------------------------------------------------
+// The Cinder set: the three starting powers as fire. Less damage up front, more over time, no knockback.
+// ---------------------------------------------------------------------------
+
+UPWAbility_EmberDart::UPWAbility_EmberDart()
+{
+	PowerName = LOCTEXT("EmberDartName", "Ember Dart");
+	ShortName = TEXT("Dart");
+	Description = LOCTEXT("EmberDartDesc", "A quick dart of fire. Less damage than Mind Bolt at first, but the target burns for 3 seconds.");
+	Damage = 13.f;
+	BurnPerSecond = 3.f;
+	BurnSeconds = 3;
+	PowerColor = FLinearColor(1.f, 0.5f, 0.15f);
+}
+
+UPWAbility_SearingLance::UPWAbility_SearingLance()
+{
+	PowerName = LOCTEXT("SearingLanceName", "Searing Lance");
+	ShortName = TEXT("Sear");
+	Description = LOCTEXT("SearingLanceDesc", "A beam of fire through every enemy in a line. Each one burns for 4 seconds.");
+	Damage = 55.f;
+	BurnPerSecond = 8.f;
+	BurnSeconds = 4;
+	PowerColor = FLinearColor(1.f, 0.35f, 0.1f);
+}
+
+UPWAbility_Flashfire::UPWAbility_Flashfire()
+{
+	PowerName = LOCTEXT("FlashfireName", "Flashfire");
+	ShortName = TEXT("Flash");
+	Description = LOCTEXT("FlashfireDesc", "Fire in every direction. No knockback, but everyone near you burns for 4 seconds.");
+	Damage = 22.f;
+	KnockbackStrength = 0.f;
+	BurnPerSecond = 5.f;
+	BurnSeconds = 4;
+	PowerColor = FLinearColor(1.f, 0.65f, 0.2f);
 }
 
 // ---------------------------------------------------------------------------

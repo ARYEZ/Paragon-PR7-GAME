@@ -180,6 +180,14 @@ public:
 	int32 GetArchetypeChangeCost() const { return HeroLevel <= 1 ? 0 : GetRespecCost(); }
 	bool SetArchetype(int32 NewArchetype);
 	static FString GetArchetypeName(int32 Type);
+
+	/** Primary power set: which three starting powers the hero has. Psionics (0) or Cinder (1). Changing costs the same as an archetype change. */
+	static const int32 NumPowerSets = 2;
+	int32 GetPowerSet() const;
+	static FString GetPowerSetName(int32 Set);
+	static FString GetPowerSetSummary(int32 Set);
+	static TArray<TSubclassOf<UPWGameplayAbility>> GetStarterPowers(int32 Set);
+	bool SetPowerSet(int32 NewSet);
 	static FString GetArchetypeSummary(int32 Type);
 	static float GetArchetypeDamageScale(int32 Type);
 	static float GetArchetypeHealthScale(int32 Type);

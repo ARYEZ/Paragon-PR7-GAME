@@ -29,6 +29,9 @@ protected:
 	/** Optional slow applied to whoever the bolt hits. */
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float SlowFraction = 0.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float SlowDuration = 0.f;
+	/** Optional burn left on whoever is hit (the Cinder set). */
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float BurnPerSecond = 0.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") int32 BurnSeconds = 0;
 
 public:
 	float GetSlowDuration() const { return SlowDuration; }
@@ -51,6 +54,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 75.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float Range = 3500.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float BeamRadius = 45.f;
+	/** Optional burn left on whoever is hit (the Cinder set). */
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float BurnPerSecond = 0.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") int32 BurnSeconds = 0;
 };
 
 /** Point-blank AoE that damages and knocks enemies back. */
@@ -69,6 +75,36 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float Radius = 600.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float KnockbackStrength = 1400.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float KnockbackUp = 450.f;
+	/** Optional burn left on whoever is hit (the Cinder set). */
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float BurnPerSecond = 0.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") int32 BurnSeconds = 0;
+};
+
+/** Cinder set, power 1: a weaker dart that leaves its target burning. */
+UCLASS()
+class UPWAbility_EmberDart : public UPWAbility_MindBolt
+{
+	GENERATED_BODY()
+public:
+	UPWAbility_EmberDart();
+};
+
+/** Cinder set, power 2: a piercing beam of fire; everyone along it burns. */
+UCLASS()
+class UPWAbility_SearingLance : public UPWAbility_PsionicLance
+{
+	GENERATED_BODY()
+public:
+	UPWAbility_SearingLance();
+};
+
+/** Cinder set, power 3: fire in every direction. No knockback; everyone near the hero burns. */
+UCLASS()
+class UPWAbility_Flashfire : public UPWAbility_KineticBurst
+{
+	GENERATED_BODY()
+public:
+	UPWAbility_Flashfire();
 };
 
 /** Travel power toggle: switches to flying movement and drains endurance while on. */

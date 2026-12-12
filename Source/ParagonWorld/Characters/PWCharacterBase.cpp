@@ -197,7 +197,7 @@ int32 APWCharacterBase::GetPoisonTicksDealt()
 	return GPoisonTicksDealt;
 }
 
-void APWCharacterBase::AddPoison(float DamagePerSecond, int32 Seconds, AActor* Source)
+void APWCharacterBase::AddPoison(float DamagePerSecond, int32 Seconds, AActor* Source, bool bBurn)
 {
 	if (bDead || DamagePerSecond <= 0.f || Seconds <= 0 || !Source || IsPoisonImmune())
 	{
@@ -207,7 +207,13 @@ void APWCharacterBase::AddPoison(float DamagePerSecond, int32 Seconds, AActor* S
 	PoisonDamage = FMath::Max(bFresh ? 0.f : PoisonDamage, DamagePerSecond);
 	PoisonTicksLeft = FMath::Max(PoisonTicksLeft, Seconds);
 	PoisonSource = Source;
-	if (bFresh)
+	bPoisonIsBurn = bBurn;
+	if (bFresh && bBurn)
+	{
+		GetWorldTimerManager().SetTimer(PoisonTimer, this, &APWCharacterBase::PoisonTick, 1.f, true);
+		APWHUD::AddFloatingText(this, GetActorLocation() + FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 50.f), TEXT("BURNING"), FLinearColor(1.f, 0.55f, 0.2f), 1.2f);
+	}
+	else if (bFresh)
 	{
 		GetWorldTimerManager().SetTimer(PoisonTimer, this, &APWCharacterBase::PoisonTick, 1.f, true);
 		APWHUD::AddFloatingText(this, GetActorLocation() + FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 50.f), TEXT("POISONED"), FLinearColor(0.5f, 1.f, 0.3f), 1.1f);

@@ -26,6 +26,9 @@ public:
 	/** Optional: whoever this hits is slowed. */
 	float SlowFraction = 0.f;
 	float SlowDuration = 0.f;
+	/** Optional burn left on whoever the projectile hits. */
+	float BurnPerSecond = 0.f;
+	int32 BurnSeconds = 0;
 
 	void InitProjectile(AActor* InSource, float InDamage, float Speed, const FVector& Direction, const FLinearColor& Color, AActor* InHomingTarget = nullptr);
 

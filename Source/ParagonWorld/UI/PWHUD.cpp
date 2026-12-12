@@ -935,6 +935,7 @@ void APWHUD::DrawHelp()
 		{ TEXT("L"), TEXT("Mission journal") },
 		{ TEXT("U"), TEXT("Change your title (earned by level and badges)") },
 		{ TEXT("I"), TEXT("On the hero info screen (P): change archetype - Adept, Striker, Bulwark or Warden (free at level 1)") },
+		{ TEXT("F5"), TEXT("On the hero info screen (P): change power set - Psionics or Cinder (free at level 1)") },
 		{ TEXT("K"), TEXT("On the enhancement screen: respec (press twice) - pay influence to choose your powers again") },
 		{ TEXT("-"), TEXT("Resonance (always on): each attack that lands adds +4% damage, up to +20%; fades after 8 s without a hit") },
 		{ TEXT("J"), TEXT("Emote (press again for the next one)") },
@@ -1002,7 +1003,8 @@ void APWHUD::DrawTargetWindow(const APWPlayerCharacter* Hero)
 	if (Target->IsAsleep())             { StatusTags.Emplace(TEXT("ASLEEP - a hit wakes it"), FLinearColor(0.6f, 0.75f, 1.f)); }
 	else if (Target->IsStunned())       { StatusTags.Emplace(TEXT("HELD"), FLinearColor(0.7f, 0.6f, 1.f)); }
 	if (Target->GetSlowRemaining() > 0.f) { StatusTags.Emplace(TEXT("SLOWED"), FLinearColor(1.f, 0.9f, 0.3f)); }
-	if (Target->IsPoisoned())           { StatusTags.Emplace(TEXT("POISONED"), FLinearColor(0.5f, 1.f, 0.3f)); }
+	if (Target->IsBurning())            { StatusTags.Emplace(TEXT("BURNING"), FLinearColor(1.f, 0.55f, 0.2f)); }
+	else if (Target->IsPoisoned())      { StatusTags.Emplace(TEXT("POISONED"), FLinearColor(0.5f, 1.f, 0.3f)); }
 	if (Enemy && Enemy->IsConfused())   { StatusTags.Emplace(FString::Printf(TEXT("CONFUSED %.0fs"), Enemy->GetConfuseRemaining()), FLinearColor(0.85f, 0.55f, 1.f)); }
 	if (Enemy && Enemy->IsEnraged())    { StatusTags.Emplace(TEXT("ENRAGED +50% damage"), FLinearColor(1.f, 0.3f, 0.2f)); }
 	if (Enemy && Enemy->GetSupportPower()) { StatusTags.Emplace(TEXT("HEALER"), FLinearColor(0.75f, 1.f, 0.45f)); }
@@ -1568,7 +1570,7 @@ void APWHUD::DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 void APWHUD::DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
 {
 	const float W = 600.f;
-	const float H = 334.f + 18.f * APWPlayerState::NumBadges;
+	const float H = 378.f + 18.f * APWPlayerState::NumBadges;
 	const float X = (Canvas->ClipX - W) * 0.5f;
 	const float Y = FMath::Max(40.f, (Canvas->ClipY - H) * 0.5f); // (the panel must fit a 720-line screen)
 	const FLinearColor Gold = PR7Accent; // (name kept from the old gold chrome)
@@ -1589,6 +1591,9 @@ void APWHUD::DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
 		const int32 Cost = PS->GetArchetypeChangeCost();
 		Row(Cost > 0 ? FString::Printf(TEXT("Archetype  [I: change, %d]"), Cost) : FString(TEXT("Archetype  [I to change]")), APWPlayerState::GetArchetypeName(PS->GetArchetype()));
 		DrawText(APWPlayerState::GetArchetypeSummary(PS->GetArchetype()), Grey, X + 44.f, RowY, SmallFont());
+		RowY += 24.f;
+		Row(Cost > 0 ? FString::Printf(TEXT("Power set  [F5: change, %d]"), Cost) : FString(TEXT("Power set  [F5 to change]")), APWPlayerState::GetPowerSetName(PS->GetPowerSet()));
+		DrawText(APWPlayerState::GetPowerSetSummary(PS->GetPowerSet()), Grey, X + 44.f, RowY, SmallFont());
 		RowY += 24.f;
 	}
 	Row(TEXT("Villains defeated"), FString::FromInt(PS->GetDefeats()));

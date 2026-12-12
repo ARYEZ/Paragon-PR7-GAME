@@ -500,6 +500,30 @@ void APWPlayerCharacter::OnCycleArchetype()
 	PS->SetArchetype(Next);
 }
 
+void APWPlayerCharacter::OnCyclePowerSet()
+{
+	APWPlayerState* PS = GetPWPlayerState();
+	if (!PS || !bInfoScreen || bDead)
+	{
+		return;
+	}
+	const int32 Next = (PS->GetPowerSet() + 1) % APWPlayerState::NumPowerSets;
+	const int32 Cost = PS->GetArchetypeChangeCost();
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Cost > 0 && Now > PowerSetArmedUntil)
+	{
+		// Past level 1 a change costs influence: ask twice.
+		PowerSetArmedUntil = Now + 4.0;
+		if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+		{
+			GM->ShowMessage(FString::Printf(TEXT("Swap your starting powers for the %s set for %d influence? Press F5 again to confirm."), *APWPlayerState::GetPowerSetName(Next), Cost), FLinearColor(1.f, 0.85f, 0.2f), 4.f);
+		}
+		return;
+	}
+	PowerSetArmedUntil = 0.0;
+	PS->SetPowerSet(Next);
+}
+
 void APWPlayerCharacter::OnToggleEnhance()
 {
 	bEnhanceScreen = !bEnhanceScreen;
@@ -894,6 +918,8 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(TitleAction, EKeys::U);
 	ArchetypeAction = MakeAction(this, TEXT("IA_Archetype"), EInputActionValueType::Boolean);
 	InputContext->MapKey(ArchetypeAction, EKeys::I);
+	PowerSetAction = MakeAction(this, TEXT("IA_PowerSet"), EInputActionValueType::Boolean);
+	InputContext->MapKey(PowerSetAction, EKeys::F5);
 	RespecAction = MakeAction(this, TEXT("IA_Respec"), EInputActionValueType::Boolean);
 	InputContext->MapKey(RespecAction, EKeys::K);
 	NotorietyAction = MakeAction(this, TEXT("IA_Notoriety"), EInputActionValueType::Boolean);
@@ -994,6 +1020,7 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(TitleAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleTitle);
 	Input->BindAction(RespecAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnRespec);
 	Input->BindAction(ArchetypeAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleArchetype);
+	Input->BindAction(PowerSetAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCyclePowerSet);
 	for (int32 i = 0; i < InspirationActions.Num(); ++i)
 	{
 		Input->BindAction(InspirationActions[i], ETriggerEvent::Started, this, &APWPlayerCharacter::OnUseInspiration, i);

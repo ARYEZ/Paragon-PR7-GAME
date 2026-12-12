@@ -98,6 +98,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | The self-test presses real keys (27 checks: movement, jump, sprint, travel power, help, emote, inspiration, rest, Tab, power 1, talk, and the screen keys) so broken bindings are caught | `Test/PWSelfTestSubsystem` |
 | Fight probe in the self-test: a bot plays the hero with only the three starting powers and real dice against a street gang at its level, and the report gets a `BALANCE:` line (time to win, health left) | `Test/PWSelfTestSubsystem` |
 | Mind Veil (level-up pool toggle): villains notice a veiled hero only from 30% of their normal range; the first hit from the veil is an "AMBUSH!" for 1.5x damage and ends it | `GAS/PWPlayerPowers`, `GAS/PWCombatLibrary`, `AI/PWEnemyAIController` |
+| Primary power sets (`F5` on the hero info screen): Psionics (Mind Bolt, Psionic Lance, Kinetic Burst) or Cinder (Ember Dart, Searing Lance, Flashfire: less damage up front, villains burn for 3-4 s, no knockback). Free at level 1, then the respec price; enhancements in the swapped powers are refunded | `Game/PWPlayerState`, `GAS/PWPlayerPowers` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -136,7 +137,7 @@ If the level has no contact, the mission is handed out automatically after 2 sec
 
 WASD move · Mouse aim · Space jump / fly up · C or Ctrl fly down · 1–9 powers · F flight ·
 Tab next target · Left click target the enemy under the crosshair · Shift sprint on/off ·
-Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · M city map · L mission journal · U title · K respec (twice, on the enhancement screen) · I archetype (on the hero info screen) · J emote · Y swap power tray · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
+Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · M city map · L mission journal · U title · K respec (twice, on the enhancement screen) · I archetype (on the hero info screen) · F5 power set (on the hero info screen) · J emote · Y swap power tray · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
 F10 twice erases the saved hero and starts over at level 1
 
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With
