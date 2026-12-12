@@ -35,7 +35,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Influence (currency from defeats and missions) and seven badges, both saved | `Game/PWPlayerState` |
 | Enhancements (N): spend influence on Damage / Recharge / Endurance upgrades, three slots per power, saved | `Game/PWPlayerState`, `GAS/PWGameplayAbility` |
 | Second villain faction, the Gilt Circle (Gilt Blade, Gilt Seer, Gilt Templar whose strike holds the hero); street groups and boss hunts alternate gangs | `Characters/PWEnemyCharacter`, `GAS/PWEnemyPowers`, `AI/PWEnemySpawnGroup` |
-| Travel powers: Flight, Super Jump, Super Speed (T switches, F toggles), choice saved | `GAS/PWPlayerPowers`, `Characters/PWPlayerCharacter` |
+| Travel powers: Flight, Super Jump, Super Speed and Teleport (T switches, F toggles; Teleport is not a toggle: F jumps to where the camera points, up to 60 m, 12 endurance a jump), choice saved | `GAS/PWPlayerPowers`, `Characters/PWPlayerCharacter` |
 | Combat log (bottom right) | `UI/PWHUD` |
 | Break Free (ends a hold, 30 s protection) and Awaken (automatic: get back up where you fell, no debt) inspirations | `Game/PWPlayerState`, `Game/PWGameMode` |
 | Bosses below half health call three reinforcements, once; five seconds of protection after respawn | `Characters/PWEnemyCharacter`, `AI/PWEnemySpawnGroup` |
@@ -179,7 +179,7 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
    easy, white = even, yellow/orange/red/purple = dangerous). Powers now go to that target; some attacks MISS.
 9. Press a power while it is recharging: it gets a red "QUEUED" ring and fires by itself when ready.
 10. `Shift` toggles sprint. `R` rests (stand still to recover fast). `T` switches the travel power that `F`
-    toggles: Flight, Super Jump, Super Speed.
+    toggles: Flight, Super Jump, Super Speed. A fourth, Teleport, is a single jump per press.
 11. Villains drop inspirations into the tray bottom-left; use them with `Z` `X` `V` `B`.
 12. After the first mission talk to the agent again: you get street sweeps and boss hunts in turn. Follow the
     yellow arrow / radar square. A boss below half health calls reinforcements.

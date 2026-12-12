@@ -613,7 +613,7 @@ void APWHUD::DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 void APWHUD::DrawMessages(const APWGameMode* GM, bool bScreenOpen)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	// With a screen open the lines move to the top edge, between the vitals and the mission panel, and only the newest two show.
+	// With a screen open the lines move to the top edge, above the screen's title, and only the newest one shows (a second would sit on the title).
 	float Y = bScreenOpen ? 6.f : Canvas->ClipY * 0.18f;
 	const float WrapW = bScreenOpen ? FMath::Min(440.f, Canvas->ClipX - 80.f) : FMath::Min(760.f, Canvas->ClipX - 80.f);
 	// Only the five newest messages: a longer stack would run into the panels below it.
@@ -622,7 +622,7 @@ void APWHUD::DrawMessages(const APWGameMode* GM, bool bScreenOpen)
 	{
 		Live += Msg.ExpireTime >= Now ? 1 : 0;
 	}
-	int32 Skip = FMath::Max(0, Live - (bScreenOpen ? 2 : 5));
+	int32 Skip = FMath::Max(0, Live - (bScreenOpen ? 1 : 5));
 	for (const FPWHudMessage& Msg : GM->GetMessages())
 	{
 		if (Msg.ExpireTime < Now || Skip-- > 0)
@@ -919,7 +919,7 @@ void APWHUD::DrawHelp()
 		{ TEXT("Space"), TEXT("Jump   (fly up while flying)") },
 		{ TEXT("C / Ctrl"), TEXT("Fly down") },
 		{ TEXT("F"), TEXT("Toggle your travel power") },
-		{ TEXT("T"), TEXT("Switch travel power: Flight / Super Jump / Super Speed") },
+		{ TEXT("T"), TEXT("Switch travel power: Flight / Super Jump / Super Speed / Teleport") },
 		{ TEXT("Shift"), TEXT("Toggle Sprint") },
 		{ TEXT("P"), TEXT("Hero info: record, badges, notoriety") },
 		{ TEXT("O"), TEXT("Notoriety: make villains tougher (and worth more)") },

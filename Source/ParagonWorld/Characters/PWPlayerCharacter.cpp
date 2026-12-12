@@ -96,7 +96,7 @@ void APWPlayerCharacter::SyncPowersFromPlayerState()
 			GrantAbility(Power);
 		}
 	}
-	TravelPowers = { UPWAbility_Flight::StaticClass(), UPWAbility_SuperJump::StaticClass(), UPWAbility_SuperSpeed::StaticClass() };
+	TravelPowers = { UPWAbility_Flight::StaticClass(), UPWAbility_SuperJump::StaticClass(), UPWAbility_SuperSpeed::StaticClass(), UPWAbility_Teleport::StaticClass() };
 	for (const TSubclassOf<UPWGameplayAbility>& Power : TravelPowers)
 	{
 		GrantAbility(Power);

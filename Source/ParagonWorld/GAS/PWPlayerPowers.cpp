@@ -159,6 +159,61 @@ bool UPWAbility_KineticBurst::ExecutePower(APWCharacterBase* Character)
 }
 
 // ---------------------------------------------------------------------------
+// Teleport (travel power)
+// ---------------------------------------------------------------------------
+
+UPWAbility_Teleport::UPWAbility_Teleport()
+{
+	PowerName = LOCTEXT("TeleportName", "Teleport");
+	ShortName = TEXT("Port");
+	Description = LOCTEXT("TeleportDesc", "Jump to where you are looking, up to 60 m away. Each jump costs endurance.");
+	EnduranceCost = 12.f;
+	CooldownDuration = 1.5f;
+	PowerColor = FLinearColor(0.6f, 0.8f, 1.f);
+}
+
+bool UPWAbility_Teleport::ExecutePower(APWCharacterBase* Character)
+{
+	UWorld* World = Character->GetWorld();
+	// Along the camera, not at the selected target: this is for getting about, not for landing on a villain.
+	FVector ViewLoc = Character->GetMuzzleLocation();
+	FRotator ViewRot = Character->GetActorRotation();
+	if (const AController* Controller = Character->GetController())
+	{
+		Controller->GetPlayerViewPoint(ViewLoc, ViewRot);
+	}
+	const FVector Dir = ViewRot.Vector();
+	const FVector From = Character->GetActorLocation();
+	const FVector End = ViewLoc + Dir * (Range + FVector::Dist(ViewLoc, From));
+
+	FVector Dest = End;
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(Teleport), false, Character);
+	if (World->LineTraceSingleByChannel(Hit, ViewLoc, End, ECC_Visibility, Params))
+	{
+		Dest = Hit.ImpactPoint + Hit.ImpactNormal * 60.f - Dir * 60.f; // just short of whatever is in the way
+	}
+	Dest.Z += Character->GetSimpleCollisionHalfHeight() + 10.f;
+	if (FVector::DistSquared(Dest, From) > FMath::Square(Range))
+	{
+		Dest = From + (Dest - From).GetSafeNormal() * Range;
+	}
+
+	const bool bMoved = Character->TeleportTo(Dest, Character->GetActorRotation()) || Character->TeleportTo(Dest - Dir * 200.f, Character->GetActorRotation());
+	if (bMoved)
+	{
+		Character->GetCharacterMovement()->StopMovementImmediately();
+		APWPowerVisual::SpawnPulse(Character, From, 160.f, PowerColor, 0.35f);
+		APWPowerVisual::SpawnPulse(Character, Character->GetActorLocation(), 160.f, PowerColor, 0.35f);
+	}
+	else
+	{
+		APWHUD::AddFloatingText(Character, From + FVector(0.f, 0.f, Character->GetSimpleCollisionHalfHeight() + 50.f), TEXT("NO ROOM THERE"), FLinearColor(1.f, 0.6f, 0.4f), 1.2f);
+	}
+	return false;
+}
+
+// ---------------------------------------------------------------------------
 // The Cinder set: the three starting powers as fire. Less damage up front, more over time, no knockback.
 // ---------------------------------------------------------------------------
 

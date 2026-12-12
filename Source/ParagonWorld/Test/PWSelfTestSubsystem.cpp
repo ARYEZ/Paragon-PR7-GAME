@@ -1040,6 +1040,38 @@ void UPWSelfTestSubsystem::BuildSteps()
 		// A stray Gilt bolt may have slowed the hero: compare against the unslowed speed.
 		Check(H->GetCharacterMovement()->MaxWalkSpeed / H->GetSlowFactor() > 1500.f, FString::Printf(TEXT("Super Speed raises run speed (%.0f, slow x%.1f)"), H->GetCharacterMovement()->MaxWalkSpeed, H->GetSlowFactor()));
 		H->CycleTravelPower();
+		const bool bPort = H->GetTravelPower() == UPWAbility_Teleport::StaticClass() && PS->GetTravelChoice() == 3;
+		Check(bPort, TEXT("next is Teleport"));
+		{
+			// Look along the clearest of four directions, a little upwards, and jump.
+			const FVector Before = H->GetActorLocation();
+			float BestClear = 0.f; float BestYaw = H->GetActorRotation().Yaw;
+			for (int32 Quarter = 0; Quarter < 4; ++Quarter)
+			{
+				const float Yaw = H->GetActorRotation().Yaw + 90.f * Quarter;
+				const FVector To = Before + FRotator(20.f, Yaw, 0.f).Vector() * 6000.f;
+				FHitResult Wall;
+				const float Clear = GetWorld()->LineTraceSingleByChannel(Wall, Before, To, ECC_Visibility, FCollisionQueryParams(NAME_None, false, H)) ? Wall.Distance : 6000.f;
+				if (Clear > BestClear) { BestClear = Clear; BestYaw = Yaw; }
+			}
+			if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(20.f, BestYaw, 0.f)); }
+			RefillHero();
+			const float EnduranceBefore = H->GetEndurance();
+			const bool bUsed = H->TryActivatePower(H->GetTravelPower());
+			const float Moved = FVector::Dist(H->GetActorLocation(), Before);
+			if (BestClear > 1500.f)
+			{
+				Check(bUsed && Moved > 800.f && Moved < 6200.f, FString::Printf(TEXT("Teleport jumps the hero to where the camera points (%.0f m of a clear %.0f m)"), Moved / 100.f, BestClear / 100.f));
+			}
+			else
+			{
+				Note(FString::Printf(TEXT("no clear direction for a long teleport here (best %.0f m): moved %.0f m"), BestClear / 100.f, Moved / 100.f));
+			}
+			const bool bCost = bUsed && H->GetEndurance() < EnduranceBefore && !H->IsPowerActive(H->GetTravelPower());
+			Check(bCost, TEXT("each teleport costs endurance, and it is not a toggle"));
+			TeleportHero(Before);
+		}
+		H->CycleTravelPower();
 		Check(H->GetTravelPower() == UPWAbility_Flight::StaticClass() && PS->GetTravelChoice() == 0, TEXT("cycling returns to Flight"));
 
 		H->Stun(0.3f);

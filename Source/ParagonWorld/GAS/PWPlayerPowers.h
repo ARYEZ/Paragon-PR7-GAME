@@ -80,6 +80,18 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Power") int32 BurnSeconds = 0;
 };
 
+/** Travel power (not a toggle): jump to where the camera is pointing, up to Range away. */
+UCLASS()
+class UPWAbility_Teleport : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+public:
+	UPWAbility_Teleport();
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Range = 6000.f;
+};
+
 /** Cinder set, power 1: a weaker dart that leaves its target burning. */
 UCLASS()
 class UPWAbility_EmberDart : public UPWAbility_MindBolt

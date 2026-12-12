@@ -591,7 +591,7 @@ bool APWPlayerState::LoadProgress()
 	UnspentPicks = FMath::Max(0, Save->UnspentPicks);
 	XPDebt = FMath::Max(0, Save->XPDebt);
 	Influence = FMath::Max(0, Save->Influence);
-	TravelChoice = FMath::Clamp(Save->TravelChoice, 0, 2);
+	TravelChoice = FMath::Clamp(Save->TravelChoice, 0, 3);
 	Notoriety = FMath::Clamp(Save->Notoriety, 0, NumNotorietyLevels - 1);
 	Title = FMath::Clamp(Save->Title, 0, NumTitles - 1);
 	Archetype = FMath::Clamp(Save->Archetype, 0, NumArchetypes - 1);
