@@ -665,6 +665,17 @@ void APWPlayerState::EraseSavedProgress()
 	UGameplayStatics::DeleteGameInSlot(PWSaveSlot, 0);
 }
 
+bool APWPlayerState::ConsumeCreationOffer()
+{
+	// (Not in the automated playthrough, which has saving switched off.)
+	if (bCreationOffered || bLoadedFromSave || HeroLevel > 1 || !IsSavingEnabled())
+	{
+		return false;
+	}
+	bCreationOffered = true;
+	return true;
+}
+
 int32 APWPlayerState::GetNumCostumes()
 {
 	return 1 + UPWAssetSettings::Get()->Costumes.Num();

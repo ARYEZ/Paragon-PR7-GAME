@@ -90,6 +90,9 @@ public:
 	void ApplyCostume();
 	/** The mesh for a costume; null for the standard look or if the asset is missing. */
 	static USkeletalMesh* GetCostumeMesh(int32 Index);
+	/** "Create your hero": shown once to a brand-new hero. I, F5 and F6 make the choices, Enter closes it. */
+	bool IsCreateScreenOpen() const { return bCreateScreen; }
+	void SetCreateScreenOpen(bool bOpen) { bCreateScreen = bOpen; }
 	bool IsInfoScreenOpen() const { return bInfoScreen; }
 	void SetInfoScreenOpen(bool bOpen) { bInfoScreen = bOpen; }
 
@@ -187,6 +190,9 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> EmoteAction;
 	UPROPERTY(Transient) TObjectPtr<class UAnimMontage> EmoteMontage;
 	bool bMapScreen = false;
+	bool bCreateScreen = false;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> ConfirmAction;
+	void OnConfirm();
 	UPROPERTY(Transient) TObjectPtr<UInputAction> MapAction;
 	void OnToggleInfo();
 	void OnToggleAutoAttack();

@@ -48,6 +48,7 @@ protected:
 	void DrawHelp();
 	void DrawCombatLog();
 	void DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS);
+	void DrawCreate(const APWPlayerState* PS);
 	void DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM);
 	void DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, const APWPlayerState* PS);
 	void DrawJournal(const APWGameMode* GM, const APWPlayerState* PS);

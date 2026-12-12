@@ -75,6 +75,13 @@ void APWPlayerCharacter::PossessedBy(AController* NewController)
 	ApplyLevelStats(true);
 	SyncPowersFromPlayerState();
 	ApplyCostume();
+	if (APWPlayerState* PS = GetPWPlayerState())
+	{
+		if (PS->ConsumeCreationOffer())
+		{
+			bCreateScreen = true;
+		}
+	}
 }
 
 APWPlayerState* APWPlayerCharacter::GetPWPlayerState() const
@@ -281,7 +288,7 @@ void APWPlayerCharacter::UpdateTips()
 	NextTipCheck = Now + 0.5;
 	APWPlayerState* PS = GetPWPlayerState();
 	const APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>();
-	if (!PS || !GM || bDead || bEnhanceScreen || bInfoScreen || bMapScreen || bJournalScreen)
+	if (!PS || !GM || bDead || bEnhanceScreen || bInfoScreen || bMapScreen || bJournalScreen || bCreateScreen)
 	{
 		return;
 	}
@@ -495,7 +502,7 @@ float APWPlayerCharacter::GetReflectFraction() const
 void APWPlayerCharacter::OnCycleArchetype()
 {
 	APWPlayerState* PS = GetPWPlayerState();
-	if (!PS || !bInfoScreen || bDead)
+	if (!PS || !(bInfoScreen || bCreateScreen) || bDead)
 	{
 		return;
 	}
@@ -595,7 +602,7 @@ void APWPlayerCharacter::OnCycleCostume()
 void APWPlayerCharacter::OnCyclePowerSet()
 {
 	APWPlayerState* PS = GetPWPlayerState();
-	if (!PS || !bInfoScreen || bDead)
+	if (!PS || !(bInfoScreen || bCreateScreen) || bDead)
 	{
 		return;
 	}
@@ -743,8 +750,22 @@ void APWPlayerCharacter::OnToggleAutoAttack()
 	}
 }
 
+void APWPlayerCharacter::OnConfirm()
+{
+	if (!bCreateScreen)
+	{
+		return;
+	}
+	bCreateScreen = false;
+	if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+	{
+		GM->ShowMessage(TEXT("Good luck out there, hero. H shows the controls."), FLinearColor(0.7f, 0.9f, 1.f), 5.f);
+	}
+}
+
 void APWPlayerCharacter::OnToggleInfo()
 {
+	bCreateScreen = false;
 	bInfoScreen = !bInfoScreen;
 	bEnhanceScreen = false;
 	bMapScreen = false;
@@ -1012,6 +1033,8 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(ArchetypeAction, EKeys::I);
 	PowerSetAction = MakeAction(this, TEXT("IA_PowerSet"), EInputActionValueType::Boolean);
 	InputContext->MapKey(PowerSetAction, EKeys::F5);
+	ConfirmAction = MakeAction(this, TEXT("IA_Confirm"), EInputActionValueType::Boolean);
+	InputContext->MapKey(ConfirmAction, EKeys::Enter);
 	CostumeAction = MakeAction(this, TEXT("IA_Costume"), EInputActionValueType::Boolean);
 	InputContext->MapKey(CostumeAction, EKeys::F6);
 	RespecAction = MakeAction(this, TEXT("IA_Respec"), EInputActionValueType::Boolean);
@@ -1116,6 +1139,7 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(ArchetypeAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleArchetype);
 	Input->BindAction(PowerSetAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCyclePowerSet);
 	Input->BindAction(CostumeAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleCostume);
+	Input->BindAction(ConfirmAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnConfirm);
 	for (int32 i = 0; i < InspirationActions.Num(); ++i)
 	{
 		Input->BindAction(InspirationActions[i], ETriggerEvent::Started, this, &APWPlayerCharacter::OnUseInspiration, i);

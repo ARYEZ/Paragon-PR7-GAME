@@ -109,6 +109,10 @@ void APWHUD::DrawHUD()
 	{
 		DrawInfo(Hero, PS);
 	}
+	else if (Hero && PS && Hero->IsCreateScreenOpen())
+	{
+		DrawCreate(PS);
+	}
 	else if (Hero && GM && Hero->IsMapOpen())
 	{
 		DrawMap(Hero, GM, PS);
@@ -1592,6 +1596,61 @@ void APWHUD::DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 	// The hero: a small arrowhead pointing up.
 	DrawLine(Center.X, Center.Y - 6.f, Center.X - 4.f, Center.Y + 4.f, FLinearColor::White, 2.f);
 	DrawLine(Center.X, Center.Y - 6.f, Center.X + 4.f, Center.Y + 4.f, FLinearColor::White, 2.f);
+}
+
+void APWHUD::DrawCreate(const APWPlayerState* PS)
+{
+	// On the left, clear of the hero in the middle of the screen: the costume has to be seen while it is chosen.
+	const float W = 470.f;
+	const float X = 24.f;
+	const float Y = 186.f;
+	const FLinearColor Grey(0.8f, 0.8f, 0.8f);
+	struct FChoice { const TCHAR* Key; const TCHAR* Label; FString Value; FString Note; };
+	const FChoice Choices[] = {
+		{ TEXT("I"), TEXT("Archetype"), APWPlayerState::GetArchetypeName(PS->GetArchetype()), APWPlayerState::GetArchetypeSummary(PS->GetArchetype()) },
+		{ TEXT("F5"), TEXT("Power set"), APWPlayerState::GetPowerSetName(PS->GetPowerSet()), APWPlayerState::GetPowerSetSummary(PS->GetPowerSet()) },
+		{ TEXT("F6"), TEXT("Costume"), FString::Printf(TEXT("%s  (%d of %d)"), *APWPlayerState::GetCostumeName(PS->GetCostume()), PS->GetCostume() + 1, APWPlayerState::GetNumCostumes()),
+			FString(TEXT("turn the camera with the mouse to look at your hero")) },
+	};
+	// Measure first: the notes wrap, so the panel's height depends on the choices.
+	TArray<TArray<FString>> Notes;
+	float H = 44.f;
+	for (const FChoice& Choice : Choices)
+	{
+		TArray<FString>& Rows = Notes.AddDefaulted_GetRef();
+		WrapText(Choice.Note, SmallFont(), W - 64.f, Rows);
+		H += 26.f + 18.f * Rows.Num() + 10.f;
+	}
+	const FString Footer = TEXT("You can change all of this later on the hero screen (P). Archetype and power set are free only at level 1.");
+	TArray<FString> FooterRows;
+	WrapText(Footer, SmallFont(), W - 40.f, FooterRows);
+	H += 30.f + 18.f * FooterRows.Num() + 10.f;
+
+	DrawRect(PR7Screen(0.92f), X, Y, W, H);
+	DrawFrame(X, Y, W, H, PR7Accent, 2.f);
+	DrawTextCentered(TEXT("CREATE YOUR HERO"), X + W * 0.5f, Y + 12.f, PR7Accent, 1.f, MediumFont());
+	float RowY = Y + 44.f;
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Choices); ++i)
+	{
+		DrawText(FString::Printf(TEXT("[%s]"), Choices[i].Key), PR7Orange, X + 20.f, RowY, MediumFont());
+		DrawText(Choices[i].Label, PR7Pearl, X + 70.f, RowY, MediumFont());
+		DrawText(Choices[i].Value, FLinearColor::White, X + 190.f, RowY, MediumFont());
+		RowY += 26.f;
+		for (const FString& Row : Notes[i])
+		{
+			DrawText(Row, Grey, X + 44.f, RowY, SmallFont());
+			RowY += 18.f;
+		}
+		RowY += 10.f;
+	}
+	DrawText(TEXT("[Enter]"), PR7Orange, X + 20.f, RowY, MediumFont());
+	DrawText(TEXT("Start"), PR7Pearl, X + 100.f, RowY, MediumFont());
+	RowY += 30.f;
+	for (const FString& Row : FooterRows)
+	{
+		DrawText(Row, PR7Dim, X + 20.f, RowY, SmallFont());
+		RowY += 18.f;
+	}
 }
 
 void APWHUD::DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS)

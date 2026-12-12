@@ -3311,6 +3311,43 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(bBack, FString::Printf(TEXT("a hero dropped 30 m under the street is put back on solid ground (%.0f cm from where they stood)"), FVector::Dist(Now, SavedLoc)));
 		RefillHero();
 	});
+	Add(TEXT("Create your hero"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || !GM()) { return; }
+		GM()->CancelEvents();
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+		RefillHero();
+		H->BreakFree(30.f);
+		const bool bNotOffered = !H->IsCreateScreenOpen() && !PS->ConsumeCreationOffer();
+		Check(bNotOffered, TEXT("the create-your-hero panel is not forced on the automated playthrough's hero"));
+		PS->SetCostume(0);
+		H->SetCreateScreenOpen(true);
+		PressKey(EKeys::F6);
+	});
+	Add(TEXT("Create your hero: picture"), 1.2f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		const bool bDressed = APWPlayerState::GetNumCostumes() < 2 || PS->GetCostume() == 1;
+		Check(H->IsCreateScreenOpen() && bDressed, FString::Printf(TEXT("F6 changes the costume while the panel is open (%s)"), *APWPlayerState::GetCostumeName(PS->GetCostume())));
+		Shot(TEXT("59_create_hero"));
+	});
+	Add(TEXT("Create your hero: start"), 1.0f, [this]()
+	{
+		PressKey(EKeys::Enter);
+	});
+	Add(TEXT("Create your hero: closed"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(!H->IsCreateScreenOpen(), TEXT("Enter closes the panel"));
+		H->SetCreateScreenOpen(false);
+		PS->SetCostume(0);
+	});
 	Add(TEXT("Robbery"), 0.8f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
