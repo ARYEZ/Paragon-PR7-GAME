@@ -33,6 +33,7 @@ APWPlayerState::APWPlayerState()
 		UPWAbility_Turncoat::StaticClass(),
 		UPWAbility_Hush::StaticClass(),
 		UPWAbility_SummonFamiliar::StaticClass(),
+		UPWAbility_MindVeil::StaticClass(),
 	};
 }
 

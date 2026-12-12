@@ -665,6 +665,51 @@ void UPWAbility_MindfireAura::EndAbility(const FGameplayAbilitySpecHandle Handle
 }
 
 // ---------------------------------------------------------------------------
+// Mind Veil (stealth toggle)
+// ---------------------------------------------------------------------------
+
+UPWAbility_MindVeil::UPWAbility_MindVeil()
+{
+	PowerName = LOCTEXT("VeilName", "Mind Veil");
+	ShortName = TEXT("Veil");
+	Description = LOCTEXT("VeilDesc", "Toggle. Villains notice you only up close. Your first hit is an ambush (+50%) and ends it.");
+	EnduranceCost = 6.f;
+	CooldownDuration = 2.f;
+	bIsToggle = true;
+	PowerColor = FLinearColor(0.7f, 0.65f, 1.f);
+}
+
+bool UPWAbility_MindVeil::ExecutePower(APWCharacterBase* Character)
+{
+	Character->SetVeiled(true);
+	Character->GetWorld()->GetTimerManager().SetTimer(VeilTimer, this, &UPWAbility_MindVeil::VeilTick, TickInterval, true);
+	APWPowerVisual::SpawnEffect(Character, TEXT("SelfBuff"), Character->GetActorLocation());
+	return true; // stays on until toggled off, the hero attacks, is defeated or runs out of endurance
+}
+
+void UPWAbility_MindVeil::VeilTick()
+{
+	APWCharacterBase* Character = GetPWCharacter(GetCurrentActorInfo());
+	const float Cost = EndurancePerSecond * TickInterval;
+	if (!Character || Character->IsDead() || !Character->IsVeiled() || Character->GetEndurance() < Cost)
+	{
+		EndSelf(true);
+		return;
+	}
+	Character->AddEndurance(-Cost);
+}
+
+void UPWAbility_MindVeil::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled)
+{
+	if (APWCharacterBase* Character = GetPWCharacter(ActorInfo))
+	{
+		Character->GetWorld()->GetTimerManager().ClearTimer(VeilTimer);
+		Character->SetVeiled(false);
+	}
+	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
+}
+
+// ---------------------------------------------------------------------------
 // Turncoat (confuse)
 // ---------------------------------------------------------------------------
 

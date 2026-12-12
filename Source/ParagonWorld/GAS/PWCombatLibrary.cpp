@@ -87,6 +87,7 @@ bool UPWCombatLibrary::ApplyDamage(AActor* Source, AActor* Target, float BaseAmo
 				APWHUD::AddCombatLog(TargetCharacter, FString::Printf(TEXT("You miss %s."), *TargetCharacter->GetCharacterName().ToString()), FLinearColor(0.7f, 0.7f, 0.7f));
 			}
 			TargetCharacter->OnDamaged(0.f, Source); // a miss still gets their attention
+			if (APWCharacterBase* Unveiled = Cast<APWCharacterBase>(Source)) { Unveiled->SetVeiled(false); }
 		}
 		return false;
 	}
@@ -107,6 +108,13 @@ bool UPWCombatLibrary::ApplyDamage(AActor* Source, AActor* Target, float BaseAmo
 		{
 			APWHUD::AddFloatingText(TargetCharacter, TargetCharacter->GetActorLocation() + FVector(0.f, 0.f, TargetCharacter->GetSimpleCollisionHalfHeight() + 60.f), TEXT("CRITICAL!"), FLinearColor(1.f, 0.55f, 0.2f), 1.3f);
 		}
+	}
+	// Ambush: the first hit out of a Mind Veil lands for half as much again, and ends the veil.
+	if (SourceCharacter && SourceCharacter->IsVeiled() && BaseAmount > 0.f && TargetCharacter && TargetCharacter != SourceCharacter)
+	{
+		SourceCharacter->SetVeiled(false);
+		Amount *= 1.5f;
+		APWHUD::AddFloatingText(TargetCharacter, TargetCharacter->GetActorLocation() + FVector(0.f, 0.f, TargetCharacter->GetSimpleCollisionHalfHeight() + 85.f), TEXT("AMBUSH!"), FLinearColor(0.8f, 0.7f, 1.f), 1.3f);
 	}
 	const bool bApplied = ApplySetByCallerEffect(Source, Target, UPWDamageEffect::StaticClass(), UPWDamageEffect::MagnitudeName, Amount);
 	// Retaliation (the Bulwark's trait): whoever hits from arm's reach takes a share of it back.

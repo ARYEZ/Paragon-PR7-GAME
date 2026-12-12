@@ -339,6 +339,28 @@ protected:
 	FTimerHandle AuraTimer;
 };
 
+/** Level-up pool toggle: villains only notice the hero from close by; the first hit from the veil is an ambush and ends it. */
+UCLASS()
+class UPWAbility_MindVeil : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_MindVeil();
+
+	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+	void VeilTick();
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float TickInterval = 0.5f;
+	/** Gross drain; the hero's own recovery still applies. */
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float EndurancePerSecond = 4.f;
+
+	FTimerHandle VeilTimer;
+};
+
 /** Level-up pool control: the target villain fights its own gang for a while. Bosses are only dazed. */
 UCLASS()
 class UPWAbility_Turncoat : public UPWGameplayAbility

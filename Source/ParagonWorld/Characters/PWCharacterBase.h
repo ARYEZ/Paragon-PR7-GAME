@@ -59,6 +59,12 @@ public:
 	virtual float GetReflectFraction() const { return 0.f; }
 	float GetDamageResistanceRemaining() const;
 	void ClearDamageResistance() { ResistanceUntil = 0.0; }
+
+	/** Mind Veil: villains only notice a veiled character from close by. The first hit it lands ends the veil. */
+	bool IsVeiled() const { return bVeiled; }
+	void SetVeiled(bool bInVeiled) { bVeiled = bInVeiled; }
+	/** Share of a villain's normal sight range at which it notices this character. */
+	float GetNoticeScale() const { return bVeiled ? 0.3f : 1.f; }
 	/** Deals (1 + Fraction) damage for Duration seconds. */
 	void AddDamageBoost(float Fraction, float Duration);
 	float GetDamageMultiplier() const;
@@ -181,6 +187,7 @@ protected:
 	double SlowUntil = 0.0;
 	float SlowFraction = 0.f;
 	double ResistanceUntil = 0.0;
+	bool bVeiled = false;
 	float ResistanceFraction = 0.f;
 	double DamageBoostUntil = 0.0;
 	float DamageBoostFraction = 0.f;

@@ -304,7 +304,7 @@ void APWEnemyAIController::TickIdle()
 	}
 
 	const float Dist = FVector::Dist(Player->GetActorLocation(), Enemy->GetActorLocation());
-	if (Dist <= AggroRadius && LineOfSightTo(Player))
+	if (Dist <= AggroRadius * Player->GetNoticeScale() && LineOfSightTo(Player))
 	{
 		Aggro(Player);
 	}

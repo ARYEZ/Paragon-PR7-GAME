@@ -2995,6 +2995,88 @@ void UPWSelfTestSubsystem::BuildSteps()
 	{
 		if (Hero()) { Hero()->SetJournalOpen(false); }
 	});
+	Add(TEXT("Mind Veil"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM()) { return; }
+		GM()->CancelEvents();
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		H->GrantAbility(UPWAbility_MindVeil::StaticClass());
+		RefillHero();
+		H->BreakFree(12.f);
+		H->ClearDamageResistance();
+		// A lone villain 9 m off, in plain view: well inside its normal 16 m sight, outside the veil's 4.8 m.
+		FVector Spot = FVector::ZeroVector;
+		for (const FVector& Dir : { H->GetActorForwardVector(), -H->GetActorForwardVector(), H->GetActorRightVector(), -H->GetActorRightVector() })
+		{
+			const FVector Candidate = H->GetActorLocation() + Dir * 900.f;
+			FHitResult Hit;
+			if (!GetWorld()->LineTraceSingleByChannel(Hit, H->GetActorLocation(), Candidate, ECC_Visibility, FCollisionQueryParams(NAME_None, false, H))) { Spot = Candidate; break; }
+		}
+		if (Spot.IsZero()) { Note(TEXT("no open spot 9 m from the hero: Mind Veil not checked")); Victim = nullptr; return; }
+		const FTransform At(FRotator::ZeroRotator, Spot + FVector(0.f, 0.f, 40.f));
+		APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		if (!V) { return; }
+		V->SetupEnemy(EPWEnemyRank::Lieutenant, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+		V->FinishSpawning(At);
+		if (!V->GetController()) { V->SpawnDefaultController(); }
+		Victim = V;
+		const bool bOn = H->TryActivatePower(UPWAbility_MindVeil::StaticClass()) && H->IsVeiled();
+		Check(bOn, TEXT("Mind Veil toggles on"));
+		Shot(TEXT("54_mind_veil"));
+	});
+	Add(TEXT("Mind Veil: unnoticed"), 2.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemyCharacter* V = Victim.Get();
+		if (!H || !V) { return; }
+		const APWEnemyAIController* AI = Cast<APWEnemyAIController>(V->GetController());
+		const bool bCalm = AI && AI->GetCombatTarget() == nullptr && H->IsVeiled();
+		Check(bCalm, FString::Printf(TEXT("a villain %.0f m away does not notice the veiled hero"), FVector::Dist(V->GetActorLocation(), H->GetActorLocation()) / 100.f));
+		SavedA = H->GetEndurance();
+		H->TryActivatePower(UPWAbility_MindVeil::StaticClass()); // pressing it again switches it off
+		const bool bOff = !H->IsVeiled() && !H->IsPowerActive(UPWAbility_MindVeil::StaticClass());
+		Check(bOff, TEXT("pressing the power again drops the veil"));
+	});
+	Add(TEXT("Mind Veil: noticed without it"), 2.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemyCharacter* V = Victim.Get();
+		if (!H || !V) { return; }
+		const APWEnemyAIController* AI = Cast<APWEnemyAIController>(V->GetController());
+		const bool bSeen = AI && AI->GetCombatTarget() == H;
+		Check(bSeen, TEXT("without the veil the same villain notices the hero"));
+		// Ambush: the first hit from the veil does half as much again and ends it.
+		RefillHero();
+		H->BreakFree(8.f);
+		if (!H->TryActivatePower(UPWAbility_MindVeil::StaticClass())) { Note(TEXT("veil still recharging: switched on directly for the ambush check")); H->SetVeiled(true); }
+		UPWCombatLibrary::CritRollOverride = 1.f;
+		float Before = V->GetHealth();
+		UPWCombatLibrary::ApplyDamage(H, V, 4.f);
+		const float Ambush = Before - V->GetHealth();
+		const bool bEnded = !H->IsVeiled();
+		Before = V->GetHealth();
+		UPWCombatLibrary::ApplyDamage(H, V, 4.f);
+		const float Plain = Before - V->GetHealth();
+		UPWCombatLibrary::CritRollOverride = -1.f;
+		Check(bEnded, TEXT("attacking ends the veil"));
+		const bool bAmbush = Plain > 0.f && FMath::IsNearlyEqual(Ambush, Plain * 1.5f, FMath::Max(0.3f, Plain * 0.03f));
+		Check(bAmbush, FString::Printf(TEXT("the first hit from the veil is an ambush for half as much again (%.1f, then %.1f)"), Ambush, Plain));
+	});
+	Add(TEXT("Mind Veil: toggle ends"), 1.2f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		if (Victim.IsValid())
+		{
+			const bool bOff = !H->IsPowerActive(UPWAbility_MindVeil::StaticClass());
+			Check(bOff, TEXT("the toggle switches itself off after the ambush"));
+			Victim->Destroy();
+		}
+		H->BreakFree(10.f);
+		RefillHero();
+	});
 	Add(TEXT("Fight probe"), 0.8f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();

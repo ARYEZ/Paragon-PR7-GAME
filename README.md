@@ -97,6 +97,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Enhancement drops: a defeated villain sometimes leaves a free enhancement (minions 3%, lieutenants 8%, bosses 30%, giant monsters always) | `Game/PWGameMode` |
 | The self-test presses real keys (27 checks: movement, jump, sprint, travel power, help, emote, inspiration, rest, Tab, power 1, talk, and the screen keys) so broken bindings are caught | `Test/PWSelfTestSubsystem` |
 | Fight probe in the self-test: a bot plays the hero with only the three starting powers and real dice against a street gang at its level, and the report gets a `BALANCE:` line (time to win, health left) | `Test/PWSelfTestSubsystem` |
+| Mind Veil (level-up pool toggle): villains notice a veiled hero only from 30% of their normal range; the first hit from the veil is an "AMBUSH!" for 1.5x damage and ends it | `GAS/PWPlayerPowers`, `GAS/PWCombatLibrary`, `AI/PWEnemyAIController` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup

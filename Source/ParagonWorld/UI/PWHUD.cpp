@@ -244,6 +244,11 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 		DrawText(FString::Printf(TEXT("POISONED  losing health  (%ds)"), Hero->GetPoisonSecondsLeft()), FLinearColor(0.5f, 1.f, 0.3f), X, Y, SmallFont());
 		Y += 18.f;
 	}
+	if (Hero->IsVeiled())
+	{
+		DrawText(TEXT("VEILED  next hit is an ambush"), FLinearColor(0.8f, 0.7f, 1.f), X, Y, SmallFont());
+		Y += 18.f;
+	}
 	if (Hero->IsPowerActive(UPWAbility_MindfireAura::StaticClass()))
 	{
 		DrawText(TEXT("MINDFIRE AURA  burning nearby villains"), FLinearColor(1.f, 0.55f, 0.9f), X, Y, SmallFont());
