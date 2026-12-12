@@ -616,8 +616,14 @@ void APWHUD::DrawMessages(const APWGameMode* GM)
 		const float Remaining = static_cast<float>(Msg.ExpireTime - Now);
 		FLinearColor Color = Msg.Color;
 		Color.A = FMath::Clamp(Remaining, 0.f, 1.f);
-		DrawTextCentered(Msg.Text, Canvas->ClipX * 0.5f, Y, Color, 1.f, MediumFont());
-		Y += 26.f;
+		// A dark strip behind each line keeps it readable over the street and over nameplates;
+		// a line too long for the screen is shrunk to fit.
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(Msg.Text, TW, TH, MediumFont(), 1.f);
+		const float Scale = TW > 0.f ? FMath::Min(1.f, (Canvas->ClipX - 80.f) / TW) : 1.f;
+		DrawRect(PR7Screen(0.85f * Color.A), Canvas->ClipX * 0.5f - TW * Scale * 0.5f - 12.f, Y - 3.f, TW * Scale + 24.f, TH * Scale + 6.f);
+		DrawTextCentered(Msg.Text, Canvas->ClipX * 0.5f, Y, Color, Scale, MediumFont());
+		Y += 28.f;
 	}
 }
 
