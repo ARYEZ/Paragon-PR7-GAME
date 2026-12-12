@@ -101,6 +101,11 @@ public:
 	/** Per-power multipliers from enhancements (heroes only; everyone else gets 1). */
 	virtual float GetPowerDamageScale(const UClass* AbilityClass) const { return 1.f; }
 	virtual float GetPowerCostScale(const UClass* AbilityClass) const { return 1.f; }
+	/** Added to the chance to hit while AbilityClass is the power in use (Accuracy enhancements). */
+	virtual float GetPowerAccuracyBonus(const UClass* AbilityClass) const { return 0.f; }
+	/** The bonus of the power used most recently: its shots may land a moment after it was fired. */
+	float GetAccuracyBonus() const { return AccuracyBonus; }
+	void SetAccuracyBonus(float Bonus) { AccuracyBonus = FMath::Clamp(Bonus, 0.f, 1.f); }
 	virtual float GetPowerRechargeScale(const UClass* AbilityClass) const { return 1.f; }
 	FVector GetMuzzleLocation() const;
 	void FaceTowards(const FVector& Point);
@@ -127,6 +132,7 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stats")
 	int32 TeamId = 0;
+	float AccuracyBonus = 0.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stats")
 	int32 CharacterLevel = 1;

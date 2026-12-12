@@ -68,6 +68,7 @@ void UPWGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle
 	}
 
 	ApplyEnhancements(Character);
+	Character->SetAccuracyBonus(Character->GetPowerAccuracyBonus(GetClass()));
 
 	if (!MontageKey.IsNone())
 	{

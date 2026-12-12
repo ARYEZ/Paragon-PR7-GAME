@@ -2655,6 +2655,47 @@ void UPWSelfTestSubsystem::BuildSteps()
 		UPWCombatLibrary::ApplyDamage(H, V, 100000000.f);
 		RefillHero();
 	});
+	Add(TEXT("Accuracy enhancement"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		// A power that can miss and still has a free slot.
+		TSubclassOf<UPWGameplayAbility> Power;
+		for (const TSubclassOf<UPWGameplayAbility>& Known : PS->GetPowers())
+		{
+			if (Known && UPWGameplayAbility::HasScalableEffect(Known) && PS->GetEnhancementCost(Known) > 0) { Power = Known; break; }
+		}
+		if (!Power) { Note(TEXT("no power with a free slot: skipping the accuracy check")); return; }
+		// A villain two levels above the hero: a plain shot hits 75% of the time.
+		const FTransform At(FRotator::ZeroRotator, H->GetActorLocation() + H->GetActorForwardVector() * 600.f + FVector(0.f, 0.f, 40.f));
+		APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		if (!V) { return; }
+		V->SetupEnemy(EPWEnemyRank::MeleeMinion, H->GetCharacterLevel() + 2, nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+		V->FinishSpawning(At);
+		V->BreakFree(0.f);
+		H->SetAccuracyBonus(0.f);
+		const float Plain = UPWCombatLibrary::GetHitChance(H, V);
+		const float Had = PS->GetAccuracyBonus(Power);
+		PS->AddFreeEnhancements(1);
+		const bool bBought = PS->BuyEnhancement(Power, EPWEnhancement::Accuracy);
+		Check(bBought && FMath::IsNearlyEqual(PS->GetAccuracyBonus(Power), Had + 0.10f, 0.001f),
+			FString::Printf(TEXT("an Accuracy enhancement can be slotted (%s, +%.0f%%)"), *Power->GetDefaultObject<UPWGameplayAbility>()->PowerName.ToString(), PS->GetAccuracyBonus(Power) * 100.f));
+		H->SetAccuracyBonus(H->GetPowerAccuracyBonus(Power));
+		const float Sharp = UPWCombatLibrary::GetHitChance(H, V);
+		Check(Sharp > Plain + 0.05f && Sharp <= 0.95f, FString::Printf(TEXT("the enhanced power hits a tougher villain more often (%.0f%% -> %.0f%%)"), Plain * 100.f, Sharp * 100.f));
+		H->SetAccuracyBonus(0.f);
+		H->SetEnhanceScreenOpen(true);
+		V->Destroy();
+	});
+	Add(TEXT("Accuracy enhancement: picture"), 0.5f, [this]()
+	{
+		if (Hero()) { Shot(TEXT("47_accuracy")); }
+	});
+	Add(TEXT("Accuracy enhancement: close"), 0.4f, [this]()
+	{
+		if (Hero()) { Hero()->SetEnhanceScreenOpen(false); }
+	});
 	Add(TEXT("Assets stay loaded"), 0.5f, [this]()
 	{
 		if (!GM()) { return; }

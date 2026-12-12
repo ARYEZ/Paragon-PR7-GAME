@@ -12,7 +12,8 @@ enum class EPWEnhancement : uint8
 {
 	Damage,		// +20% damage / healing each
 	Recharge,	// recharges 25% faster each
-	Endurance	// costs 25% less to use each
+	Endurance,	// costs 25% less to use each
+	Accuracy	// +10% chance to hit each (to-hit is still capped at 95%)
 };
 
 /** One-use boosts that drop from defeated villains and sit in a small tray (keys Z X V B). */
@@ -175,6 +176,7 @@ public:
 	void AddFreeEnhancements(int32 Count) { FreeEnhancements = FMath::Max(0, FreeEnhancements + Count); }
 	float GetDamageScale(const UClass* Power) const { return 1.f + 0.20f * CountEnhancements(Power, EPWEnhancement::Damage); }
 	float GetRechargeScale(const UClass* Power) const { return 1.f / (1.f + 0.25f * CountEnhancements(Power, EPWEnhancement::Recharge)); }
+	float GetAccuracyBonus(const UClass* Power) const { return 0.10f * CountEnhancements(Power, EPWEnhancement::Accuracy); }
 	float GetCostScale(const UClass* Power) const { return 1.f / (1.f + 0.25f * CountEnhancements(Power, EPWEnhancement::Endurance)); }
 
 	// --- Inspirations ---

@@ -414,7 +414,7 @@ bool APWPlayerState::LoadProgress()
 		for (const TCHAR Ch : Save->EnhancementSlots[i])
 		{
 			const int32 Raw = Ch - TEXT('0');
-			if (Raw >= 0 && Raw <= static_cast<int32>(EPWEnhancement::Endurance) && Slots.Num() < MaxEnhancementSlots)
+			if (Raw >= 0 && Raw <= static_cast<int32>(EPWEnhancement::Accuracy) && Slots.Num() < MaxEnhancementSlots)
 			{
 				Slots.Add(static_cast<EPWEnhancement>(Raw));
 			}
@@ -863,6 +863,7 @@ FString APWPlayerState::GetEnhancementName(EPWEnhancement Type)
 	{
 	case EPWEnhancement::Damage:   return TEXT("Damage");
 	case EPWEnhancement::Recharge: return TEXT("Recharge");
+	case EPWEnhancement::Accuracy: return TEXT("Accuracy");
 	default:                       return TEXT("Endurance");
 	}
 }
@@ -873,6 +874,7 @@ FLinearColor APWPlayerState::GetEnhancementColor(EPWEnhancement Type)
 	{
 	case EPWEnhancement::Damage:   return FLinearColor(1.f, 0.35f, 0.25f);
 	case EPWEnhancement::Recharge: return FLinearColor(1.f, 0.85f, 0.3f);
+	case EPWEnhancement::Accuracy: return FLinearColor(0.9f, 0.9f, 0.92f);
 	default:                       return FLinearColor(0.35f, 0.6f, 1.f);
 	}
 }
@@ -918,6 +920,11 @@ bool APWPlayerState::BuyEnhancement(TSubclassOf<UPWGameplayAbility> Power, EPWEn
 	if (Type == EPWEnhancement::Damage && !UPWGameplayAbility::HasScalableEffect(Power))
 	{
 		Tell(FString::Printf(TEXT("%s does not deal damage or heal."), *PowerName), FLinearColor(1.f, 0.6f, 0.4f));
+		return false;
+	}
+	if (Type == EPWEnhancement::Accuracy && !UPWGameplayAbility::HasScalableEffect(Power))
+	{
+		Tell(FString::Printf(TEXT("%s has nothing that can miss."), *PowerName), FLinearColor(1.f, 0.6f, 0.4f));
 		return false;
 	}
 	const bool bFree = FreeEnhancements > 0;

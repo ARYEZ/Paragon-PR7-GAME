@@ -388,6 +388,12 @@ float APWPlayerCharacter::GetPowerDamageScale(const UClass* AbilityClass) const
 	return PS ? PS->GetDamageScale(AbilityClass) : 1.f;
 }
 
+float APWPlayerCharacter::GetPowerAccuracyBonus(const UClass* AbilityClass) const
+{
+	const APWPlayerState* PS = GetPWPlayerState();
+	return PS ? PS->GetAccuracyBonus(AbilityClass) : 0.f;
+}
+
 float APWPlayerCharacter::GetPowerCostScale(const UClass* AbilityClass) const
 {
 	const APWPlayerState* PS = GetPWPlayerState();
@@ -560,7 +566,7 @@ void APWPlayerCharacter::UseChoiceKey(int32 ChoiceIndex)
 	}
 	if (bEnhanceScreen)
 	{
-		if (PS->GetPowers().IsValidIndex(EnhanceSelection) && ChoiceIndex <= static_cast<int32>(EPWEnhancement::Endurance))
+		if (PS->GetPowers().IsValidIndex(EnhanceSelection) && ChoiceIndex <= static_cast<int32>(EPWEnhancement::Accuracy))
 		{
 			PS->BuyEnhancement(PS->GetPowers()[EnhanceSelection], static_cast<EPWEnhancement>(ChoiceIndex));
 		}
@@ -786,7 +792,7 @@ void APWPlayerCharacter::BuildInput()
 		PowerActions.Add(Action);
 	}
 
-	const FKey ChoiceKeys[] = { EKeys::F1, EKeys::F2, EKeys::F3 };
+	const FKey ChoiceKeys[] = { EKeys::F1, EKeys::F2, EKeys::F3, EKeys::F4 }; // (F4: the fourth enhancement type)
 	ChoiceActions.Reset();
 	for (int32 i = 0; i < UE_ARRAY_COUNT(ChoiceKeys); ++i)
 	{

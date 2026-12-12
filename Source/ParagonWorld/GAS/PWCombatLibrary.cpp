@@ -51,7 +51,7 @@ float UPWCombatLibrary::GetHitChance(const AActor* Source, const AActor* Target)
 	}
 	const float Base = S->GetTeamId() == PWTeam::Heroes ? 0.85f : 0.70f;
 	const int32 LevelDiff = T->GetCharacterLevel() - S->GetCharacterLevel();
-	return FMath::Clamp(Base - 0.05f * LevelDiff, 0.10f, 0.95f);
+	return FMath::Clamp(Base - 0.05f * LevelDiff + S->GetAccuracyBonus(), 0.10f, 0.95f);
 }
 
 bool UPWCombatLibrary::ApplyDamage(AActor* Source, AActor* Target, float BaseAmount)

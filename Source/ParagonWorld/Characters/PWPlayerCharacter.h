@@ -38,6 +38,7 @@ public:
 	virtual bool IsPlayerHero() const override { return true; }
 	virtual float GetPowerDamageScale(const UClass* AbilityClass) const override;
 	virtual float GetPowerCostScale(const UClass* AbilityClass) const override;
+	virtual float GetPowerAccuracyBonus(const UClass* AbilityClass) const override;
 	virtual float GetPowerRechargeScale(const UClass* AbilityClass) const override;
 
 	/** Enhancement screen (N): number keys pick a power, F1/F2/F3 buy Damage/Recharge/Endurance. */

@@ -1086,8 +1086,10 @@ void APWHUD::DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerSta
 		}
 
 		const int32 Cost = PS->GetEnhancementCost(Powers[i]);
-		DrawText(FString::Printf(TEXT("dmg x%.2f   end %d   rech %.1fs   %s"),
+		const float Acc = PS->GetAccuracyBonus(Powers[i]);
+		DrawText(FString::Printf(TEXT("dmg x%.2f   end %d   rech %.1fs   %s%s"),
 				PS->GetDamageScale(Powers[i]), FMath::RoundToInt(CDO->EnduranceCost * PS->GetCostScale(Powers[i])), CDO->CooldownDuration * PS->GetRechargeScale(Powers[i]),
+				Acc > 0.f ? *FString::Printf(TEXT("acc +%d%%   "), FMath::RoundToInt(Acc * 100.f)) : TEXT(""),
 				Cost > 0 ? *FString::Printf(TEXT("next: %d"), Cost) : TEXT("full")),
 			FLinearColor(0.8f, 0.8f, 0.8f), X + 340.f, RowY, SmallFont());
 	}
@@ -1095,9 +1097,9 @@ void APWHUD::DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerSta
 	RowY += 10.f;
 	DrawTextCentered(TEXT("Number keys pick a power, then buy into its next free slot:"), X + W * 0.5f, RowY, FLinearColor(0.8f, 0.8f, 0.8f), 1.f, SmallFont());
 	RowY += 22.f;
-	const float ColW = W / 3.f;
-	static const TCHAR* const Effects[] = { TEXT("+20% damage / healing"), TEXT("recharges 25% faster"), TEXT("costs 25% less endurance") };
-	for (int32 t = 0; t < 3; ++t)
+	const float ColW = W / 4.f;
+	static const TCHAR* const Effects[] = { TEXT("+20% damage / healing"), TEXT("recharges 25% faster"), TEXT("costs 25% less end."), TEXT("+10% chance to hit") };
+	for (int32 t = 0; t < 4; ++t)
 	{
 		const EPWEnhancement Type = static_cast<EPWEnhancement>(t);
 		DrawTextCentered(FString::Printf(TEXT("[F%d] %s"), t + 1, *APWPlayerState::GetEnhancementName(Type)), X + ColW * (t + 0.5f), RowY, APWPlayerState::GetEnhancementColor(Type), 1.f, SmallFont());
