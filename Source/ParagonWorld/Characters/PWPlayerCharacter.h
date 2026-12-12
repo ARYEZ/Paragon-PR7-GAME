@@ -40,6 +40,9 @@ public:
 	virtual float GetPowerCostScale(const UClass* AbilityClass) const override;
 	virtual float GetInnateResistance() const override;
 	virtual float GetInnateDamageScale() const override;
+	virtual float GetCriticalChance() const override;
+	virtual float GetControlDurationScale() const override;
+	virtual float GetReflectFraction() const override;
 	virtual float GetPowerAccuracyBonus(const UClass* AbilityClass) const override;
 	virtual float GetPowerRechargeScale(const UClass* AbilityClass) const override;
 

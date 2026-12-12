@@ -186,6 +186,10 @@ public:
 	static float GetArchetypeResistance(int32 Type);
 	static float GetArchetypeEnduranceScale(int32 Type);
 	static float GetArchetypeRechargeScale(int32 Type);
+	/** Signature traits: the Striker's critical hits, the Warden's longer holds, the Bulwark's retaliation. */
+	static float GetArchetypeCritChance(int32 Type);
+	static float GetArchetypeControlScale(int32 Type);
+	static float GetArchetypeReflect(int32 Type);
 
 	// --- Notoriety: how hard the villains come at you (0..3) ---
 	static const int32 NumNotorietyLevels = 4;

@@ -458,6 +458,24 @@ float APWPlayerCharacter::GetInnateDamageScale() const
 	return PS ? APWPlayerState::GetArchetypeDamageScale(PS->GetArchetype()) : 1.f;
 }
 
+float APWPlayerCharacter::GetCriticalChance() const
+{
+	const APWPlayerState* PS = GetPWPlayerState();
+	return PS ? APWPlayerState::GetArchetypeCritChance(PS->GetArchetype()) : 0.f;
+}
+
+float APWPlayerCharacter::GetControlDurationScale() const
+{
+	const APWPlayerState* PS = GetPWPlayerState();
+	return PS ? APWPlayerState::GetArchetypeControlScale(PS->GetArchetype()) : 1.f;
+}
+
+float APWPlayerCharacter::GetReflectFraction() const
+{
+	const APWPlayerState* PS = GetPWPlayerState();
+	return PS ? APWPlayerState::GetArchetypeReflect(PS->GetArchetype()) : 0.f;
+}
+
 void APWPlayerCharacter::OnCycleArchetype()
 {
 	APWPlayerState* PS = GetPWPlayerState();

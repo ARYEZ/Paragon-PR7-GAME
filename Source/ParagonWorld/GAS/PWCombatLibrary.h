@@ -44,4 +44,6 @@ public:
 	static bool bAlwaysHit;
 	/** Off in the scripted tests, whose damage sums must not drift with the hero's Resonance stacks. */
 	static bool bResonance;
+	/** -1 rolls the dice for critical hits; the tests set 0 (always, if there is any chance) or 1 (never). */
+	static float CritRollOverride;
 };

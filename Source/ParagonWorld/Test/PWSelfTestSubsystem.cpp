@@ -1478,7 +1478,14 @@ void UPWSelfTestSubsystem::BuildSteps()
 		H->SetCurrentTarget(Enforcer);
 		AimTarget = Enforcer;
 		Check(UPWCombatLibrary::AreHostile(H, Enforcer), TEXT("before: the Enforcer is the hero's enemy"));
-		Check(H->TryActivatePower(UPWAbility_Turncoat::StaticClass()), TEXT("Turncoat can be used on a lieutenant"));
+		// The shell from the step before can leave the hero held or out of reach: say so, and put that right first.
+		const bool bWasHeld = H->IsStunned();
+		const float Dist = FVector::Dist(H->GetActorLocation(), Enforcer->GetActorLocation());
+		if (bWasHeld) { H->BreakFree(5.f); }
+		if (Dist > 1200.f) { TeleportHero(Enforcer->GetActorLocation() + (H->GetActorLocation() - Enforcer->GetActorLocation()).GetSafeNormal2D() * 600.f); }
+		const bool bUsed = H->TryActivatePower(UPWAbility_Turncoat::StaticClass());
+		Check(bUsed, FString::Printf(TEXT("Turncoat can be used on a lieutenant (it was %.0f m away%s, recharge %.1f s, endurance %.0f)"), Dist / 100.f, bWasHeld ? TEXT(", hero held") : TEXT(""),
+			H->GetCooldownRemaining(UPWAbility_Turncoat::StaticClass()), H->GetEndurance()));
 		Check(Enforcer->IsConfused() && !UPWCombatLibrary::AreHostile(H, Enforcer), FString::Printf(TEXT("the Enforcer is confused and no longer the hero's enemy (%.0f s)"), Enforcer->GetConfuseRemaining()));
 		const APWEnemyAIController* AI = Cast<APWEnemyAIController>(Enforcer->GetController());
 		const APWEnemyCharacter* Prey = AI ? Cast<APWEnemyCharacter>(AI->GetCombatTarget()) : nullptr;
@@ -2964,6 +2971,57 @@ void UPWSelfTestSubsystem::BuildSteps()
 		PS->AddInfluence(-PS->GetInfluence());
 		PS->AddInfluence(30000);
 		RefillHero();
+	});
+	Add(TEXT("Archetype traits"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		const FTransform At(FRotator::ZeroRotator, H->GetActorLocation() + H->GetActorForwardVector() * 300.f + FVector(0.f, 0.f, 40.f));
+		APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		if (!V) { return; }
+		V->SetupEnemy(EPWEnemyRank::Boss, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+		V->FinishSpawning(At);
+		V->Stun(30.f);
+		PS->AddInfluence(100000);
+		RefillHero();
+		auto Hit = [H, V]() { const float Before = V->GetHealth(); UPWCombatLibrary::ApplyDamage(H, V, 10.f); return Before - V->GetHealth(); };
+
+		// Striker: critical hits.
+		PS->SetArchetype(1);
+		UPWCombatLibrary::CritRollOverride = 1.f;
+		const float Plain = Hit();
+		UPWCombatLibrary::CritRollOverride = 0.f;
+		const float Crit = Hit();
+		Check(Plain > 0.f && FMath::IsNearlyEqual(Crit, Plain * 1.5f, Plain * 0.02f), FString::Printf(TEXT("Striker: a critical hit does half as much again (%.1f -> %.1f)"), Plain, Crit));
+		PS->SetArchetype(0);
+		const float NoCrit = Hit();
+		Check(NoCrit < Crit * 0.8f, TEXT("other archetypes never land critical hits"));
+		UPWCombatLibrary::CritRollOverride = -1.f;
+
+		// Warden: longer holds.
+		PS->SetArchetype(3);
+		Check(FMath::IsNearlyEqual(H->GetControlDurationScale(), 1.25f, 0.001f), TEXT("Warden: holds, sleeps and confusion last 25% longer"));
+
+		// Bulwark: a melee attacker takes a share back.
+		PS->SetArchetype(2);
+		RefillHero();
+		const float HeroBefore = H->GetHealth();
+		const float VillainBefore = V->GetHealth();
+		UPWCombatLibrary::ApplyDamage(V, H, 40.f);
+		const float Taken = HeroBefore - H->GetHealth();
+		const float Back = VillainBefore - V->GetHealth();
+		Check(Taken > 1.f && FMath::IsNearlyEqual(Back, Taken * 0.2f, FMath::Max(0.5f, Taken * 0.03f)), FString::Printf(TEXT("Bulwark: a melee attacker takes 20%% of its hit back (%.1f dealt, %.1f back)"), Taken, Back));
+		V->SetActorLocation(H->GetActorLocation() + H->GetActorForwardVector() * 1500.f + FVector(0.f, 0.f, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
+		const float FarBefore = V->GetHealth();
+		UPWCombatLibrary::ApplyDamage(V, H, 40.f);
+		Check(FMath::IsNearlyEqual(V->GetHealth(), FarBefore, 0.01f), TEXT("a ranged attacker takes nothing back"));
+
+		PS->SetArchetype(0);
+		PS->AddInfluence(-PS->GetInfluence());
+		PS->AddInfluence(30000);
+		RefillHero();
+		V->Destroy();
 	});
 	Add(TEXT("Tips"), 0.5f, [this]()
 	{

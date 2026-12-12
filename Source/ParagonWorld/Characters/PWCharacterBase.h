@@ -51,6 +51,12 @@ public:
 	/** Always-on traits of the character itself (the hero's archetype). */
 	virtual float GetInnateResistance() const { return 0.f; }
 	virtual float GetInnateDamageScale() const { return 1.f; }
+	/** Chance that a landed attack is a critical hit (half as much damage again). */
+	virtual float GetCriticalChance() const { return 0.f; }
+	/** Multiplies how long this character's holds, sleeps and confusions last. */
+	virtual float GetControlDurationScale() const { return 1.f; }
+	/** Share of the damage a melee attacker deals to this character that the attacker takes back. */
+	virtual float GetReflectFraction() const { return 0.f; }
 	float GetDamageResistanceRemaining() const;
 	/** Deals (1 + Fraction) damage for Duration seconds. */
 	void AddDamageBoost(float Fraction, float Duration);

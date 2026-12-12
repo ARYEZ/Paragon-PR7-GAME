@@ -93,6 +93,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Messages draw on top of open screens (at the top edge), so a "press again to confirm" line is never hidden | `UI/PWHUD` |
 | Second story arc, "What the Rift Remembers", from Dr. Maren Okafor (from her third job on): hunt the Burrower, rescue the lost surveyor, defeat the First Hunger. Its own saved progress, journal lines and souvenir; the journal lists both arcs | `Game/PWGameMode`, `Game/PWPlayerState` |
 | A ninth first-time tip points a level-1 hero at the archetype choice | `Game/PWPlayerState` |
+| Archetype signature traits: Striker lands critical hits (10% chance, half as much damage again, "CRITICAL!" floater); Warden's holds, sleeps and confusion last 25% longer; Bulwark makes melee attackers take 20% of their hit back | `GAS/PWCombatLibrary`, `GAS/PWPlayerPowers`, `Game/PWPlayerState` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup

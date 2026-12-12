@@ -479,7 +479,7 @@ bool UPWAbility_MindLock::ExecutePower(APWCharacterBase* Character)
 		UPWCombatLibrary::ApplyDamage(Character, Target, Damage);
 		const APWEnemyCharacter* Enemy = Cast<APWEnemyCharacter>(Target);
 		const bool bBoss = Enemy && Enemy->GetRank() == EPWEnemyRank::Boss;
-		Target->Stun(bBoss ? BossHoldSeconds : HoldSeconds);
+		Target->Stun((bBoss ? BossHoldSeconds : HoldSeconds) * Character->GetControlDurationScale());
 		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Target->GetActorLocation(), 10.f, PowerColor, 0.3f);
 		APWPowerVisual::SpawnPulse(Character, Target->GetActorLocation(), 110.f, PowerColor, 0.4f);
 		APWPowerVisual::SpawnEffect(Character, TEXT("TargetHit"), Target->GetActorLocation());
@@ -546,7 +546,7 @@ bool UPWAbility_DreadWave::ExecutePower(APWCharacterBase* Character)
 		const APWEnemyCharacter* Enemy = Cast<APWEnemyCharacter>(Target);
 		const bool bBoss = Enemy && Enemy->GetRank() == EPWEnemyRank::Boss;
 		Target->OnDamaged(0.f, Character); // they notice
-		Target->Stun(bBoss ? BossHoldSeconds : HoldSeconds);
+		Target->Stun((bBoss ? BossHoldSeconds : HoldSeconds) * Character->GetControlDurationScale());
 	}
 	APWPowerVisual::SpawnPulse(Character, Center, Radius, PowerColor, 0.5f);
 	APWPowerVisual::SpawnEffect(Character, TEXT("Burst"), Center);
@@ -692,9 +692,9 @@ bool UPWAbility_Turncoat::ExecutePower(APWCharacterBase* Character)
 	{
 		Character->FaceTowards(Target->GetActorLocation());
 		APWEnemyCharacter* Enemy = Cast<APWEnemyCharacter>(Target);
-		if (!Enemy || !Enemy->Confuse(ConfuseSeconds))
+		if (!Enemy || !Enemy->Confuse(ConfuseSeconds * Character->GetControlDurationScale()))
 		{
-			Target->Stun(BossDazeSeconds); // too strong-willed to turn
+			Target->Stun(BossDazeSeconds * Character->GetControlDurationScale()); // too strong-willed to turn
 		}
 		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Target->GetActorLocation(), 8.f, PowerColor, 0.35f);
 		APWPowerVisual::SpawnPulse(Character, Target->GetActorLocation(), 130.f, PowerColor, 0.5f);
@@ -787,7 +787,7 @@ bool UPWAbility_Hush::ExecutePower(APWCharacterBase* Character)
 		{
 			const APWEnemyCharacter* Enemy = Cast<APWEnemyCharacter>(Sleeper);
 			const bool bBig = Enemy && (Enemy->GetRank() == EPWEnemyRank::Boss || Enemy->GetRank() == EPWEnemyRank::Monster);
-			Sleeper->Sleep(bBig ? BossSleepSeconds : SleepSeconds);
+			Sleeper->Sleep((bBig ? BossSleepSeconds : SleepSeconds) * Character->GetControlDurationScale());
 		}
 		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Center, 8.f, PowerColor, 0.35f);
 		APWPowerVisual::SpawnPulse(Character, Center, Radius, PowerColor, 0.7f);

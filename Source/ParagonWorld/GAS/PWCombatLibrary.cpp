@@ -41,6 +41,7 @@ namespace
 
 bool UPWCombatLibrary::bAlwaysHit = false;
 bool UPWCombatLibrary::bResonance = true;
+float UPWCombatLibrary::CritRollOverride = -1.f;
 
 float UPWCombatLibrary::GetHitChance(const AActor* Source, const AActor* Target)
 {
@@ -96,7 +97,25 @@ bool UPWCombatLibrary::ApplyDamage(AActor* Source, AActor* Target, float BaseAmo
 	{
 		SourceCharacter->AddResonance(); // counts from the next hit on
 	}
-	return ApplySetByCallerEffect(Source, Target, UPWDamageEffect::StaticClass(), UPWDamageEffect::MagnitudeName, BaseAmount * GetLevelScale(Source) * Taken * Multiplier);
+	float Amount = BaseAmount * GetLevelScale(Source) * Taken * Multiplier;
+	// Critical hits (the Striker's trait): half as much again.
+	const float CritChance = (SourceCharacter && BaseAmount > 0.f) ? SourceCharacter->GetCriticalChance() : 0.f;
+	if (CritChance > 0.f && (CritRollOverride >= 0.f ? CritRollOverride : FMath::FRand()) < CritChance)
+	{
+		Amount *= 1.5f;
+		if (TargetCharacter)
+		{
+			APWHUD::AddFloatingText(TargetCharacter, TargetCharacter->GetActorLocation() + FVector(0.f, 0.f, TargetCharacter->GetSimpleCollisionHalfHeight() + 60.f), TEXT("CRITICAL!"), FLinearColor(1.f, 0.55f, 0.2f), 1.3f);
+		}
+	}
+	const bool bApplied = ApplySetByCallerEffect(Source, Target, UPWDamageEffect::StaticClass(), UPWDamageEffect::MagnitudeName, Amount);
+	// Retaliation (the Bulwark's trait): whoever hits from arm's reach takes a share of it back.
+	const float Reflect = (bApplied && TargetCharacter && SourceCharacter) ? TargetCharacter->GetReflectFraction() : 0.f;
+	if (Reflect > 0.f && Amount > 0.f && !SourceCharacter->IsDead() && FVector::DistSquared(SourceCharacter->GetActorLocation(), TargetCharacter->GetActorLocation()) < FMath::Square(450.f))
+	{
+		ApplySetByCallerEffect(Target, Source, UPWDamageEffect::StaticClass(), UPWDamageEffect::MagnitudeName, Amount * Reflect);
+	}
+	return bApplied;
 }
 
 bool UPWCombatLibrary::ApplyHealing(AActor* Source, AActor* Target, float Amount)

@@ -194,13 +194,13 @@ namespace
 	{
 		const TCHAR* Name;
 		const TCHAR* Summary;
-		float Damage, Health, Resistance, Endurance, Recharge;
+		float Damage, Health, Resistance, Endurance, Recharge, Crit, Control, Reflect;
 	};
 	const FPWArchetype PWArchetypes[APWPlayerState::NumArchetypes] = {
-		{ TEXT("Adept"),   TEXT("balanced: no bonuses, no drawbacks"),                               1.00f, 1.00f, 0.00f, 1.00f, 1.00f },
-		{ TEXT("Striker"), TEXT("+15% damage, -15% health"),                                         1.15f, 0.85f, 0.00f, 1.00f, 1.00f },
-		{ TEXT("Bulwark"), TEXT("+30% health, takes 15% less damage, -15% damage"),                  0.85f, 1.30f, 0.15f, 1.00f, 1.00f },
-		{ TEXT("Warden"),  TEXT("powers cost 20% less endurance and recharge 15% faster, -10% damage"), 0.90f, 1.00f, 0.00f, 0.80f, 0.85f },
+		{ TEXT("Adept"),   TEXT("balanced: no bonuses, no drawbacks"),                                                1.00f, 1.00f, 0.00f, 1.00f, 1.00f, 0.00f, 1.00f, 0.00f },
+		{ TEXT("Striker"), TEXT("+15% damage, 10% of hits are critical (half as much again), -15% health"),           1.15f, 0.85f, 0.00f, 1.00f, 1.00f, 0.10f, 1.00f, 0.00f },
+		{ TEXT("Bulwark"), TEXT("+30% health, 15% less damage taken, melee attackers take 20% back, -15% damage"),    0.85f, 1.30f, 0.15f, 1.00f, 1.00f, 0.00f, 1.00f, 0.20f },
+		{ TEXT("Warden"),  TEXT("powers cost 20% less, recharge 15% faster, holds last 25% longer, -10% damage"),     0.90f, 1.00f, 0.00f, 0.80f, 0.85f, 0.00f, 1.25f, 0.00f },
 	};
 	const FPWArchetype& PWArchetype(int32 Type) { return PWArchetypes[FMath::Clamp(Type, 0, APWPlayerState::NumArchetypes - 1)]; }
 }
@@ -212,6 +212,9 @@ float APWPlayerState::GetArchetypeHealthScale(int32 Type) { return PWArchetype(T
 float APWPlayerState::GetArchetypeResistance(int32 Type) { return PWArchetype(Type).Resistance; }
 float APWPlayerState::GetArchetypeEnduranceScale(int32 Type) { return PWArchetype(Type).Endurance; }
 float APWPlayerState::GetArchetypeRechargeScale(int32 Type) { return PWArchetype(Type).Recharge; }
+float APWPlayerState::GetArchetypeCritChance(int32 Type) { return PWArchetype(Type).Crit; }
+float APWPlayerState::GetArchetypeControlScale(int32 Type) { return PWArchetype(Type).Control; }
+float APWPlayerState::GetArchetypeReflect(int32 Type) { return PWArchetype(Type).Reflect; }
 
 bool APWPlayerState::SetArchetype(int32 NewArchetype)
 {
