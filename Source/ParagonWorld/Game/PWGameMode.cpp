@@ -993,6 +993,19 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	// The rift researcher's jobs are all about the Hollow: a beast hunt, then a rescue, and round again.
 	const bool bRift = Contact && Contact->bRiftContact;
 
+	// A police-band job is always a small street sweep, outside the contacts' rotation and story arcs.
+	bPoliceBandJob = bPoliceBandNext;
+	if (bPoliceBandNext)
+	{
+		bPoliceBandNext = false;
+		bMissionArcRift = false;
+		MissionArcPart = 0;
+		MissionType = EPWMissionType::Sweep;
+		SweepTarget = FMath::Clamp(4 + HeroLevel / 4, 4, 8);
+		CurrentReward = FMath::Max(1, CurrentReward / 2);
+		return FString::Printf(TEXT("Police band: trouble on the streets near you. Defeat %d villains - the reward is paid when the last one drops."), SweepTarget);
+	}
+
 	// 1) The authored mission, the first time.
 	if (Done == 0 && !bRift)
 	{
@@ -1238,7 +1251,7 @@ void APWGameMode::CompleteMission(APWContactNPC* Contact)
 
 	// One line for the journal, written before the mission's details are cleared.
 	{
-		const FString For = Contact ? FString::Printf(TEXT(" for %s"), *Contact->GetContactName().ToString()) : FString();
+		const FString For = Contact ? FString::Printf(TEXT(" for %s"), *Contact->GetContactName().ToString()) : bPoliceBandJob ? FString(TEXT(" on a police-band call")) : FString();
 		const APWEnemySpawnGroup* Where = MissionGroup.Get();
 		FString Line;
 		switch (MissionType)
@@ -1979,6 +1992,28 @@ FString APWGameMode::GetEventText() const
 		return FString::Printf(TEXT("Giant monster: %s  %d:%02d"), EventMonster.IsValid() ? *EventMonster->GetCharacterName().ToString() : TEXT("?"), Seconds / 60, Seconds % 60);
 	}
 	return FString::Printf(TEXT("Stop the %s  %d:%02d"), *APWEnemyCharacter::GetFactionName(Group->GetFaction()), Seconds / 60, Seconds % 60);
+}
+
+bool APWGameMode::CanStartPoliceBandJob() const
+{
+	// Between jobs, and only once a contact has vouched for the hero (the first mission is theirs).
+	return (MissionState == EPWMissionState::NotStarted || MissionState == EPWMissionState::Complete) && GetMissionsCompleted() >= 1;
+}
+
+bool APWGameMode::StartPoliceBandJob()
+{
+	if (!CanStartPoliceBandJob())
+	{
+		ShowMessage(GetMissionsCompleted() < 1 ? TEXT("The police band is for heroes with a record. Do a job for your contact first.")
+			: TEXT("Finish the mission you are on before taking a police-band job."), FLinearColor(1.f, 0.6f, 0.4f), 5.f);
+		return false;
+	}
+	MissionState = EPWMissionState::NotStarted;
+	bPoliceBandNext = true;
+	const FString Briefing = PrepareNextMission(nullptr);
+	ShowMessage(Briefing, FLinearColor(0.7f, 0.9f, 1.f), 7.f);
+	AcceptMission(nullptr);
+	return MissionState == EPWMissionState::Active;
 }
 
 void APWGameMode::AbandonMission()

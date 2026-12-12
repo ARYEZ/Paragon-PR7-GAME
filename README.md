@@ -115,6 +115,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Save probe (`-PWSelfTest -PWSelfTestSave -PWSaveProbe`, run twice; delete `Saved/SaveGames/ParagonHeroSelfTest.sav` first): the first run is a brand-new hero who gets the create-your-hero panel and makes the choices with real key presses; the second checks that archetype, power set, costume and starting powers came back from the save | `Test/PWSelfTestSubsystem` |
 | The HUD is laid out for 1280x720 and scales with the window: smaller windows shrink it, 1080p draws it as it is (sharp text), and 1440p or 4K draw it two or three times as large so the text stays readable. The controls panel (`H`) is in two columns so it fits a 16:9 screen | `UI/PWHUD` |
 | A seventeenth badge, Heist Breaker, for foiling a robbery (saved). The hero screen lists badges in two columns | `Game/PWPlayerState`, `UI/PWHUD` |
+| Police-band jobs: on the journal (`L`), `Enter` takes a small street sweep on the spot - no contact needed, paid when the last villain drops, half a contact mission's reward. Opens after the first mission; not available while on a mission | `Game/PWGameMode`, `UI/PWHUD` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -153,7 +154,7 @@ If the level has no contact, the mission is handed out automatically after 2 sec
 
 WASD move · Mouse aim · Space jump / fly up · C or Ctrl fly down · 1–9 powers · F flight ·
 Tab next target · Left click target the enemy under the crosshair · Shift sprint on/off ·
-Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · M city map · L mission journal · U title · K respec (twice, on the enhancement screen) · I archetype (on the hero info screen) · F5 power set and F6 costume (on the hero info screen) · J emote · Y swap power tray · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
+Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · M city map · L mission journal (Enter there takes a police-band job) · U title · K respec (twice, on the enhancement screen) · I archetype (on the hero info screen) · F5 power set and F6 costume (on the hero info screen) · J emote · Y swap power tray · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
 F10 twice erases the saved hero and starts over at level 1
 
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With

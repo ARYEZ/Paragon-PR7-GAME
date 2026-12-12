@@ -4818,6 +4818,58 @@ void UPWSelfTestSubsystem::BuildSteps()
 		{ int32 Guard = 0; while (PS->GetTravelChoice() != 0 && Guard++ < 4) { H->CycleTravelPower(); } }
 		RefillHero();
 	});
+	Add(TEXT("Police band"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || !GM()) { return; }
+		GM()->CancelEvents();
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+		RefillHero();
+		H->AddDamageResistance(1.f, 30.f);
+		H->SetJournalOpen(true);
+		// On a mission (the E-key check just took one): Enter is refused.
+		const bool bBusy = GM()->GetMissionState() == EPWMissionState::Active;
+		const bool bRefused = !bBusy || (!GM()->CanStartPoliceBandJob() && !GM()->StartPoliceBandJob() && !GM()->IsPoliceBandJob());
+		Check(bRefused, TEXT("no police-band job while a mission is running"));
+		GM()->AbandonMission();
+		SavedInt = PS->GetMissionsCompleted();
+		SavedB = PS->GetInfluence();
+	});
+	Add(TEXT("Police band: journal"), 0.5f, [this]()
+	{
+		Shot(TEXT("62_police_band"));
+	});
+	Add(TEXT("Police band: Enter takes the job"), 0.5f, [this]()
+	{
+		PressKey(EKeys::Enter);
+	});
+	Add(TEXT("Police band: the job"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || !GM()) { return; }
+		const bool bTaken = GM()->GetMissionState() == EPWMissionState::Active && GM()->IsPoliceBandJob() && GM()->GetMissionType() == EPWMissionType::Sweep
+			&& GM()->GetSweepTarget() >= 4 && !H->IsJournalOpen();
+		Check(bTaken, FString::Printf(TEXT("Enter on the journal takes a police-band job and closes the journal (%s)"), *GM()->GetMissionObjectiveText()));
+		// Villains turn up and go down, one after another, until the job pays out.
+		int32 Dropped = 0;
+		for (int32 i = 0; i < 12 && GM()->GetMissionState() == EPWMissionState::Active; ++i)
+		{
+			const FTransform At(FRotator::ZeroRotator, H->GetActorLocation() + H->GetActorForwardVector() * 500.f + FVector(0.f, (i % 4) * 120.f - 180.f, 60.f));
+			APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+			if (!V) { break; }
+			V->SetupEnemy(EPWEnemyRank::MeleeMinion, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+			V->FinishSpawning(At);
+			UPWCombatLibrary::ApplyDamage(H, V, 1000000.f);
+			++Dropped;
+		}
+		const bool bPaid = GM()->GetMissionState() == EPWMissionState::Complete && PS->GetMissionsCompleted() == SavedInt + 1 && PS->GetInfluence() > SavedB
+			&& PS->GetJournal().Num() > 0 && PS->GetJournal().Last().Contains(TEXT("police-band"));
+		Check(bPaid, FString::Printf(TEXT("the job pays out on the spot after %d villains, with no contact (+%d influence; journal: %s)"), Dropped,
+			PS->GetInfluence() - FMath::RoundToInt(SavedB), PS->GetJournal().Num() > 0 ? *PS->GetJournal().Last() : TEXT("-")));
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+	});
 	Add(TEXT("Assets stay loaded"), 0.5f, [this]()
 	{
 		if (!GM()) { return; }

@@ -982,7 +982,7 @@ void APWHUD::DrawHelp()
 		{ TEXT("1 - 9"), TEXT("Use that power on your target") },
 		{ TEXT("Y"), TEXT("Swap power tray (once you know more than nine powers)") },
 		{ TEXT("M"), TEXT("City map") },
-		{ TEXT("L"), TEXT("Mission journal") },
+		{ TEXT("L"), TEXT("Mission journal (Enter there: police-band job)") },
 		{ TEXT("U"), TEXT("Change your title (earned by level and badges)") },
 		{ TEXT("I"), TEXT("Change archetype, on the hero screen (free at level 1)") },
 		{ TEXT("F5"), TEXT("Change power set, on the hero screen (free at level 1)") },
@@ -1329,9 +1329,9 @@ void APWHUD::DrawJournal(const APWGameMode* GM, const APWPlayerState* PS)
 {
 	const TArray<FString>& Lines = PS->GetJournal();
 	const float W = 680.f, RowH = 22.f;
-	const float H = 150.f + RowH * FMath::Max(1, Lines.Num());
+	const float H = 172.f + RowH * FMath::Max(1, Lines.Num());
 	const float X = (Canvas->ClipX - W) * 0.5f;
-	const float Y = FMath::Max(80.f, (Canvas->ClipY - H) * 0.5f - 30.f);
+	const float Y = FMath::Max(56.f, (Canvas->ClipY - H) * 0.5f - 60.f); // (a full journal still ends above the power trays)
 	const FLinearColor Gold = PR7Accent; // (name kept from the old gold chrome)
 
 	DrawRect(PR7Screen(0.93f), X, Y, W, H);
@@ -1373,6 +1373,12 @@ void APWHUD::DrawJournal(const APWGameMode* GM, const APWPlayerState* PS)
 		// Newest first, fading a little with age.
 		const float Fade = FMath::Lerp(1.f, 0.55f, static_cast<float>(Lines.Num() - 1 - i) / FMath::Max(1, APWPlayerState::MaxJournal - 1));
 		DrawText(Lines[i], FLinearColor(Fade, Fade, Fade), X + 90.f, RowY, SmallFont());
+	}
+	{
+		const bool bCan = GM->CanStartPoliceBandJob();
+		DrawTextCentered(bCan ? TEXT("[Enter] Police band: take a street job right here (half reward, no contact needed)")
+			: PS->GetMissionsCompleted() < 1 ? TEXT("Police band: opens after your first mission") : TEXT("Police band: finish your current mission first"),
+			X + W * 0.5f, Y + H - 46.f, bCan ? PR7Orange : PR7Dim, 1.f, SmallFont());
 	}
 	DrawTextCentered(FString::Printf(TEXT("Missions completed: %d      L - close"), PS->GetMissionsCompleted()), X + W * 0.5f, Y + H - 24.f, PR7Dim, 1.f, SmallFont());
 }

@@ -102,6 +102,10 @@ public:
 	int32 GetRescuesDone() const { return RescuesDone; }
 	/** Drops the current mission with no reward; the contact offers a new one (used by the self-test). */
 	void AbandonMission();
+	/** A street job off the police band, taken from the journal: no contact needed, pays itself out, half the reward. */
+	bool StartPoliceBandJob();
+	bool CanStartPoliceBandJob() const;
+	bool IsPoliceBandJob() const { return bPoliceBandJob; }
 	/** The next mission the contact hands out is a rescue (used by the self-test). */
 	bool bForceRescueNext = false;
 	/** -1 rolls the dice for enhancement drops; the tests set 0 (always) or 1 (never). */
@@ -228,6 +232,8 @@ protected:
 	int32 RescuesDone = 0;
 	void UpdateRescue();
 	int32 CurrentReward = 0;
+	bool bPoliceBandNext = false;
+	bool bPoliceBandJob = false;
 
 	TWeakObjectPtr<APWContactNPC> MissionContact;
 	TWeakObjectPtr<APWContactNPC> RiftContact;

@@ -764,6 +764,12 @@ void APWPlayerCharacter::OnConfirm()
 {
 	if (!bCreateScreen)
 	{
+		// On the journal, Enter takes a street job off the police band.
+		APWGameMode* Band = IsJournalOpen() ? GetWorld()->GetAuthGameMode<APWGameMode>() : nullptr;
+		if (Band && Band->StartPoliceBandJob())
+		{
+			SetJournalOpen(false);
+		}
 		return;
 	}
 	bCreateScreen = false;
