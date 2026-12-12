@@ -42,6 +42,9 @@ public:
 	/** The pawn changed sides (confused, or back to normal): drop the old target and pick a fitting one. */
 	void OnAllegianceChanged();
 	APWCharacterBase* GetCombatTarget() const { return Target.Get(); }
+	/** Taunt: turn on By and stay on them for Seconds, whoever else attacks in the meantime. True if By became the target. */
+	bool Taunt(APWCharacterBase* By, float Seconds);
+	bool IsTaunted() const;
 
 protected:
 	virtual void OnPossess(APawn* InPawn) override;
@@ -93,6 +96,7 @@ protected:
 	bool bSteerAway = false;
 
 	double FleeUntil = 0.0;
+	double TauntedUntil = 0.0;
 	bool bFleeRolled = false;
 	double KiteUntil = 0.0;
 	double NextKiteTime = 0.0;

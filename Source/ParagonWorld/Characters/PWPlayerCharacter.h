@@ -43,6 +43,7 @@ public:
 	virtual float GetCriticalChance() const override;
 	virtual float GetControlDurationScale() const override;
 	virtual float GetReflectFraction() const override;
+	virtual bool DrawsAggro() const override;
 	virtual float GetPowerAccuracyBonus(const UClass* AbilityClass) const override;
 	virtual float GetPowerRechargeScale(const UClass* AbilityClass) const override;
 

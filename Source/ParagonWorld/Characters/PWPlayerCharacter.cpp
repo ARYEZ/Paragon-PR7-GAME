@@ -478,6 +478,12 @@ float APWPlayerCharacter::GetControlDurationScale() const
 	return PS ? APWPlayerState::GetArchetypeControlScale(PS->GetArchetype()) : 1.f;
 }
 
+bool APWPlayerCharacter::DrawsAggro() const
+{
+	const APWPlayerState* PS = GetPWPlayerState();
+	return PS && APWPlayerState::GetArchetypeReflect(PS->GetArchetype()) > 0.f; // the Bulwark
+}
+
 float APWPlayerCharacter::GetReflectFraction() const
 {
 	const APWPlayerState* PS = GetPWPlayerState();

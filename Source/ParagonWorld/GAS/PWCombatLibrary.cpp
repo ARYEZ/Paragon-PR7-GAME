@@ -1,4 +1,6 @@
 #include "GAS/PWCombatLibrary.h"
+#include "EngineUtils.h"
+#include "AI/PWEnemyAIController.h"
 #include "GAS/PWEffects.h"
 #include "Characters/PWCharacterBase.h"
 #include "Characters/PWEnemyCharacter.h"
@@ -117,6 +119,29 @@ bool UPWCombatLibrary::ApplyDamage(AActor* Source, AActor* Target, float BaseAmo
 		APWHUD::AddFloatingText(TargetCharacter, TargetCharacter->GetActorLocation() + FVector(0.f, 0.f, TargetCharacter->GetSimpleCollisionHalfHeight() + 85.f), TEXT("AMBUSH!"), FLinearColor(0.8f, 0.7f, 1.f), 1.3f);
 	}
 	const bool bApplied = ApplySetByCallerEffect(Source, Target, UPWDamageEffect::StaticClass(), UPWDamageEffect::MagnitudeName, Amount);
+	// Taunt (the Bulwark's other trait): the villain that was hit, and every villain within 8 m of it that is fighting
+	// someone else (the hero's pet, echo, a turned gang-mate), comes for the hero and stays on the hero for 8 s.
+	if (bApplied && SourceCharacter && TargetCharacter && SourceCharacter->DrawsAggro() && TargetCharacter->GetWorld())
+	{
+		const FVector Around = TargetCharacter->GetActorLocation();
+		for (TActorIterator<APWEnemyCharacter> It(TargetCharacter->GetWorld()); It; ++It)
+		{
+			APWEnemyAIController* NearAI = Cast<APWEnemyAIController>(It->GetController());
+			if (!NearAI || It->IsDead() || !AreHostile(*It, SourceCharacter) || FVector::DistSquared(It->GetActorLocation(), Around) > FMath::Square(800.f))
+			{
+				continue;
+			}
+			const APWCharacterBase* Was = NearAI->GetCombatTarget();
+			if (*It != TargetCharacter && !Was)
+			{
+				continue; // bystanders that are not in the fight are left to the gang's own alarm
+			}
+			if (NearAI->Taunt(SourceCharacter, 8.f) && Was && Was != SourceCharacter)
+			{
+				APWHUD::AddFloatingText(*It, It->GetActorLocation() + FVector(0.f, 0.f, It->GetSimpleCollisionHalfHeight() + 110.f), TEXT("TAUNTED"), FLinearColor(1.f, 0.8f, 0.5f), 1.2f);
+			}
+		}
+	}
 	// Retaliation (the Bulwark's trait): whoever hits from arm's reach takes a share of it back.
 	const float Reflect = (bApplied && TargetCharacter && SourceCharacter) ? TargetCharacter->GetReflectFraction() : 0.f;
 	if (Reflect > 0.f && Amount > 0.f && !SourceCharacter->IsDead() && FVector::DistSquared(SourceCharacter->GetActorLocation(), TargetCharacter->GetActorLocation()) < FMath::Square(450.f))

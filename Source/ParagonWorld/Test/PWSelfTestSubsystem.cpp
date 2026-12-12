@@ -3230,6 +3230,60 @@ void UPWSelfTestSubsystem::BuildSteps()
 	{
 		if (Hero()) { Hero()->SetJournalOpen(false); }
 	});
+	Add(TEXT("Bulwark taunt"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || !GM()) { return; }
+		GM()->CancelEvents();
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		RefillHero();
+		H->BreakFree(10.f);
+		// Two villains fighting a turned gang-mate (as they would fight a pet), standing 3 m apart.
+		APWEnemyCharacter* Trio[3] = { nullptr, nullptr, nullptr };
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const FTransform At(FRotator::ZeroRotator, H->GetActorLocation() + H->GetActorForwardVector() * 500.f + H->GetActorRightVector() * (i - 1) * 300.f + FVector(0.f, 0.f, 40.f));
+			Trio[i] = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+			if (!Trio[i]) { return; }
+			Trio[i]->SetupEnemy(i == 2 ? EPWEnemyRank::MeleeMinion : EPWEnemyRank::Lieutenant, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+			Trio[i]->FinishSpawning(At);
+			if (!Trio[i]->GetController()) { Trio[i]->SpawnDefaultController(); }
+		}
+		APWEnemyAIController* A = Cast<APWEnemyAIController>(Trio[0]->GetController());
+		APWEnemyAIController* B = Cast<APWEnemyAIController>(Trio[1]->GetController());
+		const bool bTurned = Trio[2]->Confuse(30.f);
+		if (A && B && bTurned)
+		{
+			PS->AddInfluence(100000);
+			PS->SetArchetype(0);
+			A->Aggro(Trio[2], false);
+			B->Aggro(Trio[2], false);
+			const bool bBusy = A->GetCombatTarget() == Trio[2] && B->GetCombatTarget() == Trio[2];
+			UPWCombatLibrary::ApplyDamage(H, Trio[0], 1.f);
+			const bool bOnlyVictim = A->GetCombatTarget() == H && B->GetCombatTarget() == Trio[2];
+			Check(bBusy && bOnlyVictim, TEXT("an ordinary hero's hit pulls the villain it lands on, and nobody else"));
+			UPWCombatLibrary::ApplyDamage(Trio[2], Trio[0], 1.f);
+			const bool bPulledOff = A->GetCombatTarget() == Trio[2];
+			Check(bPulledOff, TEXT("...and that villain turns away again when someone else hits it"));
+			PS->SetArchetype(2);
+			UPWCombatLibrary::ApplyDamage(H, Trio[0], 1.f);
+			const bool bBoth = A->GetCombatTarget() == H && B->GetCombatTarget() == H;
+			Check(bBoth, TEXT("a Bulwark's hit taunts the villain and the one fighting beside it"));
+			UPWCombatLibrary::ApplyDamage(Trio[2], Trio[0], 1.f);
+			UPWCombatLibrary::ApplyDamage(Trio[2], Trio[1], 1.f);
+			const bool bStuck = A->GetCombatTarget() == H && B->GetCombatTarget() == H && A->IsTaunted();
+			Check(bStuck, TEXT("taunted villains stay on the Bulwark when someone else hits them"));
+			PS->SetArchetype(0);
+		}
+		else
+		{
+			Note(FString::Printf(TEXT("taunt not checked (AI %d/%d, turned %d)"), A ? 1 : 0, B ? 1 : 0, bTurned ? 1 : 0));
+		}
+		for (APWEnemyCharacter* E : Trio) { E->Destroy(); }
+		RefillHero();
+	});
 	Add(TEXT("Under the street"), 0.8f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();

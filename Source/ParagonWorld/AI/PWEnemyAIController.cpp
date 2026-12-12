@@ -112,6 +112,23 @@ void APWEnemyAIController::OnAllegianceChanged()
 	}
 }
 
+bool APWEnemyAIController::IsTaunted() const
+{
+	return GetWorld() && GetWorld()->GetTimeSeconds() < TauntedUntil;
+}
+
+bool APWEnemyAIController::Taunt(APWCharacterBase* By, float Seconds)
+{
+	TauntedUntil = 0.0;
+	Aggro(By, false);
+	if (!By || Target.Get() != By)
+	{
+		return false;
+	}
+	TauntedUntil = GetWorld()->GetTimeSeconds() + Seconds;
+	return true;
+}
+
 void APWEnemyAIController::Aggro(AActor* Attacker, bool bAlertGroup)
 {
 	APWEnemyCharacter* Enemy = GetEnemy();
@@ -119,6 +136,10 @@ void APWEnemyAIController::Aggro(AActor* Attacker, bool bAlertGroup)
 	if (!Enemy || Enemy->IsDead() || !NewTarget || NewTarget->IsDead() || !UPWCombatLibrary::AreHostile(Enemy, NewTarget))
 	{
 		return; // (includes a turned villain struck by the hero: it does not hit back)
+	}
+	if (IsTaunted() && NewTarget != Target.Get() && Target.IsValid() && !Target->IsDead() && UPWCombatLibrary::AreHostile(Enemy, Target.Get()))
+	{
+		return; // taunted: it only has eyes for the one who taunted it
 	}
 
 	RestoreSpeed();

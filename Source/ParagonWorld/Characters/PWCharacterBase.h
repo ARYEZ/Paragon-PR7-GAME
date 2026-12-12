@@ -57,6 +57,8 @@ public:
 	virtual float GetControlDurationScale() const { return 1.f; }
 	/** Share of the damage a melee attacker deals to this character that the attacker takes back. */
 	virtual float GetReflectFraction() const { return 0.f; }
+	/** Taunt (the Bulwark's other trait): a villain this character hits turns on it, even if it was busy with one of the hero's helpers. */
+	virtual bool DrawsAggro() const { return false; }
 	float GetDamageResistanceRemaining() const;
 	void ClearDamageResistance() { ResistanceUntil = 0.0; }
 
