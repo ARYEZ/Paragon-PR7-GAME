@@ -3555,6 +3555,8 @@ void UPWSelfTestSubsystem::BuildSteps()
 		{
 			const bool bFoiled = !GM()->IsRobbery() && GM()->GetRobberiesFoiled() == SavedC + 1 && GM()->GetEventsCompleted() == SavedInt + 1 && PS->GetInfluence() > SavedB;
 			Check(bFoiled, FString::Printf(TEXT("dropping the bagman foils the robbery and pays out (+%d influence)"), PS->GetInfluence() - FMath::RoundToInt(SavedB)));
+			const bool bBadge = PS->HasBadge(16) && PS->GetRobberiesFoiled() >= 1;
+			Check(bBadge, FString::Printf(TEXT("foiling a robbery earns the %s badge (%d foiled)"), *APWPlayerState::GetBadgeName(16), PS->GetRobberiesFoiled()));
 		}
 		GM()->CancelEvents();
 		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }

@@ -36,6 +36,7 @@ public:
 	UPROPERTY() int32 BombMissions = 0;
 	UPROPERTY() int32 VillainsTurned = 0;
 	UPROPERTY() int32 Rescues = 0;
+	UPROPERTY() int32 RobberiesFoiled = 0;
 	UPROPERTY() int32 PatrolXP = 0;
 	UPROPERTY() TArray<FString> Journal;
 	UPROPERTY() int32 StoryArcParts = 0;

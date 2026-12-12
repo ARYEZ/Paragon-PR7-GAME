@@ -4,6 +4,9 @@
 #include "GAS/PWEnemyPowers.h"
 #include "ParagonWorld.h"
 #include "NavigationSystem.h"
+#include "NavigationData.h"
+#include "Navigation/PathFollowingComponent.h"
+#include "EngineUtils.h"
 #include "Misc/CommandLine.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "UI/PWHUD.h"
@@ -209,11 +212,21 @@ void APWEnemyAIController::Tick(float DeltaSeconds)
 		if (RepathTimer <= 0.f)
 		{
 			RepathTimer = 1.f;
-			// No route (he was knocked somewhere the navmesh does not cover)? Then run straight at it.
-			const bool bNoRoute = MoveToLocation(EscapeTarget, 80.f, false, true, true) == EPathFollowingRequestResult::Failed;
-			if (bNoRoute && !bEscapeDirect)
+			// No route, or only part of one (he was knocked somewhere the navmesh does not join up)? Then run straight at it.
+			bool bNoRoute = GetWorld()->GetTimeSeconds() < EscapeForceDirectUntil
+				|| MoveToLocation(EscapeTarget, 80.f, false, true, true) == EPathFollowingRequestResult::Failed;
+			if (!bNoRoute && GetPathFollowingComponent())
 			{
-				UE_LOG(LogParagonWorld, Display, TEXT("Bagman %s has no route to the getaway: running straight for it"), *Enemy->GetCharacterName().ToString());
+				const FNavPathSharedPtr Route = GetPathFollowingComponent()->GetPath();
+				bNoRoute = Route.IsValid() && Route->IsPartial();
+			}
+			if (bNoRoute)
+			{
+				StopMovement();
+				if (!bEscapeDirect)
+				{
+					UE_LOG(LogParagonWorld, Display, TEXT("Bagman %s has no route to the getaway: running straight for it"), *Enemy->GetCharacterName().ToString());
+				}
 			}
 			bEscapeDirect = bNoRoute;
 		}
@@ -221,13 +234,37 @@ void APWEnemyAIController::Tick(float DeltaSeconds)
 		{
 			Enemy->AddMovementInput((EscapeTarget - Enemy->GetActorLocation()).GetSafeNormal2D(), 1.f);
 		}
+		// Watchdog: whatever the cause, two seconds without real ground covered means the route is not working.
+		EscapeProgressTimer += DeltaSeconds;
+		if (EscapeProgressTimer >= 2.f)
+		{
+			const float Covered = FVector::Dist2D(Enemy->GetActorLocation(), EscapeProgressLoc);
+			if (Covered < 250.f && FVector::Dist2D(Enemy->GetActorLocation(), EscapeTarget) > 250.f)
+			{
+				const FNavPathSharedPtr Route = GetPathFollowingComponent() ? GetPathFollowingComponent()->GetPath() : FNavPathSharedPtr();
+				UE_LOG(LogParagonWorld, Display, TEXT("Bagman %s stalled (%.0f cm in 2 s; move status %d, route %s, %d points, speed %.0f, falling %d): running straight for it"),
+					*Enemy->GetCharacterName().ToString(), Covered, static_cast<int32>(GetMoveStatus()),
+					!Route.IsValid() ? TEXT("none") : Route->IsPartial() ? TEXT("partial") : TEXT("whole"), Route.IsValid() ? Route->GetPathPoints().Num() : 0,
+					Enemy->GetVelocity().Size2D(), Enemy->GetCharacterMovement()->IsFalling() ? 1 : 0);
+				EscapeForceDirectUntil = GetWorld()->GetTimeSeconds() + 3.0;
+				StopMovement();
+				bEscapeDirect = true;
+			}
+			EscapeProgressTimer = 0.f;
+			EscapeProgressLoc = Enemy->GetActorLocation();
+		}
 		const bool bHeldUp = !Enemy->GetCharacterMovement()->IsFalling() && Enemy->GetVelocity().SizeSquared2D() < FMath::Square(40.f)
 			&& FVector::Dist2D(Enemy->GetActorLocation(), EscapeTarget) > 250.f;
 		EscapeStuckTime = bHeldUp ? EscapeStuckTime + DeltaSeconds : 0.f;
 		if (EscapeStuckTime > 0.8f)
 		{
 			EscapeStuckTime = 0.f;
-			const FVector Ahead = (EscapeTarget - Enemy->GetActorLocation()).GetSafeNormal2D();
+			// Hop the way the route goes (it may start round a corner), or straight at the getaway when there is none.
+			FVector Ahead = (!bEscapeDirect && GetPathFollowingComponent()) ? GetPathFollowingComponent()->GetCurrentDirection().GetSafeNormal2D() : FVector::ZeroVector;
+			if (Ahead.IsNearlyZero())
+			{
+				Ahead = (EscapeTarget - Enemy->GetActorLocation()).GetSafeNormal2D();
+			}
 			Enemy->LaunchCharacter(Ahead * 420.f + FVector(0.f, 0.f, 540.f), true, true);
 			RepathTimer = 1.2f;
 		}
@@ -489,6 +526,18 @@ void APWEnemyAIController::StartEscape(const FVector& To, float RunSpeed)
 	EscapeTarget = To;
 	EscapeStuckTime = 0.f;
 	bEscapeDirect = false;
+	EscapeProgressLoc = Enemy->GetActorLocation();
+	EscapeProgressTimer = 0.f;
+	EscapeForceDirectUntil = 0.0;
+	// His own crew must not box him in: he runs straight through them.
+	for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It)
+	{
+		if (*It != Enemy && It->GetTeamId() == Enemy->GetTeamId() && FVector::DistSquared(It->GetActorLocation(), Enemy->GetActorLocation()) < FMath::Square(2500.f))
+		{
+			Enemy->MoveIgnoreActorAdd(*It);
+			It->MoveIgnoreActorAdd(Enemy);
+		}
+	}
 	Target = nullptr;
 	ClearFocus(EAIFocusPriority::Gameplay);
 	State = EPWAIState::Combat; // (not idle: nothing may send him home or set him wandering)

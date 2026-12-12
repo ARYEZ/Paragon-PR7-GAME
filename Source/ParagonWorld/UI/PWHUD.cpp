@@ -1676,8 +1676,10 @@ void APWHUD::DrawCreate(const APWPlayerState* PS)
 
 void APWHUD::DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
 {
-	const float W = 600.f;
-	const float H = 374.f + (APWPlayerState::GetNumCostumes() > 1 ? 20.f : 0.f) + 18.f * APWPlayerState::NumBadges;
+	// Badges go in two columns, so the panel stays inside a 720-line screen as more are added.
+	const float W = 820.f;
+	const int32 BadgeRows = (APWPlayerState::NumBadges + 1) / 2;
+	const float H = 374.f + (APWPlayerState::GetNumCostumes() > 1 ? 20.f : 0.f) + 18.f * BadgeRows;
 	const float X = (Canvas->ClipX - W) * 0.5f;
 	const float Y = FMath::Max(30.f, (Canvas->ClipY - H) * 0.5f); // (the panel must fit a 720-line screen, under the one message line at the top)
 	const FLinearColor Gold = PR7Accent; // (name kept from the old gold chrome)
@@ -1727,13 +1729,15 @@ void APWHUD::DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
 	RowY += 12.f;
 	DrawText(FString::Printf(TEXT("BADGES  %d / %d"), PS->GetBadgeCount(), APWPlayerState::NumBadges), Gold, X + 24.f, RowY, SmallFont());
 	RowY += 24.f;
-	for (int32 i = 0; i < APWPlayerState::NumBadges; ++i, RowY += 18.f)
+	for (int32 i = 0; i < APWPlayerState::NumBadges; ++i)
 	{
 		const bool bHas = PS->HasBadge(i);
-		DrawRect(bHas ? Gold : FLinearColor(0.f, 0.f, 0.f, 0.6f), X + 24.f, RowY + 2.f, 14.f, 14.f);
-		DrawFrame(X + 24.f, RowY + 2.f, 14.f, 14.f, FLinearColor(1.f, 1.f, 1.f, 0.4f), 1.f);
-		DrawText(APWPlayerState::GetBadgeName(i), bHas ? FLinearColor::White : FLinearColor(0.55f, 0.55f, 0.55f), X + 48.f, RowY, SmallFont());
-		DrawText(APWPlayerState::GetBadgeRequirement(i), bHas ? Grey : FLinearColor(0.5f, 0.5f, 0.5f), X + 230.f, RowY, SmallFont());
+		const float BX = X + 24.f + (i / BadgeRows) * (W - 24.f) * 0.5f;
+		const float BY = RowY + (i % BadgeRows) * 18.f;
+		DrawRect(bHas ? Gold : FLinearColor(0.f, 0.f, 0.f, 0.6f), BX, BY + 2.f, 14.f, 14.f);
+		DrawFrame(BX, BY + 2.f, 14.f, 14.f, FLinearColor(1.f, 1.f, 1.f, 0.4f), 1.f);
+		DrawText(APWPlayerState::GetBadgeName(i), bHas ? FLinearColor::White : FLinearColor(0.55f, 0.55f, 0.55f), BX + 24.f, BY, SmallFont());
+		DrawText(APWPlayerState::GetBadgeRequirement(i), bHas ? Grey : FLinearColor(0.5f, 0.5f, 0.5f), BX + 150.f, BY, SmallFont());
 	}
 	DrawTextCentered(TEXT("P - close"), X + W * 0.5f, Y + H - 22.f, PR7Dim, 1.f, SmallFont());
 }

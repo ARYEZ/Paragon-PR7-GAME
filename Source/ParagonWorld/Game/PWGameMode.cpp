@@ -1684,6 +1684,7 @@ void APWGameMode::EndRobbery(bool bFoiled)
 	{
 		++EventsCompleted;
 		++RobberiesFoiled;
+		if (PS) { PS->RecordRobberyFoiled(); }
 		if (PS)
 		{
 			const int32 Influence = 2 * (100 + 40 * PS->GetHeroLevel());

@@ -114,6 +114,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Unreal's developer key shortcuts are switched off in `Config/DefaultInput.ini` (F1 wireframe, F2 unlit, F4 detail lighting, F5 shader complexity, F9 screenshot, `;` debug camera): the game uses those keys, and F5 was turning the whole picture into debug colours | `Config/DefaultInput.ini` |
 | Save probe (`-PWSelfTest -PWSelfTestSave -PWSaveProbe`, run twice; delete `Saved/SaveGames/ParagonHeroSelfTest.sav` first): the first run is a brand-new hero who gets the create-your-hero panel and makes the choices with real key presses; the second checks that archetype, power set, costume and starting powers came back from the save | `Test/PWSelfTestSubsystem` |
 | The HUD is laid out for 1280x720 and scales with the window: smaller windows shrink it, 1080p draws it as it is (sharp text), and 1440p or 4K draw it two or three times as large so the text stays readable. The controls panel (`H`) is in two columns so it fits a 16:9 screen | `UI/PWHUD` |
+| A seventeenth badge, Heist Breaker, for foiling a robbery (saved). The hero screen lists badges in two columns | `Game/PWPlayerState`, `UI/PWHUD` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -226,7 +227,7 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
     a time, and keep area powers and the aura away from the sleepers.
     Take "Psionic Echo" from a level-up choice: it summons a copy of the hero that fights beside you for 30 seconds.
     Look for tall pale-blue pillars of light: five hidden places, three of them on rooftops (fly up). Walk into
-    a pillar to claim it. `P` lists the twelve badges.
+    a pillar to claim it. `P` lists the badges.
     Once you know a tenth power a second tray appears above the hotbar: `Y` swaps which tray keys 1-9 use.
     Some street gangs are now Hollow creatures. Watch for "POISONED" under your health bar after a bite, your
     endurance dropping when a Wisp looks at you, and step back before a Brute goes down.

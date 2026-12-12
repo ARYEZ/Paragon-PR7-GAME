@@ -103,6 +103,9 @@ protected:
 	FVector EscapeTarget = FVector::ZeroVector;
 	float EscapeStuckTime = 0.f;
 	bool bEscapeDirect = false;
+	FVector EscapeProgressLoc = FVector::ZeroVector;
+	float EscapeProgressTimer = 0.f;
+	double EscapeForceDirectUntil = 0.0;
 	double TauntedUntil = 0.0;
 	bool bFleeRolled = false;
 	double KiteUntil = 0.0;

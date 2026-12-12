@@ -141,6 +141,8 @@ public:
 	void RecordHollowDefeat();
 	void RecordFamiliarDefeat();
 	int32 GetRescues() const { return Rescues; }
+	void RecordRobberyFoiled();
+	int32 GetRobberiesFoiled() const { return RobberiesFoiled; }
 	int32 GetHollowDefeats() const { return HollowDefeats; }
 	int32 GetFamiliarDefeats() const { return FamiliarDefeats; }
 	int32 GetVillainsTurned() const { return VillainsTurned; }
@@ -163,7 +165,7 @@ public:
 	/** Marks a place as found and pays the finder's reward. False when it was already known. */
 	bool DiscoverPlace(int32 Index);
 
-	static const int32 NumBadges = 16;
+	static const int32 NumBadges = 17;
 	bool HasBadge(int32 Index) const { return (Badges & (1 << Index)) != 0; }
 	int32 GetBadgeCount() const;
 	static FString GetBadgeName(int32 Index);
@@ -320,6 +322,7 @@ protected:
 	int32 BombMissions = 0;
 	int32 VillainsTurned = 0;
 	int32 Rescues = 0;
+	int32 RobberiesFoiled = 0;
 	int32 HollowDefeats = 0;
 	int32 FamiliarDefeats = 0;
 	int32 MissionsCompleted = 0;
