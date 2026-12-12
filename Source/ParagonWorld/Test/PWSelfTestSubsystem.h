@@ -40,6 +40,8 @@ private:
 	void Add(const TCHAR* Name, float Delay, TFunction<void()> Run);
 	void Check(bool bCondition, const FString& What);
 	void Note(const FString& Text);
+	/** Presses and releases a real key on the player controller, so the key bindings themselves are tested. */
+	void PressKey(const FKey& Key);
 	void Shot(const FString& Name);
 	void Flush();
 	void Finish();

@@ -40,6 +40,9 @@
 #include "Navigation/PathFollowingComponent.h"
 #include "NavigationPath.h"
 #include "GameFramework/Controller.h"
+#include "GameFramework/PlayerController.h"
+#include "InputKeyEventArgs.h"
+#include "TimerManager.h"
 
 bool UPWSelfTestSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
@@ -156,6 +159,26 @@ void UPWSelfTestSubsystem::Check(bool bCondition, const FString& What)
 	const FString Line = FString::Printf(TEXT("  [%s] %s"), bCondition ? TEXT("PASS") : TEXT("FAIL"), *What);
 	Report += Line + LINE_TERMINATOR;
 	UE_LOG(LogParagonWorld, Display, TEXT("SELFTEST%s"), *Line);
+}
+
+void UPWSelfTestSubsystem::PressKey(const FKey& Key)
+{
+	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!PC)
+	{
+		return;
+	}
+	const FInputDeviceId Device = FInputDeviceId::CreateFromInternalId(0); // the default keyboard
+	PC->InputKey(FInputKeyEventArgs(nullptr, Device, Key, IE_Pressed, 0));
+	TWeakObjectPtr<APlayerController> WeakPC(PC);
+	FTimerHandle Handle;
+	GetWorld()->GetTimerManager().SetTimer(Handle, [WeakPC, Device, Key]()
+	{
+		if (WeakPC.IsValid())
+		{
+			WeakPC->InputKey(FInputKeyEventArgs(nullptr, Device, Key, IE_Released, 0));
+		}
+	}, 0.12f, false);
 }
 
 void UPWSelfTestSubsystem::Note(const FString& Text)
@@ -3144,6 +3167,256 @@ void UPWSelfTestSubsystem::BuildSteps()
 	Add(TEXT("Accuracy enhancement: close"), 0.4f, [this]()
 	{
 		if (Hero()) { Hero()->SetEnhanceScreenOpen(false); }
+	});
+	Add(TEXT("Keys: N opens enhancements"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		H->SetEnhanceScreenOpen(false); H->SetInfoScreenOpen(false); H->SetJournalOpen(false); H->SetMapOpen(false); PS->AddInfluence(60000);
+		PressKey(EKeys::N);
+	});
+	Add(TEXT("Keys: N opens enhancements (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(H->IsEnhanceScreenOpen(), TEXT("the N key opens the enhancement screen"));
+	});
+	Add(TEXT("Keys: K arms the respec"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		SavedInt = PS->GetPickedPowerCount(); SavedA = PS->GetInfluence();
+		PressKey(EKeys::K);
+	});
+	Add(TEXT("Keys: K arms the respec (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(PS->GetPickedPowerCount() == SavedInt && PS->GetInfluence() == FMath::RoundToInt(SavedA), TEXT("one press of K only asks: nothing is spent yet"));
+	});
+	Add(TEXT("Keys: K again respecs"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		
+		PressKey(EKeys::K);
+	});
+	Add(TEXT("Keys: K again respecs (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(SavedInt > 0 && PS->GetPickedPowerCount() == 0 && PS->GetPendingChoices().Num() > 0 && PS->GetInfluence() < FMath::RoundToInt(SavedA), FString::Printf(TEXT("a second press of K respecs (%d picks handed back)"), SavedInt));
+	});
+	Add(TEXT("Keys: N closes enhancements"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		
+		PressKey(EKeys::N);
+	});
+	Add(TEXT("Keys: N closes enhancements (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(!H->IsEnhanceScreenOpen(), TEXT("the N key closes the screen again"));
+	});
+	Add(TEXT("Keys: F1 picks a power"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		
+		PressKey(EKeys::F1);
+	});
+	Add(TEXT("Keys: F1 picks a power (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(PS->GetPickedPowerCount() == 1, TEXT("the F1 key picks the first offered power")); { int32 Guard = 0; while (PS->GetPendingChoices().Num() > 0 && Guard++ < 40) { PS->ChoosePower(0); } }
+	});
+	Add(TEXT("Keys: P opens hero info"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		if (PS->GetArchetype() != 0) { PS->SetArchetype(0); }
+		PressKey(EKeys::P);
+	});
+	Add(TEXT("Keys: P opens hero info (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(H->IsInfoScreenOpen(), TEXT("the P key opens the hero info screen"));
+	});
+	Add(TEXT("Keys: I arms the archetype change"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		
+		PressKey(EKeys::I);
+	});
+	Add(TEXT("Keys: I arms the archetype change (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(PS->GetArchetype() == 0, TEXT("one press of I only asks (past level 1 it costs influence)"));
+	});
+	Add(TEXT("Keys: I again changes archetype"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		
+		PressKey(EKeys::I);
+	});
+	Add(TEXT("Keys: I again changes archetype (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(PS->GetArchetype() == 1, TEXT("a second press of I changes the archetype")); PS->SetArchetype(0);
+	});
+	Add(TEXT("Keys: P closes hero info"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		
+		PressKey(EKeys::P);
+	});
+	Add(TEXT("Keys: P closes hero info (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(!H->IsInfoScreenOpen(), TEXT("the P key closes the hero info screen"));
+	});
+	Add(TEXT("Keys: L opens the journal"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		
+		PressKey(EKeys::L);
+	});
+	Add(TEXT("Keys: L opens the journal (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(H->IsJournalOpen(), TEXT("the L key opens the mission journal")); H->SetJournalOpen(false);
+	});
+	Add(TEXT("Keys: M opens the map"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		
+		PressKey(EKeys::M);
+	});
+	Add(TEXT("Keys: M opens the map (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(H->IsMapOpen(), TEXT("the M key opens the city map")); H->SetMapOpen(false);
+	});
+	Add(TEXT("Keys: U changes the title"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		SavedInt = PS->GetTitle();
+		PressKey(EKeys::U);
+	});
+	Add(TEXT("Keys: U changes the title (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(PS->GetTitle() != SavedInt, FString::Printf(TEXT("the U key changes the title (%d -> %d)"), SavedInt, PS->GetTitle()));
+	});
+	Add(TEXT("Keys: O raises notoriety"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		PS->SetNotoriety(0);
+		PressKey(EKeys::O);
+	});
+	Add(TEXT("Keys: O raises notoriety (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(PS->GetNotoriety() == 1, TEXT("the O key raises notoriety")); PS->SetNotoriety(0);
+	});
+	Add(TEXT("Keys: T switches travel power"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		SavedInt = PS->GetTravelChoice();
+		PressKey(EKeys::T);
+	});
+	Add(TEXT("Keys: T switches travel power (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(PS->GetTravelChoice() != SavedInt, TEXT("the T key switches travel power"));
+	});
+	Add(TEXT("Keys: G toggles auto-attack"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		H->SetAutoAttack(false);
+		PressKey(EKeys::G);
+	});
+	Add(TEXT("Keys: G toggles auto-attack (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(H->IsAutoAttacking(), TEXT("the G key switches auto-attack on")); H->SetAutoAttack(false);
+	});
+	Add(TEXT("Keys: Y swaps the power tray"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		SavedInt = H->GetActiveTray();
+		PressKey(EKeys::Y);
+	});
+	Add(TEXT("Keys: Y swaps the power tray (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		if (H->GetTrayCount() > 1) { Check(H->GetActiveTray() != SavedInt, TEXT("the Y key swaps the power tray")); } else { Note(TEXT("only one tray of powers: Y has nothing to swap")); }
+	});
+	Add(TEXT("Keys: tidy up"), 0.3f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		H->SetEnhanceScreenOpen(false); H->SetInfoScreenOpen(false); H->SetJournalOpen(false); H->SetMapOpen(false);
+		if (PS->GetArchetype() != 0) { PS->AddInfluence(100000); PS->SetArchetype(0); }
+		PS->SetNotoriety(0);
+		RefillHero();
 	});
 	Add(TEXT("Assets stay loaded"), 0.5f, [this]()
 	{
