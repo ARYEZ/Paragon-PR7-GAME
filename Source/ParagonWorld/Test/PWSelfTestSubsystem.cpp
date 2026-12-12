@@ -400,6 +400,70 @@ void UPWSelfTestSubsystem::BuildSteps()
 	const TSubclassOf<UPWGameplayAbility> Lance = UPWAbility_PsionicLance::StaticClass();
 	const TSubclassOf<UPWGameplayAbility> Burst = UPWAbility_KineticBurst::StaticClass();
 
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWSaveProbe")))
+	{
+		// A different, short run, meant to be started twice with -PWSelfTestSave (the self-test's own save slot):
+		// the first run is a brand-new hero who makes the create-your-hero choices with real key presses;
+		// the second run checks that those choices came back from the save.
+		Add(TEXT("Save probe: start"), 4.f, [this]()
+		{
+			APWPlayerCharacter* H = Hero();
+			APWPlayerState* PS = HeroState();
+			if (!H || !PS) { return; }
+			if (!APWPlayerState::IsSavingEnabled()) { Note(TEXT("SAVEPROBE: saving is off - run with -PWSelfTestSave")); return; }
+			const USkeletalMesh* Worn = H->GetMesh() ? H->GetMesh()->GetSkeletalMeshAsset() : nullptr;
+			Note(FString::Printf(TEXT("SAVEPROBE: %s hero, level %d, panel %s, %s / %s / %s, wearing %s"), PS->WasLoadedFromSave() ? TEXT("saved") : TEXT("new"), PS->GetHeroLevel(),
+				H->IsCreateScreenOpen() ? TEXT("open") : TEXT("closed"), *APWPlayerState::GetArchetypeName(PS->GetArchetype()), *APWPlayerState::GetPowerSetName(PS->GetPowerSet()),
+				*APWPlayerState::GetCostumeName(PS->GetCostume()), Worn ? *Worn->GetName() : TEXT("nothing")));
+			if (!PS->WasLoadedFromSave())
+			{
+				Check(H->IsCreateScreenOpen(), TEXT("a brand-new hero is offered the create-your-hero panel"));
+				Shot(TEXT("60_new_hero_panel"));
+				return;
+			}
+			const bool bKept = PS->GetArchetype() == 1 && PS->GetPowerSet() == 1 && PS->GetCostume() == 1;
+			Check(bKept, TEXT("archetype, power set and costume came back from the save"));
+			const bool bWorn = Worn && Worn == APWPlayerCharacter::GetCostumeMesh(1);
+			Check(bWorn, TEXT("the saved hero is wearing the saved costume"));
+			Check(!H->IsCreateScreenOpen(), TEXT("a saved hero is not offered the create-your-hero panel again"));
+			const TArray<TSubclassOf<UPWGameplayAbility>> Starters = APWPlayerState::GetStarterPowers(1);
+			const bool bPowers = Starters.Num() > 0 && PS->GetPowers().Num() > 0 && PS->GetPowers()[0] == Starters[0];
+			Check(bPowers, TEXT("the saved hero has the chosen set's first power"));
+		});
+		static const FKey Presses[] = { EKeys::I, EKeys::F5, EKeys::F6 };
+		for (const FKey& Key : Presses)
+		{
+			Add(TEXT("Save probe: choose"), 1.f, [this, Key]()
+			{
+				const APWPlayerState* PS = HeroState();
+				if (PS && !PS->WasLoadedFromSave() && APWPlayerState::IsSavingEnabled()) { PressKey(Key); }
+			});
+		}
+		Add(TEXT("Save probe: chosen"), 1.f, [this]()
+		{
+			APWPlayerCharacter* H = Hero();
+			const APWPlayerState* PS = HeroState();
+			if (!H || !PS || PS->WasLoadedFromSave() || !APWPlayerState::IsSavingEnabled()) { return; }
+			const bool bChosen = PS->GetArchetype() == 1 && PS->GetPowerSet() == 1 && PS->GetCostume() == 1 && H->IsCreateScreenOpen();
+			Check(bChosen, FString::Printf(TEXT("I, F5 and F6 make the choices on the panel (%s / %s / %s)"), *APWPlayerState::GetArchetypeName(PS->GetArchetype()),
+				*APWPlayerState::GetPowerSetName(PS->GetPowerSet()), *APWPlayerState::GetCostumeName(PS->GetCostume())));
+			Shot(TEXT("61_new_hero_chosen"));
+		});
+		Add(TEXT("Save probe: begin"), 1.f, [this]()
+		{
+			const APWPlayerState* PS = HeroState();
+			if (PS && !PS->WasLoadedFromSave() && APWPlayerState::IsSavingEnabled()) { PressKey(EKeys::Enter); }
+		});
+		Add(TEXT("Save probe: done"), 1.f, [this]()
+		{
+			APWPlayerCharacter* H = Hero();
+			const APWPlayerState* PS = HeroState();
+			if (!H || !PS || PS->WasLoadedFromSave() || !APWPlayerState::IsSavingEnabled()) { return; }
+			Check(!H->IsCreateScreenOpen(), TEXT("Enter starts the game"));
+		});
+		return;
+	}
+
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWCityProbe")))
 	{
 		// Another short run: a level 10 hero, nearly impossible to hurt, fights every street gang in the city in turn

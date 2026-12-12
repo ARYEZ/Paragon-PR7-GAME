@@ -175,6 +175,7 @@ public:
 	// Costume: 0 is the standard look, the rest come from the asset settings. Free to change, saved with the hero.
 	/** True once per session for a brand-new hero (no save, level 1): the game then opens the "create your hero" panel. */
 	bool ConsumeCreationOffer();
+	bool WasLoadedFromSave() const { return bLoadedFromSave; }
 	static int32 GetNumCostumes();
 	static FString GetCostumeName(int32 Index);
 	int32 GetCostume() const { return FMath::Clamp(Costume, 0, GetNumCostumes() - 1); }
