@@ -137,7 +137,7 @@ void APWHUD::DrawHUD()
 	}
 	else
 	{
-		DrawText(TEXT("H - controls"), FLinearColor(1.f, 1.f, 1.f, 0.55f), 24.f, Canvas->ClipY - 28.f, SmallFont());
+		DrawText(TEXT("H - controls"), PR7Hex(0xE8E8EA, 0.8f), 24.f, Canvas->ClipY - 28.f, SmallFont());
 	}
 
 	if (bScaled)
@@ -388,7 +388,7 @@ void APWHUD::DrawPowerButton(const APWPlayerCharacter* Hero, TSubclassOf<UPWGame
 		DrawTextCentered(FString::Printf(TEXT("%.1f"), Remaining), X + Size * 0.5f, Y + Size * 0.5f - 10.f, FLinearColor::White, 1.f, MediumFont());
 	}
 
-	DrawFrame(X, Y, Size, Size, bActive ? FLinearColor(0.4f, 1.f, 1.f) : FLinearColor(1.f, 1.f, 1.f, 0.4f), bActive ? 3.f : 1.5f);
+	DrawFrame(X, Y, Size, Size, bActive ? PR7Accent : PR7Hex(0xE8E8EA, 0.4f), bActive ? 3.f : 1.5f);
 	const APWPlayerState* AutoPS = Hero->GetPlayerState<APWPlayerState>();
 	if (Hero->IsAutoAttacking() && AutoPS && AutoPS->GetPowers().Num() > 0 && AutoPS->GetPowers()[0] == Power)
 	{
@@ -626,6 +626,10 @@ void APWHUD::DrawMessages(const APWGameMode* GM, bool bScreenOpen)
 		}
 		const float Remaining = static_cast<float>(Msg.ExpireTime - Now);
 		FLinearColor Color = Msg.Color;
+		if (FMath::IsNearlyEqual(Color.R, 1.f, 0.01f) && FMath::IsNearlyEqual(Color.G, 0.85f, 0.01f) && FMath::IsNearlyEqual(Color.B, 0.2f, 0.01f))
+		{
+			Color = PR7Orange; // the plain "notice" gold: the PR7 family has no yellow
+		}
 		Color.A = FMath::Clamp(Remaining, 0.f, 1.f);
 		// A dark strip behind each line keeps it readable over the street and over nameplates.
 		// A long line (a contact's briefing) is wrapped so it stays clear of the panels at the sides.
@@ -748,14 +752,14 @@ void APWHUD::DrawInteractPrompt(const APWPlayerCharacter* Hero, const APWGameMod
 		{
 			const int32 Captors = GM->GetCaptorsLeft();
 			DrawTextCentered(Captors > 0 ? FString::Printf(TEXT("Defeat the captors first  (%d left)"), Captors) : FString::Printf(TEXT("[E] Free %s"), *Taken->GetHostageName()),
-				Canvas->ClipX * 0.5f, Canvas->ClipY * 0.62f, Captors > 0 ? FLinearColor(1.f, 0.7f, 0.4f) : FLinearColor(1.f, 0.85f, 0.2f), 1.f, MediumFont());
+				Canvas->ClipX * 0.5f, Canvas->ClipY * 0.62f, Captors > 0 ? FLinearColor(1.f, 0.7f, 0.4f) : PR7Orange, 1.f, MediumFont());
 			return;
 		}
 	}
 	if (const APWMissionObject* Crate = (GM->GetMissionState() == EPWMissionState::Active && GM->IsObjectMission()) ? GM->FindObjectInRange(Hero) : nullptr)
 	{
 		const float CX = Canvas->ClipX * 0.5f, CY = Canvas->ClipY * 0.62f;
-		const FLinearColor Gold = Crate->IsBomb() ? FLinearColor(1.f, 0.4f, 0.3f) : FLinearColor(1.f, 0.85f, 0.2f);
+		const FLinearColor Gold = Crate->IsBomb() ? FLinearColor(1.f, 0.4f, 0.3f) : PR7Orange;
 		if (Crate->IsBeingSearched())
 		{
 			DrawTextCentered(Crate->IsBomb() ? TEXT("Defusing...") : TEXT("Searching..."), CX, CY, Gold, 1.f, MediumFont());
@@ -1052,7 +1056,7 @@ void APWHUD::DrawInspirations(const APWPlayerState* PS)
 	{
 		const float TX = X0 + APWPlayerState::MaxInspirations * (Size + Gap) + 10.f;
 		FLinearColor Fill = APWPlayerState::GetTempPowerColor(PS->GetTempPower());
-		DrawText(TEXT("TEMP POWER"), FLinearColor(1.f, 1.f, 1.f, 0.6f), TX, Y - 18.f, SmallFont());
+		DrawText(TEXT("TEMP POWER"), PR7Hex(0xE8E8EA, 0.8f), TX, Y - 18.f, SmallFont());
 		DrawRect(PanelColor, TX, Y, 104.f, Size);
 		Fill.A = 0.3f;
 		DrawRect(Fill, TX + 3.f, Y + 3.f, 98.f, Size - 6.f);
@@ -1062,7 +1066,7 @@ void APWHUD::DrawInspirations(const APWPlayerState* PS)
 		DrawTextCentered(TEXT("Q"), TX + 52.f, Y + Size + 1.f, FLinearColor(1.f, 1.f, 1.f, 0.7f), 1.f, SmallFont());
 	}
 
-	DrawText(TEXT("INSPIRATIONS"), FLinearColor(1.f, 1.f, 1.f, 0.6f), X0, Y - 18.f, SmallFont());
+	DrawText(TEXT("INSPIRATIONS"), PR7Hex(0xE8E8EA, 0.8f), X0, Y - 18.f, SmallFont());
 	for (int32 i = 0; i < APWPlayerState::MaxInspirations; ++i)
 	{
 		const float X = X0 + i * (Size + Gap);
@@ -1208,7 +1212,7 @@ void APWHUD::DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerSta
 		DrawTextCentered(Picked > 0 ? FString::Printf(TEXT("[K] Respec  %d   - take back your %d power picks and choose again"), PS->GetRespecCost(), Picked) : FString(TEXT("[K] Respec - nothing to take back yet")),
 			X + W * 0.5f, Y + H - 44.f, bCan ? PR7Orange : PR7Dim, 1.f, SmallFont());
 	}
-	DrawTextCentered(TEXT("N - close"), X + W * 0.5f, Y + H - 20.f, FLinearColor(1.f, 1.f, 1.f, 0.6f), 1.f, SmallFont());
+	DrawTextCentered(TEXT("N - close"), X + W * 0.5f, Y + H - 20.f, PR7Dim, 1.f, SmallFont());
 }
 
 void APWHUD::AddCombatLog(const UObject* WorldContext, const FString& Text, const FLinearColor& Color)
@@ -1302,7 +1306,7 @@ void APWHUD::DrawJournal(const APWGameMode* GM, const APWPlayerState* PS)
 		const float Fade = FMath::Lerp(1.f, 0.55f, static_cast<float>(Lines.Num() - 1 - i) / FMath::Max(1, APWPlayerState::MaxJournal - 1));
 		DrawText(Lines[i], FLinearColor(Fade, Fade, Fade), X + 90.f, RowY, SmallFont());
 	}
-	DrawTextCentered(FString::Printf(TEXT("Missions completed: %d      L - close"), PS->GetMissionsCompleted()), X + W * 0.5f, Y + H - 24.f, FLinearColor(1.f, 1.f, 1.f, 0.6f), 1.f, SmallFont());
+	DrawTextCentered(FString::Printf(TEXT("Missions completed: %d      L - close"), PS->GetMissionsCompleted()), X + W * 0.5f, Y + H - 24.f, PR7Dim, 1.f, SmallFont());
 }
 
 void APWHUD::DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, const APWPlayerState* PS)
@@ -1390,7 +1394,7 @@ void APWHUD::DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, cons
 		DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.07f), LX, Y, 1.f, Size);
 	}
 	DrawText(TEXT("N"), FLinearColor(1.f, 1.f, 1.f, 0.7f), X + Size - 16.f, Y + 4.f, SmallFont());
-	DrawText(TEXT("grid: 20 m"), FLinearColor(1.f, 1.f, 1.f, 0.5f), X + 6.f, Y + Size - 18.f, SmallFont());
+	DrawText(TEXT("grid: 20 m"), PR7Dim, X + 6.f, Y + Size - 18.f, SmallFont());
 
 	auto ToMap = [&](const FVector& World)
 	{
@@ -1470,7 +1474,7 @@ void APWHUD::DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, cons
 	Legend(TEXT("Contact"), FLinearColor(0.3f, 1.f, 0.5f));
 	Legend(TEXT("Place"), FLinearColor(0.4f, 0.9f, 1.f));
 	Legend(TEXT("Mission"), Gold);
-	DrawTextCentered(TEXT("M - close"), X + Size * 0.5f, LY + 20.f, FLinearColor(1.f, 1.f, 1.f, 0.6f), 1.f, SmallFont());
+	DrawTextCentered(TEXT("M - close"), X + Size * 0.5f, LY + 20.f, PR7Dim, 1.f, SmallFont());
 }
 
 void APWHUD::DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM)
@@ -1610,5 +1614,5 @@ void APWHUD::DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
 		DrawText(APWPlayerState::GetBadgeName(i), bHas ? FLinearColor::White : FLinearColor(0.55f, 0.55f, 0.55f), X + 48.f, RowY, SmallFont());
 		DrawText(APWPlayerState::GetBadgeRequirement(i), bHas ? Grey : FLinearColor(0.5f, 0.5f, 0.5f), X + 230.f, RowY, SmallFont());
 	}
-	DrawTextCentered(TEXT("P - close"), X + W * 0.5f, Y + H - 22.f, FLinearColor(1.f, 1.f, 1.f, 0.6f), 1.f, SmallFont());
+	DrawTextCentered(TEXT("P - close"), X + W * 0.5f, Y + H - 22.f, PR7Dim, 1.f, SmallFont());
 }
