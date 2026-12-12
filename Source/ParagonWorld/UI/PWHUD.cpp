@@ -600,13 +600,13 @@ void APWHUD::DrawMessages(const APWGameMode* GM)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
 	float Y = Canvas->ClipY * 0.18f;
-	// Only the six newest lines: a longer stack would run into the panels below it.
+	// Only the five newest messages: a longer stack would run into the panels below it.
 	int32 Live = 0;
 	for (const FPWHudMessage& Msg : GM->GetMessages())
 	{
 		Live += Msg.ExpireTime >= Now ? 1 : 0;
 	}
-	int32 Skip = FMath::Max(0, Live - 6);
+	int32 Skip = FMath::Max(0, Live - 5);
 	for (const FPWHudMessage& Msg : GM->GetMessages())
 	{
 		if (Msg.ExpireTime < Now || Skip-- > 0)
@@ -616,14 +616,41 @@ void APWHUD::DrawMessages(const APWGameMode* GM)
 		const float Remaining = static_cast<float>(Msg.ExpireTime - Now);
 		FLinearColor Color = Msg.Color;
 		Color.A = FMath::Clamp(Remaining, 0.f, 1.f);
-		// A dark strip behind each line keeps it readable over the street and over nameplates;
-		// a line too long for the screen is shrunk to fit.
-		float TW = 0.f, TH = 0.f;
-		GetTextSize(Msg.Text, TW, TH, MediumFont(), 1.f);
-		const float Scale = TW > 0.f ? FMath::Min(1.f, (Canvas->ClipX - 80.f) / TW) : 1.f;
-		DrawRect(PR7Screen(0.85f * Color.A), Canvas->ClipX * 0.5f - TW * Scale * 0.5f - 12.f, Y - 3.f, TW * Scale + 24.f, TH * Scale + 6.f);
-		DrawTextCentered(Msg.Text, Canvas->ClipX * 0.5f, Y, Color, Scale, MediumFont());
-		Y += 28.f;
+		// A dark strip behind each line keeps it readable over the street and over nameplates.
+		// A long line (a contact's briefing) is wrapped so it stays clear of the panels at the sides.
+		const float MaxW = FMath::Min(760.f, Canvas->ClipX - 80.f);
+		TArray<FString> Words;
+		Msg.Text.ParseIntoArray(Words, TEXT(" "), true);
+		TArray<FString> Lines;
+		FString Line;
+		for (const FString& Word : Words)
+		{
+			const FString Trial = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
+			float TrialW = 0.f, TrialH = 0.f;
+			GetTextSize(Trial, TrialW, TrialH, MediumFont(), 1.f);
+			if (TrialW > MaxW && !Line.IsEmpty())
+			{
+				Lines.Add(Line);
+				Line = Word;
+			}
+			else
+			{
+				Line = Trial;
+			}
+		}
+		if (!Line.IsEmpty())
+		{
+			Lines.Add(Line);
+		}
+		for (const FString& Row : Lines)
+		{
+			float TW = 0.f, TH = 0.f;
+			GetTextSize(Row, TW, TH, MediumFont(), 1.f);
+			DrawRect(PR7Screen(0.85f * Color.A), Canvas->ClipX * 0.5f - TW * 0.5f - 12.f, Y - 3.f, TW + 24.f, TH + 6.f);
+			DrawTextCentered(Row, Canvas->ClipX * 0.5f, Y, Color, 1.f, MediumFont());
+			Y += 24.f;
+		}
+		Y += 4.f;
 	}
 }
 
@@ -859,6 +886,7 @@ void APWHUD::DrawHelp()
 		{ TEXT("M"), TEXT("City map") },
 		{ TEXT("L"), TEXT("Mission journal") },
 		{ TEXT("U"), TEXT("Change your title (earned by level and badges)") },
+		{ TEXT("K"), TEXT("On the enhancement screen: respec (press twice) - pay influence to choose your powers again") },
 		{ TEXT("-"), TEXT("Resonance (always on): each attack that lands adds +4% damage, up to +20%; fades after 8 s without a hit") },
 		{ TEXT("J"), TEXT("Emote (press again for the next one)") },
 		{ TEXT("E"), TEXT("Talk to your contact / search a mission crate") },
@@ -1052,7 +1080,7 @@ void APWHUD::DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerSta
 	const int32 TrayFirst = FMath::Clamp(Hero->GetActiveTray(), 0, Hero->GetTrayCount() - 1) * APWPlayerCharacter::TraySize;
 	const int32 TrayEnd = FMath::Min(Powers.Num(), TrayFirst + APWPlayerCharacter::TraySize);
 	const float W = 640.f, RowH = 30.f;
-	const float H = 220.f + RowH * FMath::Max(1, TrayEnd - TrayFirst);
+	const float H = 244.f + RowH * FMath::Max(1, TrayEnd - TrayFirst);
 	const float X = (Canvas->ClipX - W) * 0.5f;
 	const float Y = FMath::Max(90.f, (Canvas->ClipY - H) * 0.5f - 20.f);
 	const FLinearColor Gold = PR7Accent; // (name kept from the old gold chrome)
@@ -1133,6 +1161,12 @@ void APWHUD::DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerSta
 		FLinearColor Color = APWPlayerState::GetInspirationColor(ForSale[t]);
 		Color.A = bCan ? 1.f : 0.45f;
 		DrawTextCentered(FString::Printf(TEXT("[%s] %s  %d"), SaleKeys[t], *APWPlayerState::GetInspirationName(ForSale[t]), Price), X + SaleW * (t + 0.5f), RowY, Color, 1.f, SmallFont());
+	}
+	{
+		const int32 Picked = PS->GetPickedPowerCount();
+		const bool bCan = Picked > 0 && PS->GetInfluence() >= PS->GetRespecCost();
+		DrawTextCentered(Picked > 0 ? FString::Printf(TEXT("[K] Respec  %d   - take back your %d power picks and choose again"), PS->GetRespecCost(), Picked) : FString(TEXT("[K] Respec - nothing to take back yet")),
+			X + W * 0.5f, Y + H - 44.f, bCan ? PR7Orange : PR7Dim, 1.f, SmallFont());
 	}
 	DrawTextCentered(TEXT("N - close"), X + W * 0.5f, Y + H - 20.f, FLinearColor(1.f, 1.f, 1.f, 0.6f), 1.f, SmallFont());
 }

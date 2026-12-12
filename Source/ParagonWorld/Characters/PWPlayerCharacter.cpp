@@ -541,6 +541,54 @@ void APWPlayerCharacter::OnToggleInfo()
 	bJournalScreen = false;
 }
 
+void APWPlayerCharacter::ForgetPowers(const TArray<TSubclassOf<UPWGameplayAbility>>& Removed)
+{
+	for (const TSubclassOf<UPWGameplayAbility>& Power : Removed)
+	{
+		if (!Power || !AbilitySystem)
+		{
+			continue;
+		}
+		if (IsPowerActive(Power))
+		{
+			TryActivatePower(Power); // a toggle: switch it off
+		}
+		if (const FGameplayAbilitySpec* Spec = AbilitySystem->FindAbilitySpecFromClass(Power))
+		{
+			AbilitySystem->CancelAbilityHandle(Spec->Handle);
+			AbilitySystem->ClearAbility(Spec->Handle);
+		}
+		if (QueuedPower == Power)
+		{
+			QueuedPower = nullptr;
+		}
+	}
+	ActiveTray = 0;
+	EnhanceSelection = 0;
+}
+
+void APWPlayerCharacter::OnRespec()
+{
+	APWPlayerState* PS = GetPWPlayerState();
+	if (!PS || !bEnhanceScreen || bDead)
+	{
+		return;
+	}
+	// Two presses, so a slip of the finger does not cost a build.
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now > RespecArmedUntil)
+	{
+		RespecArmedUntil = Now + 4.0;
+		if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+		{
+			GM->ShowMessage(FString::Printf(TEXT("Respec for %d influence? Press K again to confirm."), PS->GetRespecCost()), FLinearColor(1.f, 0.85f, 0.2f), 4.f);
+		}
+		return;
+	}
+	RespecArmedUntil = 0.0;
+	PS->Respec();
+}
+
 void APWPlayerCharacter::OnCycleTitle()
 {
 	if (APWPlayerState* PS = GetPWPlayerState())
@@ -750,6 +798,8 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(InfoAction, EKeys::P);
 	TitleAction = MakeAction(this, TEXT("IA_Title"), EInputActionValueType::Boolean);
 	InputContext->MapKey(TitleAction, EKeys::U);
+	RespecAction = MakeAction(this, TEXT("IA_Respec"), EInputActionValueType::Boolean);
+	InputContext->MapKey(RespecAction, EKeys::K);
 	NotorietyAction = MakeAction(this, TEXT("IA_Notoriety"), EInputActionValueType::Boolean);
 	InputContext->MapKey(NotorietyAction, EKeys::O);
 	EnhanceAction = MakeAction(this, TEXT("IA_Enhance"), EInputActionValueType::Boolean);
@@ -846,6 +896,7 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(AutoAttackAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleAutoAttack);
 	Input->BindAction(NotorietyAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleNotoriety);
 	Input->BindAction(TitleAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleTitle);
+	Input->BindAction(RespecAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnRespec);
 	for (int32 i = 0; i < InspirationActions.Num(); ++i)
 	{
 		Input->BindAction(InspirationActions[i], ETriggerEvent::Started, this, &APWPlayerCharacter::OnUseInspiration, i);

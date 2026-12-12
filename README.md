@@ -87,6 +87,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Accuracy enhancement: a fourth enhancement type on `F4` in the enhancement screen, +10% chance to hit per slot for that power (to-hit stays capped at 95%) | `Game/PWPlayerState`, `GAS/PWCombatLibrary` |
 | Story arc "The Gilded Ledger": three linked missions from the first contact (recover the ledger pages, rescue the bookkeeper, defeat the Ledgerkeeper), offered from the tenth mission on; finishing it leaves a souvenir in the journal and pays influence plus a free enhancement | `Game/PWGameMode`, `Game/PWPlayerState` |
 | Resonance, the hero's inherent power (always on): each attack that lands adds +4% damage, up to five stacks (+20%); the stacks fade after 8 s without a hit and an area power counts once | `Characters/PWCharacterBase`, `GAS/PWCombatLibrary` |
+| Respec (`K` twice on the enhancement screen): pay 400 influence per level to take back every power pick and choose again; enhancements in the forgotten powers come back as free ones | `Game/PWPlayerState`, `Characters/PWPlayerCharacter` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -125,7 +126,7 @@ If the level has no contact, the mission is handed out automatically after 2 sec
 
 WASD move · Mouse aim · Space jump / fly up · C or Ctrl fly down · 1–9 powers · F flight ·
 Tab next target · Left click target the enemy under the crosshair · Shift sprint on/off ·
-Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · M city map · L mission journal · U title · J emote · Y swap power tray · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
+Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · M city map · L mission journal · U title · K respec (twice, on the enhancement screen) · J emote · Y swap power tray · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
 F10 twice erases the saved hero and starts over at level 1
 
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With

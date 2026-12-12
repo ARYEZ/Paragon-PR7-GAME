@@ -2821,6 +2821,50 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Victim = nullptr;
 		AimTarget = nullptr;
 	});
+	Add(TEXT("Respec"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		const int32 Picked = PS->GetPickedPowerCount();
+		if (Picked == 0) { Note(TEXT("no picked powers: skipping the respec check")); return; }
+		// An enhancement in a picked power, to see it come back.
+		const TSubclassOf<UPWGameplayAbility> Last = PS->GetPowers().Last();
+		if (PS->GetEnhancementCost(Last) > 0) { PS->AddFreeEnhancements(1); PS->BuyEnhancement(Last, EPWEnhancement::Recharge); }
+		int32 Slotted = 0;
+		for (int32 i = APWPlayerState::NumStarterPowers; i < PS->GetPowers().Num(); ++i) { Slotted += PS->GetEnhancements(PS->GetPowers()[i]).Num(); }
+		if (H->IsPowerActive(UPWAbility_MindfireAura::StaticClass()) == false && PS->GetPowers().Contains(UPWAbility_MindfireAura::StaticClass())) { RefillHero(); H->TryActivatePower(UPWAbility_MindfireAura::StaticClass()); }
+		PS->AddInfluence(-PS->GetInfluence());
+		Check(!PS->Respec() && PS->GetPickedPowerCount() == Picked, TEXT("a respec cannot be bought without the influence"));
+		PS->AddInfluence(PS->GetRespecCost() + 50);
+		const int32 Free = PS->GetFreeEnhancements();
+		const int32 Unspent = PS->GetUnspentPicks();
+		Check(PS->Respec() && PS->GetPowers().Num() == APWPlayerState::NumStarterPowers && PS->GetInfluence() == 50,
+			FString::Printf(TEXT("a respec takes back the %d picked powers and costs its price"), Picked));
+		Check(PS->GetUnspentPicks() == Unspent + Picked && PS->GetPendingChoices().Num() > 0, FString::Printf(TEXT("the picks are offered again (%d to make)"), PS->GetUnspentPicks()));
+		Check(PS->GetFreeEnhancements() == Free + Slotted, FString::Printf(TEXT("enhancements in the forgotten powers come back as free ones (%d)"), Slotted));
+		Check(!H->GetAbilitySystemComponent()->FindAbilitySpecFromClass(Last) && !H->IsPowerActive(UPWAbility_MindfireAura::StaticClass()), TEXT("the hero no longer has the forgotten powers, and a toggle among them is off"));
+		Check(H->GetAbilitySystemComponent()->FindAbilitySpecFromClass(UPWAbility_MindBolt::StaticClass()) != nullptr && H->GetActiveTray() == 0, TEXT("the starting powers stay"));
+		H->SetEnhanceScreenOpen(true);
+		SavedInt = Picked;
+	});
+	Add(TEXT("Respec: picture"), 0.5f, [this]()
+	{
+		if (Hero()) { Shot(TEXT("50_respec")); }
+	});
+	Add(TEXT("Respec: choose again"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		H->SetEnhanceScreenOpen(false);
+		PS->AddInfluence(20000); // the check above emptied the purse
+		if (PS->GetPickedPowerCount() > 0 || PS->GetPendingChoices().Num() == 0) { return; }
+		int32 Guard = 0;
+		while (PS->GetPendingChoices().Num() > 0 && Guard++ < 40) { PS->ChoosePower(0); }
+		Check(PS->GetPickedPowerCount() > 0 && PS->GetUnspentPicks() == 0 && H->GetAbilitySystemComponent()->FindAbilitySpecFromClass(PS->GetPowers().Last()) != nullptr,
+			FString::Printf(TEXT("choosing again rebuilds the hero (%d powers picked, had %d)"), PS->GetPickedPowerCount(), SavedInt));
+	});
 	Add(TEXT("Accuracy enhancement"), 0.6f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();

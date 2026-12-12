@@ -67,6 +67,14 @@ public:
 	bool ChoosePower(int32 Index);
 	/** Two trays of nine: the most powers a hero can know. Level-ups past that give free enhancements. */
 	static const int32 MaxPowers = 18;
+
+	// --- Respec: pay influence to take back every power pick and choose again ---
+	static const int32 NumStarterPowers = 3;
+	int32 GetUnspentPicks() const { return UnspentPicks; }
+	int32 GetPickedPowerCount() const { return FMath::Max(0, Powers.Num() - NumStarterPowers); }
+	int32 GetRespecCost() const { return 400 * HeroLevel; }
+	/** The picked powers are forgotten, their enhancements come back as free ones, and the picks are offered again. */
+	bool Respec();
 	/** Teaches a power outright (self-test and future rewards). False if already known or the trays are full. */
 	bool LearnPower(TSubclassOf<UPWGameplayAbility> Power);
 

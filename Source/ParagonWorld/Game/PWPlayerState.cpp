@@ -188,6 +188,60 @@ bool APWPlayerState::ChoosePower(int32 Index)
 	return true;
 }
 
+bool APWPlayerState::Respec()
+{
+	APWGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<APWGameMode>() : nullptr;
+	auto Tell = [GM](const FString& Text, const FLinearColor& Color) { if (GM) { GM->ShowMessage(Text, Color, 5.f); } };
+	const int32 Picked = GetPickedPowerCount();
+	if (Picked == 0)
+	{
+		Tell(TEXT("You have no power picks to take back yet."), FLinearColor(1.f, 0.6f, 0.4f));
+		return false;
+	}
+	const int32 Cost = GetRespecCost();
+	if (Influence < Cost)
+	{
+		Tell(FString::Printf(TEXT("A respec costs %d influence (you have %d)."), Cost, Influence), FLinearColor(1.f, 0.6f, 0.4f));
+		return false;
+	}
+	Influence -= Cost;
+
+	TArray<TSubclassOf<UPWGameplayAbility>> Removed;
+	for (int32 i = NumStarterPowers; i < Powers.Num(); ++i)
+	{
+		Removed.Add(Powers[i]);
+	}
+	Powers.SetNum(NumStarterPowers);
+
+	// Enhancements in the forgotten powers are not lost: they come back as free ones.
+	int32 Refunded = 0;
+	for (const TSubclassOf<UPWGameplayAbility>& Power : Removed)
+	{
+		if (Power)
+		{
+			if (const TArray<EPWEnhancement>* Slots = Enhancements.Find(Power->GetFName()))
+			{
+				Refunded += Slots->Num();
+			}
+			Enhancements.Remove(Power->GetFName());
+		}
+	}
+	FreeEnhancements += Refunded;
+
+	if (APWPlayerCharacter* Hero = GetPawn<APWPlayerCharacter>())
+	{
+		Hero->ForgetPowers(Removed);
+	}
+
+	UnspentPicks += Picked;
+	BuildChoices();
+	Tell(Refunded > 0
+		? FString::Printf(TEXT("Respec: %d power picks to make again (F1/F2), and %d free enhancements to re-slot (N)."), Picked, Refunded)
+		: FString::Printf(TEXT("Respec: %d power picks to make again (F1/F2)."), Picked), FLinearColor(1.f, 0.85f, 0.2f));
+	SaveProgress();
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // Saved progress
 // ---------------------------------------------------------------------------

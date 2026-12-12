@@ -66,6 +66,8 @@ public:
 	int32 GetActiveTray() const { return ActiveTray; }
 	int32 GetTrayCount() const;
 	void SwapTray();
+	/** Respec: these powers are taken off the hero (switched off first if they are toggles). */
+	void ForgetPowers(const TArray<TSubclassOf<UPWGameplayAbility>>& Removed);
 	/** What number key KeyIndex + 1 does right now (also used by the self-test). */
 	void PressPowerKey(int32 KeyIndex) { OnPowerSlot(KeyIndex); }
 	void SetAutoAttack(bool bEnable) { bAutoAttack = bEnable; }
@@ -138,7 +140,10 @@ protected:
 	void OnToggleMap();
 	void OnToggleJournal();
 	void OnCycleTitle();
+	void OnRespec();
 	UPROPERTY(Transient) TObjectPtr<UInputAction> TitleAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> RespecAction;
+	double RespecArmedUntil = 0.0;
 	bool bJournalScreen = false;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> JournalAction;
 	void OnEmote();
