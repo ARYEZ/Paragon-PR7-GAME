@@ -1387,8 +1387,18 @@ void UPWSelfTestSubsystem::BuildSteps()
 	{
 		APWPlayerCharacter* H = Hero();
 		if (!H || !Victim.IsValid()) { Victim = nullptr; return; }
-		H->TryActivatePower(UPWAbility_MindfireAura::StaticClass());
-		Check(!H->IsPowerActive(UPWAbility_MindfireAura::StaticClass()), TEXT("pressing the power again switches the aura off"));
+		// A passing villain (soak mode) can hold the hero or knock the aura off between steps.
+		const bool bHeld = H->IsStunned();
+		if (bHeld) { H->BreakFree(5.f); }
+		if (!H->IsPowerActive(UPWAbility_MindfireAura::StaticClass()))
+		{
+			Note(TEXT("the aura was already knocked off before the second press"));
+		}
+		else
+		{
+			H->TryActivatePower(UPWAbility_MindfireAura::StaticClass());
+			Check(!H->IsPowerActive(UPWAbility_MindfireAura::StaticClass()), FString::Printf(TEXT("pressing the power again switches the aura off%s"), bHeld ? TEXT(" (hero had been held)") : TEXT("")));
+		}
 		Victim = nullptr;
 	});
 	Add(TEXT("Artillery sets up"), 0.4f, [this]()
@@ -1567,7 +1577,9 @@ void UPWSelfTestSubsystem::BuildSteps()
 			Asleep += E->IsAsleep() ? 1 : 0;
 			if (E != Centre && E->IsAsleep()) { Other = E; }
 		}
-		Check(Asleep >= FMath::RoundToInt(SavedA) && Centre->GetVelocity().Size() < 5.f, FString::Printf(TEXT("they are still asleep and motionless a moment later (%d)"), Asleep));
+		// Any hit wakes a sleeper, so a passer-by (soak mode) may rouse one; the target and a neighbour must sleep on.
+		if (Asleep < FMath::RoundToInt(SavedA)) { Note(FString::Printf(TEXT("%d of %d sleepers were woken by something else"), FMath::RoundToInt(SavedA) - Asleep, FMath::RoundToInt(SavedA))); }
+		Check(Centre->IsAsleep() && Asleep >= 2 && Centre->GetVelocity().Size() < 5.f, FString::Printf(TEXT("they are still asleep and motionless a moment later (%d)"), Asleep));
 		UPWCombatLibrary::ApplyDamage(H, Centre, 3.f);
 		Check(!Centre->IsAsleep() && !Centre->IsStunned(), TEXT("a hit wakes the sleeper"));
 		Check(!Other || Other->IsAsleep(), TEXT("its neighbours sleep on"));
@@ -2654,6 +2666,109 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Pet->Dismiss();
 		UPWCombatLibrary::ApplyDamage(H, V, 100000000.f);
 		RefillHero();
+	});
+	Add(TEXT("Story arc: part 1"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		TActorIterator<APWContactNPC> Contact(GetWorld());
+		if (!H || !PS || !GM() || !Contact) { return; }
+		if (1 == 1)
+		{
+			if (GM()->GetMissionState() != EPWMissionState::Complete && GM()->GetMissionState() != EPWMissionState::NotStarted) { GM()->AbandonMission(); }
+			GM()->CancelEvents();
+			if (PS->GetStoryArcParts() > 0) { Note(FString::Printf(TEXT("arc already at part %d in this save"), PS->GetStoryArcParts())); }
+			PS->SetStoryArcParts(0);
+			SavedA = PS->GetFreeEnhancements();
+			GM()->bForceArcNext = true;
+		}
+		RefillHero();
+		H->BreakFree(20.f);
+		TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 180.f);
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionState() == EPWMissionState::Active && GM()->GetMissionArcPart() == 1 && GM()->GetMissionType() == EPWMissionType::Recover,
+			FString::Printf(TEXT("arc part 1 is offered: the ledger pages (%s)"), *GM()->GetMissionObjectiveText()));
+		GM()->CompleteObjectiveNow();
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionState() == EPWMissionState::Complete && PS->GetStoryArcParts() == 1, FString::Printf(TEXT("handing it in moves the arc on (%d of %d parts done)"), PS->GetStoryArcParts(), APWGameMode::StoryArcLength));
+	});
+	Add(TEXT("Story arc: part 2"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		TActorIterator<APWContactNPC> Contact(GetWorld());
+		if (!H || !PS || !GM() || !Contact) { return; }
+		if (2 == 1)
+		{
+			if (GM()->GetMissionState() != EPWMissionState::Complete && GM()->GetMissionState() != EPWMissionState::NotStarted) { GM()->AbandonMission(); }
+			GM()->CancelEvents();
+			if (PS->GetStoryArcParts() > 0) { Note(FString::Printf(TEXT("arc already at part %d in this save"), PS->GetStoryArcParts())); }
+			PS->SetStoryArcParts(0);
+			SavedA = PS->GetFreeEnhancements();
+			GM()->bForceArcNext = true;
+		}
+		RefillHero();
+		H->BreakFree(20.f);
+		TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 180.f);
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionState() == EPWMissionState::Active && GM()->GetMissionArcPart() == 2 && GM()->GetMissionType() == EPWMissionType::Rescue,
+			FString::Printf(TEXT("arc part 2 is offered: the bookkeeper (%s)"), *GM()->GetMissionObjectiveText()));
+		GM()->CompleteObjectiveNow();
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionState() == EPWMissionState::Complete && PS->GetStoryArcParts() == 2, FString::Printf(TEXT("handing it in moves the arc on (%d of %d parts done)"), PS->GetStoryArcParts(), APWGameMode::StoryArcLength));
+	});
+	Add(TEXT("Story arc: part 3"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		TActorIterator<APWContactNPC> Contact(GetWorld());
+		if (!H || !PS || !GM() || !Contact) { return; }
+		if (3 == 1)
+		{
+			if (GM()->GetMissionState() != EPWMissionState::Complete && GM()->GetMissionState() != EPWMissionState::NotStarted) { GM()->AbandonMission(); }
+			GM()->CancelEvents();
+			if (PS->GetStoryArcParts() > 0) { Note(FString::Printf(TEXT("arc already at part %d in this save"), PS->GetStoryArcParts())); }
+			PS->SetStoryArcParts(0);
+			SavedA = PS->GetFreeEnhancements();
+			GM()->bForceArcNext = true;
+		}
+		RefillHero();
+		H->BreakFree(20.f);
+		TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 180.f);
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionState() == EPWMissionState::Active && GM()->GetMissionArcPart() == 3 && GM()->GetMissionType() == EPWMissionType::BossHunt,
+			FString::Printf(TEXT("arc part 3 is offered: the Ledgerkeeper (%s)"), *GM()->GetMissionObjectiveText()));
+		GM()->CompleteObjectiveNow();
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionState() == EPWMissionState::Complete && PS->GetStoryArcParts() == 3, FString::Printf(TEXT("handing it in moves the arc on (%d of %d parts done)"), PS->GetStoryArcParts(), APWGameMode::StoryArcLength));
+	});
+	Add(TEXT("Story arc: souvenir"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || !GM()) { return; }
+		const TArray<FString>& Lines = PS->GetJournal();
+		Check(Lines.Num() > 0 && Lines.Last().Contains(TEXT("SOUVENIR")) && Lines.ContainsByPredicate([](const FString& L) { return L.Contains(TEXT("The Gilded Ledger, part 3")); }),
+			TEXT("finishing the arc leaves a souvenir in the journal"));
+		// At least one: a level gained along the way grants one of its own.
+		Check(PS->GetFreeEnhancements() >= FMath::RoundToInt(SavedA) + 1, FString::Printf(TEXT("and pays a free enhancement (%d -> %d)"), FMath::RoundToInt(SavedA), PS->GetFreeEnhancements()));
+		TActorIterator<APWContactNPC> Contact(GetWorld());
+		if (Contact)
+		{
+			GM()->TryInteract(H);
+			Check(GM()->GetMissionArcPart() == 0, FString::Printf(TEXT("after the arc the contact goes back to ordinary jobs (%s)"), *GM()->GetMissionObjectiveText()));
+			GM()->AbandonMission();
+		}
+		H->SetJournalOpen(true);
+	});
+	Add(TEXT("Story arc: picture"), 0.5f, [this]()
+	{
+		if (Hero()) { Shot(TEXT("48_story_arc")); }
+	});
+	Add(TEXT("Story arc: close"), 0.4f, [this]()
+	{
+		if (Hero()) { Hero()->SetJournalOpen(false); }
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (!It->IsDead() && Hero() && FVector::Dist(It->GetActorLocation(), Hero()->GetActorLocation()) < 1500.f) { It->Stun(2.f); } }
 	});
 	Add(TEXT("Accuracy enhancement"), 0.6f, [this]()
 	{

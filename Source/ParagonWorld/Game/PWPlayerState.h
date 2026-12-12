@@ -92,6 +92,10 @@ public:
 	FString GetTitledName(const FString& HeroName) const;
 	void CycleTitle();
 
+	/** Story arc: how many of its parts are done (see APWGameMode::StoryArcLength). Saved. */
+	int32 GetStoryArcParts() const { return StoryArcParts; }
+	void SetStoryArcParts(int32 Parts) { StoryArcParts = FMath::Max(0, Parts); SaveProgress(); }
+
 	/** Mission journal: one line per completed job, newest last. Keeps the most recent MaxJournal. */
 	static const int32 MaxJournal = 14;
 	const TArray<FString>& GetJournal() const { return Journal; }
@@ -243,6 +247,7 @@ protected:
 	int32 XPDebt = 0;
 	int32 PatrolXP = 0;
 	TArray<FString> Journal;
+	int32 StoryArcParts = 0;
 	int32 PatrolGainedOnLoad = 0;
 	double HoursAwayOnLoad = 0.0;
 	int32 Influence = 0;

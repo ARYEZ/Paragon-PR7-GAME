@@ -303,6 +303,7 @@ void APWPlayerState::SaveProgress() const
 	Save->XPDebt = XPDebt;
 	Save->PatrolXP = PatrolXP;
 	Save->Journal = Journal;
+	Save->StoryArcParts = StoryArcParts;
 	Save->LastPlayedUnix = FDateTime::UtcNow().ToUnixTimestamp();
 	Save->Influence = Influence;
 	Save->TravelChoice = TravelChoice;
@@ -394,6 +395,7 @@ bool APWPlayerState::LoadProgress()
 	Rescues = FMath::Max(0, Save->Rescues);
 	PatrolXP = FMath::Max(0, Save->PatrolXP);
 	Journal = Save->Journal;
+	StoryArcParts = FMath::Max(0, Save->StoryArcParts);
 	if (Journal.Num() > MaxJournal)
 	{
 		Journal.RemoveAt(0, Journal.Num() - MaxJournal);

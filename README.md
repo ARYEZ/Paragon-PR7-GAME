@@ -85,6 +85,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Villains notice the hero's helpers: a gang that has not seen the hero will go for a Psi Familiar or echo that comes within sight | `AI/PWEnemyAIController` |
 | PR7 family look for general UI: panels, frames, titles and labels use the family's onyx, pearl and red-orange accent colours, set in one place at the top of `UI/PWHUD.cpp`. Colours that carry meaning (health, endurance, threat, factions) are separate | `UI/PWHUD` |
 | Accuracy enhancement: a fourth enhancement type on `F4` in the enhancement screen, +10% chance to hit per slot for that power (to-hit stays capped at 95%) | `Game/PWPlayerState`, `GAS/PWCombatLibrary` |
+| Story arc "The Gilded Ledger": three linked missions from the first contact (recover the ledger pages, rescue the bookkeeper, defeat the Ledgerkeeper), offered from the tenth mission on; finishing it leaves a souvenir in the journal and pays influence plus a free enhancement | `Game/PWGameMode`, `Game/PWPlayerState` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup

@@ -1182,6 +1182,16 @@ void APWHUD::DrawJournal(const APWGameMode* GM, const APWPlayerState* PS)
 	// What is on the hero's plate right now, then what is behind them.
 	DrawText(TEXT("NOW"), Gold, X + 24.f, Y + 44.f, SmallFont());
 	DrawText(GM->GetMissionObjectiveText(), FLinearColor::White, X + 90.f, Y + 44.f, SmallFont());
+	{
+		const int32 Parts = PS->GetStoryArcParts();
+		if (Parts > 0 || GM->GetMissionArcPart() > 0)
+		{
+			DrawText(TEXT("ARC"), Gold, X + 24.f, Y + 61.f, SmallFont());
+			DrawText(Parts >= APWGameMode::StoryArcLength ? FString::Printf(TEXT("%s - complete"), APWGameMode::GetStoryArcName())
+				: FString::Printf(TEXT("%s - part %d of %d"), APWGameMode::GetStoryArcName(), FMath::Max(Parts + 1, GM->GetMissionArcPart()), APWGameMode::StoryArcLength),
+				PR7Orange, X + 90.f, Y + 61.f, SmallFont());
+		}
+	}
 	DrawText(TEXT("DONE"), Gold, X + 24.f, Y + 78.f, SmallFont());
 	float RowY = Y + 78.f;
 	if (Lines.Num() == 0)

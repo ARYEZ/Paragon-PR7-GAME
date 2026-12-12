@@ -104,6 +104,16 @@ public:
 	void AbandonMission();
 	/** The next mission the contact hands out is a rescue (used by the self-test). */
 	bool bForceRescueNext = false;
+
+	// --- Story arc: three linked missions from the first contact, offered from the tenth mission on ---
+	static const int32 StoryArcLength = 3;
+	static const TCHAR* GetStoryArcName() { return TEXT("The Gilded Ledger"); }
+	/** 1..StoryArcLength while the current mission is a part of the arc, otherwise 0. */
+	int32 GetMissionArcPart() const { return MissionArcPart; }
+	/** Start the arc at the next mission regardless of how many are done (tests). */
+	bool bForceArcNext = false;
+	/** Marks the current objective as done, as if the hero had finished it (tests). */
+	void CompleteObjectiveNow() { if (MissionState == EPWMissionState::Active) { ObjectiveDone(TEXT("Objective complete")); } }
 	/** Where the HUD's objective marker points. */
 	AActor* GetObjectiveActor() const;
 
@@ -158,6 +168,7 @@ protected:
 	/** Decides what the next mission is and returns the contact's briefing line for it. */
 	FString PrepareNextMission(APWContactNPC* Contact);
 	void ObjectiveDone(const FString& What);
+	int32 MissionArcPart = 0;
 	void MaybeDropInspiration(const APWEnemyCharacter* Enemy);
 	int32 GetMissionsCompleted() const;
 	void CompleteMission(APWContactNPC* Contact);

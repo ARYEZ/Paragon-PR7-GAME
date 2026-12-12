@@ -803,6 +803,7 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 
 	MissionGroup = nullptr;
 	MissionBossName.Reset();
+	MissionArcPart = 0;
 	SweepTarget = 0;
 	SweepCount = 0;
 	RecoverTarget = 0;
@@ -845,10 +846,17 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 		Groups.Add(*It);
 	}
 
+	// Story arc: once started, the first contact's next missions are its parts, in order.
+	const int32 ArcDone = PS ? PS->GetStoryArcParts() : StoryArcLength;
+	const int32 ArcPart = (!bRift && ArcDone < StoryArcLength && (ArcDone > 0 || Done >= 10 || bForceArcNext)) ? ArcDone + 1 : 0;
+	bForceArcNext = false;
+	MissionArcPart = ArcPart;
+	const FString ArcTag = FString::Printf(TEXT("[%s, part %d of %d]  "), GetStoryArcName(), ArcPart, StoryArcLength);
+
 	const int32 Turn = Done % 3;
 	// Every other sweep slot is a bomb scare instead (but never straight after failing one).
-	const bool bWantDefuse = !bRift && Turn == 1 && ((Done / 3) % 2) == 1 && !bMissionFailed && Groups.Num() > 0;
-	const bool bWantSweep = !bRift && Turn == 1 && !bWantDefuse;
+	const bool bWantDefuse = ArcPart == 0 && !bRift && Turn == 1 && ((Done / 3) % 2) == 1 && !bMissionFailed && Groups.Num() > 0;
+	const bool bWantSweep = ArcPart == 0 && !bRift && Turn == 1 && !bWantDefuse;
 	auto MakeSweep = [this, Done]()
 	{
 		MissionType = EPWMissionType::Sweep;
@@ -873,7 +881,7 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	const TArray<APWEnemySpawnGroup*>& Pool = Preferred.Num() > 0 ? Preferred : Groups;
 
 	// Rescue: every other "crate" slot from the seventh mission on, a gang has grabbed someone instead.
-	if (bForceRescueNext || (bRift && (RiftJobsDone % 2) == 1) || (!bRift && Turn == 0 && Done >= 6 && ((Done / 3) % 2) == 0))
+	if (ArcPart == 2 || (ArcPart == 0 && (bForceRescueNext || (bRift && (RiftJobsDone % 2) == 1) || (!bRift && Turn == 0 && Done >= 6 && ((Done / 3) % 2) == 0))))
 	{
 		bForceRescueNext = false;
 		static const TCHAR* const Citizens[] = {
@@ -886,7 +894,7 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 		}
 		if (APWHostage* Taken = GetWorld()->SpawnActor<APWHostage>(APWHostage::StaticClass(), Den->GetCentreSpot(88.f), FRotator::ZeroRotator))
 		{
-			Taken->Setup(Citizens[RescuesDone % UE_ARRAY_COUNT(Citizens)]);
+			Taken->Setup(ArcPart == 2 ? TEXT("Isolde Marrow") : Citizens[RescuesDone % UE_ARRAY_COUNT(Citizens)]);
 			// A hostage nobody is guarding is no rescue: if the hero already cleared this corner, the gang is back.
 			const bool bGuarded = Den->GetMembers().ContainsByPredicate([](const TWeakObjectPtr<APWEnemyCharacter>& M) { return M.IsValid() && !M->IsDead(); });
 			if (!bGuarded)
@@ -897,12 +905,16 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 			RescueGroup = Den;
 			MissionType = EPWMissionType::Rescue;
 			const FString Where = Den->GetLocationName().IsEmpty() ? TEXT("one of their hideouts") : Den->GetLocationName().ToString();
+			if (ArcPart == 2)
+			{
+				return ArcTag + FString::Printf(TEXT("The ledger is in a cipher, and only one person outside the Circle can read it: their old bookkeeper, %s. They know it too. She is being held at %s. Get her out and walk her back to me."), *Taken->GetHostageName(), *Where);
+			}
 			return FString::Printf(TEXT("A gang has grabbed %s and is holding them at %s. Deal with the captors, get them loose, and walk them back here to me."), *Taken->GetHostageName(), *Where);
 		}
 	}
 
 	// Recover / defuse: crates or bombs hidden at up to three different hideouts.
-	if (!bRift && ((Turn == 0 && Done > 0) || bWantDefuse))
+	if (ArcPart == 1 || (ArcPart == 0 && !bRift && ((Turn == 0 && Done > 0) || bWantDefuse)))
 	{
 		TArray<APWEnemySpawnGroup*> Hideouts = Pool;
 		for (int32 i = Hideouts.Num() - 1; i > 0; --i)
@@ -940,6 +952,10 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 		{
 			MissionType = EPWMissionType::Recover;
 			RecoverTarget = MissionObjects.Num();
+			if (ArcPart == 1)
+			{
+				return ArcTag + FString::Printf(TEXT("The Gilt Circle pays for everything it does out of one set of books, and last night those books were moved. My source says the pages were split between %d crates at gang hideouts. Find them all: with the ledger, we can take the whole Circle apart."), RecoverTarget);
+			}
 			return FString::Printf(TEXT("A shipment of prototype shield cores was hijacked last night, and the gangs split the crates between %d hideouts. Search each crate and bring the cores home."), RecoverTarget);
 		}
 	}
@@ -957,14 +973,22 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	};
 	// Hunts go round the three factions: Scrap Gang, Gilt Circle, the Hollow.
 	const int32 HuntIndex = bRift ? 2 + 3 * (RiftJobsDone / 2) : (Done + 1) / 3;
-	const EPWFaction HuntFaction = (HuntIndex % 3) == 1 ? EPWFaction::Gilt : (HuntIndex % 3) == 2 ? EPWFaction::Hollow : EPWFaction::Scrap;
+	const EPWFaction HuntFaction = ArcPart == 3 ? EPWFaction::Gilt : (HuntIndex % 3) == 1 ? EPWFaction::Gilt : (HuntIndex % 3) == 2 ? EPWFaction::Hollow : EPWFaction::Scrap;
 	MissionType = EPWMissionType::BossHunt;
 	MissionGroup = Chosen;
 	MissionBossName = HuntFaction == EPWFaction::Gilt ? GiltBosses[(HuntIndex / 3) % UE_ARRAY_COUNT(GiltBosses)]
 		: HuntFaction == EPWFaction::Hollow ? HollowBosses[(HuntIndex / 3) % UE_ARRAY_COUNT(HollowBosses)]
 		: ScrapBosses[(HuntIndex / 3) % UE_ARRAY_COUNT(ScrapBosses)];
+	if (ArcPart == 3)
+	{
+		MissionBossName = TEXT("The Ledgerkeeper");
+	}
 	LastMissionFaction = HuntFaction;
 	Chosen->BeginMission(HeroLevel, FText::FromString(MissionBossName), HuntFaction);
+	if (ArcPart == 3)
+	{
+		return ArcTag + FString::Printf(TEXT("She read it. Every bribe, every safehouse, every name, and one name signs them all: %s. The Circle knows we have the book and its master has come out to take it back. I have marked the spot. End this."), *MissionBossName);
+	}
 	if (bRift)
 	{
 		return FString::Printf(TEXT("My instruments have been screaming all morning. A rift opened and something came through: the survivors call it %s. I have marked where it nests. Put it down, and mind its bite."), *MissionBossName);
@@ -1039,7 +1063,24 @@ void APWGameMode::CompleteMission(APWContactNPC* Contact)
 		}
 		if (APWPlayerState* JournalPS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0)))
 		{
+			if (MissionArcPart > 0)
+			{
+				Line = FString::Printf(TEXT("%s, part %d:  %s"), GetStoryArcName(), MissionArcPart, *Line);
+			}
 			JournalPS->AddJournalEntry(Line);
+			if (MissionArcPart > JournalPS->GetStoryArcParts())
+			{
+				JournalPS->SetStoryArcParts(MissionArcPart);
+				if (MissionArcPart >= StoryArcLength)
+				{
+					// The arc's keepsake, and something useful to go with it.
+					const int32 Bonus = 500 + 100 * JournalPS->GetHeroLevel();
+					JournalPS->AddJournalEntry(TEXT("SOUVENIR - a page of the Gilded Ledger. The ink is real gold. The last entry is your own name, with no figure beside it."));
+					JournalPS->AddInfluence(Bonus);
+					JournalPS->AddFreeEnhancements(1);
+					ShowMessage(FString::Printf(TEXT("Story arc complete: %s! Souvenir added to your journal (L). +%d influence and one free enhancement (N)."), GetStoryArcName(), Bonus), FLinearColor(1.f, 0.85f, 0.2f), 10.f);
+				}
+			}
 		}
 	}
 	ShowMessage(FString::Printf(TEXT("Mission complete! +%d XP, +%d influence"), CurrentReward, CurrentReward), FLinearColor(0.5f, 1.f, 0.5f), 6.f);
