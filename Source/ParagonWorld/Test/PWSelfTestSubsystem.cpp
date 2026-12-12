@@ -1258,8 +1258,17 @@ void UPWSelfTestSubsystem::BuildSteps()
 		RefillHero();
 		const TSubclassOf<UPWGameplayAbility> Lance = PS->GetPowers()[1];
 		const float End = H->GetEndurance();
+		const int32 LevelBefore = PS->GetHeroLevel();
 		H->UsePowerSlot(1);
-		Check(FMath::IsNearlyEqual(End - H->GetEndurance(), SavedA * 0.8f, 1.0f), FString::Printf(TEXT("enhanced power costs less endurance (%.1f, was %.0f)"), End - H->GetEndurance(), SavedA));
+		if (PS->GetHeroLevel() != LevelBefore)
+		{
+			// (The shot dropped a passing villain and the hero levelled up, which refills endurance: nothing to measure.)
+			Note(TEXT("the hero levelled up on this shot: its endurance cost is not checked this run"));
+		}
+		else
+		{
+			Check(FMath::IsNearlyEqual(End - H->GetEndurance(), SavedA * 0.8f, 1.0f), FString::Printf(TEXT("enhanced power costs less endurance (%.1f, was %.0f)"), End - H->GetEndurance(), SavedA));
+		}
 		Check(FMath::IsNearlyEqual(H->GetCooldownRemaining(Lance), SavedB * 0.8f, 0.3f), FString::Printf(TEXT("enhanced power recharges faster (%.1fs, was %.0fs)"), H->GetCooldownRemaining(Lance), SavedB));
 	});
 
@@ -1863,7 +1872,13 @@ void UPWSelfTestSubsystem::BuildSteps()
 		const APWEnemyAIController* TurnAI = Cast<APWEnemyAIController>(Enforcer->GetController());
 		const APWEnemyCharacter* Prey = TurnAI ? Cast<APWEnemyCharacter>(TurnAI->GetCombatTarget()) : nullptr;
 		const float PreyDist = Prey ? FVector::Dist2D(Prey->GetActorLocation(), Enforcer->GetActorLocation()) : -1.f;
-		Check(Now < SavedA - 5.f || (Prey && Prey != Enforcer && PreyDist < Enforcer->GetAttackRange() + 200.f),
+		// (...and so does being on its way to one: a stray hit from a gang-mate can make it switch to a target across the street.)
+		const bool bOnItsWay = Prey && Prey != Enforcer && !Prey->IsConfused() && Enforcer->GetVelocity().Size2D() > 100.f;
+		if (bOnItsWay && !(Now < SavedA - 5.f) && PreyDist >= Enforcer->GetAttackRange() + 200.f)
+		{
+			Note(FString::Printf(TEXT("the turncoat is still on its way to its target: %s"), *Describe(Enforcer)));
+		}
+		Check(Now < SavedA - 5.f || bOnItsWay || (Prey && Prey != Enforcer && PreyDist < Enforcer->GetAttackRange() + 200.f),
 			FString::Printf(TEXT("the turncoat fights its own gang (their health %.0f -> %.0f; it is %.0f cm from its target %s)"), SavedA, Now, PreyDist, Prey ? *Prey->GetCharacterName().ToString() : TEXT("nobody")));
 		Note(FString::Printf(TEXT("%d gang members have turned on the turncoat; its health is %.0f / %.0f"), Avengers, Enforcer->GetHealth(), Enforcer->GetMaxHealth()));
 		Shot(TEXT("28_turncoat"));
@@ -4474,6 +4489,140 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!H || !PS) { return; }
 		if (Victim.IsValid()) { Check(Victim->GetHealth() < SavedA, FString::Printf(TEXT("the 1 key fires the first power at the target (its health %.0f -> %.0f; tray %d, %.0f cm away)"), SavedA, Victim->GetHealth(), H->GetActiveTray() + 1, FVector::Dist(H->GetActorLocation(), Victim->GetActorLocation()))); Victim->Destroy(); } Victim = nullptr; AimTarget = nullptr;
 	});
+	Add(TEXT("Keys: 2 fires the second power"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		if (!Victim.IsValid())
+		{
+			// (The villain from the Tab and 1 checks is gone by now: stand up another one, held so it stays put.)
+			const FTransform At(FRotator::ZeroRotator, H->GetActorLocation() + H->GetActorForwardVector() * 600.f + FVector(0.f, 0.f, 40.f));
+			APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+			if (V) { V->SetupEnemy(EPWEnemyRank::Boss, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap); V->FinishSpawning(At); V->Stun(30.f); }
+			Victim = V; AimTarget = V;
+		}
+		if (Victim.IsValid()) { H->SetCurrentTarget(Victim.Get()); }
+		RefillHero();
+		PressKey(EKeys::Two, 0.12f);
+	});
+	Add(TEXT("Keys: 2 fires the second power (result)"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || PS->GetPowers().Num() < 2) { return; }
+		if (!Victim.IsValid()) { Note(TEXT("no villain left to aim at: the 2 key is not checked")); return; }
+		const float Recharge = H->GetCooldownRemaining(PS->GetPowers()[1]);
+		Check(Recharge > 0.f, FString::Printf(TEXT("the 2 key fires the second power (recharging, %.1f s left)"), Recharge));
+	});
+	Add(TEXT("Keys: left click selects"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		if (!H || !PC || !Victim.IsValid()) { return; }
+		H->SetCurrentTarget(nullptr);
+		PC->SetControlRotation((Victim->GetActorLocation() - H->GetPawnViewLocation()).Rotation());
+	});
+	Add(TEXT("Keys: left click selects (aim)"), 0.4f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		if (!H || !PC || !PC->PlayerCameraManager || !Victim.IsValid()) { return; }
+		// Second pass from where the camera has settled, so the crosshair is on the villain.
+		PC->SetControlRotation((Victim->GetActorLocation() - PC->PlayerCameraManager->GetCameraLocation()).Rotation());
+	});
+	Add(TEXT("Keys: left click selects (press)"), 0.4f, [this]()
+	{
+		if (Hero() && Victim.IsValid()) { PressKey(EKeys::LeftMouseButton, 0.1f); }
+	});
+	Add(TEXT("Keys: left click selects (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		if (!Victim.IsValid()) { Note(TEXT("no villain left to aim at: the left click is not checked")); return; }
+		Check(H->GetCurrentTarget() == Victim.Get(), FString::Printf(TEXT("a left click selects the villain under the crosshair (%s)"), H->GetCurrentTarget() ? *H->GetCurrentTarget()->GetCharacterName().ToString() : TEXT("nothing selected")));
+		H->SetCurrentTarget(nullptr);
+		Victim->Destroy();
+	});
+	Add(TEXT("Keys: B uses the fourth inspiration"), 0.5f, [this]()
+	{
+		APWPlayerState* PS = HeroState();
+		if (!PS) { return; }
+		PS->ClearInspirations();
+		PS->AddInspiration(EPWInspiration::SecondWind); PS->AddInspiration(EPWInspiration::ClearMind); PS->AddInspiration(EPWInspiration::SecondWind); PS->AddInspiration(EPWInspiration::ClearMind);
+		PressKey(EKeys::B, 0.12f);
+	});
+	Add(TEXT("Keys: V uses the third inspiration"), 0.5f, [this]()
+	{
+		APWPlayerState* PS = HeroState();
+		if (!PS) { return; }
+		Check(PS->GetInspirations().Num() == 3, FString::Printf(TEXT("the B key uses the fourth inspiration (%d left of 4)"), PS->GetInspirations().Num()));
+		PressKey(EKeys::V, 0.12f);
+	});
+	Add(TEXT("Keys: X uses the second inspiration"), 0.5f, [this]()
+	{
+		APWPlayerState* PS = HeroState();
+		if (!PS) { return; }
+		Check(PS->GetInspirations().Num() == 2, FString::Printf(TEXT("the V key uses the third inspiration (%d left)"), PS->GetInspirations().Num()));
+		PressKey(EKeys::X, 0.12f);
+	});
+	Add(TEXT("Keys: Q uses the temporary power"), 0.5f, [this]()
+	{
+		APWPlayerState* PS = HeroState();
+		if (!PS) { return; }
+		Check(PS->GetInspirations().Num() == 1, FString::Printf(TEXT("the X key uses the second inspiration (%d left)"), PS->GetInspirations().Num()));
+		PS->ClearInspirations();
+		PS->GrantTempPower(EPWTempPower::ShieldCore, 2);
+		SavedInt = PS->GetTempCharges();
+		PressKey(EKeys::Q, 0.12f);
+	});
+	Add(TEXT("Keys: C flies down"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(PS->GetTempCharges() == SavedInt - 1, FString::Printf(TEXT("the Q key uses the temporary power (%d of %d uses left)"), PS->GetTempCharges(), SavedInt));
+		{ int32 Guard = 0; while (PS->GetTravelChoice() != 0 && Guard++ < 4) { H->CycleTravelPower(); } }
+		RefillHero();
+		H->SetActorLocation(H->GetActorLocation() + FVector(0.f, 0.f, 900.f), false, nullptr, ETeleportType::TeleportPhysics);
+		if (!H->IsPowerActive(H->GetTravelPower())) { H->TryActivatePower(H->GetTravelPower()); }
+	});
+	Add(TEXT("Keys: C flies down (press)"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		H->GetCharacterMovement()->StopMovementImmediately();
+		SavedA = H->GetActorLocation().Z;
+		SavedB = H->IsPowerActive(H->GetTravelPower()) && H->GetCharacterMovement()->IsFlying() ? 1.f : 0.f;
+		PressKey(EKeys::C, 0.6f);
+	});
+	Add(TEXT("Keys: C flies down (result)"), 0.9f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		const float Dropped = SavedA - H->GetActorLocation().Z;
+		Check(SavedB > 0.f && Dropped > 60.f, FString::Printf(TEXT("the C key flies down (%.0f cm lower after 0.6 s; flying %d)"), Dropped, SavedB > 0.f ? 1 : 0));
+		if (H->IsPowerActive(H->GetTravelPower())) { H->TryActivatePower(H->GetTravelPower()); }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		H->GetCharacterMovement()->StopMovementImmediately();
+		H->BreakFree(30.f); H->AddDamageResistance(1.f, 45.f);
+	});
+	Add(TEXT("Keys: F10 asks before erasing"), 1.2f, [this]()
+	{
+		APWPlayerState* PS = HeroState();
+		if (!PS) { return; }
+		SavedInt = PS->GetHeroLevel();
+		PressKey(EKeys::F10, 0.12f);
+	});
+	Add(TEXT("Keys: F10 asks before erasing (result)"), 0.5f, [this]()
+	{
+		APWPlayerState* PS = HeroState();
+		if (!PS || !GM()) { return; }
+		bool bAsked = false;
+		for (const FPWHudMessage& Msg : GM()->GetMessages()) { bAsked |= Msg.Text.Contains(TEXT("F10 again")); }
+		Check(bAsked && PS->GetHeroLevel() == SavedInt, TEXT("one press of F10 only asks; the hero is untouched"));
+	});
+	Add(TEXT("Keys: F10 lapses"), 3.2f, [this]() {});
 	Add(TEXT("Keys: E talks to the contact"), 0.5f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();

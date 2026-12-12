@@ -1053,7 +1053,7 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(CycleTravelAction, EKeys::T);
 	SwapTrayAction = MakeAction(this, TEXT("IA_SwapTray"), EInputActionValueType::Boolean);
 	InputContext->MapKey(SwapTrayAction, EKeys::Y);
-	InputContext->MapKey(SwapTrayAction, EKeys::Tilde);
+	// (Not the backtick as well: in a development build that key opens Unreal's console.)
 	RestAction = MakeAction(this, TEXT("IA_Rest"), EInputActionValueType::Boolean);
 	InputContext->MapKey(RestAction, EKeys::R);
 	TempPowerAction = MakeAction(this, TEXT("IA_TempPower"), EInputActionValueType::Boolean);
