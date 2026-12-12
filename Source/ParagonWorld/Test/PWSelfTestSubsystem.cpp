@@ -220,6 +220,7 @@ void UPWSelfTestSubsystem::Tick(float DeltaTime)
 		FParse::Value(FCommandLine::Get(), TEXT("PWSelfTestWarmup="), Warmup);
 		UPWCombatLibrary::bAlwaysHit = true; // scripted checks must not depend on dice
 		UPWCombatLibrary::bResonance = false; // nor on how many hits came before (switched on for its own check)
+		APWPlayerCharacter::bTipsEnabled = false; // tips stay out of the other pictures
 		// Collect garbage far more often than the default 61 s: a model or material that is still being
 		// drawn after its last user is gone then crashes the test here, not a player three minutes in.
 		if (IConsoleVariable* GCInterval = IConsoleManager::Get().FindConsoleVariable(TEXT("gc.TimeBetweenPurgingPendingKillObjects")))
@@ -2820,6 +2821,43 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (Victim.IsValid()) { Victim->Destroy(); }
 		Victim = nullptr;
 		AimTarget = nullptr;
+	});
+	Add(TEXT("Tips"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		H->SetEnhanceScreenOpen(false);
+		H->SetJournalOpen(false);
+		PS->ResetTips();
+		H->ClearTip();
+		PS->AddInfluence(500);
+		APWPlayerCharacter::bTipsEnabled = true;
+	});
+	Add(TEXT("Tips: first"), 1.2f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		const int32 Tip = H->GetCurrentTip();
+		Check(Tip >= 0 && PS->HasSeenTip(Tip) && !APWPlayerState::GetTipText(Tip).IsEmpty(), FString::Printf(TEXT("a tip appears when it first applies (tip %d)"), Tip));
+		Check(Tip != 0, TEXT("the welcome tip is only for a brand new hero"));
+		SavedInt = Tip;
+		Shot(TEXT("51_tip"));
+	});
+	Add(TEXT("Tips: next"), 0.6f, [this]()
+	{
+		if (Hero()) { Hero()->ClearTip(); }
+	});
+	Add(TEXT("Tips: once each"), 1.2f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		const int32 Tip = H->GetCurrentTip();
+		Check(Tip >= 0 && Tip != SavedInt, FString::Printf(TEXT("each tip shows once: the next one is different (tip %d, then %d)"), SavedInt, Tip));
+		APWPlayerCharacter::bTipsEnabled = false;
+		H->ClearTip();
 	});
 	Add(TEXT("Respec"), 0.8f, [this]()
 	{

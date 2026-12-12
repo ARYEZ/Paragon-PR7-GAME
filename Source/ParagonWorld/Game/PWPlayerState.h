@@ -68,6 +68,13 @@ public:
 	/** Two trays of nine: the most powers a hero can know. Level-ups past that give free enhancements. */
 	static const int32 MaxPowers = 18;
 
+	// --- Tips: one-time hints shown when each thing first matters (see APWPlayerCharacter::UpdateTips). Saved. ---
+	static const int32 NumTips = 8;
+	static FString GetTipText(int32 Tip);
+	bool HasSeenTip(int32 Tip) const { return (TipsSeen & (1 << Tip)) != 0; }
+	void MarkTipSeen(int32 Tip) { TipsSeen |= (1 << Tip); SaveProgress(); }
+	void ResetTips() { TipsSeen = 0; }
+
 	// --- Respec: pay influence to take back every power pick and choose again ---
 	static const int32 NumStarterPowers = 3;
 	int32 GetUnspentPicks() const { return UnspentPicks; }
@@ -251,6 +258,7 @@ protected:
 	int32 TravelChoice = 0;
 	int32 Notoriety = 0;
 	int32 Title = 0;
+	int32 TipsSeen = 0;
 	int32 FreeEnhancements = 0;
 	int32 XPDebt = 0;
 	int32 PatrolXP = 0;

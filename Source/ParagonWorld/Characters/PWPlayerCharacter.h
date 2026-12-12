@@ -66,6 +66,13 @@ public:
 	int32 GetActiveTray() const { return ActiveTray; }
 	int32 GetTrayCount() const;
 	void SwapTray();
+
+	/** Tips: the hint on screen now (-1 for none). Off in the scripted tests except for their own check. */
+	static bool bTipsEnabled;
+	static constexpr float TipDuration = 12.f;
+	int32 GetCurrentTip() const { return GetTipRemaining() > 0.f ? CurrentTip : -1; }
+	float GetTipRemaining() const { return GetWorld() ? FMath::Max(0.f, static_cast<float>(TipUntil - GetWorld()->GetTimeSeconds())) : 0.f; }
+	void ClearTip() { TipUntil = 0.0; NextTipCheck = 0.0; }
 	/** Respec: these powers are taken off the hero (switched off first if they are toggles). */
 	void ForgetPowers(const TArray<TSubclassOf<UPWGameplayAbility>>& Removed);
 	/** What number key KeyIndex + 1 does right now (also used by the self-test). */
@@ -131,6 +138,10 @@ protected:
 	void OnDescendHeld();
 	void OnPowerSlot(int32 SlotIndex);
 	int32 ActiveTray = 0;
+	void UpdateTips();
+	int32 CurrentTip = -1;
+	double TipUntil = 0.0;
+	double NextTipCheck = 0.0;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SwapTrayAction;
 	void OnToggleFlight();
 	void OnInteract();

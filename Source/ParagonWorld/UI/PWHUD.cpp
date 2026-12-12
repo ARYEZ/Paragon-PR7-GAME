@@ -121,6 +121,10 @@ void APWHUD::DrawHUD()
 	else if (PS)
 	{
 		DrawPowerChoice(PS);
+		if (Hero)
+		{
+			DrawTip(Hero);
+		}
 	}
 	if (bShowHelp)
 	{
@@ -618,30 +622,8 @@ void APWHUD::DrawMessages(const APWGameMode* GM)
 		Color.A = FMath::Clamp(Remaining, 0.f, 1.f);
 		// A dark strip behind each line keeps it readable over the street and over nameplates.
 		// A long line (a contact's briefing) is wrapped so it stays clear of the panels at the sides.
-		const float MaxW = FMath::Min(760.f, Canvas->ClipX - 80.f);
-		TArray<FString> Words;
-		Msg.Text.ParseIntoArray(Words, TEXT(" "), true);
 		TArray<FString> Lines;
-		FString Line;
-		for (const FString& Word : Words)
-		{
-			const FString Trial = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
-			float TrialW = 0.f, TrialH = 0.f;
-			GetTextSize(Trial, TrialW, TrialH, MediumFont(), 1.f);
-			if (TrialW > MaxW && !Line.IsEmpty())
-			{
-				Lines.Add(Line);
-				Line = Word;
-			}
-			else
-			{
-				Line = Trial;
-			}
-		}
-		if (!Line.IsEmpty())
-		{
-			Lines.Add(Line);
-		}
+		WrapText(Msg.Text, MediumFont(), FMath::Min(760.f, Canvas->ClipX - 80.f), Lines);
 		for (const FString& Row : Lines)
 		{
 			float TW = 0.f, TH = 0.f;
@@ -651,6 +633,56 @@ void APWHUD::DrawMessages(const APWGameMode* GM)
 			Y += 24.f;
 		}
 		Y += 4.f;
+	}
+}
+
+void APWHUD::WrapText(const FString& Text, UFont* Font, float MaxW, TArray<FString>& OutRows)
+{
+	TArray<FString> Words;
+	Text.ParseIntoArray(Words, TEXT(" "), true);
+	FString Line;
+	for (const FString& Word : Words)
+	{
+		const FString Trial = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
+		float TrialW = 0.f, TrialH = 0.f;
+		GetTextSize(Trial, TrialW, TrialH, Font, 1.f);
+		if (TrialW > MaxW && !Line.IsEmpty())
+		{
+			OutRows.Add(Line);
+			Line = Word;
+		}
+		else
+		{
+			Line = Trial;
+		}
+	}
+	if (!Line.IsEmpty())
+	{
+		OutRows.Add(Line);
+	}
+}
+
+void APWHUD::DrawTip(const APWPlayerCharacter* Hero)
+{
+	const int32 Tip = Hero->GetCurrentTip();
+	if (Tip < 0)
+	{
+		return;
+	}
+	// A small panel between the interact prompt and the hotbar; it fades over its last second.
+	const float Alpha = FMath::Clamp(Hero->GetTipRemaining(), 0.f, 1.f);
+	const float W = 640.f;
+	TArray<FString> Rows;
+	WrapText(APWPlayerState::GetTipText(Tip), SmallFont(), W - 90.f, Rows);
+	const float H = 14.f + 18.f * Rows.Num();
+	const float X = (Canvas->ClipX - W) * 0.5f;
+	const float Y = Canvas->ClipY * 0.745f - H;
+	DrawRect(PR7Hex(0x0C0A0D, 0.88f * Alpha), X, Y, W, H);
+	DrawRect(PR7Hex(0xF4353A, Alpha), X, Y, 3.f, H);
+	DrawText(TEXT("TIP"), PR7Hex(0xF4353A, Alpha), X + 16.f, Y + 7.f, SmallFont());
+	for (int32 i = 0; i < Rows.Num(); ++i)
+	{
+		DrawText(Rows[i], PR7Hex(0xE8E8EA, Alpha), X + 64.f, Y + 7.f + 18.f * i, SmallFont());
 	}
 }
 

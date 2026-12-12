@@ -188,6 +188,21 @@ bool APWPlayerState::ChoosePower(int32 Index)
 	return true;
 }
 
+FString APWPlayerState::GetTipText(int32 Tip)
+{
+	static const TCHAR* const Tips[NumTips] = {
+		TEXT("Welcome to the city. W A S D moves, the mouse looks, Space jumps. Your contact is the green square on the radar: walk up and press E."),
+		TEXT("Tab selects the nearest villain, or left-click one. Keys 1, 2 and 3 use your powers on it. Powers spend endurance, the blue bar."),
+		TEXT("Hurt? Get clear of the fight and press R to rest, or use an inspiration from your tray with Z, X, V or B."),
+		TEXT("You earned a new power. Press F1 or F2 to choose: the panel on the left says what each one does."),
+		TEXT("A villain dropped an inspiration. Z, X, V and B use the ones in your tray, bottom left."),
+		TEXT("You have influence to spend. N opens enhancements: make a power hit harder, recharge faster, cost less or miss less."),
+		TEXT("Being defeated costs you: XP debt. Half the XP you earn pays it off until it is gone."),
+		TEXT("F toggles your travel power and T switches between flight, super jump and super speed. M opens the city map, H lists every key."),
+	};
+	return Tips[FMath::Clamp(Tip, 0, NumTips - 1)];
+}
+
 bool APWPlayerState::Respec()
 {
 	APWGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<APWGameMode>() : nullptr;
@@ -363,6 +378,7 @@ void APWPlayerState::SaveProgress() const
 	Save->TravelChoice = TravelChoice;
 	Save->Notoriety = Notoriety;
 	Save->Title = Title;
+	Save->TipsSeen = TipsSeen;
 	Save->FreeEnhancements = FreeEnhancements;
 	Save->Defeats = Defeats;
 	Save->BossDefeats = BossDefeats;
@@ -436,6 +452,7 @@ bool APWPlayerState::LoadProgress()
 	TravelChoice = FMath::Clamp(Save->TravelChoice, 0, 2);
 	Notoriety = FMath::Clamp(Save->Notoriety, 0, NumNotorietyLevels - 1);
 	Title = FMath::Clamp(Save->Title, 0, NumTitles - 1);
+	TipsSeen = Save->TipsSeen;
 	FreeEnhancements = FMath::Max(0, Save->FreeEnhancements);
 	Defeats = FMath::Max(0, Save->Defeats);
 	BossDefeats = FMath::Max(0, Save->BossDefeats);

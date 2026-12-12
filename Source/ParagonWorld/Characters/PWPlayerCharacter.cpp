@@ -265,9 +265,48 @@ void APWPlayerCharacter::CycleTarget()
 	SetCurrentTarget(Candidates[(Index + 1) % Candidates.Num()]);
 }
 
+bool APWPlayerCharacter::bTipsEnabled = true;
+
+void APWPlayerCharacter::UpdateTips()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!bTipsEnabled || Now < NextTipCheck || Now < TipUntil + 3.0)
+	{
+		return; // (three quiet seconds between one tip and the next)
+	}
+	NextTipCheck = Now + 0.5;
+	APWPlayerState* PS = GetPWPlayerState();
+	const APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>();
+	if (!PS || !GM || bDead || bEnhanceScreen || bInfoScreen || bMapScreen || bJournalScreen)
+	{
+		return;
+	}
+	const bool bWanted[APWPlayerState::NumTips] = {
+		PS->GetHeroLevel() == 1 && GM->GetMissionState() == EPWMissionState::NotStarted,
+		GM->GetMissionState() == EPWMissionState::Active,
+		GetHealth() < GetMaxHealth() * 0.5f,
+		PS->GetPendingChoices().Num() > 0,
+		PS->GetInspirations().Num() > 0,
+		PS->GetInfluence() >= 200,
+		PS->GetXPDebt() > 0,
+		PS->GetHeroLevel() >= 2,
+	};
+	for (int32 Tip = 0; Tip < APWPlayerState::NumTips; ++Tip)
+	{
+		if (bWanted[Tip] && !PS->HasSeenTip(Tip))
+		{
+			CurrentTip = Tip;
+			TipUntil = Now + TipDuration;
+			PS->MarkTipSeen(Tip);
+			return;
+		}
+	}
+}
+
 void APWPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateTips();
 
 	// A queued power fires the moment it has recharged.
 	if (QueuedPower && !bDead && GetCooldownRemaining(QueuedPower) <= 0.f && !IsStunned())

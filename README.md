@@ -88,6 +88,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Story arc "The Gilded Ledger": three linked missions from the first contact (recover the ledger pages, rescue the bookkeeper, defeat the Ledgerkeeper), offered from the tenth mission on; finishing it leaves a souvenir in the journal and pays influence plus a free enhancement | `Game/PWGameMode`, `Game/PWPlayerState` |
 | Resonance, the hero's inherent power (always on): each attack that lands adds +4% damage, up to five stacks (+20%); the stacks fade after 8 s without a hit and an area power counts once | `Characters/PWCharacterBase`, `GAS/PWCombatLibrary` |
 | Respec (`K` twice on the enhancement screen): pay 400 influence per level to take back every power pick and choose again; enhancements in the forgotten powers come back as free ones | `Game/PWPlayerState`, `Characters/PWPlayerCharacter` |
+| First-time tips: eight short hints (moving and the contact, targeting, resting, picking a power, inspirations, enhancements, debt, travel powers) that each appear once, when they first apply, in a small panel above the hotbar; saved with the hero | `Characters/PWPlayerCharacter`, `Game/PWPlayerState`, `UI/PWHUD` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
