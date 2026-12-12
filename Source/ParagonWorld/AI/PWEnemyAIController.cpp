@@ -1,4 +1,5 @@
 #include "AI/PWEnemyAIController.h"
+#include "NavigationData.h"
 #include "EngineUtils.h"
 #include "GAS/PWEnemyPowers.h"
 #include "ParagonWorld.h"
@@ -148,6 +149,23 @@ void APWEnemyAIController::Tick(float DeltaSeconds)
 	if (!Enemy || Enemy->IsDead())
 	{
 		return;
+	}
+
+	// Safety net: a villain that has dropped below everything walkable (a gap in the level) goes back to its corner,
+	// rather than standing under the street where nobody can reach it.
+	FloorCheckTimer -= DeltaSeconds;
+	if (FloorCheckTimer <= 0.f)
+	{
+		FloorCheckTimer = 1.f;
+		const UNavigationSystemV1* NavSys = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+		const ANavigationData* NavData = NavSys ? NavSys->GetDefaultNavDataInstance() : nullptr;
+		if (NavData && NavData->GetBounds().IsValid && !HomeLocation.IsZero() && Enemy->GetActorLocation().Z < NavData->GetBounds().Min.Z - 300.f)
+		{
+			StopMovement();
+			Enemy->GetCharacterMovement()->StopMovementImmediately();
+			Enemy->SetActorLocation(HomeLocation + FVector(0.f, 0.f, 60.f), false, nullptr, ETeleportType::TeleportPhysics);
+			RepathTimer = 0.f;
+		}
 	}
 
 	if (Enemy->IsStunned())

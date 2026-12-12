@@ -55,6 +55,9 @@ public:
 	bool HasSpawned() const { return bHasSpawned; }
 	const TArray<TWeakObjectPtr<APWEnemyCharacter>>& GetMembers() const { return Members; }
 
+	/** For a hangout placed by code: take the make-up of Template (a street gang placed in the level) under a new place name. Call before FinishSpawning. */
+	void SetupFrom(const APWEnemySpawnGroup* Template, const FText& InLocationName);
+
 protected:
 	virtual void BeginPlay() override;
 

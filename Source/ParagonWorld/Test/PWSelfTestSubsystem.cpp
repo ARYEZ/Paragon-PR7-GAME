@@ -181,6 +181,32 @@ void UPWSelfTestSubsystem::PressKey(const FKey& Key, float HoldSeconds)
 	}, HoldSeconds, false);
 }
 
+bool UPWSelfTestSubsystem::PlaceProbeHero(const FVector& Around, float Distance)
+{
+	APWPlayerCharacter* H = Hero();
+	if (!H || !GM())
+	{
+		return false;
+	}
+	const float FirstYaw = (H->GetActorLocation() - Around).Rotation().Yaw;
+	for (const float Scale : { 1.f, 0.75f, 1.25f })
+	{
+		for (int32 Step = 0; Step < 16; ++Step)
+		{
+			const FVector Candidate = Around + FRotator(0.f, FirstYaw + Step * 22.5f, 0.f).Vector() * Distance * Scale;
+			FVector Feet;
+			FHitResult Wall;
+			if (GM()->IsOpenStreet(FVector(Candidate.X, Candidate.Y, Around.Z - 88.f), Feet)
+				&& !GetWorld()->LineTraceSingleByObjectType(Wall, Feet + FVector(0.f, 0.f, 120.f), Around + FVector(0.f, 0.f, 30.f), FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(NAME_None, false, H)))
+			{
+				TeleportHero(Feet);
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 void UPWSelfTestSubsystem::ProbeTick()
 {
 	APWPlayerCharacter* H = Hero();
@@ -215,8 +241,7 @@ void UPWSelfTestSubsystem::ProbeTick()
 	if (Dist > 2000.f)
 	{
 		// A villain that ran off or went home: a player would walk after it.
-		TeleportHero(Nearest->GetActorLocation() + (H->GetActorLocation() - Nearest->GetActorLocation()).GetSafeNormal2D() * 900.f);
-		Dist = 900.f;
+		if (PlaceProbeHero(Nearest->GetActorLocation(), 900.f)) { Dist = 900.f; }
 	}
 	const int32 Order[3] = { Dist < 450.f ? 2 : 1, 1, 0 };
 	for (const int32 Slot : Order)
@@ -409,7 +434,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 				H->BreakFree(60.f);
 				H->AddDamageResistance(0.95f, 60.f);
 				const FVector Centre = Group->GetCentreSpot(88.f);
-				TeleportHero(Centre + (H->GetActorLocation() - Centre).GetSafeNormal2D() * 1100.f);
+				if (!PlaceProbeHero(Centre, 1100.f)) { Note(TEXT("no open street in view of the gang: hero placed blind")); TeleportHero(Centre + (H->GetActorLocation() - Centre).GetSafeNormal2D() * 1100.f); }
 				UPWCombatLibrary::bAlwaysHit = false;
 				UPWCombatLibrary::bResonance = true;
 				ProbeOutcome = 0;
@@ -478,7 +503,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 				H->BreakFree(0.f);
 				H->ClearResonance();
 				const FVector Centre = Group->GetCentreSpot(88.f);
-				TeleportHero(Centre + (H->GetActorLocation() - Centre).GetSafeNormal2D() * 1100.f);
+				if (!PlaceProbeHero(Centre, 1100.f)) { Note(TEXT("no open street in view of the gang: hero placed blind")); TeleportHero(Centre + (H->GetActorLocation() - Centre).GetSafeNormal2D() * 1100.f); }
 				UPWCombatLibrary::bAlwaysHit = false;
 				UPWCombatLibrary::bResonance = true;
 				ProbeOutcome = 0;
@@ -3193,6 +3218,32 @@ void UPWSelfTestSubsystem::BuildSteps()
 	{
 		if (Hero()) { Hero()->SetJournalOpen(false); }
 	});
+	Add(TEXT("Under the street"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM()) { return; }
+		GM()->CancelEvents();
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		H->BreakFree(10.f);
+	});
+	Add(TEXT("Under the street: drop"), 1.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		SavedLoc = H->GetActorLocation();
+		Check(H->GetCharacterMovement()->IsMovingOnGround(), TEXT("the hero is standing on the street"));
+		H->SetActorLocation(SavedLoc - FVector(0.f, 0.f, 3000.f), false, nullptr, ETeleportType::TeleportPhysics);
+	});
+	Add(TEXT("Under the street: rescued"), 1.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		const FVector Now = H->GetActorLocation();
+		const bool bBack = Now.Z > SavedLoc.Z - 200.f && FVector::Dist2D(Now, SavedLoc) < 500.f;
+		Check(bBack, FString::Printf(TEXT("a hero dropped 30 m under the street is put back on solid ground (%.0f cm from where they stood)"), FVector::Dist(Now, SavedLoc)));
+		RefillHero();
+	});
 	Add(TEXT("Power sets"), 0.8f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
@@ -3362,7 +3413,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		H->BreakFree(0.f);
 		H->ClearResonance();
 		const FVector Centre = Group->GetCentreSpot(88.f);
-		TeleportHero(Centre + (H->GetActorLocation() - Centre).GetSafeNormal2D() * 1100.f);
+		if (!PlaceProbeHero(Centre, 1100.f)) { Note(TEXT("no open street in view of the gang: hero placed blind")); TeleportHero(Centre + (H->GetActorLocation() - Centre).GetSafeNormal2D() * 1100.f); }
 		UPWCombatLibrary::bAlwaysHit = false; // real dice, real Resonance: this is how it plays
 		UPWCombatLibrary::bResonance = true;
 		ProbeOutcome = 0;

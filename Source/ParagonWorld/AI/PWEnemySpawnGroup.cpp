@@ -30,6 +30,27 @@ APWEnemySpawnGroup::APWEnemySpawnGroup()
 	LocationName = LOCTEXT("DefaultLocation", "the warehouse");
 }
 
+void APWEnemySpawnGroup::SetupFrom(const APWEnemySpawnGroup* Template, const FText& InLocationName)
+{
+	if (Template)
+	{
+		EnemyClass = Template->EnemyClass;
+		NumMeleeMinions = Template->NumMeleeMinions;
+		NumRangedMinions = Template->NumRangedMinions;
+		NumLieutenants = Template->NumLieutenants;
+		Faction = Template->Faction;
+		bRandomFaction = Template->bRandomFaction;
+		GroupLevel = Template->GroupLevel;
+		SpawnRadius = Template->SpawnRadius;
+		RespawnDelay = Template->RespawnDelay;
+	}
+	bSpawnBoss = false;
+	bIsMissionTarget = false;
+	bSpawnOnMissionStart = false;
+	bSpawnOnBeginPlay = true;
+	LocationName = InLocationName;
+}
+
 void APWEnemySpawnGroup::BeginPlay()
 {
 	Super::BeginPlay();

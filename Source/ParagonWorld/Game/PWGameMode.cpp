@@ -132,6 +132,8 @@ void APWGameMode::BeginPlay()
 	GetWorldTimerManager().SetTimer(PlacesHandle, this, &APWGameMode::SpawnExplorationMarkers, 1.f, false);
 	FTimerHandle RiftHandle;
 	GetWorldTimerManager().SetTimer(RiftHandle, this, &APWGameMode::SpawnRiftContact, 2.f, false);
+	FTimerHandle GangsHandle;
+	GetWorldTimerManager().SetTimer(GangsHandle, this, &APWGameMode::SpawnExtraGangs, 3.f, false);
 
 	NextEventTime = GetWorld()->GetTimeSeconds() + FMath::FRandRange(75.f, 120.f);
 	GetWorldTimerManager().SetTimer(EventTimer, this, &APWGameMode::UpdateStreetEvent, 1.f, true);
@@ -387,6 +389,126 @@ void APWGameMode::RespawnPlayer(AController* Controller)
 // ---------------------------------------------------------------------------
 // Mission
 // ---------------------------------------------------------------------------
+
+bool APWGameMode::IsOpenStreet(const FVector& Point, FVector& OutGround) const
+{
+	const FCollisionObjectQueryParams Solid(ECC_WorldStatic);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(OpenStreet), false);
+	FHitResult Ground;
+	if (!GetWorld()->LineTraceSingleByObjectType(Ground, Point + FVector(0.f, 0.f, 250.f), Point - FVector(0.f, 0.f, 250.f), Solid, Params) || FMath::Abs(Ground.ImpactPoint.Z - Point.Z) > 60.f)
+	{
+		return false; // a gap, a kerb-high wall or a roof
+	}
+	OutGround = Ground.ImpactPoint;
+	FHitResult Roof;
+	if (GetWorld()->LineTraceSingleByObjectType(Roof, OutGround + FVector(0.f, 0.f, 60.f), OutGround + FVector(0.f, 0.f, 6000.f), Solid, Params))
+	{
+		return false; // indoors, or under a bridge
+	}
+	return !GetWorld()->OverlapBlockingTestByChannel(OutGround + FVector(0.f, 0.f, 110.f), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(45.f, 90.f), Params);
+}
+
+void APWGameMode::SpawnExtraGangs()
+{
+	const APWContactNPC* First = nullptr;
+	for (TActorIterator<APWContactNPC> It(GetWorld()); It && !First; ++It)
+	{
+		First = *It;
+	}
+	const APWEnemySpawnGroup* Template = nullptr;
+	for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It && !Template; ++It)
+	{
+		if (!It->IsMissionTarget()) { Template = *It; }
+	}
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	FNavLocation FirstOnNav;
+	if (!First || !Template || !Nav || !Nav->ProjectPointToNavigation(First->GetActorLocation(), FirstOnNav, FVector(200.f, 200.f, 400.f)))
+	{
+		return;
+	}
+
+	static const TCHAR* const Names[] = { TEXT("SALT ROW"), TEXT("FOUNDRY LANE"), TEXT("THE UNDERPASS"), TEXT("COPPER STREET") };
+	for (const TCHAR* Name : Names)
+	{
+		// The walkable street-level spot farthest from every gang and contact there is so far.
+		FVector Best = FVector::ZeroVector;
+		float BestScore = 3000.f; // anything closer than 30 m to a neighbour is not worth a new hangout
+		for (int32 Dir = 0; Dir < 16; ++Dir)
+		{
+			for (const float Distance : { 2500.f, 4000.f, 5500.f, 7000.f, 8500.f })
+			{
+				const FVector Probe = First->GetActorLocation() + FRotator(0.f, Dir * 22.5f, 0.f).Vector() * Distance;
+				FNavLocation OnNav;
+				if (!Nav->ProjectPointToNavigation(Probe, OnNav, FVector(200.f, 200.f, 600.f)) || FMath::Abs(OnNav.Location.Z - FirstOnNav.Location.Z) > 60.f)
+				{
+					continue;
+				}
+				const UNavigationPath* Route = UNavigationSystemV1::FindPathToLocationSynchronously(GetWorld(), FirstOnNav.Location, OnNav.Location);
+				if (!Route || !Route->IsValid() || Route->IsPartial())
+				{
+					continue;
+				}
+				// Open, flat street all round: no hangouts on the lip of a gap in the level or hard against a wall.
+				int32 OpenSides = 0;
+				for (int32 Side = 0; Side < 8; ++Side)
+				{
+					FNavLocation Near;
+					const FVector SidePoint = OnNav.Location + FRotator(0.f, Side * 45.f, 0.f).Vector() * 700.f;
+					if (Nav->ProjectPointToNavigation(SidePoint, Near, FVector(120.f, 120.f, 150.f)) && FMath::Abs(Near.Location.Z - OnNav.Location.Z) < 60.f)
+					{
+						++OpenSides;
+					}
+				}
+				if (OpenSides < 7)
+				{
+					continue;
+				}
+				// ...and really open, not just marked walkable: this city has hollow buildings and a level hidden under the terrain.
+				FVector Feet;
+				// The whole ring the gang stands on must be open; further out, half is enough (a street has two sides).
+				bool bSolid = IsOpenStreet(OnNav.Location, Feet);
+				int32 OuterOpen = 0;
+				for (int32 Side = 0; Side < 8 && bSolid; ++Side)
+				{
+					const FVector Out = FRotator(0.f, Side * 45.f, 0.f).Vector();
+					bSolid = IsOpenStreet(OnNav.Location + Out * 450.f, Feet);
+					OuterOpen += IsOpenStreet(OnNav.Location + Out * 900.f, Feet) ? 1 : 0;
+				}
+				if (!bSolid || OuterOpen < 4)
+				{
+					continue;
+				}
+				float Nearest = TNumericLimits<float>::Max();
+				for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
+				{
+					Nearest = FMath::Min(Nearest, FVector::Dist2D(It->GetActorLocation(), OnNav.Location));
+				}
+				for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It)
+				{
+					Nearest = FMath::Min(Nearest, FVector::Dist2D(It->GetActorLocation(), OnNav.Location));
+				}
+				if (Nearest > BestScore)
+				{
+					BestScore = Nearest;
+					Best = OnNav.Location;
+				}
+			}
+		}
+		if (Best.IsZero())
+		{
+			return; // the streets are full
+		}
+		const FTransform At(FRotator::ZeroRotator, FVector(Best.X, Best.Y, Template->GetActorLocation().Z - FirstOnNav.Location.Z + Best.Z));
+		APWEnemySpawnGroup* Gang = GetWorld()->SpawnActorDeferred<APWEnemySpawnGroup>(Template->GetClass(), At, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		if (!Gang)
+		{
+			return;
+		}
+		Gang->SetupFrom(Template, FText::FromString(Name));
+		Gang->FinishSpawning(At);
+		UE_LOG(LogParagonWorld, Display, TEXT("Gang hangout %s placed at %s (%.0f m from its nearest neighbour)"), Name, *Best.ToCompactString(), BestScore / 100.f);
+	}
+}
 
 void APWGameMode::SpawnRiftContact()
 {

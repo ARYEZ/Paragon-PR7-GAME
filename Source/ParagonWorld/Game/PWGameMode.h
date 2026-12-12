@@ -128,6 +128,8 @@ public:
 
 	/** Exploration: pillars of light on rooftops and far corners, placed the same way every session. */
 	void SpawnExplorationMarkers();
+	/** True if Point is open street: solid ground within half a metre of its height, room to stand, nothing overhead. OutGround is where the feet go. */
+	bool IsOpenStreet(const FVector& Point, FVector& OutGround) const;
 	const TArray<TWeakObjectPtr<APWExplorationMarker>>& GetExplorationMarkers() const { return ExplorationMarkers; }
 	void OnPlaceDiscovered(APWExplorationMarker* Marker);
 	/** Giant monster variant: a towering creature appears at the group; bring it down for a big reward. */
@@ -161,6 +163,8 @@ public:
 	/** The second contact, placed by code in a quiet corner away from the first. Null until it has been placed. */
 	APWContactNPC* GetRiftContact() const { return RiftContact.Get(); }
 	void SpawnRiftContact();
+	/** The level ships with a handful of gang hangouts; this adds up to four more on quiet street corners, so the city is not empty between them. */
+	void SpawnExtraGangs();
 	int32 GetRiftJobsDone() const { return RiftJobsDone; }
 
 protected:

@@ -74,6 +74,7 @@ protected:
 	FVector HomeLocation = FVector::ZeroVector;
 	float ThinkTimer = 0.f;
 	float RepathTimer = 0.f;
+	float FloorCheckTimer = 0.f;
 	bool bUseDirectSteering = false;
 
 	/** Minions below this health fraction may break and run. */

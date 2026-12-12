@@ -159,6 +159,12 @@ protected:
 	void OnRespec();
 	void OnCycleArchetype();
 	void OnCyclePowerSet();
+
+	/** Safety net: a hero who ends up below the city or under the terrain is put back on the last solid ground they stood on. */
+	void UpdateSafeGround();
+	float SafeGroundTimer = 0.f;
+	FVector LastSafeGround = FVector::ZeroVector;
+	bool bHasSafeGround = false;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> TitleAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> RespecAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> ArchetypeAction;

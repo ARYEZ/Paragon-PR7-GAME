@@ -1,4 +1,6 @@
 #include "Characters/PWPlayerCharacter.h"
+#include "NavigationSystem.h"
+#include "NavigationData.h"
 #include "GAS/PWCombatLibrary.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimMontage.h"
@@ -308,6 +310,12 @@ void APWPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UpdateTips();
+	SafeGroundTimer -= DeltaSeconds;
+	if (SafeGroundTimer <= 0.f)
+	{
+		SafeGroundTimer = 0.5f;
+		UpdateSafeGround();
+	}
 
 	// A queued power fires the moment it has recharged.
 	if (QueuedPower && !bDead && GetCooldownRemaining(QueuedPower) <= 0.f && !IsStunned())
@@ -498,6 +506,43 @@ void APWPlayerCharacter::OnCycleArchetype()
 	}
 	ArchetypeArmedUntil = 0.0;
 	PS->SetArchetype(Next);
+}
+
+void APWPlayerCharacter::UpdateSafeGround()
+{
+	const FVector Loc = GetActorLocation();
+	// Below everything walkable in the level?
+	const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	const ANavigationData* NavData = Nav ? Nav->GetDefaultNavDataInstance() : nullptr;
+	bool bLost = NavData && NavData->GetBounds().IsValid && Loc.Z < NavData->GetBounds().Min.Z - 300.f;
+	// Or underneath the terrain? (Looking up from the street never shows the terrain: it only has a top side.)
+	if (!bLost)
+	{
+		FHitResult Above;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(SafeGround), false, this);
+		if (GetWorld()->LineTraceSingleByObjectType(Above, Loc, Loc + FVector(0.f, 0.f, 20000.f), FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+		{
+			bLost = Above.GetActor() && Above.GetActor()->GetClass()->GetName().Contains(TEXT("Landscape"));
+		}
+	}
+	if (bLost)
+	{
+		if (bHasSafeGround)
+		{
+			GetCharacterMovement()->StopMovementImmediately();
+			SetActorLocation(LastSafeGround + FVector(0.f, 0.f, 30.f), false, nullptr, ETeleportType::TeleportPhysics);
+			if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+			{
+				GM->ShowMessage(TEXT("You slipped under the street. Back on solid ground."), FLinearColor(1.f, 0.6f, 0.4f), 4.f);
+			}
+		}
+		return;
+	}
+	if (GetCharacterMovement()->IsMovingOnGround())
+	{
+		LastSafeGround = Loc;
+		bHasSafeGround = true;
+	}
 }
 
 void APWPlayerCharacter::OnCyclePowerSet()
