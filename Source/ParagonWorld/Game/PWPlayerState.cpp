@@ -255,6 +255,7 @@ FString APWPlayerState::GetTipText(int32 Tip)
 		TEXT("You have influence to spend. N opens enhancements: make a power hit harder, recharge faster, cost less or miss less."),
 		TEXT("Being defeated costs you: XP debt. Half the XP you earn pays it off until it is gone."),
 		TEXT("F toggles your travel power and T switches between flight, super jump and super speed. M opens the city map, H lists every key."),
+		TEXT("What kind of hero are you? P opens your hero screen, and I there changes your archetype: Striker, Bulwark or Warden. It is free at level 1."),
 	};
 	return Tips[FMath::Clamp(Tip, 0, NumTips - 1)];
 }
@@ -429,6 +430,7 @@ void APWPlayerState::SaveProgress() const
 	Save->PatrolXP = PatrolXP;
 	Save->Journal = Journal;
 	Save->StoryArcParts = StoryArcParts;
+	Save->RiftArcParts = RiftArcParts;
 	Save->LastPlayedUnix = FDateTime::UtcNow().ToUnixTimestamp();
 	Save->Influence = Influence;
 	Save->TravelChoice = TravelChoice;
@@ -525,6 +527,7 @@ bool APWPlayerState::LoadProgress()
 	PatrolXP = FMath::Max(0, Save->PatrolXP);
 	Journal = Save->Journal;
 	StoryArcParts = FMath::Max(0, Save->StoryArcParts);
+	RiftArcParts = FMath::Max(0, Save->RiftArcParts);
 	if (Journal.Num() > MaxJournal)
 	{
 		Journal.RemoveAt(0, Journal.Num() - MaxJournal);

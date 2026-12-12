@@ -108,6 +108,9 @@ public:
 	// --- Story arc: three linked missions from the first contact, offered from the tenth mission on ---
 	static const int32 StoryArcLength = 3;
 	static const TCHAR* GetStoryArcName() { return TEXT("The Gilded Ledger"); }
+	/** The rift researcher has an arc of her own, offered from her third job on. */
+	static const TCHAR* GetArcName(bool bRiftArc) { return bRiftArc ? TEXT("What the Rift Remembers") : GetStoryArcName(); }
+	bool IsMissionArcRift() const { return bMissionArcRift; }
 	/** 1..StoryArcLength while the current mission is a part of the arc, otherwise 0. */
 	int32 GetMissionArcPart() const { return MissionArcPart; }
 	/** Start the arc at the next mission regardless of how many are done (tests). */
@@ -169,6 +172,7 @@ protected:
 	FString PrepareNextMission(APWContactNPC* Contact);
 	void ObjectiveDone(const FString& What);
 	int32 MissionArcPart = 0;
+	bool bMissionArcRift = false;
 	void MaybeDropInspiration(const APWEnemyCharacter* Enemy);
 	int32 GetMissionsCompleted() const;
 	void CompleteMission(APWContactNPC* Contact);

@@ -290,6 +290,7 @@ void APWPlayerCharacter::UpdateTips()
 		PS->GetInfluence() >= 200,
 		PS->GetXPDebt() > 0,
 		PS->GetHeroLevel() >= 2,
+		PS->GetHeroLevel() == 1 && PS->GetArchetype() == 0 && GM->GetMissionState() == EPWMissionState::Active,
 	};
 	for (int32 Tip = 0; Tip < APWPlayerState::NumTips; ++Tip)
 	{

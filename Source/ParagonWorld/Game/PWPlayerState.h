@@ -69,7 +69,7 @@ public:
 	static const int32 MaxPowers = 18;
 
 	// --- Tips: one-time hints shown when each thing first matters (see APWPlayerCharacter::UpdateTips). Saved. ---
-	static const int32 NumTips = 8;
+	static const int32 NumTips = 9;
 	static FString GetTipText(int32 Tip);
 	bool HasSeenTip(int32 Tip) const { return (TipsSeen & (1 << Tip)) != 0; }
 	void MarkTipSeen(int32 Tip) { TipsSeen |= (1 << Tip); SaveProgress(); }
@@ -110,6 +110,9 @@ public:
 	/** Story arc: how many of its parts are done (see APWGameMode::StoryArcLength). Saved. */
 	int32 GetStoryArcParts() const { return StoryArcParts; }
 	void SetStoryArcParts(int32 Parts) { StoryArcParts = FMath::Max(0, Parts); SaveProgress(); }
+	/** The rift researcher's arc has its own count. */
+	int32 GetArcParts(bool bRiftArc) const { return bRiftArc ? RiftArcParts : StoryArcParts; }
+	void SetArcParts(bool bRiftArc, int32 Parts) { (bRiftArc ? RiftArcParts : StoryArcParts) = FMath::Max(0, Parts); SaveProgress(); }
 
 	/** Mission journal: one line per completed job, newest last. Keeps the most recent MaxJournal. */
 	static const int32 MaxJournal = 14;
@@ -279,6 +282,7 @@ protected:
 	int32 PatrolXP = 0;
 	TArray<FString> Journal;
 	int32 StoryArcParts = 0;
+	int32 RiftArcParts = 0;
 	int32 PatrolGainedOnLoad = 0;
 	double HoursAwayOnLoad = 0.0;
 	int32 Influence = 0;

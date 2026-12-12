@@ -91,6 +91,8 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | First-time tips: eight short hints (moving and the contact, targeting, resting, picking a power, inspirations, enhancements, debt, travel powers) that each appear once, when they first apply, in a small panel above the hotbar; saved with the hero | `Characters/PWPlayerCharacter`, `Game/PWPlayerState`, `UI/PWHUD` |
 | Archetypes (`I` on the hero info screen): Adept (balanced), Striker (+15% damage, -15% health), Bulwark (+30% health, 15% less damage taken, -15% damage), Warden (powers cost 20% less endurance and recharge 15% faster, -10% damage). Free to change at level 1, the price of a respec after; saved | `Game/PWPlayerState`, `Characters/PWPlayerCharacter` |
 | Messages draw on top of open screens (at the top edge), so a "press again to confirm" line is never hidden | `UI/PWHUD` |
+| Second story arc, "What the Rift Remembers", from Dr. Maren Okafor (from her third job on): hunt the Burrower, rescue the lost surveyor, defeat the First Hunger. Its own saved progress, journal lines and souvenir; the journal lists both arcs | `Game/PWGameMode`, `Game/PWPlayerState` |
+| A ninth first-time tip points a level-1 hero at the archetype choice | `Game/PWPlayerState` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup

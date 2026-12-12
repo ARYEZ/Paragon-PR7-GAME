@@ -38,6 +38,7 @@ public:
 	UPROPERTY() int32 PatrolXP = 0;
 	UPROPERTY() TArray<FString> Journal;
 	UPROPERTY() int32 StoryArcParts = 0;
+	UPROPERTY() int32 RiftArcParts = 0;
 	/** When the hero was last saved (UTC, Unix seconds): time away earns Patrol XP. */
 	UPROPERTY() int64 LastPlayedUnix = 0;
 	UPROPERTY() int32 HollowDefeats = 0;

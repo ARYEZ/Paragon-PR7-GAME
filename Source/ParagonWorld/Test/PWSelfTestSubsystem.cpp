@@ -2822,6 +2822,105 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Victim = nullptr;
 		AimTarget = nullptr;
 	});
+	Add(TEXT("Rift arc: part 1"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		APWContactNPC* Rift = nullptr;
+		for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It) { if (It->bRiftContact) { Rift = *It; } }
+		if (!H || !PS || !GM()) { return; }
+		if (!Rift) { Note(TEXT("no rift researcher in this level: skipping her arc")); return; }
+		if (1 == 1)
+		{
+			if (GM()->GetMissionState() != EPWMissionState::Complete && GM()->GetMissionState() != EPWMissionState::NotStarted) { GM()->AbandonMission(); }
+			GM()->CancelEvents();
+			PS->SetArcParts(true, 0);
+			SavedA = PS->GetStoryArcParts();
+			GM()->bForceArcNext = true;
+		}
+		RefillHero();
+		H->BreakFree(20.f);
+		TeleportHero(Rift->GetActorLocation() + Rift->GetActorForwardVector() * 180.f);
+		GM()->TryInteract(H);
+		const bool bOffered = GM()->GetMissionState() == EPWMissionState::Active && GM()->GetMissionArcPart() == 1 && GM()->IsMissionArcRift() && GM()->GetMissionType() == EPWMissionType::BossHunt;
+		Check(bOffered, FString::Printf(TEXT("rift arc part 1 is offered: the Burrower (%s)"), *GM()->GetMissionObjectiveText()));
+		GM()->CompleteObjectiveNow();
+		GM()->TryInteract(H);
+		const bool bMoved = GM()->GetMissionState() == EPWMissionState::Complete && PS->GetArcParts(true) == 1 && PS->GetStoryArcParts() == FMath::RoundToInt(SavedA);
+		Check(bMoved, FString::Printf(TEXT("handing it in moves her arc on, and only hers (%d of %d)"), PS->GetArcParts(true), APWGameMode::StoryArcLength));
+	});
+	Add(TEXT("Rift arc: part 2"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		APWContactNPC* Rift = nullptr;
+		for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It) { if (It->bRiftContact) { Rift = *It; } }
+		if (!H || !PS || !GM()) { return; }
+		if (!Rift) { Note(TEXT("no rift researcher in this level: skipping her arc")); return; }
+		if (2 == 1)
+		{
+			if (GM()->GetMissionState() != EPWMissionState::Complete && GM()->GetMissionState() != EPWMissionState::NotStarted) { GM()->AbandonMission(); }
+			GM()->CancelEvents();
+			PS->SetArcParts(true, 0);
+			SavedA = PS->GetStoryArcParts();
+			GM()->bForceArcNext = true;
+		}
+		RefillHero();
+		H->BreakFree(20.f);
+		TeleportHero(Rift->GetActorLocation() + Rift->GetActorForwardVector() * 180.f);
+		GM()->TryInteract(H);
+		const bool bOffered = GM()->GetMissionState() == EPWMissionState::Active && GM()->GetMissionArcPart() == 2 && GM()->IsMissionArcRift() && GM()->GetMissionType() == EPWMissionType::Rescue;
+		Check(bOffered, FString::Printf(TEXT("rift arc part 2 is offered: the lost surveyor (%s)"), *GM()->GetMissionObjectiveText()));
+		GM()->CompleteObjectiveNow();
+		GM()->TryInteract(H);
+		const bool bMoved = GM()->GetMissionState() == EPWMissionState::Complete && PS->GetArcParts(true) == 2 && PS->GetStoryArcParts() == FMath::RoundToInt(SavedA);
+		Check(bMoved, FString::Printf(TEXT("handing it in moves her arc on, and only hers (%d of %d)"), PS->GetArcParts(true), APWGameMode::StoryArcLength));
+	});
+	Add(TEXT("Rift arc: part 3"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		APWContactNPC* Rift = nullptr;
+		for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It) { if (It->bRiftContact) { Rift = *It; } }
+		if (!H || !PS || !GM()) { return; }
+		if (!Rift) { Note(TEXT("no rift researcher in this level: skipping her arc")); return; }
+		if (3 == 1)
+		{
+			if (GM()->GetMissionState() != EPWMissionState::Complete && GM()->GetMissionState() != EPWMissionState::NotStarted) { GM()->AbandonMission(); }
+			GM()->CancelEvents();
+			PS->SetArcParts(true, 0);
+			SavedA = PS->GetStoryArcParts();
+			GM()->bForceArcNext = true;
+		}
+		RefillHero();
+		H->BreakFree(20.f);
+		TeleportHero(Rift->GetActorLocation() + Rift->GetActorForwardVector() * 180.f);
+		GM()->TryInteract(H);
+		const bool bOffered = GM()->GetMissionState() == EPWMissionState::Active && GM()->GetMissionArcPart() == 3 && GM()->IsMissionArcRift() && GM()->GetMissionType() == EPWMissionType::BossHunt;
+		Check(bOffered, FString::Printf(TEXT("rift arc part 3 is offered: the First Hunger (%s)"), *GM()->GetMissionObjectiveText()));
+		GM()->CompleteObjectiveNow();
+		GM()->TryInteract(H);
+		const bool bMoved = GM()->GetMissionState() == EPWMissionState::Complete && PS->GetArcParts(true) == 3 && PS->GetStoryArcParts() == FMath::RoundToInt(SavedA);
+		Check(bMoved, FString::Printf(TEXT("handing it in moves her arc on, and only hers (%d of %d)"), PS->GetArcParts(true), APWGameMode::StoryArcLength));
+	});
+	Add(TEXT("Rift arc: souvenir"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || !GM() || PS->GetArcParts(true) < APWGameMode::StoryArcLength) { return; }
+		const TArray<FString>& Lines = PS->GetJournal();
+		Check(Lines.Num() > 0 && Lines.Last().Contains(TEXT("rift glass")) && Lines.ContainsByPredicate([](const FString& L) { return L.Contains(TEXT("What the Rift Remembers, part 3")); }),
+			TEXT("finishing her arc leaves its own souvenir in the journal"));
+		H->SetJournalOpen(true);
+	});
+	Add(TEXT("Rift arc: picture"), 0.5f, [this]()
+	{
+		if (Hero() && Hero()->IsJournalOpen()) { Shot(TEXT("53_rift_arc")); }
+	});
+	Add(TEXT("Rift arc: close"), 0.4f, [this]()
+	{
+		if (Hero()) { Hero()->SetJournalOpen(false); }
+	});
 	Add(TEXT("Archetypes"), 0.6f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
