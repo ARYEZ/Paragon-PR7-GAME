@@ -190,10 +190,12 @@ APWEnemyCharacter* UPWSelfTestSubsystem::SpawnKeyTarget()
 		return nullptr;
 	}
 	const FVector From = H->GetActorLocation();
-	FVector Spot = From + H->GetActorForwardVector() * 600.f;
+	// Start with where the camera already looks, so it does not have to swing round before the villain is on screen.
+	const float BaseYaw = H->GetControlRotation().Yaw;
+	FVector Spot = From + FRotator(0.f, BaseYaw, 0.f).Vector() * 600.f;
 	for (int32 Step = 0; Step < 12; ++Step)
 	{
-		const FVector Candidate = From + FRotator(0.f, H->GetActorRotation().Yaw + Step * 30.f, 0.f).Vector() * 600.f;
+		const FVector Candidate = From + FRotator(0.f, BaseYaw + Step * 30.f, 0.f).Vector() * 600.f;
 		FVector Feet;
 		FHitResult Block;
 		FCollisionObjectQueryParams Solid;
@@ -4139,6 +4141,37 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!H || !PS) { return; }
 		Check(H->IsEnhanceScreenOpen(), TEXT("the N key opens the enhancement screen"));
 	});
+	Add(TEXT("Keys: 3 picks a power to enhance"), 0.5f, [this]()
+	{
+		PressKey(EKeys::Three);
+	});
+	Add(TEXT("Keys: F2 buys a recharge enhancement"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || PS->GetPowers().Num() < 3) { SavedInt = -1; return; }
+		Check(H->GetEnhanceSelection() == 2, FString::Printf(TEXT("the 3 key picks the third power on the enhancement screen (selection %d)"), H->GetEnhanceSelection() + 1));
+		SavedInt = PS->GetEnhancements(PS->GetPowers()[2]).Num();
+		if (SavedInt > 1) { Note(TEXT("the third power has fewer than two free slots: F2 and F4 not checked")); SavedInt = -1; return; }
+		PressKey(EKeys::F2);
+	});
+	Add(TEXT("Keys: F2 buys a recharge enhancement (result)"), 0.5f, [this]()
+	{
+		APWPlayerState* PS = HeroState();
+		if (!PS || SavedInt < 0) { return; }
+		const TArray<EPWEnhancement>& Slots = PS->GetEnhancements(PS->GetPowers()[2]);
+		const bool bBought = Slots.Num() == SavedInt + 1 && Slots.Last() == EPWEnhancement::Recharge;
+		Check(bBought, FString::Printf(TEXT("the F2 key buys a recharge enhancement (%d -> %d slotted)"), SavedInt, Slots.Num()));
+		PressKey(EKeys::F4);
+	});
+	Add(TEXT("Keys: F4 buys an accuracy enhancement (result)"), 0.5f, [this]()
+	{
+		APWPlayerState* PS = HeroState();
+		if (!PS || SavedInt < 0) { return; }
+		const TArray<EPWEnhancement>& Slots = PS->GetEnhancements(PS->GetPowers()[2]);
+		const bool bBought = Slots.Num() == SavedInt + 2 && Slots.Last() == EPWEnhancement::Accuracy;
+		Check(bBought, FString::Printf(TEXT("the F4 key buys an accuracy enhancement (%d slotted)"), Slots.Num()));
+	});
 	Add(TEXT("Keys: K arms the respec"), 0.5f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
@@ -4382,6 +4415,57 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!H || !PS) { return; }
 		const float Moved = FVector2D(H->GetActorLocation().X - SavedA, H->GetActorLocation().Y - SavedB).Size(); Check(Moved > 40.f, FString::Printf(TEXT("holding W walks the hero forward (%.0f cm)"), Moved));
 	});
+	Add(TEXT("Keys: S walks backwards"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		H->GetCharacterMovement()->StopMovementImmediately();
+		SavedLoc = H->GetActorLocation();
+		PressKey(EKeys::S, 0.45f);
+	});
+	Add(TEXT("Keys: S walks backwards (result)"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		const FRotator Yaw(0.f, H->GetControlRotation().Yaw, 0.f);
+		const FVector Fwd = Yaw.Vector(), Right = FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y);
+		const float Along = FVector::DotProduct(H->GetActorLocation() - SavedLoc, Fwd) * -1.f;
+		Check(Along > 30.f, FString::Printf(TEXT("holding S walks the hero back of where the camera looks (%.0f cm)"), Along));
+	});
+	Add(TEXT("Keys: A walks to the left"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		H->GetCharacterMovement()->StopMovementImmediately();
+		SavedLoc = H->GetActorLocation();
+		PressKey(EKeys::A, 0.45f);
+	});
+	Add(TEXT("Keys: A walks to the left (result)"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		const FRotator Yaw(0.f, H->GetControlRotation().Yaw, 0.f);
+		const FVector Fwd = Yaw.Vector(), Right = FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y);
+		const float Along = FVector::DotProduct(H->GetActorLocation() - SavedLoc, Right) * -1.f;
+		Check(Along > 30.f, FString::Printf(TEXT("holding A walks the hero left of where the camera looks (%.0f cm)"), Along));
+	});
+	Add(TEXT("Keys: D walks to the right"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		H->GetCharacterMovement()->StopMovementImmediately();
+		SavedLoc = H->GetActorLocation();
+		PressKey(EKeys::D, 0.45f);
+	});
+	Add(TEXT("Keys: D walks to the right (result)"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		const FRotator Yaw(0.f, H->GetControlRotation().Yaw, 0.f);
+		const FVector Fwd = Yaw.Vector(), Right = FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y);
+		const float Along = FVector::DotProduct(H->GetActorLocation() - SavedLoc, Right) * 1.f;
+		Check(Along > 30.f, FString::Printf(TEXT("holding D walks the hero right of where the camera looks (%.0f cm)"), Along));
+	});
 	Add(TEXT("Keys: Space jumps"), 0.5f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
@@ -4515,6 +4599,10 @@ void UPWSelfTestSubsystem::BuildSteps()
 			APWEnemyCharacter* V = SpawnKeyTarget();
 			Victim = V; AimTarget = V; H->SetCurrentTarget(nullptr);
 		}
+	});
+	Add(TEXT("Keys: Tab selects a villain (press)"), 0.6f, [this]()
+	{
+		// (A step later: if the camera had to turn to the villain, it has arrived.)
 		PressKey(EKeys::Tab, 0.12f);
 	});
 	Add(TEXT("Keys: Tab selects a villain (result)"), 0.5f, [this]()
@@ -4650,6 +4738,34 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!H) { return; }
 		const float Dropped = SavedA - H->GetActorLocation().Z;
 		Check(SavedB > 0.f && Dropped > 60.f, FString::Printf(TEXT("the C key flies down (%.0f cm lower after 0.6 s; flying %d)"), Dropped, SavedB > 0.f ? 1 : 0));
+		if (H->IsPowerActive(H->GetTravelPower())) { H->TryActivatePower(H->GetTravelPower()); }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		H->GetCharacterMovement()->StopMovementImmediately();
+		H->BreakFree(30.f); H->AddDamageResistance(1.f, 45.f);
+	});
+	Add(TEXT("Keys: Ctrl flies down"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		RefillHero();
+		H->SetActorLocation(H->GetActorLocation() + FVector(0.f, 0.f, 900.f), false, nullptr, ETeleportType::TeleportPhysics);
+		if (!H->IsPowerActive(H->GetTravelPower())) { H->TryActivatePower(H->GetTravelPower()); }
+	});
+	Add(TEXT("Keys: Ctrl flies down (press)"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		H->GetCharacterMovement()->StopMovementImmediately();
+		SavedA = H->GetActorLocation().Z;
+		SavedB = H->IsPowerActive(H->GetTravelPower()) && H->GetCharacterMovement()->IsFlying() ? 1.f : 0.f;
+		PressKey(EKeys::LeftControl, 0.6f);
+	});
+	Add(TEXT("Keys: Ctrl flies down (result)"), 0.9f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		const float Dropped = SavedA - H->GetActorLocation().Z;
+		Check(SavedB > 0.f && Dropped > 60.f, FString::Printf(TEXT("the Ctrl key flies down too (%.0f cm lower after 0.6 s; flying %d)"), Dropped, SavedB > 0.f ? 1 : 0));
 		if (H->IsPowerActive(H->GetTravelPower())) { H->TryActivatePower(H->GetTravelPower()); }
 		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
 		H->GetCharacterMovement()->StopMovementImmediately();
