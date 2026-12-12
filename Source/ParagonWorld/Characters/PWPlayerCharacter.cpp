@@ -1,4 +1,5 @@
 #include "Characters/PWPlayerCharacter.h"
+#include "GAS/PWCombatLibrary.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimInstance.h"
@@ -180,7 +181,7 @@ FVector APWPlayerCharacter::TraceAim(APWCharacterBase*& OutEnemy) const
 		for (const FHitResult& PawnHit : Hits)
 		{
 			APWCharacterBase* Other = Cast<APWCharacterBase>(PawnHit.GetActor());
-			if (Other && !Other->IsDead() && Other->GetTeamId() != GetTeamId())
+			if (Other && !Other->IsDead() && UPWCombatLibrary::CanAttack(this, Other))
 			{
 				OutEnemy = Other;
 				return Other->GetActorLocation();
@@ -209,7 +210,7 @@ APWCharacterBase* APWPlayerCharacter::GetCurrentTarget() const
 
 void APWPlayerCharacter::SetCurrentTarget(APWCharacterBase* NewTarget)
 {
-	CurrentTarget = (NewTarget && !NewTarget->IsDead() && NewTarget->GetTeamId() != GetTeamId()) ? NewTarget : nullptr;
+	CurrentTarget = (NewTarget && !NewTarget->IsDead() && UPWCombatLibrary::CanAttack(this, NewTarget)) ? NewTarget : nullptr;
 }
 
 APWCharacterBase* APWPlayerCharacter::GetPowerTarget() const

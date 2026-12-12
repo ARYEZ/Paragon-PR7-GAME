@@ -29,6 +29,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -218,6 +219,12 @@ void UPWSelfTestSubsystem::Tick(float DeltaTime)
 		float Warmup = 20.f;
 		FParse::Value(FCommandLine::Get(), TEXT("PWSelfTestWarmup="), Warmup);
 		UPWCombatLibrary::bAlwaysHit = true; // scripted checks must not depend on dice
+		// Collect garbage far more often than the default 61 s: a model or material that is still being
+		// drawn after its last user is gone then crashes the test here, not a player three minutes in.
+		if (IConsoleVariable* GCInterval = IConsoleManager::Get().FindConsoleVariable(TEXT("gc.TimeBetweenPurgingPendingKillObjects")))
+		{
+			GCInterval->Set(5.f, ECVF_SetByCode);
+		}
 		BuildSteps();
 		if (Steps.Num() > 0)
 		{
@@ -2551,5 +2558,108 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(PS->GetInfluence() > SavedA, FString::Printf(TEXT("closing it pays a bonus (influence %.0f -> %d)"), SavedA, PS->GetInfluence()));
 		RefillHero();
 	});
+	Add(TEXT("Turned villains can be attacked"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM()) { return; }
+		RefillHero();
+		H->SetCurrentTarget(nullptr);
+		const FVector Where = H->GetActorLocation() + H->GetActorForwardVector() * 500.f + FVector(0.f, 0.f, 40.f);
+		const FTransform Transform(FRotator::ZeroRotator, Where);
+		APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), Transform, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		if (!V) { return; }
+		V->SetupEnemy(EPWEnemyRank::Lieutenant, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+		V->FinishSpawning(Transform);
+		Victim = V;
+		Check(UPWCombatLibrary::CanAttack(H, V) && V->Confuse(15.f), TEXT("a villain is turned"));
+		Check(!UPWCombatLibrary::AreHostile(H, V) && UPWCombatLibrary::CanAttack(H, V) && !UPWCombatLibrary::CanAttack(V, H), TEXT("the hero may strike a turned villain, but it may not strike the hero"));
+		H->SetCurrentTarget(V);
+		Check(H->GetCurrentTarget() == V, TEXT("a turned villain can be selected as a target"));
+		const float Before = V->GetHealth();
+		const bool bHit = UPWCombatLibrary::ApplyDamage(H, V, 20.f);
+		Check(bHit && V->GetHealth() < Before, FString::Printf(TEXT("the hero's attack hurts it (%.0f -> %.0f)"), Before, V->GetHealth()));
+	});
+	Add(TEXT("Turned villains: no retaliation"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemyCharacter* V = Victim.Get();
+		if (!H || !V) { return; }
+		const APWEnemyAIController* AI = Cast<APWEnemyAIController>(V->GetController());
+		Check(V->IsConfused() && AI && AI->GetCombatTarget() != H, TEXT("it stays turned and does not hit back"));
+		UPWCombatLibrary::ApplyDamage(H, V, 100000000.f);
+		Check(V->IsDead(), TEXT("and it can be finished off"));
+		H->SetCurrentTarget(nullptr);
+	});
+	Add(TEXT("Villains notice the hero's pet"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+		Victim = nullptr;
+		TestPet = nullptr;
+		if (!H || !Nav) { return; }
+		RefillHero();
+		// A straight, open stretch: the pet 1300 out, a villain 900 beyond it - too far to notice the hero (1600).
+		for (int32 i = 0; i < 16 && !Victim.IsValid(); ++i)
+		{
+			const FVector Dir = FRotator(0.f, 22.5f * i, 0.f).Vector();
+			FNavLocation PetSpot, VillainSpot;
+			if (!Nav->ProjectPointToNavigation(H->GetActorLocation() + Dir * 1300.f, PetSpot, FVector(120.f, 120.f, 300.f))
+				|| !Nav->ProjectPointToNavigation(H->GetActorLocation() + Dir * 2200.f, VillainSpot, FVector(120.f, 120.f, 300.f)))
+			{
+				continue;
+			}
+			const FVector Up(0.f, 0.f, 120.f);
+			FHitResult Hit;
+			FCollisionQueryParams Params(SCENE_QUERY_STAT(PWSelfTestPet), false, H);
+			if (GetWorld()->LineTraceSingleByChannel(Hit, VillainSpot.Location + Up, PetSpot.Location + Up, ECC_Visibility, Params)
+				|| FVector::Dist2D(VillainSpot.Location, H->GetActorLocation()) < 1900.f)
+			{
+				continue;
+			}
+			bool bGangNear = false;
+			for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It && !bGangNear; ++It)
+			{
+				bGangNear = !It->IsDead() && FVector::Dist(It->GetActorLocation(), PetSpot.Location) < 700.f; // (others may join in; the check is on the planted villain)
+			}
+			if (bGangNear) { continue; }
+
+			const FTransform PetAt(FRotator::ZeroRotator, PetSpot.Location + Up);
+			APWEnemyCharacter* Pet = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), PetAt, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+			const FTransform VillainAt(FRotator::ZeroRotator, VillainSpot.Location + Up);
+			APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), VillainAt, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+			if (!Pet || !V) { return; }
+			Pet->MarkSummoned();
+			Pet->SetupEnemy(EPWEnemyRank::RangedMinion, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+			Pet->FinishSpawning(PetAt);
+			Pet->BeginSummon(20.f);
+			Pet->Stun(6.f); // held still, so it neither heels nor starts the fight itself
+			V->SetupEnemy(EPWEnemyRank::MeleeMinion, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+			V->FinishSpawning(VillainAt);
+			TestPet = Pet;
+			Victim = V;
+		}
+		if (!Victim.IsValid()) { Note(TEXT("no open stretch of street here: skipping the pet check")); return; }
+		Check(!UPWCombatLibrary::CanAttack(H, TestPet.Get()), TEXT("the hero cannot strike their own pet"));
+	});
+	Add(TEXT("Villains notice the hero's pet: result"), 1.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemyCharacter* V = Victim.Get();
+		APWEnemyCharacter* Pet = TestPet.Get();
+		if (!H || !V || !Pet) { return; }
+		const APWEnemyAIController* AI = Cast<APWEnemyAIController>(V->GetController());
+		Check(AI && AI->GetCombatTarget() == Pet, FString::Printf(TEXT("a villain that has not seen the hero goes for the pet (pet %.0f cm away, hero %.0f cm)"),
+			FVector::Dist(V->GetActorLocation(), Pet->GetActorLocation()), FVector::Dist(V->GetActorLocation(), H->GetActorLocation())));
+		Pet->Dismiss();
+		UPWCombatLibrary::ApplyDamage(H, V, 100000000.f);
+		RefillHero();
+	});
+	Add(TEXT("Assets stay loaded"), 0.5f, [this]()
+	{
+		if (!GM()) { return; }
+		Check(GM()->GetPinnedAssetCount() >= 20, FString::Printf(TEXT("character models and animations are held loaded for the session (%d assets)"), GM()->GetPinnedAssetCount()));
+	});
+	// Long enough for the last bodies to be cleaned up and two garbage collections to pass.
+	for (int32 i = 0; i < 4; ++i) { Add(TEXT("Settle"), 3.0f, [this]() {}); }
 	Add(TEXT("Done"), 1.5f, [this]() {});
 }

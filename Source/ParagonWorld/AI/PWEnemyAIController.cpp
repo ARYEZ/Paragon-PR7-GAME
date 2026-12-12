@@ -63,6 +63,28 @@ APWCharacterBase* APWEnemyAIController::FindVillainTarget(float Radius) const
 	return Best;
 }
 
+APWCharacterBase* APWEnemyAIController::FindHeroAllyTarget(float Radius) const
+{
+	const APWEnemyCharacter* Enemy = GetEnemy();
+	APWCharacterBase* Best = nullptr;
+	float BestSq = FMath::Square(Radius);
+	for (TActorIterator<APWCharacterBase> It(GetWorld()); Enemy && It; ++It)
+	{
+		const APWEnemyCharacter* AsEnemy = Cast<APWEnemyCharacter>(*It);
+		if (It->IsDead() || It->IsPlayerHero() || It->GetTeamId() != PWTeam::Heroes || (AsEnemy && !AsEnemy->IsSummoned()))
+		{
+			continue;
+		}
+		const float DistSq = FVector::DistSquared(It->GetActorLocation(), Enemy->GetActorLocation());
+		if (DistSq < BestSq && UPWCombatLibrary::AreHostile(Enemy, *It) && LineOfSightTo(*It))
+		{
+			BestSq = DistSq;
+			Best = *It;
+		}
+	}
+	return Best;
+}
+
 void APWEnemyAIController::OnAllegianceChanged()
 {
 	APWEnemyCharacter* Enemy = GetEnemy();
@@ -95,7 +117,7 @@ void APWEnemyAIController::Aggro(AActor* Attacker, bool bAlertGroup)
 	APWCharacterBase* NewTarget = Cast<APWCharacterBase>(Attacker);
 	if (!Enemy || Enemy->IsDead() || !NewTarget || NewTarget->IsDead() || !UPWCombatLibrary::AreHostile(Enemy, NewTarget))
 	{
-		return;
+		return; // (includes a turned villain struck by the hero: it does not hit back)
 	}
 
 	RestoreSpeed();
@@ -285,6 +307,10 @@ void APWEnemyAIController::TickIdle()
 	if (Dist <= AggroRadius && LineOfSightTo(Player))
 	{
 		Aggro(Player);
+	}
+	else if (APWCharacterBase* Helper = FindHeroAllyTarget(AggroRadius * 0.8f))
+	{
+		Aggro(Helper); // the hero's pet wandered too close
 	}
 	else if (State == EPWAIState::Idle)
 	{

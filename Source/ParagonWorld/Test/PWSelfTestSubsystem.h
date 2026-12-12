@@ -67,6 +67,7 @@ private:
 	TWeakObjectPtr<APWEnemySpawnGroup> StreetGroup;
 	TWeakObjectPtr<APWEnemySpawnGroup> BossGroup;
 	TWeakObjectPtr<APWEnemyCharacter> Victim;
+	TWeakObjectPtr<APWEnemyCharacter> TestPet;
 	float SavedA = 0.f;
 	float SavedB = 0.f;
 	int32 SavedInt = 0;

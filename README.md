@@ -81,6 +81,9 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Mission journal on `L`: the current objective and a saved line for each of the last 14 completed missions (what was done, and for which contact) | `Game/PWPlayerState`, `UI/PWHUD` |
 | Titles on `U`: seven titles earned by level (5, 10, 15, 20) or badges (Rescuer, Exterminator, Urban Explorer), worn after the hero's name on the HUD and info screen; saved | `Game/PWPlayerState` |
 | Rift events: from level 4, one street event in four is a rift a block or two away. Hollow creatures come through in two waves; defeat both before the clock runs out to close it for XP, influence and a Purge. Shown on the event panel, radar and map | `Game/PWGameMode` |
+| Turned villains can be attacked: a villain under Turncoat can be clicked and hit by the hero's single-target powers (area powers and Tab still skip it), and it does not hit back | `GAS/PWCombatLibrary` |
+| Villains notice the hero's helpers: a gang that has not seen the hero will go for a Psi Familiar or echo that comes within sight | `AI/PWEnemyAIController` |
+| PR7 family look for general UI: panels, frames, titles and labels use the family's onyx, pearl and red-orange accent colours, set in one place at the top of `UI/PWHUD.cpp`. Colours that carry meaning (health, endurance, threat, factions) are separate | `UI/PWHUD` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup

@@ -109,7 +109,9 @@ void APWProjectile::OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Other
 	}
 
 	const APWCharacterBase* Target = Cast<APWCharacterBase>(OtherActor);
-	if (!Target || Target->IsDead() || !UPWCombatLibrary::AreHostile(Source.Get(), OtherActor))
+	// (A turned villain is only struck when it was the one aimed at; stray shots pass it by.)
+	const bool bMayHit = UPWCombatLibrary::AreHostile(Source.Get(), OtherActor) || (OtherActor == HomingTarget.Get() && UPWCombatLibrary::CanAttack(Source.Get(), OtherActor));
+	if (!Target || Target->IsDead() || !bMayHit)
 	{
 		return; // pass through friends and corpses
 	}

@@ -23,7 +23,24 @@
 
 namespace
 {
-	const FLinearColor PanelColor(0.f, 0.f, 0.f, 0.55f);
+	// --- PR7 family look (general UI only) ---------------------------------------------------------
+	// Onyx blacks and greys, pearl text, and accents from the family's pink -> red -> orange range.
+	// Values are the OBSIDIAN finish used by the other PR7 apps. Colours that carry meaning (health,
+	// endurance, threat, factions, status effects) are NOT part of this and keep their own values.
+	FLinearColor PR7Hex(uint32 RGB, float Alpha = 1.f)
+	{
+		FLinearColor C = FLinearColor::FromSRGBColor(FColor((RGB >> 16) & 0xFF, (RGB >> 8) & 0xFF, RGB & 0xFF));
+		C.A = Alpha;
+		return C;
+	}
+	const FLinearColor PR7Accent = PR7Hex(0xF4353A);     // titles, frames, labels
+	const FLinearColor PR7Orange = PR7Hex(0xFF7A1A);     // secondary accent
+	const FLinearColor PR7Edge = PR7Hex(0x27222A);       // quiet panel edges
+	const FLinearColor PR7Pearl = PR7Hex(0xE8E8EA);      // body text
+	const FLinearColor PR7Dim = PR7Hex(0x8A8A92);        // secondary text
+	/** Background of a full screen (info, map, journal...). */
+	FLinearColor PR7Screen(float Alpha) { return PR7Hex(0x060407, Alpha); }
+	const FLinearColor PanelColor = PR7Hex(0x0C0A0D, 0.72f); // small HUD panels
 	const FLinearColor HealthColor(0.15f, 0.8f, 0.25f);
 	const FLinearColor EnduranceColor(0.2f, 0.45f, 1.f);
 	const FLinearColor XPColor(0.85f, 0.7f, 0.15f);
@@ -322,7 +339,7 @@ void APWHUD::DrawHotbar(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 			RowY -= Small + 30.f;
 		}
 		// Which tray the number keys drive, above the travel button where the stacked rows do not reach.
-		DrawText(FString::Printf(TEXT("Tray %d"), Active + 1), FLinearColor(1.f, 0.85f, 0.2f), X + 8.f, Y - 30.f, SmallFont());
+		DrawText(FString::Printf(TEXT("Tray %d"), Active + 1), PR7Accent, X + 8.f, Y - 30.f, SmallFont());
 	}
 }
 
@@ -512,7 +529,7 @@ void APWHUD::DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 	const float Y = 24.f;
 
 	DrawRect(PanelColor, X, Y, W, 58.f);
-	DrawText(TEXT("MISSION"), FLinearColor(1.f, 0.85f, 0.2f), X + 10.f, Y + 6.f, SmallFont());
+	DrawText(TEXT("MISSION"), PR7Accent, X + 10.f, Y + 6.f, SmallFont());
 
 	FString Objective = GM->GetMissionObjectiveText();
 	const AActor* Marker = GM->GetObjectiveActor();
@@ -614,9 +631,9 @@ void APWHUD::DrawPowerChoice(const APWPlayerState* PS)
 	// (Below the message stack, which can reach down to about y = 290.)
 	const float Y = FMath::Min(305.f, Canvas->ClipY - H - 170.f);
 
-	DrawRect(FLinearColor(0.02f, 0.02f, 0.08f, 0.85f), X, Y, W, H);
-	DrawFrame(X, Y, W, H, FLinearColor(1.f, 0.85f, 0.2f), 2.f);
-	DrawTextCentered(TEXT("NEW POWER AVAILABLE - choose one"), X + W * 0.5f, Y + 12.f, FLinearColor(1.f, 0.85f, 0.2f), 1.f, MediumFont());
+	DrawRect(PR7Screen(0.85f), X, Y, W, H);
+	DrawFrame(X, Y, W, H, PR7Accent, 2.f);
+	DrawTextCentered(TEXT("NEW POWER AVAILABLE - choose one"), X + W * 0.5f, Y + 12.f, PR7Accent, 1.f, MediumFont());
 
 	for (int32 i = 0; i < Choices.Num(); ++i)
 	{
@@ -843,9 +860,9 @@ void APWHUD::DrawHelp()
 	const float X = (Canvas->ClipX - W) * 0.5f;
 	const float Y = (Canvas->ClipY - H) * 0.5f;
 
-	DrawRect(FLinearColor(0.02f, 0.02f, 0.06f, 0.88f), X, Y, W, H);
-	DrawFrame(X, Y, W, H, FLinearColor(1.f, 0.85f, 0.2f), 2.f);
-	DrawTextCentered(TEXT("CONTROLS"), X + W * 0.5f, Y + 10.f, FLinearColor(1.f, 0.85f, 0.2f), 1.f, MediumFont());
+	DrawRect(PR7Screen(0.88f), X, Y, W, H);
+	DrawFrame(X, Y, W, H, PR7Accent, 2.f);
+	DrawTextCentered(TEXT("CONTROLS"), X + W * 0.5f, Y + 10.f, PR7Accent, 1.f, MediumFont());
 	for (int32 i = 0; i < Count; ++i)
 	{
 		const float RowY = Y + 44.f + i * RowH;
@@ -881,7 +898,7 @@ void APWHUD::DrawTargetWindow(const APWPlayerCharacter* Hero)
 	const float Y = 20.f;
 
 	DrawRect(PanelColor, X, Y, W, H);
-	DrawFrame(X, Y, W, H, FLinearColor(1.f, 0.9f, 0.3f, 0.8f), 1.f);
+	DrawFrame(X, Y, W, H, PR7Edge, 1.f);
 
 	const FLinearColor Con = GetConColor(Target->GetCharacterLevel(), Hero->GetCharacterLevel());
 	DrawTextCentered(Target->GetCharacterName().ToString(), X + W * 0.5f, Y + 4.f, Con, 1.f, MediumFont());
@@ -1025,9 +1042,9 @@ void APWHUD::DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerSta
 	const float H = 220.f + RowH * FMath::Max(1, TrayEnd - TrayFirst);
 	const float X = (Canvas->ClipX - W) * 0.5f;
 	const float Y = FMath::Max(90.f, (Canvas->ClipY - H) * 0.5f - 20.f);
-	const FLinearColor Gold(1.f, 0.85f, 0.2f);
+	const FLinearColor Gold = PR7Accent; // (name kept from the old gold chrome)
 
-	DrawRect(FLinearColor(0.02f, 0.02f, 0.08f, 0.92f), X, Y, W, H);
+	DrawRect(PR7Screen(0.92f), X, Y, W, H);
 	DrawFrame(X, Y, W, H, Gold, 2.f);
 	DrawTextCentered(TEXT("ENHANCEMENTS"), X + W * 0.5f, Y + 10.f, Gold, 1.f, MediumFont());
 	DrawTextCentered(PS->GetFreeEnhancements() > 0
@@ -1154,9 +1171,9 @@ void APWHUD::DrawJournal(const APWGameMode* GM, const APWPlayerState* PS)
 	const float H = 150.f + RowH * FMath::Max(1, Lines.Num());
 	const float X = (Canvas->ClipX - W) * 0.5f;
 	const float Y = FMath::Max(80.f, (Canvas->ClipY - H) * 0.5f - 30.f);
-	const FLinearColor Gold(1.f, 0.85f, 0.2f);
+	const FLinearColor Gold = PR7Accent; // (name kept from the old gold chrome)
 
-	DrawRect(FLinearColor(0.02f, 0.02f, 0.08f, 0.93f), X, Y, W, H);
+	DrawRect(PR7Screen(0.93f), X, Y, W, H);
 	DrawFrame(X, Y, W, H, Gold, 2.f);
 	DrawTextCentered(TEXT("MISSION JOURNAL"), X + W * 0.5f, Y + 10.f, Gold, 1.f, MediumFont());
 
@@ -1190,7 +1207,7 @@ void APWHUD::DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, cons
 	};
 	TArray<FPin> Pins;
 	const FLinearColor ScrapRed(0.95f, 0.3f, 0.25f), GiltGold(1.f, 0.82f, 0.25f), HollowGreen(0.5f, 1.f, 0.3f), Quiet(0.6f, 0.6f, 0.6f);
-	const FLinearColor Gold(1.f, 0.85f, 0.2f);
+	const FLinearColor Gold = PR7Accent; // (name kept from the old gold chrome)
 
 	for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
 	{
@@ -1435,10 +1452,10 @@ void APWHUD::DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
 	const float H = 290.f + 20.f * APWPlayerState::NumBadges;
 	const float X = (Canvas->ClipX - W) * 0.5f;
 	const float Y = FMath::Max(90.f, (Canvas->ClipY - H) * 0.5f - 20.f);
-	const FLinearColor Gold(1.f, 0.85f, 0.2f);
+	const FLinearColor Gold = PR7Accent; // (name kept from the old gold chrome)
 	const FLinearColor Grey(0.8f, 0.8f, 0.8f);
 
-	DrawRect(FLinearColor(0.02f, 0.02f, 0.08f, 0.92f), X, Y, W, H);
+	DrawRect(PR7Screen(0.92f), X, Y, W, H);
 	DrawFrame(X, Y, W, H, Gold, 2.f);
 	DrawTextCentered(FString::Printf(TEXT("%s  -  Level %d"), *PS->GetTitledName(Hero->GetCharacterName().ToString()), PS->GetHeroLevel()), X + W * 0.5f, Y + 10.f, Gold, 1.f, MediumFont());
 

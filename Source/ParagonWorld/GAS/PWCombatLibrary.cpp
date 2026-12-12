@@ -1,6 +1,7 @@
 #include "GAS/PWCombatLibrary.h"
 #include "GAS/PWEffects.h"
 #include "Characters/PWCharacterBase.h"
+#include "Characters/PWEnemyCharacter.h"
 #include "ParagonWorld.h"
 #include "UI/PWHUD.h"
 #include "AbilitySystemComponent.h"
@@ -55,7 +56,7 @@ float UPWCombatLibrary::GetHitChance(const AActor* Source, const AActor* Target)
 
 bool UPWCombatLibrary::ApplyDamage(AActor* Source, AActor* Target, float BaseAmount)
 {
-	if (!AreHostile(Source, Target))
+	if (!CanAttack(Source, Target))
 	{
 		return false;
 	}
@@ -102,6 +103,17 @@ bool UPWCombatLibrary::AreHostile(const AActor* A, const AActor* B)
 	const APWCharacterBase* CA = Cast<APWCharacterBase>(A);
 	const APWCharacterBase* CB = Cast<APWCharacterBase>(B);
 	return CA && CB && CA != CB && CA->GetTeamId() != CB->GetTeamId();
+}
+
+bool UPWCombatLibrary::CanAttack(const AActor* Source, const AActor* Target)
+{
+	if (AreHostile(Source, Target))
+	{
+		return true;
+	}
+	const APWCharacterBase* Attacker = Cast<APWCharacterBase>(Source);
+	const APWEnemyCharacter* Turned = Cast<APWEnemyCharacter>(Target);
+	return Attacker && Attacker->IsPlayerHero() && Turned && Turned->IsConfused() && !Turned->IsSummoned();
 }
 
 void UPWCombatLibrary::Knockback(AActor* Target, const FVector& Origin, float Strength, float UpStrength)

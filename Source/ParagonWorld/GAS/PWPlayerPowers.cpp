@@ -25,7 +25,7 @@ namespace
 	APWCharacterBase* FindAimedHostile(APWCharacterBase* Character, float Range)
 	{
 		APWCharacterBase* Target = Character->GetPowerTarget();
-		if (Target && !Target->IsDead() && UPWCombatLibrary::AreHostile(Character, Target)
+		if (Target && !Target->IsDead() && UPWCombatLibrary::CanAttack(Character, Target)
 			&& FVector::DistSquared(Target->GetActorLocation(), Character->GetActorLocation()) <= FMath::Square(Range))
 		{
 			return Target;
@@ -65,7 +65,7 @@ bool UPWAbility_MindBolt::ExecutePower(APWCharacterBase* Character)
 	if (APWProjectile* Projectile = Character->GetWorld()->SpawnActor<APWProjectile>(APWProjectile::StaticClass(), Start, Dir.Rotation(), Params))
 	{
 		APWCharacterBase* Target = Character->GetPowerTarget();
-		Projectile->InitProjectile(Character, Damage, ProjectileSpeed, Dir, PowerColor, (Target && UPWCombatLibrary::AreHostile(Character, Target)) ? Target : nullptr);
+		Projectile->InitProjectile(Character, Damage, ProjectileSpeed, Dir, PowerColor, (Target && UPWCombatLibrary::CanAttack(Character, Target)) ? Target : nullptr);
 		Projectile->SlowFraction = SlowFraction;
 		Projectile->SlowDuration = SlowDuration;
 		Projectile->SetEffects(TrailEffect, ImpactEffect, WorldHitEffect);

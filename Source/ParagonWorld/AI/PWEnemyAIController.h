@@ -57,6 +57,8 @@ protected:
 	APWCharacterBase* FindPlayerTarget() const;
 	/** Nearest living villain this pawn is currently hostile to (only a confused villain has any). */
 	APWCharacterBase* FindVillainTarget(float Radius) const;
+	/** The nearest of the hero's helpers (a summoned pet or an echo) in sight within Radius. Turned villains are left alone until they strike. */
+	APWCharacterBase* FindHeroAllyTarget(float Radius) const;
 
 	UPROPERTY(EditAnywhere, Category = "AI")
 	float AggroRadius = 1600.f;

@@ -22,6 +22,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	static bool AreHostile(const AActor* A, const AActor* B);
 
+	/**
+	 * True if Source may deliberately hit Target: they are hostile, or Source is the player's hero and
+	 * Target is a villain the hero has turned (not a summoned pet). The turned villain does not hit back.
+	 */
+	static bool CanAttack(const AActor* Source, const AActor* Target);
+
 	/** Pushes Target away from Origin. */
 	UFUNCTION(BlueprintCallable, Category = "Combat")
 	static void Knockback(AActor* Target, const FVector& Origin, float Strength, float UpStrength);
