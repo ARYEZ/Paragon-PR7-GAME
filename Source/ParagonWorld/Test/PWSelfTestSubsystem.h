@@ -79,6 +79,8 @@ private:
 	int32 ProbeOutcome = 0; // 0 still fighting, 1 gang beaten, 2 hero nearly beaten
 	float ProbeHealthLeft = 0.f;
 	void ProbeTick();
+	/** One report line per villain of Group still alive: where it is, what its AI is doing, what stands between it and the hero. */
+	void NoteSurvivors(class APWEnemySpawnGroup* Group);
 	float SavedA = 0.f;
 	float SavedB = 0.f;
 	int32 SavedInt = 0;
