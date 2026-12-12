@@ -1,4 +1,6 @@
 #include "Characters/PWAllyCharacter.h"
+#include "Characters/PWPlayerCharacter.h"
+#include "Kismet/GameplayStatics.h"
 #include "Characters/PWEnemyCharacter.h"
 #include "Actors/PWPowerVisual.h"
 #include "Core/PWAssetSettings.h"
@@ -38,6 +40,14 @@ void APWAllyCharacter::BeginPlay()
 	ExpireTime += GetWorld()->GetTimeSeconds();
 	const FLinearColor EchoColor(0.45f, 0.35f, 1.f);
 	ApplyVisual(UPWAssetSettings::Get()->Player, EchoColor);
+	// An echo is a copy of the hero, costume included.
+	if (const APWPlayerCharacter* Original = Cast<APWPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(this, 0)))
+	{
+		if (Original->GetMesh() && Original->GetMesh()->GetSkeletalMeshAsset() && GetMesh()->GetSkeletalMeshAsset())
+		{
+			GetMesh()->SetSkeletalMeshAsset(Original->GetMesh()->GetSkeletalMeshAsset());
+		}
+	}
 
 	// Reads as a conjured copy: slightly smaller than the hero and wrapped in violet light.
 	SetActorScale3D(FVector(0.92f));

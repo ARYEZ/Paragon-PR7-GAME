@@ -86,6 +86,10 @@ public:
 	void SetAutoAttack(bool bEnable) { bAutoAttack = bEnable; }
 
 	/** Hero info screen (P): record, badges and notoriety. */
+	/** Puts on the costume the player state has chosen (same skeleton, so the animation carries on). */
+	void ApplyCostume();
+	/** The mesh for a costume; null for the standard look or if the asset is missing. */
+	static USkeletalMesh* GetCostumeMesh(int32 Index);
 	bool IsInfoScreenOpen() const { return bInfoScreen; }
 	void SetInfoScreenOpen(bool bOpen) { bInfoScreen = bOpen; }
 
@@ -171,6 +175,8 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> ArchetypeAction;
 	double ArchetypeArmedUntil = 0.0;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> PowerSetAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> CostumeAction;
+	void OnCycleCostume();
 	double PowerSetArmedUntil = 0.0;
 	double RespecArmedUntil = 0.0;
 	bool bJournalScreen = false;

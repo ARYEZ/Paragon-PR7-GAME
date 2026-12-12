@@ -54,6 +54,19 @@ struct FPWCharacterVisual
 	TSoftObjectPtr<UAnimSequenceBase> DeathAnim;
 };
 
+/** One more look for the hero: the same skeleton as the Player mesh, so it keeps the Player's animation. */
+USTRUCT(BlueprintType)
+struct FPWCostume
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Costume")
+	FString Name;
+
+	UPROPERTY(EditAnywhere, Category = "Costume")
+	TSoftObjectPtr<USkeletalMesh> Mesh;
+};
+
 /**
  * Project Settings > Game > Paragon World Assets.
  * Purchased Fab assets are hooked up here so no code references their paths
@@ -71,6 +84,10 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual Player;
+
+	/** Extra costumes the player can pick on the hero info screen (F6). Costume 0 is always the Player mesh. */
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	TArray<FPWCostume> Costumes;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual MeleeMinion;

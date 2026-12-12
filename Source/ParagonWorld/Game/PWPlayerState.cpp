@@ -1,4 +1,5 @@
 #include "Game/PWPlayerState.h"
+#include "Core/PWAssetSettings.h"
 #include "UI/PWHUD.h"
 #include "Characters/PWPlayerCharacter.h"
 #include "Game/PWGameMode.h"
@@ -517,6 +518,7 @@ void APWPlayerState::SaveProgress() const
 	Save->LastPlayedUnix = FDateTime::UtcNow().ToUnixTimestamp();
 	Save->Influence = Influence;
 	Save->TravelChoice = TravelChoice;
+	Save->Costume = Costume;
 	Save->Notoriety = Notoriety;
 	Save->Title = Title;
 	Save->Archetype = Archetype;
@@ -592,6 +594,7 @@ bool APWPlayerState::LoadProgress()
 	XPDebt = FMath::Max(0, Save->XPDebt);
 	Influence = FMath::Max(0, Save->Influence);
 	TravelChoice = FMath::Clamp(Save->TravelChoice, 0, 3);
+	Costume = FMath::Max(Save->Costume, 0);
 	Notoriety = FMath::Clamp(Save->Notoriety, 0, NumNotorietyLevels - 1);
 	Title = FMath::Clamp(Save->Title, 0, NumTitles - 1);
 	Archetype = FMath::Clamp(Save->Archetype, 0, NumArchetypes - 1);
@@ -660,6 +663,31 @@ bool APWPlayerState::LoadProgress()
 void APWPlayerState::EraseSavedProgress()
 {
 	UGameplayStatics::DeleteGameInSlot(PWSaveSlot, 0);
+}
+
+int32 APWPlayerState::GetNumCostumes()
+{
+	return 1 + UPWAssetSettings::Get()->Costumes.Num();
+}
+
+FString APWPlayerState::GetCostumeName(int32 Index)
+{
+	const TArray<FPWCostume>& Extra = UPWAssetSettings::Get()->Costumes;
+	if (Extra.IsValidIndex(Index - 1))
+	{
+		return Extra[Index - 1].Name.IsEmpty() ? FString::Printf(TEXT("Costume %d"), Index + 1) : Extra[Index - 1].Name;
+	}
+	return TEXT("Standard");
+}
+
+void APWPlayerState::SetCostume(int32 Index)
+{
+	Costume = FMath::Clamp(Index, 0, GetNumCostumes() - 1);
+	if (APWPlayerCharacter* Hero = GetPawn<APWPlayerCharacter>())
+	{
+		Hero->ApplyCostume();
+	}
+	SaveProgress();
 }
 
 void APWPlayerState::PostInitializeComponents()

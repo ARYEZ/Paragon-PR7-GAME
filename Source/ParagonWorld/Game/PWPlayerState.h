@@ -170,6 +170,11 @@ public:
 	void CheckBadges();
 
 	// --- Travel power (0 Flight, 1 Super Jump, 2 Super Speed) ---
+	// Costume: 0 is the standard look, the rest come from the asset settings. Free to change, saved with the hero.
+	static int32 GetNumCostumes();
+	static FString GetCostumeName(int32 Index);
+	int32 GetCostume() const { return FMath::Clamp(Costume, 0, GetNumCostumes() - 1); }
+	void SetCostume(int32 Index);
 	int32 GetTravelChoice() const { return TravelChoice; }
 	void SetTravelChoice(int32 Index) { TravelChoice = Index; SaveProgress(); }
 
@@ -285,6 +290,7 @@ protected:
 
 	TMap<FName, TArray<EPWEnhancement>> Enhancements;
 	int32 TravelChoice = 0;
+	int32 Costume = 0;
 	int32 Notoriety = 0;
 	int32 Archetype = 0;
 	int32 Title = 0;

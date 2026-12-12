@@ -66,6 +66,7 @@ void APWPlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	ApplyVisual(UPWAssetSettings::Get()->Player, FLinearColor(0.3f, 0.4f, 1.f));
+	ApplyCostume();
 }
 
 void APWPlayerCharacter::PossessedBy(AController* NewController)
@@ -73,6 +74,7 @@ void APWPlayerCharacter::PossessedBy(AController* NewController)
 	Super::PossessedBy(NewController);
 	ApplyLevelStats(true);
 	SyncPowersFromPlayerState();
+	ApplyCostume();
 }
 
 APWPlayerState* APWPlayerCharacter::GetPWPlayerState() const
@@ -551,6 +553,45 @@ void APWPlayerCharacter::UpdateSafeGround()
 	}
 }
 
+USkeletalMesh* APWPlayerCharacter::GetCostumeMesh(int32 Index)
+{
+	const TArray<FPWCostume>& Extra = UPWAssetSettings::Get()->Costumes;
+	return Extra.IsValidIndex(Index - 1) ? Extra[Index - 1].Mesh.LoadSynchronous() : nullptr;
+}
+
+void APWPlayerCharacter::ApplyCostume()
+{
+	const APWPlayerState* PS = GetPWPlayerState();
+	USkeletalMesh* Standard = UPWAssetSettings::Get()->Player.Mesh.LoadSynchronous();
+	if (!PS || !Standard || !GetMesh())
+	{
+		return; // placeholder cylinder: nothing to dress
+	}
+	USkeletalMesh* Wanted = GetCostumeMesh(PS->GetCostume());
+	if (!Wanted)
+	{
+		Wanted = Standard;
+	}
+	if (GetMesh()->GetSkeletalMeshAsset() != Wanted)
+	{
+		GetMesh()->SetSkeletalMeshAsset(Wanted);
+	}
+}
+
+void APWPlayerCharacter::OnCycleCostume()
+{
+	APWPlayerState* PS = GetPWPlayerState();
+	if (!PS || bDead || APWPlayerState::GetNumCostumes() < 2) // (works with the info screen closed too: that is where you can see the hero)
+	{
+		return;
+	}
+	PS->SetCostume((PS->GetCostume() + 1) % APWPlayerState::GetNumCostumes());
+	if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+	{
+		GM->ShowMessage(FString::Printf(TEXT("Costume: %s"), *APWPlayerState::GetCostumeName(PS->GetCostume())), FLinearColor(0.7f, 0.9f, 1.f), 3.f);
+	}
+}
+
 void APWPlayerCharacter::OnCyclePowerSet()
 {
 	APWPlayerState* PS = GetPWPlayerState();
@@ -971,6 +1012,8 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(ArchetypeAction, EKeys::I);
 	PowerSetAction = MakeAction(this, TEXT("IA_PowerSet"), EInputActionValueType::Boolean);
 	InputContext->MapKey(PowerSetAction, EKeys::F5);
+	CostumeAction = MakeAction(this, TEXT("IA_Costume"), EInputActionValueType::Boolean);
+	InputContext->MapKey(CostumeAction, EKeys::F6);
 	RespecAction = MakeAction(this, TEXT("IA_Respec"), EInputActionValueType::Boolean);
 	InputContext->MapKey(RespecAction, EKeys::K);
 	NotorietyAction = MakeAction(this, TEXT("IA_Notoriety"), EInputActionValueType::Boolean);
@@ -1072,6 +1115,7 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(RespecAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnRespec);
 	Input->BindAction(ArchetypeAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleArchetype);
 	Input->BindAction(PowerSetAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCyclePowerSet);
+	Input->BindAction(CostumeAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleCostume);
 	for (int32 i = 0; i < InspirationActions.Num(); ++i)
 	{
 		Input->BindAction(InspirationActions[i], ETriggerEvent::Started, this, &APWPlayerCharacter::OnUseInspiration, i);

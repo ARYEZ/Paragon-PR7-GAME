@@ -107,6 +107,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | More gangs on the streets: at startup up to four extra hangouts (Salt Row, Foundry Lane, Station Square, Copper Street) are placed by code on open street far from the other gangs and the contacts. A spot must be walkable from the contact and physically open: solid ground, open sky and room to stand all round (this city has hollow buildings and a level hidden under the terrain). Hangouts in the level that share a place name are given names of their own | `Game/PWGameMode`, `AI/PWEnemySpawnGroup` |
 | Safety nets for gaps in the level: a hero who ends up below the city or under the terrain is put back on the last solid ground they stood on; a villain that drops below the city goes back to its hangout | `Characters/PWPlayerCharacter`, `AI/PWEnemyAIController` |
 | Taunt, the Bulwark's second trait (the City of Heroes tank's job): a Bulwark's hit pulls the villain it lands on and every villain within 8 m that is fighting someone else (the hero's pet, echo or a turned gang-mate), and they stay on the hero for 8 s whoever else hits them ("TAUNTED" floater). Other archetypes' hits only pull the villain they land on, until someone else hits it | `GAS/PWCombatLibrary`, `AI/PWEnemyAIController` |
+| Costumes (`F6`, any time; the choice also shows on the hero info screen): the hero can change between the standard look and the extra skins listed under Costumes in the asset settings (two from the hero's asset pack: "Night Stray" and "Drifter"). Free, saved with the hero, and a Psionic Echo copies it | `Core/PWAssetSettings`, `Game/PWPlayerState`, `Characters/PWPlayerCharacter` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -145,7 +146,7 @@ If the level has no contact, the mission is handed out automatically after 2 sec
 
 WASD move · Mouse aim · Space jump / fly up · C or Ctrl fly down · 1–9 powers · F flight ·
 Tab next target · Left click target the enemy under the crosshair · Shift sprint on/off ·
-Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · M city map · L mission journal · U title · K respec (twice, on the enhancement screen) · I archetype (on the hero info screen) · F5 power set (on the hero info screen) · J emote · Y swap power tray · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
+Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · M city map · L mission journal · U title · K respec (twice, on the enhancement screen) · I archetype (on the hero info screen) · F5 power set and F6 costume (on the hero info screen) · J emote · Y swap power tray · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
 F10 twice erases the saved hero and starts over at level 1
 
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With

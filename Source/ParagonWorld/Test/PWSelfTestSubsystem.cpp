@@ -1,4 +1,5 @@
 #include "Test/PWSelfTestSubsystem.h"
+#include "Core/PWAssetSettings.h"
 #include "Actors/PWHostage.h"
 #include "Actors/PWExplorationMarker.h"
 #include "Actors/PWPowerVisual.h"
@@ -3309,6 +3310,55 @@ void UPWSelfTestSubsystem::BuildSteps()
 		const bool bBack = Now.Z > SavedLoc.Z - 200.f && FVector::Dist2D(Now, SavedLoc) < 500.f;
 		Check(bBack, FString::Printf(TEXT("a hero dropped 30 m under the street is put back on solid ground (%.0f cm from where they stood)"), FVector::Dist(Now, SavedLoc)));
 		RefillHero();
+	});
+	Add(TEXT("Costumes"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		const int32 Num = APWPlayerState::GetNumCostumes();
+		if (Num < 2 || !H->GetMesh() || !H->GetMesh()->GetSkeletalMeshAsset())
+		{
+			Note(TEXT("no extra costumes set up (or placeholder hero): not checked"));
+			return;
+		}
+		USkeletalMesh* Standard = H->GetMesh()->GetSkeletalMeshAsset();
+		const UClass* AnimBefore = H->GetMesh()->GetAnimInstance() ? H->GetMesh()->GetAnimInstance()->GetClass() : nullptr;
+		PS->SetCostume(1);
+		USkeletalMesh* Worn = H->GetMesh()->GetSkeletalMeshAsset();
+		const bool bChanged = Worn && Worn != Standard && PS->GetCostume() == 1;
+		Check(bChanged, FString::Printf(TEXT("the hero can put on another costume (%s, %d to choose from)"), *APWPlayerState::GetCostumeName(1), Num));
+		const UClass* AnimAfter = H->GetMesh()->GetAnimInstance() ? H->GetMesh()->GetAnimInstance()->GetClass() : nullptr;
+		const bool bAnimKept = AnimBefore && AnimAfter == AnimBefore;
+		Check(bAnimKept, TEXT("the costume keeps the hero's animation"));
+		Note(TEXT("saving is off during the self-test: that the costume survives a restart is not checked here"));
+		H->SetInfoScreenOpen(true);
+	});
+	Add(TEXT("Costumes: picture"), 1.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || APWPlayerState::GetNumCostumes() < 2) { return; }
+		Shot(TEXT("56_costume_screen"));
+	});
+	Add(TEXT("Costumes: picture of the hero"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || APWPlayerState::GetNumCostumes() < 2) { return; }
+		H->SetInfoScreenOpen(false); // (a picture is taken on the next frame, so the screen is closed here, not in the step before)
+		Shot(TEXT("57_costume_worn"));
+	});
+	Add(TEXT("Costumes: back to standard"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || APWPlayerState::GetNumCostumes() < 2) { return; }
+		H->SetInfoScreenOpen(false);
+		PS->SetCostume(APWPlayerState::GetNumCostumes()); // past the end: clamps to the last
+		const bool bClamped = PS->GetCostume() == APWPlayerState::GetNumCostumes() - 1;
+		PS->SetCostume(0);
+		const bool bBack = H->GetMesh()->GetSkeletalMeshAsset() == UPWAssetSettings::Get()->Player.Mesh.LoadSynchronous();
+		Check(bClamped && bBack, TEXT("the standard costume can be put back on"));
 	});
 	Add(TEXT("Power sets"), 0.8f, [this]()
 	{
