@@ -137,6 +137,10 @@ void APWEnemyAIController::Aggro(AActor* Attacker, bool bAlertGroup)
 	{
 		return; // (includes a turned villain struck by the hero: it does not hit back)
 	}
+	if (bEscaping)
+	{
+		return; // the bagman does not stop to fight
+	}
 	if (IsTaunted() && NewTarget != Target.Get() && Target.IsValid() && !Target->IsDead() && UPWCombatLibrary::AreHostile(Enemy, Target.Get()))
 	{
 		return; // taunted: it only has eyes for the one who taunted it
@@ -198,6 +202,27 @@ void APWEnemyAIController::Tick(float DeltaSeconds)
 
 	ThinkTimer -= DeltaSeconds;
 	RepathTimer -= DeltaSeconds;
+
+	if (bEscaping)
+	{
+		// Running for the getaway: no fighting, no going home. If something holds him up, hop it.
+		if (RepathTimer <= 0.f)
+		{
+			RepathTimer = 1.f;
+			MoveToLocation(EscapeTarget, 80.f, false, true, true);
+		}
+		const bool bHeldUp = !Enemy->GetCharacterMovement()->IsFalling() && Enemy->GetVelocity().SizeSquared2D() < FMath::Square(40.f)
+			&& FVector::Dist2D(Enemy->GetActorLocation(), EscapeTarget) > 250.f;
+		EscapeStuckTime = bHeldUp ? EscapeStuckTime + DeltaSeconds : 0.f;
+		if (EscapeStuckTime > 0.8f)
+		{
+			EscapeStuckTime = 0.f;
+			const FVector Ahead = (EscapeTarget - Enemy->GetActorLocation()).GetSafeNormal2D();
+			Enemy->LaunchCharacter(Ahead * 420.f + FVector(0.f, 0.f, 540.f), true, true);
+			RepathTimer = 1.2f;
+		}
+		return;
+	}
 
 	// Street furniture the navmesh knows nothing about (bollards, posts, low planters) can hold a villain in
 	// place while it is trying to get somewhere. Notice that, then hop over the thing or step around it.
@@ -440,6 +465,26 @@ void APWEnemyAIController::MoveAway(float Distance)
 		}
 	}
 	StopMovement();
+}
+
+void APWEnemyAIController::StartEscape(const FVector& To, float RunSpeed)
+{
+	APWEnemyCharacter* Enemy = GetEnemy();
+	if (!Enemy || Enemy->IsDead())
+	{
+		return;
+	}
+	RestoreSpeed();
+	bEscaping = true;
+	EscapeTarget = To;
+	EscapeStuckTime = 0.f;
+	Target = nullptr;
+	ClearFocus(EAIFocusPriority::Gameplay);
+	State = EPWAIState::Combat; // (not idle: nothing may send him home or set him wandering)
+	bUseDirectSteering = false;
+	Enemy->GetCharacterMovement()->MaxWalkSpeed = RunSpeed;
+	RepathTimer = 0.f;
+	APWHUD::AddFloatingText(Enemy, Enemy->GetActorLocation() + FVector(0.f, 0.f, 140.f), TEXT("runs for it!"), FLinearColor(1.f, 0.8f, 0.4f), 1.2f);
 }
 
 void APWEnemyAIController::StartFleeing(float Duration)

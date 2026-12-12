@@ -151,7 +151,20 @@ public:
 	/** Ends whatever event is running, with no reward (a rift or monster simply goes away). For tests and resets. */
 	void CancelEvents();
 	/** Any event on: a street event, a giant monster or a rift. */
-	bool HasEvent() const { return EventGroup.IsValid() || bRiftOpen; }
+	bool HasEvent() const { return EventGroup.IsValid() || bRiftOpen || bRobbery; }
+
+	/**
+	 * Robbery: a crew holds up a spot a block or two away. After a while (or once he is hurt, or his crew is down)
+	 * the bagman runs for a getaway point with the loot. Drop him before he gets there.
+	 */
+	bool StartRobberyEvent();
+	bool IsRobbery() const { return bRobbery; }
+	bool IsBagmanRunning() const { return bBagmanRunning; }
+	APWEnemyCharacter* GetRobberyBagman() const { return Bagman.Get(); }
+	FVector GetRobberyGetaway() const { return GetawaySpot; }
+	int32 GetRobberiesFoiled() const { return RobberiesFoiled; }
+	/** (self-test) The bagman bolts on the next update instead of waiting out the hold-up. */
+	void ForceRobberyRun() { RobberyRunTime = 0.0; }
 
 	// --- Ambush: a crew comes looking for the hero after a mission ---
 	bool StartAmbush(EPWFaction Faction);
@@ -242,6 +255,17 @@ protected:
 	FVector RiftLocation = FVector::ZeroVector;
 	double RiftEndTime = 0.0;
 	bool bRiftOpen = false;
+	bool UpdateRobbery(double Now);
+	void EndRobbery(bool bFoiled);
+	bool bRobbery = false;
+	bool bBagmanRunning = false;
+	TWeakObjectPtr<APWEnemyCharacter> Bagman;
+	TArray<TWeakObjectPtr<APWEnemyCharacter>> RobberyCrew;
+	FVector RobberySite = FVector::ZeroVector;
+	FVector GetawaySpot = FVector::ZeroVector;
+	double RobberyRunTime = 0.0;
+	double RobberyEndTime = 0.0;
+	int32 RobberiesFoiled = 0;
 	int32 RiftWave = 0;
 	int32 RiftsClosed = 0;
 	void SpawnRiftWave();

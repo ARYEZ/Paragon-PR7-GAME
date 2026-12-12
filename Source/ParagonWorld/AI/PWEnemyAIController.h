@@ -37,6 +37,9 @@ public:
 
 	/** Run from the current target for Duration seconds (badly hurt minions do this by themselves, once). */
 	void StartFleeing(float Duration);
+	/** A robbery's bagman: stop fighting and run for To, whatever hits him on the way. Holds still stop him. */
+	void StartEscape(const FVector& To, float RunSpeed);
+	bool IsEscaping() const { return bEscaping; }
 	bool IsFleeing() const;
 
 	/** The pawn changed sides (confused, or back to normal): drop the old target and pick a fitting one. */
@@ -96,6 +99,9 @@ protected:
 	bool bSteerAway = false;
 
 	double FleeUntil = 0.0;
+	bool bEscaping = false;
+	FVector EscapeTarget = FVector::ZeroVector;
+	float EscapeStuckTime = 0.f;
 	double TauntedUntil = 0.0;
 	bool bFleeRolled = false;
 	double KiteUntil = 0.0;

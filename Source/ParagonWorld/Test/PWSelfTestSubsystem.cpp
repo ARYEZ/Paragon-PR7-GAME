@@ -3311,6 +3311,99 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(bBack, FString::Printf(TEXT("a hero dropped 30 m under the street is put back on solid ground (%.0f cm from where they stood)"), FVector::Dist(Now, SavedLoc)));
 		RefillHero();
 	});
+	Add(TEXT("Robbery"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM()) { return; }
+		GM()->CancelEvents();
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		RefillHero();
+		H->BreakFree(60.f);
+		H->AddDamageResistance(1.f, 60.f);
+		SavedA = 0.f; // (stays 0 if no robbery could be placed: the later steps then skip)
+	});
+	Add(TEXT("Robbery: the hold-up"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM()) { return; }
+		bool bStarted = false;
+		for (int32 Try = 0; Try < 4 && !bStarted; ++Try) { bStarted = GM()->StartRobberyEvent(); }
+		APWEnemyCharacter* Runner = GM()->GetRobberyBagman();
+		if (!bStarted || !Runner)
+		{
+			Note(TEXT("no open spot for a robbery near the contact this run: not checked"));
+			return;
+		}
+		SavedA = FVector::Dist2D(Runner->GetActorLocation(), GM()->GetRobberyGetaway());
+		const bool bSetUp = GM()->IsRobbery() && GM()->HasEvent() && !GM()->IsBagmanRunning() && SavedA > 4500.f && GM()->GetEventText().Contains(TEXT("Robbery"));
+		Check(bSetUp, FString::Printf(TEXT("a robbery is called in: %s, %.0f m from the hero, getaway %.0f m from the hold-up"), *Runner->GetCharacterName().ToString(),
+			FVector::Dist(Runner->GetActorLocation(), H->GetActorLocation()) / 100.f, SavedA / 100.f));
+		const bool bNoSecond = !GM()->StartRobberyEvent() && !GM()->StartRiftEvent();
+		Check(bNoSecond, TEXT("no second event starts while the robbery is on"));
+		GM()->ForceRobberyRun();
+	});
+	Add(TEXT("Robbery: the run"), 5.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemyCharacter* Runner = GM() ? GM()->GetRobberyBagman() : nullptr;
+		if (!H || !Runner || SavedA <= 0.f) { return; }
+		APWEnemyAIController* AI = Cast<APWEnemyAIController>(Runner->GetController());
+		const float Left = FVector::Dist2D(Runner->GetActorLocation(), GM()->GetRobberyGetaway());
+		const bool bRunning = GM()->IsBagmanRunning() && AI && AI->IsEscaping() && SavedA - Left > 500.f;
+		Check(bRunning, FString::Printf(TEXT("the bagman runs for his getaway (%.0f m covered in 4 s, %.0f m to go)"), (SavedA - Left) / 100.f, Left / 100.f));
+		UPWCombatLibrary::ApplyDamage(H, Runner, 1.f);
+		const bool bKeepsRunning = AI && AI->IsEscaping() && AI->GetCombatTarget() != H && !Runner->IsDead();
+		Check(bKeepsRunning, TEXT("...and does not stop to fight when the hero hits him"));
+		const FVector Ahead = (GM()->GetRobberyGetaway() - Runner->GetActorLocation()).GetSafeNormal2D();
+		if (!PlaceProbeHero(Runner->GetActorLocation() - Ahead * 500.f, 250.f)) { TeleportHero(Runner->GetActorLocation() - Ahead * 500.f); }
+		if (H->GetController()) { H->GetController()->SetControlRotation(FRotator(-10.f, Ahead.Rotation().Yaw, 0.f)); }
+	});
+	Add(TEXT("Robbery: picture"), 0.6f, [this]()
+	{
+		if (GM() && GM()->GetRobberyBagman()) { Shot(TEXT("58_robbery_run")); }
+	});
+	Add(TEXT("Robbery: the getaway"), 0.6f, [this]()
+	{
+		APWEnemyCharacter* Runner = GM() ? GM()->GetRobberyBagman() : nullptr;
+		if (!Runner || SavedA <= 0.f) { return; }
+		SavedInt = GM()->GetEventsCompleted();
+		Runner->SetActorLocation(GM()->GetRobberyGetaway() + FVector(0.f, 0.f, 120.f), false, nullptr, ETeleportType::TeleportPhysics);
+	});
+	Add(TEXT("Robbery: got away"), 2.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || !GM() || SavedA <= 0.f) { return; }
+		SavedC = GM()->GetRobberiesFoiled();
+		const bool bEscaped = !GM()->IsRobbery() && !GM()->GetRobberyBagman() && GM()->GetEventsCompleted() == SavedInt;
+		Check(bEscaped, TEXT("a bagman who reaches his getaway is gone, and there is no bonus"));
+		// Again, and this time he does not make it.
+		GM()->CancelEvents();
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+		SavedB = static_cast<float>(PS->GetInfluence());
+		bool bAgain = false;
+		for (int32 Try = 0; Try < 4 && !bAgain; ++Try) { bAgain = GM()->StartRobberyEvent(); }
+		APWEnemyCharacter* Runner = bAgain ? GM()->GetRobberyBagman() : nullptr;
+		if (!Runner) { Note(TEXT("no second robbery could be placed: the foiled case is not checked")); SavedA = 0.f; return; }
+		for (int32 i = 0; i < 40 && !Runner->IsDead(); ++i) { UPWCombatLibrary::ApplyDamage(H, Runner, 100000.f); }
+	});
+	Add(TEXT("Robbery: foiled"), 2.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || !GM()) { return; }
+		if (SavedA > 0.f)
+		{
+			const bool bFoiled = !GM()->IsRobbery() && GM()->GetRobberiesFoiled() == SavedC + 1 && GM()->GetEventsCompleted() == SavedInt + 1 && PS->GetInfluence() > SavedB;
+			Check(bFoiled, FString::Printf(TEXT("dropping the bagman foils the robbery and pays out (+%d influence)"), PS->GetInfluence() - FMath::RoundToInt(SavedB)));
+		}
+		GM()->CancelEvents();
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+		H->ClearDamageResistance();
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		RefillHero();
+	});
 	Add(TEXT("Defensive inspirations"), 0.8f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();

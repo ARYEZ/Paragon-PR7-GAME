@@ -605,7 +605,7 @@ void APWHUD::DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 		const float EX = Canvas->ClipX - EW - 24.f;
 		const float EY = 256.f;
 		DrawRect(PanelColor, EX, EY, EW, 46.f);
-		DrawText(GM->IsRiftOpen() ? TEXT("RIFT") : GM->IsMonsterEvent() ? TEXT("CITY ALERT") : TEXT("STREET EVENT"), Orange, EX + 10.f, EY + 4.f, SmallFont());
+		DrawText(GM->IsRiftOpen() ? TEXT("RIFT") : GM->IsRobbery() ? TEXT("ROBBERY") : GM->IsMonsterEvent() ? TEXT("CITY ALERT") : TEXT("STREET EVENT"), Orange, EX + 10.f, EY + 4.f, SmallFont());
 		FString Line = GM->GetEventText();
 		if (Hero)
 		{
@@ -1390,7 +1390,7 @@ void APWHUD::DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, cons
 	}
 	if (GM->HasEvent() || GM->GetEventMonster())
 	{
-		Pins.Add({ GM->GetEventLocation(), GM->IsRiftOpen() ? TEXT("RIFT") : GM->IsMonsterEvent() ? TEXT("GIANT MONSTER") : TEXT("STREET EVENT"), FLinearColor(1.f, 0.55f, 0.15f), 2 });
+		Pins.Add({ GM->GetEventLocation(), GM->IsRiftOpen() ? TEXT("RIFT") : GM->IsRobbery() ? TEXT("ROBBERY") : GM->IsMonsterEvent() ? TEXT("GIANT MONSTER") : TEXT("STREET EVENT"), FLinearColor(1.f, 0.55f, 0.15f), 2 });
 	}
 	if (const AActor* Objective = GM->GetObjectiveActor())
 	{

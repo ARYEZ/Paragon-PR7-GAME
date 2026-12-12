@@ -1426,7 +1426,7 @@ AActor* APWGameMode::GetObjectiveActor() const
 
 bool APWGameMode::StartStreetEvent(APWEnemySpawnGroup* Group, float Duration)
 {
-	if (!Group || EventGroup.IsValid() || bRiftOpen || Group == MissionGroup.Get() || Group->IsCleared())
+	if (!Group || EventGroup.IsValid() || bRiftOpen || bRobbery || Group == MissionGroup.Get() || Group->IsCleared())
 	{
 		return false;
 	}
@@ -1441,7 +1441,7 @@ bool APWGameMode::StartStreetEvent(APWEnemySpawnGroup* Group, float Duration)
 bool APWGameMode::StartMonsterEvent(APWEnemySpawnGroup* Group, float Duration)
 {
 	const APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
-	if (!Group || EventGroup.IsValid() || bRiftOpen || Group == MissionGroup.Get() || !PS)
+	if (!Group || EventGroup.IsValid() || bRiftOpen || bRobbery || Group == MissionGroup.Get() || !PS)
 	{
 		return false;
 	}
@@ -1512,14 +1512,204 @@ void APWGameMode::CancelEvents()
 	EventMonster = nullptr;
 	bMonsterEvent = false;
 	EventGroup = nullptr;
+	if (bRobbery)
+	{
+		for (const TWeakObjectPtr<APWEnemyCharacter>& C : RobberyCrew)
+		{
+			if (C.IsValid()) { C->Destroy(); }
+		}
+		if (Bagman.IsValid()) { Bagman->Destroy(); }
+		RobberyCrew.Reset();
+		Bagman = nullptr;
+		bRobbery = false;
+		bBagmanRunning = false;
+	}
 	NextEventTime = GetWorld()->GetTimeSeconds() + 60.f;
+}
+
+bool APWGameMode::StartRobberyEvent()
+{
+	const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
+	const APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	if (!Hero || !PS || !Nav || EventGroup.IsValid() || bRiftOpen || bRobbery)
+	{
+		return false;
+	}
+	// The hold-up: open street a block or two from the hero, clear of gangs and contacts.
+	bool bSite = false;
+	FVector Site = FVector::ZeroVector;
+	for (int32 Try = 0; Try < 40 && !bSite; ++Try)
+	{
+		FNavLocation Spot;
+		FVector Feet;
+		if (!Nav->GetRandomReachablePointInRadius(Hero->GetActorLocation(), 4500.f, Spot) || !IsOpenStreet(Spot.Location, Feet))
+		{
+			continue;
+		}
+		const float Dist = FVector::Dist2D(Spot.Location, Hero->GetActorLocation());
+		bool bClear = Dist > 1800.f && FMath::Abs(Spot.Location.Z - Hero->GetActorLocation().Z) < 400.f;
+		for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It && bClear; ++It)
+		{
+			bClear = FVector::Dist2D(It->GetActorLocation(), Spot.Location) > 1200.f;
+		}
+		for (TActorIterator<APWContactNPC> It(GetWorld()); It && bClear; ++It)
+		{
+			bClear = FVector::Dist2D(It->GetActorLocation(), Spot.Location) > 1500.f;
+		}
+		if (bClear)
+		{
+			Site = Spot.Location;
+			bSite = true;
+		}
+	}
+	if (!bSite)
+	{
+		return false;
+	}
+	// The getaway: the farthest open spot he can run to, 50 to 80 m off and not where the hero is standing.
+	float BestDist = 0.f;
+	FVector Getaway = FVector::ZeroVector;
+	for (int32 Try = 0; Try < 40; ++Try)
+	{
+		FNavLocation Spot;
+		FVector Feet;
+		if (!Nav->GetRandomReachablePointInRadius(Site, 8000.f, Spot) || !IsOpenStreet(Spot.Location, Feet))
+		{
+			continue;
+		}
+		const float Dist = FVector::Dist2D(Spot.Location, Site);
+		if (Dist > 5000.f && Dist > BestDist && FVector::Dist2D(Spot.Location, Hero->GetActorLocation()) > 2500.f)
+		{
+			BestDist = Dist;
+			Getaway = Spot.Location;
+		}
+	}
+	if (BestDist <= 0.f)
+	{
+		return false;
+	}
+
+	const EPWFaction Faction = FMath::RandBool() ? EPWFaction::Scrap : EPWFaction::Gilt;
+	static const EPWEnemyRank Crew[] = { EPWEnemyRank::Lieutenant, EPWEnemyRank::MeleeMinion, EPWEnemyRank::MeleeMinion, EPWEnemyRank::RangedMinion };
+	RobberyCrew.Reset();
+	Bagman = nullptr;
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Crew); ++i)
+	{
+		FVector Where = i == 0 ? Site : Site + FRotator(0.f, 120.f * i, 0.f).Vector() * 280.f;
+		FNavLocation OnNav;
+		if (Nav->ProjectPointToNavigation(Where, OnNav, FVector(200.f, 200.f, 400.f)))
+		{
+			Where = OnNav.Location;
+		}
+		Where.Z += 110.f;
+		const FTransform Transform(FRotator(0.f, (Hero->GetActorLocation() - Where).Rotation().Yaw, 0.f), Where);
+		APWEnemyCharacter* Robber = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(
+			APWEnemyCharacter::StaticClass(), Transform, this, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		if (!Robber)
+		{
+			continue;
+		}
+		const FText Name = i == 0 ? FText::FromString(FString::Printf(TEXT("%s Bagman"), Faction == EPWFaction::Gilt ? TEXT("Gilt") : TEXT("Scrap"))) : FText::GetEmpty();
+		Robber->SetupEnemy(Crew[i], PS->GetHeroLevel(), nullptr, Name, Faction);
+		Robber->FinishSpawning(Transform);
+		if (i == 0) { Bagman = Robber; } else { RobberyCrew.Add(Robber); }
+	}
+	if (!Bagman.IsValid())
+	{
+		for (const TWeakObjectPtr<APWEnemyCharacter>& C : RobberyCrew) { if (C.IsValid()) { C->Destroy(); } }
+		RobberyCrew.Reset();
+		return false;
+	}
+	bRobbery = true;
+	bBagmanRunning = false;
+	RobberySite = Site;
+	GetawaySpot = Getaway;
+	RobberyRunTime = GetWorld()->GetTimeSeconds() + 40.0;
+	RobberyEndTime = RobberyRunTime + 90.0;
+	ShowMessage(FString::Printf(TEXT("Police band: robbery in progress %d m away! The %s will run for it with the loot. Drop him before he gets away. (orange marker on the radar)"),
+		FMath::RoundToInt(FVector::Dist(Site, Hero->GetActorLocation()) / 100.f), *Bagman->GetCharacterName().ToString()), FLinearColor(1.f, 0.6f, 0.2f), 9.f);
+	return true;
+}
+
+bool APWGameMode::UpdateRobbery(double Now)
+{
+	if (!bRobbery)
+	{
+		return false;
+	}
+	RobberyCrew.RemoveAll([](const TWeakObjectPtr<APWEnemyCharacter>& C) { return !C.IsValid() || C->IsDead(); });
+	APWEnemyCharacter* Runner = Bagman.Get();
+	if (!Runner || Runner->IsDead())
+	{
+		EndRobbery(true);
+		return false;
+	}
+	if (!bBagmanRunning)
+	{
+		// He bolts when the job is done, when he is hurt, or when his crew is down.
+		if (Now >= RobberyRunTime || Runner->GetHealth() < Runner->GetMaxHealth() * 0.7f || RobberyCrew.Num() == 0)
+		{
+			if (APWEnemyAIController* AI = Cast<APWEnemyAIController>(Runner->GetController()))
+			{
+				AI->StartEscape(GetawaySpot, 330.f); // the loot is heavy: a hero can outrun him
+			}
+			bBagmanRunning = true;
+			RobberyEndTime = Now + 90.0;
+			ShowMessage(FString::Printf(TEXT("The %s is running for it with the loot! Stop him before he reaches his getaway (the gold light)."), *Runner->GetCharacterName().ToString()), FLinearColor(1.f, 0.6f, 0.2f), 6.f);
+		}
+		return true;
+	}
+	APWPowerVisual::SpawnPulse(this, GetawaySpot, 260.f, FLinearColor(1.f, 0.8f, 0.3f), 0.9f); // where he is heading
+	if (FVector::Dist2D(Runner->GetActorLocation(), GetawaySpot) < 300.f || Now >= RobberyEndTime)
+	{
+		EndRobbery(false);
+		return false;
+	}
+	return true;
+}
+
+void APWGameMode::EndRobbery(bool bFoiled)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	bRobbery = false;
+	bBagmanRunning = false;
+	NextEventTime = Now + FMath::FRandRange(90.f, 150.f);
+	// Whoever is left of the crew drifts off once the fight is over (the same rule as ambushers).
+	Ambushers.Append(RobberyCrew);
+	AmbushEndTime = FMath::Max(AmbushEndTime, Now + 20.0);
+	RobberyCrew.Reset();
+	APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	if (bFoiled)
+	{
+		++EventsCompleted;
+		++RobberiesFoiled;
+		if (PS)
+		{
+			const int32 Influence = 2 * (100 + 40 * PS->GetHeroLevel());
+			const int32 XP = PS->IsMaxLevel() ? 0 : FMath::RoundToInt(PS->GetXPForNextLevel() * 0.25f);
+			ShowMessage(FString::Printf(TEXT("Robbery foiled - the loot is recovered! +%d XP, +%d influence"), XP, Influence), FLinearColor(0.5f, 1.f, 0.5f), 7.f);
+			PS->AddInfluence(Influence);
+			PS->AddXP(XP);
+		}
+	}
+	else
+	{
+		if (APWEnemyCharacter* Runner = Bagman.Get())
+		{
+			APWPowerVisual::SpawnPulse(this, Runner->GetActorLocation(), 300.f, FLinearColor(1.f, 0.8f, 0.3f), 0.6f);
+			Runner->Destroy();
+		}
+		ShowMessage(TEXT("The bagman got away with the loot. No bonus this time."), FLinearColor(1.f, 0.6f, 0.4f), 6.f);
+	}
+	Bagman = nullptr;
 }
 
 bool APWGameMode::StartRiftEvent(float Duration)
 {
 	const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
 	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
-	if (!Hero || !Nav || EventGroup.IsValid() || bRiftOpen)
+	if (!Hero || !Nav || EventGroup.IsValid() || bRiftOpen || bRobbery)
 	{
 		return false;
 	}
@@ -1620,6 +1810,10 @@ FVector APWGameMode::GetEventLocation() const
 	if (const APWEnemyCharacter* Monster = EventMonster.Get())
 	{
 		return Monster->GetActorLocation();
+	}
+	if (bRobbery)
+	{
+		return Bagman.IsValid() ? Bagman->GetActorLocation() : RobberySite; // the marker follows the loot
 	}
 	return EventGroup.IsValid() ? EventGroup->GetActorLocation() : FVector::ZeroVector;
 }
@@ -1748,6 +1942,10 @@ float APWGameMode::GetEventTimeRemaining() const
 	{
 		return FMath::Max(0.f, static_cast<float>(RiftEndTime - GetWorld()->GetTimeSeconds()));
 	}
+	if (bRobbery)
+	{
+		return FMath::Max(0.f, static_cast<float>((bBagmanRunning ? RobberyEndTime : RobberyRunTime) - GetWorld()->GetTimeSeconds()));
+	}
 	return EventGroup.IsValid() ? FMath::Max(0.f, static_cast<float>(EventEndTime - GetWorld()->GetTimeSeconds())) : 0.f;
 }
 
@@ -1759,6 +1957,15 @@ FString APWGameMode::GetEventText() const
 		int32 Alive = 0;
 		for (const TWeakObjectPtr<APWEnemyCharacter>& C : RiftCreatures) { Alive += (C.IsValid() && !C->IsDead()) ? 1 : 0; }
 		return FString::Printf(TEXT("Close the rift: wave %d of %d, %d left  %d:%02d"), RiftWave, RiftWaves, Alive, Left / 60, Left % 60);
+	}
+	if (bRobbery)
+	{
+		if (!bBagmanRunning)
+		{
+			return FString::Printf(TEXT("Robbery: the bagman bolts in %d s"), FMath::CeilToInt(GetEventTimeRemaining()));
+		}
+		const float ToGo = Bagman.IsValid() ? FVector::Dist2D(Bagman->GetActorLocation(), GetawaySpot) / 100.f : 0.f;
+		return FString::Printf(TEXT("Stop the bagman: %d m from his getaway"), FMath::RoundToInt(ToGo));
 	}
 	const APWEnemySpawnGroup* Group = EventGroup.Get();
 	if (!Group)
@@ -1839,7 +2046,7 @@ void APWGameMode::UpdateStreetEvent()
 	UpdateRescue();
 	const double Now = GetWorld()->GetTimeSeconds();
 	APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
-	const bool bRiftBusy = UpdateRift(Now);
+	const bool bRiftBusy = UpdateRift(Now) | UpdateRobbery(Now);
 
 	// Ambushers who lost the hero do not hang around a random street corner forever.
 	if (Ambushers.Num() > 0 && Now >= AmbushEndTime)
@@ -1927,6 +2134,11 @@ void APWGameMode::UpdateStreetEvent()
 
 	// From level 4, one event in four is a rift.
 	if (PS && PS->GetHeroLevel() >= 4 && FMath::FRand() < 0.25f && StartRiftEvent())
+	{
+		return;
+	}
+	// From level 3, one in four of the rest is a robbery.
+	if (PS && PS->GetHeroLevel() >= 3 && FMath::FRand() < 0.25f && StartRobberyEvent())
 	{
 		return;
 	}
