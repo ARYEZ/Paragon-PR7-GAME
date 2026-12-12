@@ -116,8 +116,17 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual Boss;
 
+	/** The first contact. With no Anim Class, the Idle Anim loops. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual Contact;
+
+	/** The second (rift) contact. Empty mesh = looks like the first contact. */
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	FPWCharacterVisual RiftContact;
+
+	/** Hostages in rescue missions. Empty mesh = looks like the first contact. Idle Anim while waiting, Move Anim while following. */
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	FPWCharacterVisual Hostage;
 
 	/**
 	 * Montages played when powers fire. Keys used by code:

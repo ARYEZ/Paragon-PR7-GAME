@@ -711,8 +711,20 @@ void APWHUD::DrawPowerChoice(const APWPlayerState* PS)
 	}
 
 	const float W = 520.f;
-	const float RowH = 56.f;
-	const float H = 50.f + RowH * Choices.Num();
+	// Each choice: its name, then its description wrapped to the panel (long ones take two or three lines).
+	TArray<TArray<FString>> Wrapped;
+	float RowsH = 0.f;
+	for (const TSubclassOf<UPWGameplayAbility>& Choice : Choices)
+	{
+		TArray<FString>& Lines = Wrapped.AddDefaulted_GetRef();
+		if (Choice)
+		{
+			const UPWGameplayAbility* CDO = Choice->GetDefaultObject<UPWGameplayAbility>();
+			WrapText(FString::Printf(TEXT("%s   (End %d, Recharge %.0fs)"), *CDO->Description.ToString(), FMath::RoundToInt(CDO->EnduranceCost), CDO->CooldownDuration), SmallFont(), W - 48.f, Lines);
+		}
+		RowsH += 38.f + 18.f * FMath::Max(1, Lines.Num());
+	}
+	const float H = 50.f + RowsH;
 	// Left side, under the status lines: the middle of the screen stays clear for the fight.
 	const float X = 24.f;
 	// (Below the message stack, which can reach down to about y = 290.)
@@ -722,18 +734,21 @@ void APWHUD::DrawPowerChoice(const APWPlayerState* PS)
 	DrawFrame(X, Y, W, H, PR7Accent, 2.f);
 	DrawTextCentered(TEXT("NEW POWER AVAILABLE - choose one"), X + W * 0.5f, Y + 12.f, PR7Accent, 1.f, MediumFont());
 
+	float RowY = Y + 44.f;
 	for (int32 i = 0; i < Choices.Num(); ++i)
 	{
-		if (!Choices[i])
+		const float RowH = 38.f + 18.f * FMath::Max(1, Wrapped[i].Num());
+		if (Choices[i])
 		{
-			continue;
+			const UPWGameplayAbility* CDO = Choices[i]->GetDefaultObject<UPWGameplayAbility>();
+			DrawRect(CDO->PowerColor * 0.6f, X + 12.f, RowY + 4.f, 8.f, RowH - 12.f);
+			DrawText(FString::Printf(TEXT("[F%d]  %s"), i + 1, *CDO->PowerName.ToString()), FLinearColor::White, X + 30.f, RowY, MediumFont());
+			for (int32 Line = 0; Line < Wrapped[i].Num(); ++Line)
+			{
+				DrawText(Wrapped[i][Line], FLinearColor(0.8f, 0.8f, 0.8f), X + 30.f, RowY + 24.f + 18.f * Line, SmallFont());
+			}
 		}
-		const UPWGameplayAbility* CDO = Choices[i]->GetDefaultObject<UPWGameplayAbility>();
-		const float RowY = Y + 44.f + RowH * i;
-		DrawRect(CDO->PowerColor * 0.6f, X + 12.f, RowY + 4.f, 8.f, RowH - 12.f);
-		DrawText(FString::Printf(TEXT("[F%d]  %s"), i + 1, *CDO->PowerName.ToString()), FLinearColor::White, X + 30.f, RowY, MediumFont());
-		DrawText(FString::Printf(TEXT("%s   (End %d, Recharge %.0fs)"), *CDO->Description.ToString(), FMath::RoundToInt(CDO->EnduranceCost), CDO->CooldownDuration),
-			FLinearColor(0.8f, 0.8f, 0.8f), X + 30.f, RowY + 24.f, SmallFont());
+		RowY += RowH;
 	}
 }
 

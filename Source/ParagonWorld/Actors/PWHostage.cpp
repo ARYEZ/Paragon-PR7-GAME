@@ -1,5 +1,6 @@
 #include "Actors/PWHostage.h"
 #include "Core/PWAssetSettings.h"
+#include "Animation/AnimSequenceBase.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -38,14 +39,24 @@ void APWHostage::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// Placeholder look: the contact's model, a little smaller.
-	const FPWCharacterVisual& Visual = UPWAssetSettings::Get()->Contact;
+	// The hostage model from the asset settings (the contact's when none is set), a little smaller.
+	const UPWAssetSettings* Settings = UPWAssetSettings::Get();
+	const FPWCharacterVisual& Visual = Settings->Hostage.Mesh.IsNull() ? Settings->Contact : Settings->Hostage;
 	if (USkeletalMesh* SkelMesh = Visual.Mesh.LoadSynchronous())
 	{
 		Mesh->SetSkeletalMeshAsset(SkelMesh);
 		if (UClass* AnimClass = Visual.AnimClass.LoadSynchronous())
 		{
 			Mesh->SetAnimInstanceClass(AnimClass);
+		}
+		else
+		{
+			IdleSequence = Visual.IdleAnim.LoadSynchronous();
+			MoveSequence = Visual.MoveAnim.LoadSynchronous();
+			if (IdleSequence)
+			{
+				Mesh->PlayAnimation(IdleSequence, true);
+			}
 		}
 		Mesh->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -Capsule->GetUnscaledCapsuleHalfHeight() + Visual.ZOffset), FRotator(0.f, Visual.YawOffset, 0.f));
 		Mesh->SetRelativeScale3D(FVector(Visual.Scale * 0.92f));
@@ -101,6 +112,7 @@ void APWHostage::Tick(float DeltaSeconds)
 	const AActor* Lead = Leader.Get();
 	if (!IsFollowing() || !Lead)
 	{
+		SetMoving(false);
 		return;
 	}
 
@@ -120,5 +132,20 @@ void APWHostage::Tick(float DeltaSeconds)
 		SetActorLocation(OnGround(GetActorLocation() + Dir * Step));
 		SetActorRotation(FRotator(0.f, Dir.Rotation().Yaw, 0.f));
 		DistanceWalked += Step;
+		SetMoving(Step > 0.5f);
 	}
+	else
+	{
+		SetMoving(false);
+	}
+}
+
+void APWHostage::SetMoving(bool bMoving)
+{
+	if (bMoving == bMoveAnimPlaying || !IdleSequence || !MoveSequence)
+	{
+		return;
+	}
+	bMoveAnimPlaying = bMoving;
+	Mesh->PlayAnimation(bMoving ? MoveSequence : IdleSequence, true);
 }

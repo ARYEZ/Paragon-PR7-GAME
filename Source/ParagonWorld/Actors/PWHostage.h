@@ -49,6 +49,12 @@ protected:
 	bool bSafe = false;
 	float DistanceWalked = 0.f;
 
+	/** Simple animation: idle while waiting, a jog while following. */
+	UPROPERTY(Transient) TObjectPtr<class UAnimSequenceBase> IdleSequence;
+	UPROPERTY(Transient) TObjectPtr<class UAnimSequenceBase> MoveSequence;
+	bool bMoveAnimPlaying = false;
+	void SetMoving(bool bMoving);
+
 	/** Keeps this far behind the hero, runs at this speed, and catches up in one step past this distance. */
 	float FollowDistance = 260.f;
 	float FollowSpeed = 700.f;

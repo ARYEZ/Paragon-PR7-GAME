@@ -2,6 +2,7 @@
 #include "Core/PWAssetSettings.h"
 #include "Animation/AnimInstance.h"
 #include "Components/CapsuleComponent.h"
+#include "Animation/AnimSequenceBase.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -47,13 +48,18 @@ void APWContactNPC::BeginPlay()
 {
 	Super::BeginPlay();
 
-	const FPWCharacterVisual& Visual = UPWAssetSettings::Get()->Contact;
+	const UPWAssetSettings* Settings = UPWAssetSettings::Get();
+	const FPWCharacterVisual& Visual = (bRiftContact && !Settings->RiftContact.Mesh.IsNull()) ? Settings->RiftContact : Settings->Contact;
 	if (USkeletalMesh* SkelMesh = Visual.Mesh.LoadSynchronous())
 	{
 		Mesh->SetSkeletalMeshAsset(SkelMesh);
 		if (UClass* AnimClass = Visual.AnimClass.LoadSynchronous())
 		{
 			Mesh->SetAnimInstanceClass(AnimClass);
+		}
+		else if (UAnimSequenceBase* Idle = Visual.IdleAnim.LoadSynchronous())
+		{
+			Mesh->PlayAnimation(Idle, true); // a contact only ever stands and waits
 		}
 		Mesh->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -Capsule->GetUnscaledCapsuleHalfHeight() + Visual.ZOffset), FRotator(0.f, Visual.YawOffset, 0.f));
 		Mesh->SetRelativeScale3D(FVector(Visual.Scale));

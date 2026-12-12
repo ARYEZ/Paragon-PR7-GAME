@@ -102,6 +102,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Ranged villains need a clear line of fire, not just sight: a gunner whose shot is blocked by a car or a corner walks round it instead of standing behind it shooting the car | `AI/PWEnemyAIController` |
 | A new hero's first bosses (hero level 4 or lower, lowest notoriety) keep a small crew: two brawlers, no gunners | `AI/PWEnemySpawnGroup` |
 | New-player probe (`-PWSelfTest -PWNewPlayerProbe`): a short separate run in which a bot plays a brand-new hero through two street gangs and the first mission's boss gang, and reports a `BALANCE:` line for each | `Test/PWSelfTestSubsystem` |
+| Contacts and hostages are characters, not cylinders: the first contact, the rift contact and hostages each take a model from the asset settings (two alternate skins from the hero's pack), with a looping idle; hostages jog while following | `Core/PWAssetSettings`, `Game/PWContactNPC`, `Actors/PWHostage`, `Config/DefaultGame.ini` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
