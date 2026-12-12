@@ -1,4 +1,7 @@
 #include "Game/PWGameMode.h"
+#include "Core/PWAssetSettings.h"
+#include "UObject/UnrealType.h"
+#include "UObject/SoftObjectPtr.h"
 #include "Misc/CommandLine.h"
 #include "Actors/PWPowerVisual.h"
 #include "AbilitySystemComponent.h"
@@ -98,10 +101,30 @@ void APWGameMode::ExpandNavigation()
 	UE_LOG(LogParagonWorld, Display, TEXT("Navigation bounds stretched from %s to %s"), *CurrentSize.ToCompactString(), *Volume->GetComponentsBoundingBox(true).GetSize().ToCompactString());
 }
 
+void APWGameMode::PinCharacterAssets()
+{
+	PinnedAssets.Reset();
+	const UPWAssetSettings* Settings = UPWAssetSettings::Get();
+	// Every soft reference in the settings, however deeply nested (visual structs, maps, arrays).
+	for (TPropertyValueIterator<FSoftObjectProperty> It(UPWAssetSettings::StaticClass(), Settings); It; ++It)
+	{
+		const FSoftObjectPtr* Ref = static_cast<const FSoftObjectPtr*>(It.Value());
+		if (Ref && !Ref->IsNull())
+		{
+			if (UObject* Loaded = Ref->LoadSynchronous())
+			{
+				PinnedAssets.AddUnique(Loaded);
+			}
+		}
+	}
+	UE_LOG(LogParagonWorld, Display, TEXT("Holding %d character assets loaded for the session."), PinnedAssets.Num());
+}
+
 void APWGameMode::BeginPlay()
 {
 	Super::BeginPlay();
 
+	PinCharacterAssets();
 	ExpandNavigation();
 	APWPowerVisual::PreloadEffects();
 	// (A moment later: the saved hero has to be loaded first, to know which places are already found.)

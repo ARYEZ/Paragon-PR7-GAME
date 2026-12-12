@@ -64,6 +64,9 @@ public:
 
 	virtual void BeginPlay() override;
 
+	/** How many character assets (models, animations, animation classes) are held loaded for the session. */
+	int32 GetPinnedAssetCount() const { return PinnedAssets.Num(); }
+
 	void OnEnemyKilled(APWEnemyCharacter* Enemy, AActor* Killer);
 	void OnPlayerDied(APWPlayerCharacter* Player);
 	void TryInteract(APWPlayerCharacter* Player);
@@ -201,6 +204,16 @@ protected:
 	FTimerHandle EventTimer;
 	TArray<TWeakObjectPtr<APWEnemyCharacter>> Ambushers;
 	TArray<TWeakObjectPtr<APWEnemyCharacter>> RiftCreatures;
+
+	/**
+	 * Every asset named in the asset settings, loaded once and held for the whole session.
+	 * Without this, a model is unloaded when the last villain using it is cleaned up, and the game
+	 * crashed in the renderer at the next garbage collection (seen with the Gilt, the giant monster
+	 * and the Hollow brutes). It also means no loading hitch when a new kind of villain appears.
+	 */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UObject>> PinnedAssets;
+	void PinCharacterAssets();
 	FVector RiftLocation = FVector::ZeroVector;
 	double RiftEndTime = 0.0;
 	bool bRiftOpen = false;
