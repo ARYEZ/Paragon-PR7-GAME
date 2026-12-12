@@ -1433,7 +1433,7 @@ void APWHUD::DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, cons
 	const FVector2D Mid = Bounds.GetCenter();
 	const float HalfSpan = FMath::Max3(static_cast<float>(Bounds.GetExtent().X), static_cast<float>(Bounds.GetExtent().Y), 2000.f) + 1200.f;
 
-	const float Size = FMath::Min(Canvas->ClipY - 170.f, 480.f);
+	const float Size = FMath::Min(Canvas->ClipY - 294.f, 480.f); // (ends above the second power tray on a 720-line screen)
 	const float X = (Canvas->ClipX - Size) * 0.5f, Y = 70.f;
 	DrawRect(PR7Screen(0.93f), X - 12.f, Y - 34.f, Size + 24.f, Size + 78.f);
 	DrawFrame(X - 12.f, Y - 34.f, Size + 24.f, Size + 78.f, Gold, 2.f);
