@@ -3311,6 +3311,50 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(bBack, FString::Printf(TEXT("a hero dropped 30 m under the street is put back on solid ground (%.0f cm from where they stood)"), FVector::Dist(Now, SavedLoc)));
 		RefillHero();
 	});
+	Add(TEXT("Defensive inspirations"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || !GM()) { return; }
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+		RefillHero();
+		H->ClearDamageResistance();
+		while (PS->GetInspirations().Num() > 0 && PS->ConsumeInspiration(PS->GetInspirations()[0])) {}
+		const FTransform At(FRotator::ZeroRotator, H->GetActorLocation() + H->GetActorForwardVector() * 600.f + FVector(0.f, 0.f, 40.f));
+		APWEnemyCharacter* Foe = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		if (!Foe) { return; }
+		Foe->SetupEnemy(EPWEnemyRank::MeleeMinion, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+		Foe->FinishSpawning(At);
+		const float HitBefore = UPWCombatLibrary::GetHitChance(Foe, H);
+		const bool bGotLuck = PS->AddInspiration(EPWInspiration::LuckyBreak);
+		const bool bUsedLuck = bGotLuck && PS->UseInspiration(PS->GetInspirations().Num() - 1);
+		const float HitAfter = UPWCombatLibrary::GetHitChance(Foe, H);
+		const bool bDodging = bUsedLuck && FMath::IsNearlyEqual(HitBefore - HitAfter, 0.25f, 0.01f) && H->GetDodgeRemaining() > 25.f;
+		Check(bDodging, FString::Printf(TEXT("Lucky Break makes villains miss more (their chance to hit: %.0f%% -> %.0f%%)"), HitBefore * 100.f, HitAfter * 100.f));
+		H->ClearDodge();
+		float HealthBefore = H->GetHealth();
+		UPWCombatLibrary::ApplyDamage(Foe, H, 20.f);
+		const float Plain = HealthBefore - H->GetHealth();
+		RefillHero();
+		const bool bGotHide = PS->AddInspiration(EPWInspiration::IronHide);
+		const bool bUsedHide = bGotHide && PS->UseInspiration(PS->GetInspirations().Num() - 1);
+		HealthBefore = H->GetHealth();
+		UPWCombatLibrary::ApplyDamage(Foe, H, 20.f);
+		const float Taken = HealthBefore - H->GetHealth();
+		const bool bTough = bUsedHide && FMath::IsNearlyEqual(H->GetTimedResistance(), 0.25f, 0.001f) && Plain > 1.f && FMath::IsNearlyEqual(Taken / Plain, 0.75f, 0.02f);
+		Check(bTough, FString::Printf(TEXT("Iron Hide cuts damage taken by a quarter (the same hit did %.1f before and %.1f after)"), Plain, Taken));
+		// A stronger barrier is not swapped for the weaker inspiration.
+		H->AddDamageResistance(0.6f, 15.f);
+		PS->AddInspiration(EPWInspiration::IronHide);
+		const int32 Held = PS->GetInspirations().Num();
+		const bool bRefused = !PS->UseInspiration(Held - 1) && PS->GetInspirations().Num() == Held && FMath::IsNearlyEqual(H->GetTimedResistance(), 0.6f, 0.001f);
+		Check(bRefused, TEXT("Iron Hide is kept, not wasted, while a stronger barrier is up"));
+		H->ClearDamageResistance();
+		H->ClearDodge();
+		PS->ConsumeInspiration(EPWInspiration::IronHide);
+		Foe->Destroy();
+		RefillHero();
+	});
 	Add(TEXT("Costumes"), 0.8f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();

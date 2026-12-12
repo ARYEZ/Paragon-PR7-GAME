@@ -47,6 +47,15 @@ public:
 	bool IsStunned() const;
 	/** Takes Fraction (0..1) less damage for Duration seconds. */
 	void AddDamageResistance(float Fraction, float Duration);
+	/** The timed part of the resistance only (a power, an inspiration, the grace after a respawn); 0 once it has run out. */
+	float GetTimedResistance() const;
+	/** Dodge: attackers' chance to hit this character is lowered by Fraction for Duration seconds. The stronger one wins. */
+	void AddDodge(float Fraction, float Duration);
+	float GetDodge() const;
+	float GetDodgeRemaining() const;
+	void ClearDodge() { DodgeUntil = 0.0; }
+	/** True while the timed resistance came from an Iron Hide inspiration (the HUD names it). */
+	bool bResistanceFromInspiration = false;
 	float GetDamageResistance() const;
 	/** Always-on traits of the character itself (the hero's archetype). */
 	virtual float GetInnateResistance() const { return 0.f; }
@@ -194,6 +203,8 @@ protected:
 	double ResistanceUntil = 0.0;
 	bool bVeiled = false;
 	float ResistanceFraction = 0.f;
+	float DodgeFraction = 0.f;
+	double DodgeUntil = 0.0;
 	double DamageBoostUntil = 0.0;
 	float DamageBoostFraction = 0.f;
 	int32 ResonanceStacks = 0;

@@ -25,7 +25,9 @@ enum class EPWInspiration : uint8
 	Surge,		// damage boost
 	BreakFree,	// ends a hold, immunity for a while
 	Awaken,		// used automatically on defeat: get back up where you fell
-	Purge		// cures poison, immunity for a while (dropped by the Hollow)
+	Purge,		// cures poison, immunity for a while (dropped by the Hollow)
+	LuckyBreak,	// dodge: villains miss more often for a while
+	IronHide	// damage resistance for a while
 };
 
 /** Temporary powers: mission rewards with a handful of uses, on the Q key. Only one is carried at a time. */

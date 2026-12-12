@@ -307,7 +307,10 @@ void APWGameMode::MaybeDropInspiration(const APWEnemyCharacter* Enemy)
 		// The Hollow often carry the cure for their own venom.
 		const bool bPurge = Enemy->GetFaction() == EPWFaction::Hollow && FMath::FRand() < 0.4f;
 		const EPWInspiration Type = bPurge ? EPWInspiration::Purge : Roll < 0.10f ? EPWInspiration::Awaken
-			: (Roll < 0.25f ? EPWInspiration::BreakFree : static_cast<EPWInspiration>(FMath::RandRange(0, 2)));
+			: Roll < 0.25f ? EPWInspiration::BreakFree
+			: Roll < 0.35f ? EPWInspiration::LuckyBreak
+			: Roll < 0.45f ? EPWInspiration::IronHide
+			: static_cast<EPWInspiration>(FMath::RandRange(0, 2));
 		PS->AddInspiration(Type);
 	}
 }

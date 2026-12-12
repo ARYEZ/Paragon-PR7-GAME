@@ -264,6 +264,11 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 		DrawText(FString::Printf(TEXT("BREAK FREE  hold protection  (%ds)"), FMath::CeilToInt(Hero->GetStunImmunityRemaining())), FLinearColor(1.f, 0.9f, 0.3f), X, Y, SmallFont());
 		Y += 18.f;
 	}
+	if (Hero->GetDodgeRemaining() > 0.f)
+	{
+		DrawText(FString::Printf(TEXT("LUCKY BREAK  villains miss more  (%ds)"), FMath::CeilToInt(Hero->GetDodgeRemaining())), FLinearColor(0.72f, 0.5f, 1.f), X, Y, SmallFont());
+		Y += 18.f;
+	}
 	for (TActorIterator<APWAllyCharacter> It(GetWorld()); It; ++It)
 	{
 		if (!It->IsDead() && It->GetAllyOwner() == Hero)
@@ -300,7 +305,7 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 		const bool bFull = Hero->GetDamageResistance() >= 0.99f;
 		DrawText(bFull
 				? FString::Printf(TEXT("PROTECTED  no damage  (%ds)"), FMath::CeilToInt(Hero->GetDamageResistanceRemaining()))
-				: FString::Printf(TEXT("PSI BARRIER  -%d%% damage  (%ds)"), FMath::RoundToInt(Hero->GetDamageResistance() * 100.f), FMath::CeilToInt(Hero->GetDamageResistanceRemaining())),
+				: FString::Printf(TEXT("%s  -%d%% damage  (%ds)"), Hero->bResistanceFromInspiration ? TEXT("IRON HIDE") : TEXT("PSI BARRIER"), FMath::RoundToInt(Hero->GetDamageResistance() * 100.f), FMath::CeilToInt(Hero->GetDamageResistanceRemaining())),
 			FLinearColor(0.3f, 0.9f, 0.9f), X, Y, SmallFont());
 	}
 }

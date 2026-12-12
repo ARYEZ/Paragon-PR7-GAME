@@ -298,6 +298,29 @@ void APWCharacterBase::AddDamageResistance(float Fraction, float Duration)
 {
 	ResistanceFraction = FMath::Clamp(Fraction, 0.f, 1.f);
 	ResistanceUntil = GetWorld()->GetTimeSeconds() + Duration;
+	bResistanceFromInspiration = false;
+}
+
+float APWCharacterBase::GetTimedResistance() const
+{
+	return GetDamageResistanceRemaining() > 0.f ? ResistanceFraction : 0.f;
+}
+
+void APWCharacterBase::AddDodge(float Fraction, float Duration)
+{
+	const double Until = GetWorld()->GetTimeSeconds() + Duration;
+	DodgeFraction = GetDodgeRemaining() > 0.f ? FMath::Max(DodgeFraction, Fraction) : Fraction;
+	DodgeUntil = FMath::Max(DodgeUntil, Until);
+}
+
+float APWCharacterBase::GetDodgeRemaining() const
+{
+	return GetWorld() ? FMath::Max(0.f, static_cast<float>(DodgeUntil - GetWorld()->GetTimeSeconds())) : 0.f;
+}
+
+float APWCharacterBase::GetDodge() const
+{
+	return GetDodgeRemaining() > 0.f ? DodgeFraction : 0.f;
 }
 
 float APWCharacterBase::GetDamageResistanceRemaining() const

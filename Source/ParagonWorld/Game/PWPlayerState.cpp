@@ -643,7 +643,7 @@ bool APWPlayerState::LoadProgress()
 	Inspirations.Reset();
 	for (const uint8 Raw : Save->Inspirations)
 	{
-		if (Raw <= static_cast<uint8>(EPWInspiration::Purge) && Inspirations.Num() < MaxInspirations)
+		if (Raw <= static_cast<uint8>(EPWInspiration::IronHide) && Inspirations.Num() < MaxInspirations)
 		{
 			Inspirations.Add(static_cast<EPWInspiration>(Raw));
 		}
@@ -961,6 +961,8 @@ FString APWPlayerState::GetInspirationName(EPWInspiration Type)
 	case EPWInspiration::BreakFree:  return TEXT("Break Free");
 	case EPWInspiration::Awaken:     return TEXT("Awaken");
 	case EPWInspiration::Purge:      return TEXT("Purge");
+	case EPWInspiration::LuckyBreak: return TEXT("Lucky Break");
+	case EPWInspiration::IronHide:   return TEXT("Iron Hide");
 	default:                         return TEXT("Surge");
 	}
 }
@@ -974,6 +976,8 @@ FString APWPlayerState::GetInspirationEffect(EPWInspiration Type)
 	case EPWInspiration::BreakFree:  return TEXT("ends a hold and blocks new ones for 30 seconds");
 	case EPWInspiration::Awaken:     return TEXT("works by itself when you are defeated: get back up where you fell");
 	case EPWInspiration::Purge:      return TEXT("cures poison and blocks it for 30 seconds");
+	case EPWInspiration::LuckyBreak: return TEXT("villains are 25% less likely to hit you for 30 seconds");
+	case EPWInspiration::IronHide:   return TEXT("you take 25% less damage for 30 seconds");
 	default:                         return TEXT("+25% damage for 30 seconds");
 	}
 }
@@ -987,6 +991,8 @@ FLinearColor APWPlayerState::GetInspirationColor(EPWInspiration Type)
 	case EPWInspiration::BreakFree:  return FLinearColor(1.f, 0.9f, 0.3f);
 	case EPWInspiration::Awaken:     return FLinearColor(0.95f, 0.95f, 1.f);
 	case EPWInspiration::Purge:      return FLinearColor(0.2f, 0.9f, 0.8f);
+	case EPWInspiration::LuckyBreak: return FLinearColor(0.72f, 0.5f, 1.f);
+	case EPWInspiration::IronHide:   return FLinearColor(1.f, 0.6f, 0.25f);
 	default:                         return FLinearColor(1.f, 0.35f, 0.25f);
 	}
 }
@@ -1071,6 +1077,15 @@ bool APWPlayerState::UseInspiration(int32 Slot)
 		}
 		return false;
 	}
+	if (Type == EPWInspiration::IronHide && Hero->GetTimedResistance() > 0.25f)
+	{
+		// (There is one timed resistance at a time: do not swap a stronger barrier for a weaker one.)
+		if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+		{
+			GM->ShowMessage(TEXT("You are already better protected than Iron Hide would make you."), GetInspirationColor(Type), 3.f);
+		}
+		return false;
+	}
 	Inspirations.RemoveAt(Slot);
 
 	switch (Type)
@@ -1089,6 +1104,13 @@ bool APWPlayerState::UseInspiration(int32 Slot)
 		break;
 	case EPWInspiration::Purge:
 		Hero->CurePoison(30.f);
+		break;
+	case EPWInspiration::LuckyBreak:
+		Hero->AddDodge(0.25f, 30.f);
+		break;
+	case EPWInspiration::IronHide:
+		Hero->AddDamageResistance(0.25f, 30.f);
+		Hero->bResistanceFromInspiration = true;
 		break;
 	default:
 		break;
