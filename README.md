@@ -180,6 +180,8 @@ everything on; a couple of scripted checks may then skip themselves.
 Press Play in the editor (or Alt+P) on `Lvl_City`, click in the viewport, then:
 
 1. Phase stands in the street, camera behind her, HUD visible (health, endurance, XP, hotbar, mission).
+   A brand-new hero also gets a "CREATE YOUR HERO" panel on the left: `I` changes archetype, `F5` power set,
+   `F6` costume (move the mouse to look at her), `Enter` starts. `H` shows every control at any time.
 2. WASD + mouse to move and look. `F` toggles flight (Space up, C down); endurance drains while flying.
 3. Walk towards a group of minions. Put the crosshair on one: `1` Mind Bolt, `2` Psionic Lance, `3` Kinetic Burst.
    Yellow numbers = damage you deal, red numbers + red screen edge = damage you take.
