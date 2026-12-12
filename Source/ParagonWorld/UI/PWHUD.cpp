@@ -762,7 +762,8 @@ void APWHUD::DrawPowerChoice(const APWPlayerState* PS)
 	// Left side, under the status lines: the middle of the screen stays clear for the fight.
 	const float X = 24.f;
 	// (Below the message stack, which can reach down to about y = 290.)
-	const float Y = FMath::Min(305.f, Canvas->ClipY - H - 170.f);
+	// Its bottom stays above the inspiration tray and its label (the top 236 lines up from the bottom edge).
+	const float Y = FMath::Max(120.f, FMath::Min(305.f, Canvas->ClipY - H - 240.f));
 
 	DrawRect(PR7Screen(0.85f), X, Y, W, H);
 	DrawFrame(X, Y, W, H, PR7Accent, 2.f);
