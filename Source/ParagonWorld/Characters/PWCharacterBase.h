@@ -58,6 +58,7 @@ public:
 	/** Share of the damage a melee attacker deals to this character that the attacker takes back. */
 	virtual float GetReflectFraction() const { return 0.f; }
 	float GetDamageResistanceRemaining() const;
+	void ClearDamageResistance() { ResistanceUntil = 0.0; }
 	/** Deals (1 + Fraction) damage for Duration seconds. */
 	void AddDamageBoost(float Fraction, float Duration);
 	float GetDamageMultiplier() const;

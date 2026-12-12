@@ -90,7 +90,9 @@ void APWMissionObject::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	if (Who->IsDead() || !IsInRange(Who))
+	// A search starts within InteractRange but carries on a little beyond it: a shove from a guard should not cancel it.
+	const bool bStillClose = FVector::DistSquared(Who->GetActorLocation(), GetActorLocation()) <= FMath::Square(InteractRange + 150.f);
+	if (Who->IsDead() || !bStillClose)
 	{
 		Interrupt(bBomb ? TEXT("Defusing interrupted - you moved away.") : TEXT("Search interrupted - you moved away."));
 		return;

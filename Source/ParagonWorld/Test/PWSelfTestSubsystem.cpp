@@ -181,6 +181,46 @@ void UPWSelfTestSubsystem::PressKey(const FKey& Key, float HoldSeconds)
 	}, HoldSeconds, false);
 }
 
+void UPWSelfTestSubsystem::ProbeTick()
+{
+	APWPlayerCharacter* H = Hero();
+	APWPlayerState* PS = HeroState();
+	APWEnemySpawnGroup* Group = StreetGroup.Get();
+	if (!H || !PS || !Group || ProbeOutcome != 0)
+	{
+		return;
+	}
+	const TArray<APWEnemyCharacter*> Alive = AliveMembers(Group);
+	const float HealthLeft = H->GetHealth() / FMath::Max(1.f, H->GetMaxHealth());
+	if (Alive.Num() == 0 || H->IsDead() || HealthLeft < 0.15f)
+	{
+		ProbeOutcome = Alive.Num() == 0 ? 1 : 2;
+		ProbeEnd = GetWorld()->GetTimeSeconds();
+		ProbeHealthLeft = HealthLeft;
+		H->AddDamageResistance(1.f, 20.f); // the probe is over: nobody finishes the hero off
+		for (APWEnemyCharacter* E : Alive) { E->Destroy(); }
+		GetWorld()->GetTimerManager().ClearTimer(ProbeTimer);
+		return;
+	}
+	// What a new player does: pick the nearest villain and press 3, 2, 1, whichever is ready.
+	APWEnemyCharacter* Nearest = nullptr;
+	for (APWEnemyCharacter* E : Alive)
+	{
+		if (!Nearest || FVector::DistSquared(E->GetActorLocation(), H->GetActorLocation()) < FVector::DistSquared(Nearest->GetActorLocation(), H->GetActorLocation())) { Nearest = E; }
+	}
+	H->SetCurrentTarget(Nearest);
+	AimTarget = Nearest;
+	const float Dist = FVector::Dist(Nearest->GetActorLocation(), H->GetActorLocation());
+	const int32 Order[3] = { Dist < 450.f ? 2 : 1, 1, 0 };
+	for (const int32 Slot : Order)
+	{
+		if (PS->GetPowers().IsValidIndex(Slot) && H->GetCooldownRemaining(PS->GetPowers()[Slot]) <= 0.f && H->TryActivatePower(PS->GetPowers()[Slot]))
+		{
+			break;
+		}
+	}
+}
+
 void UPWSelfTestSubsystem::Note(const FString& Text)
 {
 	Report += TEXT("  - ") + Text + LINE_TERMINATOR;
@@ -1632,6 +1672,9 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWPlayerCharacter* H = Hero();
 		UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
 		if (!H || !Nav || !Nav->GetDefaultNavDataInstance()) { Note(TEXT("no navmesh")); return; }
+		// From a known open spot: the step before can leave the hero on a pocket of pavement (a planter, a car roof)
+		// that no walking route reaches, and then this check and the ambush after it fail for no fault of the navmesh.
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { Note(FString::Printf(TEXT("hero was at %s; moved in front of the contact for the route checks"), *H->GetActorLocation().ToCompactString())); TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
 		const FBox Bounds = Nav->GetDefaultNavDataInstance()->GetBounds();
 		Note(FString::Printf(TEXT("navmesh bounds min=%s max=%s"), *Bounds.Min.ToCompactString(), *Bounds.Max.ToCompactString()));
 		Note(FString::Printf(TEXT("navmesh build in progress=%d, remaining tasks=%d"), Nav->IsNavigationBuildInProgress() ? 1 : 0, Nav->GetNumRemainingBuildTasks()));
@@ -2952,6 +2995,58 @@ void UPWSelfTestSubsystem::BuildSteps()
 	{
 		if (Hero()) { Hero()->SetJournalOpen(false); }
 	});
+	Add(TEXT("Fight probe"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		APWEnemySpawnGroup* Group = StreetGroup.Get();
+		if (!H || !PS || !Group || !GM()) { return; }
+		GM()->CancelEvents();
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+		if (PS->GetArchetype() != 0) { PS->AddInfluence(100000); PS->SetArchetype(0); }
+		PS->SetNotoriety(0);
+		Group->SpawnGroup();
+		ProbeGang = AliveMembers(Group).Num();
+		if (ProbeGang == 0) { Note(TEXT("the street gang did not spawn: no fight probe")); return; }
+		RefillHero();
+		H->BreakFree(0.f);
+		H->ClearResonance();
+		const FVector Centre = Group->GetCentreSpot(88.f);
+		TeleportHero(Centre + (H->GetActorLocation() - Centre).GetSafeNormal2D() * 1100.f);
+		UPWCombatLibrary::bAlwaysHit = false; // real dice, real Resonance: this is how it plays
+		UPWCombatLibrary::bResonance = true;
+		ProbeOutcome = 0;
+		ProbeStart = GetWorld()->GetTimeSeconds();
+		GetWorld()->GetTimerManager().SetTimer(ProbeTimer, this, &UPWSelfTestSubsystem::ProbeTick, 0.25f, true);
+	});
+	Add(TEXT("Fight probe: result"), 45.f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemySpawnGroup* Group = StreetGroup.Get();
+		GetWorld()->GetTimerManager().ClearTimer(ProbeTimer);
+		UPWCombatLibrary::bAlwaysHit = true;
+		UPWCombatLibrary::bResonance = false;
+		if (!H || !Group || ProbeGang == 0) { return; }
+		const int32 Left = AliveMembers(Group).Num();
+		if (ProbeOutcome == 1)
+		{
+			Note(FString::Printf(TEXT("BALANCE: level %d hero with the three starting powers beat a gang of %d at its level in %.0f s with %.0f%% health left"), H->GetCharacterLevel(), ProbeGang, ProbeEnd - ProbeStart, ProbeHealthLeft * 100.f));
+		}
+		else if (ProbeOutcome == 2)
+		{
+			Note(FString::Printf(TEXT("BALANCE: level %d hero with the three starting powers was beaten by a gang of %d after %.0f s"), H->GetCharacterLevel(), ProbeGang, ProbeEnd - ProbeStart));
+		}
+		else
+		{
+			Note(FString::Printf(TEXT("BALANCE: after 45 s the fight was still going: %d of %d villains left, hero at %.0f%% health"), Left, ProbeGang, 100.f * H->GetHealth() / FMath::Max(1.f, H->GetMaxHealth())));
+		}
+		Check(ProbeOutcome != 0 || Left < ProbeGang, TEXT("the three starting powers make progress against a street gang (somebody wins, or villains fall)"));
+		for (APWEnemyCharacter* E : AliveMembers(Group)) { E->Destroy(); }
+		H->ClearDamageResistance(); // (the protection given when the probe ended must not leak into later checks)
+		H->BreakFree(20.f);
+		AimTarget = nullptr;
+		RefillHero();
+	});
 	Add(TEXT("Enhancement drops"), 0.6f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
@@ -3061,6 +3156,8 @@ void UPWSelfTestSubsystem::BuildSteps()
 		// Bulwark: a melee attacker takes a share back.
 		PS->SetArchetype(2);
 		RefillHero();
+		H->ClearDamageResistance(); // protection left over from an earlier step would hide the hit
+		Note(FString::Printf(TEXT("before the Bulwark hit: hero resistance %.2f, villain dead=%d, same team=%d"), H->GetDamageResistance(), V->IsDead() ? 1 : 0, V->GetTeamId() == H->GetTeamId() ? 1 : 0));
 		const float HeroBefore = H->GetHealth();
 		const float VillainBefore = V->GetHealth();
 		UPWCombatLibrary::ApplyDamage(V, H, 40.f);
@@ -3206,6 +3303,11 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWPlayerState* PS = HeroState();
 		if (!H || !PS) { return; }
 		H->SetEnhanceScreenOpen(false); H->SetInfoScreenOpen(false); H->SetJournalOpen(false); H->SetMapOpen(false); PS->AddInfluence(60000);
+		// These checks are about keys, not the fight: with villains about, the hero can be beaten half way through them.
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+		if (GM()) { GM()->CancelEvents(); }
+		RefillHero();
+		H->AddDamageResistance(1.f, 45.f);
 		PressKey(EKeys::N);
 	});
 	Add(TEXT("Keys: N opens enhancements (result)"), 0.5f, [this]()
@@ -3517,7 +3619,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 			if (It->GetTeamId() != H->GetTeamId() && FVector::Dist(It->GetActorLocation(), H->GetActorLocation()) < 6000.f) { It->Destroy(); ++Cleared; }
 		}
 		if (Cleared > 0) { Note(FString::Printf(TEXT("%d villains near the contact removed for the key checks"), Cleared)); }
-		if (H) { H->BreakFree(30.f); }
+		if (H) { H->BreakFree(30.f); H->AddDamageResistance(1.f, 45.f); }
 	});
 	Add(TEXT("Keys: H shows the controls"), 0.5f, [this]()
 	{
@@ -3643,6 +3745,9 @@ void UPWSelfTestSubsystem::BuildSteps()
 		PS->SetNotoriety(0);
 		if (GM() && GM()->GetMissionState() == EPWMissionState::Active) { GM()->AbandonMission(); }
 		APWGameMode::EnhancementDropRollOverride = -1.f;
+		H->ClearDamageResistance();
+		// Leave the travel power as the run found it.
+		{ int32 Guard = 0; while (PS->GetTravelChoice() != 0 && Guard++ < 4) { H->CycleTravelPower(); } }
 		RefillHero();
 	});
 	Add(TEXT("Assets stay loaded"), 0.5f, [this]()

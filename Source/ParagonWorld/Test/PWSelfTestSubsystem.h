@@ -70,6 +70,14 @@ private:
 	TWeakObjectPtr<APWEnemySpawnGroup> BossGroup;
 	TWeakObjectPtr<APWEnemyCharacter> Victim;
 	TWeakObjectPtr<APWEnemyCharacter> TestPet;
+	// Fight probe: a bot plays the hero with the three starting powers against a street gang.
+	FTimerHandle ProbeTimer;
+	double ProbeStart = 0.0;
+	double ProbeEnd = 0.0;
+	int32 ProbeGang = 0;
+	int32 ProbeOutcome = 0; // 0 still fighting, 1 gang beaten, 2 hero nearly beaten
+	float ProbeHealthLeft = 0.f;
+	void ProbeTick();
 	float SavedA = 0.f;
 	float SavedB = 0.f;
 	int32 SavedInt = 0;
