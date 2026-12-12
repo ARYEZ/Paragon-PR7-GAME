@@ -59,11 +59,14 @@ void APWHUD::DrawHUD()
 		return;
 	}
 
-	// Everything below is laid out for at least 1280x720. On a smaller viewport draw through a
-	// scale transform and pretend the canvas is that big, so nothing overlaps.
+	// Everything below is laid out for 1280x720. On a smaller viewport draw through a scale transform and
+	// pretend the canvas is that big, so nothing overlaps. On a much bigger one (1440p, 4K) draw two or three
+	// times as large, so the text does not shrink to nothing; in between (1080p) the HUD is drawn as it is,
+	// which keeps the text sharp.
 	const float RealClipX = Canvas->ClipX, RealClipY = Canvas->ClipY;
-	HudScale = FMath::Clamp(FMath::Min(RealClipX / 1280.f, RealClipY / 720.f), 0.4f, 1.f);
-	const bool bScaled = HudScale < 0.999f && Canvas->Canvas != nullptr;
+	const float Fit = FMath::Min(RealClipX / 1280.f, RealClipY / 720.f);
+	HudScale = Fit < 1.f ? FMath::Max(Fit, 0.4f) : (Fit >= 1.75f ? FMath::Min(FMath::FloorToFloat(Fit + 0.25f), 3.f) : 1.f);
+	const bool bScaled = !FMath::IsNearlyEqual(HudScale, 1.f, 0.001f) && Canvas->Canvas != nullptr;
 	if (bScaled)
 	{
 		Canvas->Canvas->PushAbsoluteTransform(FScaleMatrix(FVector(HudScale, HudScale, 1.f)));
@@ -953,7 +956,7 @@ void APWHUD::DrawHelp()
 		{ TEXT("Shift"), TEXT("Toggle Sprint") },
 		{ TEXT("P"), TEXT("Hero info: record, badges, notoriety") },
 		{ TEXT("O"), TEXT("Notoriety: make villains tougher (and worth more)") },
-		{ TEXT("N"), TEXT("Enhancements: spend influence on powers (and Z X V B buy inspirations there)") },
+		{ TEXT("N"), TEXT("Enhancements, and the inspiration shop (Z X V B there)") },
 		{ TEXT("G"), TEXT("Auto-attack: power 1 fires by itself at your target") },
 		{ TEXT("R"), TEXT("Rest: recover health and endurance while standing still") },
 		{ TEXT("1-9 (recharging)"), TEXT("Queue the power; press again to cancel") },
@@ -964,11 +967,11 @@ void APWHUD::DrawHelp()
 		{ TEXT("M"), TEXT("City map") },
 		{ TEXT("L"), TEXT("Mission journal") },
 		{ TEXT("U"), TEXT("Change your title (earned by level and badges)") },
-		{ TEXT("I"), TEXT("On the hero info screen (P): change archetype - Adept, Striker, Bulwark or Warden (free at level 1)") },
-		{ TEXT("F5"), TEXT("On the hero info screen (P): change power set - Psionics or Cinder (free at level 1)") },
+		{ TEXT("I"), TEXT("Change archetype, on the hero screen (free at level 1)") },
+		{ TEXT("F5"), TEXT("Change power set, on the hero screen (free at level 1)") },
 		{ TEXT("F6"), TEXT("Change costume (free)") },
-		{ TEXT("K"), TEXT("On the enhancement screen: respec (press twice) - pay influence to choose your powers again") },
-		{ TEXT("-"), TEXT("Resonance (always on): each attack that lands adds +4% damage, up to +20%; fades after 8 s without a hit") },
+		{ TEXT("K"), TEXT("Respec, on the enhancement screen (press twice)") },
+		{ TEXT("-"), TEXT("Resonance (always on): each hit adds +4% damage, up to +20%") },
 		{ TEXT("J"), TEXT("Emote (press again for the next one)") },
 		{ TEXT("E"), TEXT("Talk to your contact / search a mission crate") },
 		{ TEXT("F1 F2 F3"), TEXT("Pick a new power when you level up") },
@@ -976,20 +979,29 @@ void APWHUD::DrawHelp()
 		{ TEXT("H"), TEXT("Close this panel") },
 	};
 	const int32 Count = UE_ARRAY_COUNT(Lines);
-	const float W = 560.f;
+	// Two columns: one long list does not fit a 720-line (16:9) screen.
+	const int32 Rows = (Count + 1) / 2;
+	const float ColW = 600.f;
+	const float KeyW = 150.f;
+	const float W = FMath::Min(ColW * 2.f + 24.f, Canvas->ClipX - 16.f);
 	const float RowH = 24.f;
-	const float H = 56.f + Count * RowH;
+	const float H = 56.f + Rows * RowH;
 	const float X = (Canvas->ClipX - W) * 0.5f;
-	const float Y = (Canvas->ClipY - H) * 0.5f;
+	const float Y = FMath::Max(30.f, (Canvas->ClipY - H) * 0.5f);
 
 	DrawRect(PR7Screen(0.88f), X, Y, W, H);
 	DrawFrame(X, Y, W, H, PR7Accent, 2.f);
 	DrawTextCentered(TEXT("CONTROLS"), X + W * 0.5f, Y + 10.f, PR7Accent, 1.f, MediumFont());
 	for (int32 i = 0; i < Count; ++i)
 	{
-		const float RowY = Y + 44.f + i * RowH;
-		DrawText(Lines[i][0], FLinearColor(0.6f, 0.9f, 1.f), X + 24.f, RowY, MediumFont());
-		DrawText(Lines[i][1], FLinearColor::White, X + 170.f, RowY, MediumFont());
+		const float RowY = Y + 44.f + (i % Rows) * RowH;
+		const float ColX = X + 24.f + (i / Rows) * (W - 24.f) * 0.5f;
+		DrawText(Lines[i][0], PR7Orange, ColX, RowY, MediumFont());
+		// A description too long for its column drops to the small font rather than running into the next column.
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(Lines[i][1], TW, TH, MediumFont(), 1.f);
+		const bool bFits = TW <= (W - 24.f) * 0.5f - KeyW - 12.f;
+		DrawText(Lines[i][1], FLinearColor::White, ColX + KeyW, RowY + (bFits ? 0.f : 2.f), bFits ? MediumFont() : SmallFont());
 	}
 }
 

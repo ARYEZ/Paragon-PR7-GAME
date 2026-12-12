@@ -81,6 +81,8 @@ private:
 	void ProbeTick();
 	/** Puts the probe's hero on open street about Distance from Around (never blind: this city has hollow buildings). False if there is none. */
 	bool PlaceProbeHero(const FVector& Around, float Distance);
+	/** A held boss 6 m from the hero with nothing between them (not behind a lamp post or on a car), the hero turned to face it. */
+	APWEnemyCharacter* SpawnKeyTarget();
 	/** One report line per villain of Group still alive: where it is, what its AI is doing, what stands between it and the hero. */
 	void NoteSurvivors(class APWEnemySpawnGroup* Group);
 	float SavedA = 0.f;

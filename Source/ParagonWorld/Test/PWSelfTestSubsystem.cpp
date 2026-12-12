@@ -182,6 +182,44 @@ void UPWSelfTestSubsystem::PressKey(const FKey& Key, float HoldSeconds)
 	}, HoldSeconds, false);
 }
 
+APWEnemyCharacter* UPWSelfTestSubsystem::SpawnKeyTarget()
+{
+	APWPlayerCharacter* H = Hero();
+	if (!H || !GM())
+	{
+		return nullptr;
+	}
+	const FVector From = H->GetActorLocation();
+	FVector Spot = From + H->GetActorForwardVector() * 600.f;
+	for (int32 Step = 0; Step < 12; ++Step)
+	{
+		const FVector Candidate = From + FRotator(0.f, H->GetActorRotation().Yaw + Step * 30.f, 0.f).Vector() * 600.f;
+		FVector Feet;
+		FHitResult Block;
+		FCollisionObjectQueryParams Solid;
+		Solid.AddObjectTypesToQuery(ECC_WorldStatic);
+		Solid.AddObjectTypesToQuery(ECC_WorldDynamic);
+		const bool bOpen = GM()->IsOpenStreet(FVector(Candidate.X, Candidate.Y, From.Z - 88.f), Feet);
+		if (bOpen && !GetWorld()->LineTraceSingleByObjectType(Block, From, FVector(Candidate.X, Candidate.Y, From.Z), Solid, FCollisionQueryParams(NAME_None, false, H)))
+		{
+			Spot = FVector(Candidate.X, Candidate.Y, From.Z);
+			break;
+		}
+	}
+	const FRotator Facing(0.f, (Spot - From).Rotation().Yaw, 0.f);
+	H->SetActorRotation(Facing);
+	if (H->GetController()) { H->GetController()->SetControlRotation(FRotator(-8.f, Facing.Yaw, 0.f)); }
+	const FTransform At(FRotator(0.f, Facing.Yaw + 180.f, 0.f), Spot + FVector(0.f, 0.f, 40.f));
+	APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+	if (V)
+	{
+		V->SetupEnemy(EPWEnemyRank::Boss, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+		V->FinishSpawning(At);
+		V->Stun(30.f);
+	}
+	return V;
+}
+
 bool UPWSelfTestSubsystem::PlaceProbeHero(const FVector& Around, float Distance)
 {
 	APWPlayerCharacter* H = Hero();
@@ -3452,6 +3490,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 			return;
 		}
 		SavedA = FVector::Dist2D(Runner->GetActorLocation(), GM()->GetRobberyGetaway());
+		SavedLoc = Runner->GetActorLocation();
 		const bool bSetUp = GM()->IsRobbery() && GM()->HasEvent() && !GM()->IsBagmanRunning() && SavedA > 4500.f && GM()->GetEventText().Contains(TEXT("Robbery"));
 		Check(bSetUp, FString::Printf(TEXT("a robbery is called in: %s, %.0f m from the hero, getaway %.0f m from the hold-up"), *Runner->GetCharacterName().ToString(),
 			FVector::Dist(Runner->GetActorLocation(), H->GetActorLocation()) / 100.f, SavedA / 100.f));
@@ -3466,8 +3505,11 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!H || !Runner || SavedA <= 0.f) { return; }
 		APWEnemyAIController* AI = Cast<APWEnemyAIController>(Runner->GetController());
 		const float Left = FVector::Dist2D(Runner->GetActorLocation(), GM()->GetRobberyGetaway());
-		const bool bRunning = GM()->IsBagmanRunning() && AI && AI->IsEscaping() && SavedA - Left > 500.f;
-		Check(bRunning, FString::Printf(TEXT("the bagman runs for his getaway (%.0f m covered in 4 s, %.0f m to go)"), (SavedA - Left) / 100.f, Left / 100.f));
+		// (Ground covered, not straight-line gain: his route may start by going round a corner.)
+		const float Covered = FVector::Dist2D(Runner->GetActorLocation(), SavedLoc);
+		const bool bRunning = GM()->IsBagmanRunning() && AI && AI->IsEscaping() && Covered > 500.f;
+		if (!bRunning) { Note(FString::Printf(TEXT("bagman: %s"), *Describe(Runner))); }
+		Check(bRunning, FString::Printf(TEXT("the bagman runs for his getaway (%.0f m covered in 4 s, %.0f m closer, %.0f m to go)"), Covered / 100.f, (SavedA - Left) / 100.f, Left / 100.f));
 		UPWCombatLibrary::ApplyDamage(H, Runner, 1.f);
 		const bool bKeepsRunning = AI && AI->IsEscaping() && AI->GetCombatTarget() != H && !Runner->IsDead();
 		Check(bKeepsRunning, TEXT("...and does not stop to fight when the hero hits him"));
@@ -4460,9 +4502,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWPlayerState* PS = HeroState();
 		if (!H || !PS) { return; }
 		{
-			const FTransform At(FRotator::ZeroRotator, H->GetActorLocation() + H->GetActorForwardVector() * 600.f + FVector(0.f, 0.f, 40.f));
-			APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
-			if (V) { V->SetupEnemy(EPWEnemyRank::Boss, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap); V->FinishSpawning(At); V->Stun(30.f); }
+			APWEnemyCharacter* V = SpawnKeyTarget();
 			Victim = V; AimTarget = V; H->SetCurrentTarget(nullptr);
 		}
 		PressKey(EKeys::Tab, 0.12f);
@@ -4497,9 +4537,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!Victim.IsValid())
 		{
 			// (The villain from the Tab and 1 checks is gone by now: stand up another one, held so it stays put.)
-			const FTransform At(FRotator::ZeroRotator, H->GetActorLocation() + H->GetActorForwardVector() * 600.f + FVector(0.f, 0.f, 40.f));
-			APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
-			if (V) { V->SetupEnemy(EPWEnemyRank::Boss, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap); V->FinishSpawning(At); V->Stun(30.f); }
+			APWEnemyCharacter* V = SpawnKeyTarget();
 			Victim = V; AimTarget = V;
 		}
 		if (Victim.IsValid()) { H->SetCurrentTarget(Victim.Get()); }

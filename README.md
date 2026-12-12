@@ -113,6 +113,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Create your hero: a brand-new hero (no save, level 1) starts with a panel on the left showing archetype (`I`), power set (`F5`) and costume (`F6`) with what each choice does; `Enter` starts the game. The hero stays in view so the costume can be seen | `UI/PWHUD`, `Characters/PWPlayerCharacter`, `Game/PWPlayerState` |
 | Unreal's developer key shortcuts are switched off in `Config/DefaultInput.ini` (F1 wireframe, F2 unlit, F4 detail lighting, F5 shader complexity, F9 screenshot, `;` debug camera): the game uses those keys, and F5 was turning the whole picture into debug colours | `Config/DefaultInput.ini` |
 | Save probe (`-PWSelfTest -PWSelfTestSave -PWSaveProbe`, run twice; delete `Saved/SaveGames/ParagonHeroSelfTest.sav` first): the first run is a brand-new hero who gets the create-your-hero panel and makes the choices with real key presses; the second checks that archetype, power set, costume and starting powers came back from the save | `Test/PWSelfTestSubsystem` |
+| The HUD is laid out for 1280x720 and scales with the window: smaller windows shrink it, 1080p draws it as it is (sharp text), and 1440p or 4K draw it two or three times as large so the text stays readable. The controls panel (`H`) is in two columns so it fits a 16:9 screen | `UI/PWHUD` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup

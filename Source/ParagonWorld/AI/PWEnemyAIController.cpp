@@ -209,7 +209,17 @@ void APWEnemyAIController::Tick(float DeltaSeconds)
 		if (RepathTimer <= 0.f)
 		{
 			RepathTimer = 1.f;
-			MoveToLocation(EscapeTarget, 80.f, false, true, true);
+			// No route (he was knocked somewhere the navmesh does not cover)? Then run straight at it.
+			const bool bNoRoute = MoveToLocation(EscapeTarget, 80.f, false, true, true) == EPathFollowingRequestResult::Failed;
+			if (bNoRoute && !bEscapeDirect)
+			{
+				UE_LOG(LogParagonWorld, Display, TEXT("Bagman %s has no route to the getaway: running straight for it"), *Enemy->GetCharacterName().ToString());
+			}
+			bEscapeDirect = bNoRoute;
+		}
+		if (bEscapeDirect)
+		{
+			Enemy->AddMovementInput((EscapeTarget - Enemy->GetActorLocation()).GetSafeNormal2D(), 1.f);
 		}
 		const bool bHeldUp = !Enemy->GetCharacterMovement()->IsFalling() && Enemy->GetVelocity().SizeSquared2D() < FMath::Square(40.f)
 			&& FVector::Dist2D(Enemy->GetActorLocation(), EscapeTarget) > 250.f;
@@ -478,6 +488,7 @@ void APWEnemyAIController::StartEscape(const FVector& To, float RunSpeed)
 	bEscaping = true;
 	EscapeTarget = To;
 	EscapeStuckTime = 0.f;
+	bEscapeDirect = false;
 	Target = nullptr;
 	ClearFocus(EAIFocusPriority::Gameplay);
 	State = EPWAIState::Combat; // (not idle: nothing may send him home or set him wandering)
