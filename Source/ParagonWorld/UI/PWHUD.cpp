@@ -594,8 +594,17 @@ void APWHUD::DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 		const FVector PlaceScreen = Project(Place->GetActorLocation() + FVector(0.f, 0.f, 340.f), true);
 		if (Meters < 120.f && PlaceScreen.Z > 0.f && PlaceScreen.X > 0.f && PlaceScreen.X < Canvas->ClipX && PlaceScreen.Y > 0.f && PlaceScreen.Y < Canvas->ClipY)
 		{
-			DrawTextCentered(FString::Printf(TEXT("? unexplored place%s  (%dm)"), Place->IsRooftop() ? TEXT(" - rooftop") : TEXT(""), FMath::RoundToInt(Meters)),
-				PlaceScreen.X, PlaceScreen.Y, FLinearColor(0.4f, 0.95f, 1.f), 1.f, SmallFont());
+			// Keep the whole label on the screen, and off the combat log in the bottom right corner.
+			const FString Label = FString::Printf(TEXT("? unexplored place%s  (%dm)"), Place->IsRooftop() ? TEXT(" - rooftop") : TEXT(""), FMath::RoundToInt(Meters));
+			float LW = 0.f, LH = 0.f;
+			GetTextSize(Label, LW, LH, SmallFont(), 1.f);
+			const float LabelX = FMath::Clamp(static_cast<float>(PlaceScreen.X), LW * 0.5f + 8.f, Canvas->ClipX - LW * 0.5f - 8.f);
+			float LabelY = PlaceScreen.Y;
+			if (LabelX + LW * 0.5f > Canvas->ClipX - 340.f && LabelY > Canvas->ClipY - 250.f)
+			{
+				LabelY = Canvas->ClipY - 250.f - LH;
+			}
+			DrawTextCentered(Label, LabelX, LabelY, FLinearColor(0.4f, 0.95f, 1.f), 1.f, SmallFont());
 		}
 	}
 
