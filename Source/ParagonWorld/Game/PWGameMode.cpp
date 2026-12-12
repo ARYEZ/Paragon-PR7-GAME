@@ -233,6 +233,7 @@ void APWGameMode::OnEnemyKilled(APWEnemyCharacter* Enemy, AActor* Killer)
 	}
 
 	MaybeDropInspiration(Enemy);
+	MaybeDropEnhancement(Enemy);
 
 	if (MissionState != EPWMissionState::Active)
 	{
@@ -262,6 +263,28 @@ void APWGameMode::ObjectiveDone(const FString& What)
 	else
 	{
 		CompleteMission(nullptr);
+	}
+}
+
+float APWGameMode::EnhancementDropRollOverride = -1.f;
+
+void APWGameMode::MaybeDropEnhancement(const APWEnemyCharacter* Enemy)
+{
+	APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	if (!PS || !Enemy)
+	{
+		return;
+	}
+	float Chance = 0.03f;
+	if (Enemy->GetRank() == EPWEnemyRank::Lieutenant) { Chance = 0.08f; }
+	if (Enemy->GetRank() == EPWEnemyRank::Boss) { Chance = 0.30f; }
+	if (Enemy->GetRank() == EPWEnemyRank::Monster) { Chance = 1.f; }
+	const float Roll = EnhancementDropRollOverride >= 0.f ? EnhancementDropRollOverride : FMath::FRand();
+	if (Roll < Chance)
+	{
+		PS->AddFreeEnhancements(1);
+		PS->SaveProgress();
+		ShowMessage(FString::Printf(TEXT("%s dropped an enhancement! One free enhancement to slot (N)."), *Enemy->GetCharacterName().ToString()), FLinearColor(1.f, 0.6f, 0.25f), 5.f);
 	}
 }
 

@@ -244,6 +244,7 @@ void UPWSelfTestSubsystem::Tick(float DeltaTime)
 		UPWCombatLibrary::bAlwaysHit = true; // scripted checks must not depend on dice
 		UPWCombatLibrary::bResonance = false; // nor on how many hits came before (switched on for its own check)
 		APWPlayerCharacter::bTipsEnabled = false; // tips stay out of the other pictures
+		APWGameMode::EnhancementDropRollOverride = 1.f; // no lucky drops while other checks count enhancements
 		// Collect garbage far more often than the default 61 s: a model or material that is still being
 		// drawn after its last user is gone then crashes the test here, not a player three minutes in.
 		if (IConsoleVariable* GCInterval = IConsoleManager::Get().FindConsoleVariable(TEXT("gc.TimeBetweenPurgingPendingKillObjects")))
@@ -2951,6 +2952,37 @@ void UPWSelfTestSubsystem::BuildSteps()
 	{
 		if (Hero()) { Hero()->SetJournalOpen(false); }
 	});
+	Add(TEXT("Enhancement drops"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || !GM()) { return; }
+		auto Fell = [this, H](EPWEnemyRank Rank)
+		{
+			const FTransform At(FRotator::ZeroRotator, H->GetActorLocation() + H->GetActorForwardVector() * 400.f + FVector(0.f, 0.f, 40.f));
+			APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+			if (!V) { return; }
+			V->SetupEnemy(Rank, 1, nullptr, FText::GetEmpty(), EPWFaction::Scrap); // level 1: next to no XP, so no level-up muddies the count
+			V->FinishSpawning(At);
+			UPWCombatLibrary::ApplyDamage(H, V, 100000000.f);
+		};
+		const int32 Level = PS->GetHeroLevel();
+		int32 Free = PS->GetFreeEnhancements();
+		APWGameMode::EnhancementDropRollOverride = 0.f;
+		Fell(EPWEnemyRank::MeleeMinion);
+		const bool bDropped = PS->GetFreeEnhancements() == Free + 1 && PS->GetHeroLevel() == Level;
+		Check(bDropped, FString::Printf(TEXT("a lucky defeat drops a free enhancement (%d -> %d)"), Free, PS->GetFreeEnhancements()));
+		Free = PS->GetFreeEnhancements();
+		APWGameMode::EnhancementDropRollOverride = 0.05f; // too high for a minion's 3%, low enough for a boss's 30%
+		Fell(EPWEnemyRank::MeleeMinion);
+		const bool bNone = PS->GetFreeEnhancements() == Free;
+		Check(bNone, TEXT("most minions drop nothing"));
+		Fell(EPWEnemyRank::Boss);
+		const bool bBoss = PS->GetFreeEnhancements() == Free + 1;
+		Check(bBoss, TEXT("a boss is far more likely to drop one"));
+		APWGameMode::EnhancementDropRollOverride = 1.f;
+		RefillHero();
+	});
 	Add(TEXT("Archetypes"), 0.6f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
@@ -3478,6 +3510,14 @@ void UPWSelfTestSubsystem::BuildSteps()
 	{
 		APWPlayerCharacter* H = Hero();
 		if (H && H->GetCharacterMovement()->IsFalling()) { Note(FString::Printf(TEXT("hero still in the air 1.5 s after the travel power went off (height speed %.0f)"), H->GetVelocity().Z)); }
+		// The next few checks are about keys, not the fight: a gang's mortar or ground pound would throw the hero about.
+		int32 Cleared = 0;
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); H && It; ++It)
+		{
+			if (It->GetTeamId() != H->GetTeamId() && FVector::Dist(It->GetActorLocation(), H->GetActorLocation()) < 6000.f) { It->Destroy(); ++Cleared; }
+		}
+		if (Cleared > 0) { Note(FString::Printf(TEXT("%d villains near the contact removed for the key checks"), Cleared)); }
+		if (H) { H->BreakFree(30.f); }
 	});
 	Add(TEXT("Keys: H shows the controls"), 0.5f, [this]()
 	{
@@ -3602,6 +3642,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (PS->GetArchetype() != 0) { PS->AddInfluence(100000); PS->SetArchetype(0); }
 		PS->SetNotoriety(0);
 		if (GM() && GM()->GetMissionState() == EPWMissionState::Active) { GM()->AbandonMission(); }
+		APWGameMode::EnhancementDropRollOverride = -1.f;
 		RefillHero();
 	});
 	Add(TEXT("Assets stay loaded"), 0.5f, [this]()

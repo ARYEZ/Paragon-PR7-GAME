@@ -104,6 +104,8 @@ public:
 	void AbandonMission();
 	/** The next mission the contact hands out is a rescue (used by the self-test). */
 	bool bForceRescueNext = false;
+	/** -1 rolls the dice for enhancement drops; the tests set 0 (always) or 1 (never). */
+	static float EnhancementDropRollOverride;
 
 	// --- Story arc: three linked missions from the first contact, offered from the tenth mission on ---
 	static const int32 StoryArcLength = 3;
@@ -174,6 +176,8 @@ protected:
 	int32 MissionArcPart = 0;
 	bool bMissionArcRift = false;
 	void MaybeDropInspiration(const APWEnemyCharacter* Enemy);
+	/** Now and then a defeated villain leaves an enhancement: one free slot-in (bosses far more often). */
+	void MaybeDropEnhancement(const APWEnemyCharacter* Enemy);
 	int32 GetMissionsCompleted() const;
 	void CompleteMission(APWContactNPC* Contact);
 	void RespawnPlayer(AController* Controller);
