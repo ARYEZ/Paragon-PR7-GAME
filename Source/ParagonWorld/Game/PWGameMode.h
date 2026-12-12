@@ -131,6 +131,8 @@ public:
 	int32 GetRiftWave() const { return RiftWave; }
 	int32 GetRiftsClosed() const { return RiftsClosed; }
 	static const int32 RiftWaves = 2;
+	/** Ends whatever event is running, with no reward (a rift or monster simply goes away). For tests and resets. */
+	void CancelEvents();
 	/** Any event on: a street event, a giant monster or a rift. */
 	bool HasEvent() const { return EventGroup.IsValid() || bRiftOpen; }
 

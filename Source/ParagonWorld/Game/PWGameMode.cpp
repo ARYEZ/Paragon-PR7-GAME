@@ -1259,6 +1259,27 @@ void APWGameMode::SpawnRiftWave()
 	APWPowerVisual::SpawnPulse(this, RiftLocation, 520.f, FLinearColor(0.5f, 1.f, 0.3f), 1.0f);
 }
 
+void APWGameMode::CancelEvents()
+{
+	for (const TWeakObjectPtr<APWEnemyCharacter>& C : RiftCreatures)
+	{
+		if (C.IsValid())
+		{
+			C->Destroy();
+		}
+	}
+	RiftCreatures.Reset();
+	bRiftOpen = false;
+	if (EventMonster.IsValid())
+	{
+		EventMonster->Destroy();
+	}
+	EventMonster = nullptr;
+	bMonsterEvent = false;
+	EventGroup = nullptr;
+	NextEventTime = GetWorld()->GetTimeSeconds() + 60.f;
+}
+
 bool APWGameMode::StartRiftEvent(float Duration)
 {
 	const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);

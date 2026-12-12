@@ -1067,7 +1067,7 @@ void APWHUD::DrawEnhancements(const APWPlayerCharacter* Hero, const APWPlayerSta
 		const UPWGameplayAbility* CDO = Powers[i]->GetDefaultObject<UPWGameplayAbility>();
 		if (i == Selected)
 		{
-			DrawRect(FLinearColor(1.f, 0.85f, 0.2f, 0.18f), X + 8.f, RowY - 3.f, W - 16.f, RowH - 2.f);
+			DrawRect(PR7Hex(0x4E1016, 0.85f), X + 8.f, RowY - 3.f, W - 16.f, RowH - 2.f);
 		}
 		DrawText(FString::Printf(TEXT("[%d]  %s"), i - TrayFirst + 1, *CDO->PowerName.ToString()), i == Selected ? Gold : FLinearColor::White, X + 18.f, RowY, SmallFont());
 
@@ -1262,10 +1262,10 @@ void APWHUD::DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, cons
 
 	const float Size = FMath::Min(Canvas->ClipY - 170.f, 480.f);
 	const float X = (Canvas->ClipX - Size) * 0.5f, Y = 70.f;
-	DrawRect(FLinearColor(0.02f, 0.03f, 0.08f, 0.93f), X - 12.f, Y - 34.f, Size + 24.f, Size + 78.f);
+	DrawRect(PR7Screen(0.93f), X - 12.f, Y - 34.f, Size + 24.f, Size + 78.f);
 	DrawFrame(X - 12.f, Y - 34.f, Size + 24.f, Size + 78.f, Gold, 2.f);
 	DrawTextCentered(TEXT("CITY MAP"), X + Size * 0.5f, Y - 28.f, Gold, 1.f, MediumFont());
-	DrawRect(FLinearColor(0.08f, 0.1f, 0.16f, 1.f), X, Y, Size, Size);
+	DrawRect(PR7Hex(0x151217), X, Y, Size, Size); // the family's widget grey
 
 	// A faint grid every 20 m, so distances can be judged.
 	const float Scale = Size / (HalfSpan * 2.f); // pixels per world unit

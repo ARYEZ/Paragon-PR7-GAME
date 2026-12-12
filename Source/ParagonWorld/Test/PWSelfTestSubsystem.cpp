@@ -1182,11 +1182,12 @@ void UPWSelfTestSubsystem::BuildSteps()
 		// Street event on the group that is standing here.
 		APWEnemySpawnGroup* Group = StreetGroup.Get();
 		BossGroup = nullptr;
-		if (Group && GM() && GM()->GetEventGroup())
+		if (GM() && GM()->HasEvent())
 		{
-			Note(FString::Printf(TEXT("a random street event is already running (%s) - scripted one skipped"), *GM()->GetEventText()));
+			Note(FString::Printf(TEXT("a random event was running (%s): ended it for the scripted one"), *GM()->GetEventText()));
+			GM()->CancelEvents();
 		}
-		else if (Group && GM())
+		if (Group && GM())
 		{
 			Check(GM()->StartStreetEvent(Group, 60.f) && GM()->GetEventGroup() == Group && GM()->GetEventTimeRemaining() > 50.f, FString::Printf(TEXT("street event starts (%s)"), *GM()->GetEventText()));
 			SavedInt = PS->GetInfluence();
@@ -1214,7 +1215,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWEnemySpawnGroup* Group = StreetGroup.Get();
 		Victim = nullptr;
 		if (!H || !PS || !GM() || !Group) { return; }
-		if (GM()->GetEventGroup()) { Note(TEXT("another event is running - skipped")); return; }
+		if (GM()->HasEvent()) { Note(TEXT("a random event was running: ended it for the scripted one")); GM()->CancelEvents(); }
 		Check(GM()->StartMonsterEvent(Group, 120.f) && GM()->IsMonsterEvent(), FString::Printf(TEXT("giant monster event starts (%s)"), *GM()->GetEventText()));
 		APWEnemyCharacter* Monster = GM()->GetEventMonster();
 		Check(Monster != nullptr, TEXT("a giant monster spawned"));
@@ -2515,7 +2516,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!H || !PS || !GM()) { return; }
 		RefillHero();
 		H->BreakFree(30.f);
-		if (GM()->HasEvent()) { Note(TEXT("another event is running: skipping the rift")); return; }
+		if (GM()->HasEvent()) { Note(TEXT("a random event was running: ended it for the scripted rift")); GM()->CancelEvents(); }
 		Check(GM()->StartRiftEvent(120.f) && GM()->IsRiftOpen(), TEXT("a rift can open in the streets"));
 		if (!GM()->IsRiftOpen()) { return; }
 		const float Dist = FVector::Dist2D(GM()->GetRiftLocation(), H->GetActorLocation());
