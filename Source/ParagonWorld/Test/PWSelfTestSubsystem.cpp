@@ -161,7 +161,7 @@ void UPWSelfTestSubsystem::Check(bool bCondition, const FString& What)
 	UE_LOG(LogParagonWorld, Display, TEXT("SELFTEST%s"), *Line);
 }
 
-void UPWSelfTestSubsystem::PressKey(const FKey& Key)
+void UPWSelfTestSubsystem::PressKey(const FKey& Key, float HoldSeconds)
 {
 	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	if (!PC)
@@ -178,7 +178,7 @@ void UPWSelfTestSubsystem::PressKey(const FKey& Key)
 		{
 			WeakPC->InputKey(FInputKeyEventArgs(nullptr, Device, Key, IE_Released, 0));
 		}
-	}, 0.12f, false);
+	}, HoldSeconds, false);
 }
 
 void UPWSelfTestSubsystem::Note(const FString& Text)
@@ -3407,6 +3407,191 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWPlayerState* PS = HeroState();
 		if (!H || !PS) { return; }
 		if (H->GetTrayCount() > 1) { Check(H->GetActiveTray() != SavedInt, TEXT("the Y key swaps the power tray")); } else { Note(TEXT("only one tray of powers: Y has nothing to swap")); }
+		{ int32 Guard = 0; while (H->GetActiveTray() != 0 && Guard++ < 4) { H->SwapTray(); } }
+	});
+	Add(TEXT("Keys: W walks forward"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		H->SetResting(false); if (H->IsPowerActive(H->GetTravelPower())) { H->TryActivatePower(H->GetTravelPower()); }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		H->BreakFree(20.f); SavedA = H->GetActorLocation().X; SavedB = H->GetActorLocation().Y;
+		PressKey(EKeys::W, 0.45f);
+	});
+	Add(TEXT("Keys: W walks forward (result)"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		const float Moved = FVector2D(H->GetActorLocation().X - SavedA, H->GetActorLocation().Y - SavedB).Size(); Check(Moved > 40.f, FString::Printf(TEXT("holding W walks the hero forward (%.0f cm)"), Moved));
+	});
+	Add(TEXT("Keys: Space jumps"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		
+		PressKey(EKeys::SpaceBar, 0.12f);
+	});
+	Add(TEXT("Keys: Space jumps (result)"), 0.25f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(H->GetCharacterMovement()->IsFalling(), TEXT("the Space bar makes the hero jump"));
+	});
+	Add(TEXT("Keys: Shift sprints"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		H->SetSprinting(false);
+		PressKey(EKeys::LeftShift, 0.12f);
+	});
+	Add(TEXT("Keys: Shift sprints (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(H->IsSprinting(), TEXT("the Shift key switches sprint on")); H->SetSprinting(false);
+	});
+	Add(TEXT("Keys: F starts the travel power"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		RefillHero();
+		PressKey(EKeys::F, 0.12f);
+	});
+	Add(TEXT("Keys: F starts the travel power (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(H->IsPowerActive(H->GetTravelPower()), TEXT("the F key switches the travel power on")); if (H->IsPowerActive(H->GetTravelPower())) { H->TryActivatePower(H->GetTravelPower()); }
+		// Back on the ground by the contact: the next checks need a hero who is standing, not falling.
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		H->GetCharacterMovement()->StopMovementImmediately(); // (a super jump would otherwise carry on upwards from here)
+	});
+	Add(TEXT("Keys: land"), 1.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (H && H->GetCharacterMovement()->IsFalling()) { Note(FString::Printf(TEXT("hero still in the air 1.5 s after the travel power went off (height speed %.0f)"), H->GetVelocity().Z)); }
+	});
+	Add(TEXT("Keys: H shows the controls"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		
+		PressKey(EKeys::H, 0.12f);
+	});
+	Add(TEXT("Keys: H shows the controls (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		{ APlayerController* PC = GetWorld()->GetFirstPlayerController(); APWHUD* HUD = PC ? Cast<APWHUD>(PC->GetHUD()) : nullptr; Check(HUD && HUD->IsHelpShown(), TEXT("the H key shows the controls panel")); if (HUD && HUD->IsHelpShown()) { HUD->ToggleHelp(); } }
+	});
+	Add(TEXT("Keys: J plays an emote"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		H->GetCharacterMovement()->StopMovementImmediately();
+		H->BreakFree(10.f);
+		SavedInt = (H->GetCharacterMovement()->IsFalling() ? 1 : 0) + (H->IsStunned() ? 2 : 0);
+		PressKey(EKeys::J, 0.12f);
+	});
+	Add(TEXT("Keys: J plays an emote (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(H->IsEmoting(), FString::Printf(TEXT("the J key plays an emote (at the press: falling %d, held %d)"), SavedInt & 1, (SavedInt & 2) ? 1 : 0));
+	});
+	Add(TEXT("Keys: Z uses an inspiration"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		PS->ClearInspirations(); PS->AddInspiration(EPWInspiration::ClearMind); H->AddEndurance(-40.f); SavedA = H->GetEndurance();
+		PressKey(EKeys::Z, 0.12f);
+	});
+	Add(TEXT("Keys: Z uses an inspiration (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(PS->GetInspirations().Num() == 0 && H->GetEndurance() > SavedA, FString::Printf(TEXT("the Z key uses the first inspiration (endurance %.0f -> %.0f)"), SavedA, H->GetEndurance()));
+	});
+	Add(TEXT("Keys: R rests"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		H->AddDamageResistance(1.f, 4.f); // a passing villain's hit would end the rest at once
+		H->AddEndurance(-90.f);
+		PressKey(EKeys::R, 0.12f);
+	});
+	Add(TEXT("Keys: R rests (result)"), 0.3f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(H->IsResting(), FString::Printf(TEXT("the R key starts resting (endurance %.0f / %.0f, flying %d, held %d)"), H->GetEndurance(), H->GetMaxEndurance(), H->IsFlying() ? 1 : 0, H->IsStunned() ? 1 : 0)); H->SetResting(false);
+	});
+	Add(TEXT("Keys: Tab selects a villain"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		{
+			const FTransform At(FRotator::ZeroRotator, H->GetActorLocation() + H->GetActorForwardVector() * 600.f + FVector(0.f, 0.f, 40.f));
+			APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+			if (V) { V->SetupEnemy(EPWEnemyRank::Boss, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap); V->FinishSpawning(At); V->Stun(30.f); }
+			Victim = V; AimTarget = V; H->SetCurrentTarget(nullptr);
+		}
+		PressKey(EKeys::Tab, 0.12f);
+	});
+	Add(TEXT("Keys: Tab selects a villain (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(H->GetCurrentTarget() != nullptr, FString::Printf(TEXT("the Tab key selects a villain (%s)"), H->GetCurrentTarget() ? *H->GetCurrentTarget()->GetCharacterName().ToString() : TEXT("nobody")));
+	});
+	Add(TEXT("Keys: 1 fires the first power"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		if (Victim.IsValid()) { H->SetCurrentTarget(Victim.Get()); SavedA = Victim->GetHealth(); } RefillHero();
+		PressKey(EKeys::One, 0.12f);
+	});
+	Add(TEXT("Keys: 1 fires the first power (result)"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		if (Victim.IsValid()) { Check(Victim->GetHealth() < SavedA, FString::Printf(TEXT("the 1 key fires the first power at the target (its health %.0f -> %.0f; tray %d, %.0f cm away)"), SavedA, Victim->GetHealth(), H->GetActiveTray() + 1, FVector::Dist(H->GetActorLocation(), Victim->GetActorLocation()))); Victim->Destroy(); } Victim = nullptr; AimTarget = nullptr;
+	});
+	Add(TEXT("Keys: E talks to the contact"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		if (GM() && GM()->GetMissionState() == EPWMissionState::Active) { GM()->AbandonMission(); }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 180.f); } }
+		PressKey(EKeys::E, 0.12f);
+	});
+	Add(TEXT("Keys: E talks to the contact (result)"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		Check(GM() && GM()->GetMissionState() == EPWMissionState::Active, FString::Printf(TEXT("the E key takes a mission from the contact (%s)"), GM() ? *GM()->GetMissionObjectiveText() : TEXT("")));
 	});
 	Add(TEXT("Keys: tidy up"), 0.3f, [this]()
 	{
@@ -3416,6 +3601,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		H->SetEnhanceScreenOpen(false); H->SetInfoScreenOpen(false); H->SetJournalOpen(false); H->SetMapOpen(false);
 		if (PS->GetArchetype() != 0) { PS->AddInfluence(100000); PS->SetArchetype(0); }
 		PS->SetNotoriety(0);
+		if (GM() && GM()->GetMissionState() == EPWMissionState::Active) { GM()->AbandonMission(); }
 		RefillHero();
 	});
 	Add(TEXT("Assets stay loaded"), 0.5f, [this]()

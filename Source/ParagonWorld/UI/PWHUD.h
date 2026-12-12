@@ -25,6 +25,7 @@ public:
 	virtual void DrawHUD() override;
 
 	void ToggleHelp() { bShowHelp = !bShowHelp; }
+	bool IsHelpShown() const { return bShowHelp; }
 
 	/** Floating combat text (damage / healing numbers) that rises from a world position. */
 	/** One line in the combat log (bottom right). */

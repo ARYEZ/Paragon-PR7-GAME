@@ -41,7 +41,7 @@ private:
 	void Check(bool bCondition, const FString& What);
 	void Note(const FString& Text);
 	/** Presses and releases a real key on the player controller, so the key bindings themselves are tested. */
-	void PressKey(const FKey& Key);
+	void PressKey(const FKey& Key, float HoldSeconds = 0.12f);
 	void Shot(const FString& Name);
 	void Flush();
 	void Finish();
