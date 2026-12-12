@@ -170,6 +170,20 @@ public:
 	int32 GetTravelChoice() const { return TravelChoice; }
 	void SetTravelChoice(int32 Index) { TravelChoice = Index; SaveProgress(); }
 
+	// --- Archetype: what kind of hero this is. 0 Adept (balanced), 1 Striker, 2 Bulwark, 3 Warden. Saved. ---
+	static const int32 NumArchetypes = 4;
+	int32 GetArchetype() const { return Archetype; }
+	/** Free at level 1; later it costs the price of a respec. */
+	int32 GetArchetypeChangeCost() const { return HeroLevel <= 1 ? 0 : GetRespecCost(); }
+	bool SetArchetype(int32 NewArchetype);
+	static FString GetArchetypeName(int32 Type);
+	static FString GetArchetypeSummary(int32 Type);
+	static float GetArchetypeDamageScale(int32 Type);
+	static float GetArchetypeHealthScale(int32 Type);
+	static float GetArchetypeResistance(int32 Type);
+	static float GetArchetypeEnduranceScale(int32 Type);
+	static float GetArchetypeRechargeScale(int32 Type);
+
 	// --- Notoriety: how hard the villains come at you (0..3) ---
 	static const int32 NumNotorietyLevels = 4;
 	int32 GetNotoriety() const { return Notoriety; }
@@ -257,6 +271,7 @@ protected:
 	TMap<FName, TArray<EPWEnhancement>> Enhancements;
 	int32 TravelChoice = 0;
 	int32 Notoriety = 0;
+	int32 Archetype = 0;
 	int32 Title = 0;
 	int32 TipsSeen = 0;
 	int32 FreeEnhancements = 0;

@@ -89,6 +89,8 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Resonance, the hero's inherent power (always on): each attack that lands adds +4% damage, up to five stacks (+20%); the stacks fade after 8 s without a hit and an area power counts once | `Characters/PWCharacterBase`, `GAS/PWCombatLibrary` |
 | Respec (`K` twice on the enhancement screen): pay 400 influence per level to take back every power pick and choose again; enhancements in the forgotten powers come back as free ones | `Game/PWPlayerState`, `Characters/PWPlayerCharacter` |
 | First-time tips: eight short hints (moving and the contact, targeting, resting, picking a power, inspirations, enhancements, debt, travel powers) that each appear once, when they first apply, in a small panel above the hotbar; saved with the hero | `Characters/PWPlayerCharacter`, `Game/PWPlayerState`, `UI/PWHUD` |
+| Archetypes (`I` on the hero info screen): Adept (balanced), Striker (+15% damage, -15% health), Bulwark (+30% health, 15% less damage taken, -15% damage), Warden (powers cost 20% less endurance and recharge 15% faster, -10% damage). Free to change at level 1, the price of a respec after; saved | `Game/PWPlayerState`, `Characters/PWPlayerCharacter` |
+| Messages draw on top of open screens (at the top edge), so a "press again to confirm" line is never hidden | `UI/PWHUD` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
 
 ## First-time setup
@@ -127,7 +129,7 @@ If the level has no contact, the mission is handed out automatically after 2 sec
 
 WASD move · Mouse aim · Space jump / fly up · C or Ctrl fly down · 1–9 powers · F flight ·
 Tab next target · Left click target the enemy under the crosshair · Shift sprint on/off ·
-Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · M city map · L mission journal · U title · K respec (twice, on the enhancement screen) · J emote · Y swap power tray · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
+Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · M city map · L mission journal · U title · K respec (twice, on the enhancement screen) · I archetype (on the hero info screen) · J emote · Y swap power tray · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
 F10 twice erases the saved hero and starts over at level 1
 
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With

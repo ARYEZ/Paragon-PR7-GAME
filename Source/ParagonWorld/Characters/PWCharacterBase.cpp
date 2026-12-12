@@ -301,7 +301,8 @@ float APWCharacterBase::GetDamageResistanceRemaining() const
 
 float APWCharacterBase::GetDamageResistance() const
 {
-	return GetDamageResistanceRemaining() > 0.f ? ResistanceFraction : 0.f;
+	const float Timed = GetDamageResistanceRemaining() > 0.f ? ResistanceFraction : 0.f;
+	return 1.f - (1.f - Timed) * (1.f - GetInnateResistance());
 }
 
 void APWCharacterBase::AddDamageBoost(float Fraction, float Duration)
@@ -319,7 +320,7 @@ float APWCharacterBase::GetDamageBoostRemaining() const
 
 float APWCharacterBase::GetDamageMultiplier() const
 {
-	return (GetDamageBoostRemaining() > 0.f ? 1.f + DamageBoostFraction : 1.f) * (1.f + ResonancePerStack * GetResonanceStacks());
+	return (GetDamageBoostRemaining() > 0.f ? 1.f + DamageBoostFraction : 1.f) * (1.f + ResonancePerStack * GetResonanceStacks()) * GetInnateDamageScale();
 }
 
 void APWCharacterBase::AddResonance()

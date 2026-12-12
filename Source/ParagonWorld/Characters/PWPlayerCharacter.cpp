@@ -82,7 +82,7 @@ void APWPlayerCharacter::ApplyLevelStats(bool bRefill)
 {
 	const APWPlayerState* PS = GetPWPlayerState();
 	CharacterLevel = PS ? PS->GetHeroLevel() : 1;
-	const float MaxHealth = 200.f + 25.f * (CharacterLevel - 1);
+	const float MaxHealth = (200.f + 25.f * (CharacterLevel - 1)) * (PS ? APWPlayerState::GetArchetypeHealthScale(PS->GetArchetype()) : 1.f);
 	const float MaxEndurance = 100.f + 5.f * (CharacterLevel - 1);
 	SetMaxVitals(MaxHealth, MaxEndurance, bRefill);
 }
@@ -436,13 +436,49 @@ float APWPlayerCharacter::GetPowerAccuracyBonus(const UClass* AbilityClass) cons
 float APWPlayerCharacter::GetPowerCostScale(const UClass* AbilityClass) const
 {
 	const APWPlayerState* PS = GetPWPlayerState();
-	return PS ? PS->GetCostScale(AbilityClass) : 1.f;
+	return PS ? PS->GetCostScale(AbilityClass) * APWPlayerState::GetArchetypeEnduranceScale(PS->GetArchetype()) : 1.f;
 }
 
 float APWPlayerCharacter::GetPowerRechargeScale(const UClass* AbilityClass) const
 {
 	const APWPlayerState* PS = GetPWPlayerState();
-	return PS ? PS->GetRechargeScale(AbilityClass) : 1.f;
+	return PS ? PS->GetRechargeScale(AbilityClass) * APWPlayerState::GetArchetypeRechargeScale(PS->GetArchetype()) : 1.f;
+}
+
+float APWPlayerCharacter::GetInnateResistance() const
+{
+	const APWPlayerState* PS = GetPWPlayerState();
+	return PS ? APWPlayerState::GetArchetypeResistance(PS->GetArchetype()) : 0.f;
+}
+
+float APWPlayerCharacter::GetInnateDamageScale() const
+{
+	const APWPlayerState* PS = GetPWPlayerState();
+	return PS ? APWPlayerState::GetArchetypeDamageScale(PS->GetArchetype()) : 1.f;
+}
+
+void APWPlayerCharacter::OnCycleArchetype()
+{
+	APWPlayerState* PS = GetPWPlayerState();
+	if (!PS || !bInfoScreen || bDead)
+	{
+		return;
+	}
+	const int32 Next = (PS->GetArchetype() + 1) % APWPlayerState::NumArchetypes;
+	const int32 Cost = PS->GetArchetypeChangeCost();
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Cost > 0 && Now > ArchetypeArmedUntil)
+	{
+		// Past level 1 a change costs influence: ask twice.
+		ArchetypeArmedUntil = Now + 4.0;
+		if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+		{
+			GM->ShowMessage(FString::Printf(TEXT("Become a %s for %d influence? Press I again to confirm."), *APWPlayerState::GetArchetypeName(Next), Cost), FLinearColor(1.f, 0.85f, 0.2f), 4.f);
+		}
+		return;
+	}
+	ArchetypeArmedUntil = 0.0;
+	PS->SetArchetype(Next);
 }
 
 void APWPlayerCharacter::OnToggleEnhance()
@@ -837,6 +873,8 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(InfoAction, EKeys::P);
 	TitleAction = MakeAction(this, TEXT("IA_Title"), EInputActionValueType::Boolean);
 	InputContext->MapKey(TitleAction, EKeys::U);
+	ArchetypeAction = MakeAction(this, TEXT("IA_Archetype"), EInputActionValueType::Boolean);
+	InputContext->MapKey(ArchetypeAction, EKeys::I);
 	RespecAction = MakeAction(this, TEXT("IA_Respec"), EInputActionValueType::Boolean);
 	InputContext->MapKey(RespecAction, EKeys::K);
 	NotorietyAction = MakeAction(this, TEXT("IA_Notoriety"), EInputActionValueType::Boolean);
@@ -936,6 +974,7 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(NotorietyAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleNotoriety);
 	Input->BindAction(TitleAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleTitle);
 	Input->BindAction(RespecAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnRespec);
+	Input->BindAction(ArchetypeAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleArchetype);
 	for (int32 i = 0; i < InspirationActions.Num(); ++i)
 	{
 		Input->BindAction(InspirationActions[i], ETriggerEvent::Started, this, &APWPlayerCharacter::OnUseInspiration, i);

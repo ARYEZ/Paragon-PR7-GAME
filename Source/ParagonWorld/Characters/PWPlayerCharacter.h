@@ -38,6 +38,8 @@ public:
 	virtual bool IsPlayerHero() const override { return true; }
 	virtual float GetPowerDamageScale(const UClass* AbilityClass) const override;
 	virtual float GetPowerCostScale(const UClass* AbilityClass) const override;
+	virtual float GetInnateResistance() const override;
+	virtual float GetInnateDamageScale() const override;
 	virtual float GetPowerAccuracyBonus(const UClass* AbilityClass) const override;
 	virtual float GetPowerRechargeScale(const UClass* AbilityClass) const override;
 
@@ -152,8 +154,11 @@ protected:
 	void OnToggleJournal();
 	void OnCycleTitle();
 	void OnRespec();
+	void OnCycleArchetype();
 	UPROPERTY(Transient) TObjectPtr<UInputAction> TitleAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> RespecAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> ArchetypeAction;
+	double ArchetypeArmedUntil = 0.0;
 	double RespecArmedUntil = 0.0;
 	bool bJournalScreen = false;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> JournalAction;

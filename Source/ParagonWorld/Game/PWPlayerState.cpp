@@ -188,6 +188,62 @@ bool APWPlayerState::ChoosePower(int32 Index)
 	return true;
 }
 
+namespace
+{
+	struct FPWArchetype
+	{
+		const TCHAR* Name;
+		const TCHAR* Summary;
+		float Damage, Health, Resistance, Endurance, Recharge;
+	};
+	const FPWArchetype PWArchetypes[APWPlayerState::NumArchetypes] = {
+		{ TEXT("Adept"),   TEXT("balanced: no bonuses, no drawbacks"),                               1.00f, 1.00f, 0.00f, 1.00f, 1.00f },
+		{ TEXT("Striker"), TEXT("+15% damage, -15% health"),                                         1.15f, 0.85f, 0.00f, 1.00f, 1.00f },
+		{ TEXT("Bulwark"), TEXT("+30% health, takes 15% less damage, -15% damage"),                  0.85f, 1.30f, 0.15f, 1.00f, 1.00f },
+		{ TEXT("Warden"),  TEXT("powers cost 20% less endurance and recharge 15% faster, -10% damage"), 0.90f, 1.00f, 0.00f, 0.80f, 0.85f },
+	};
+	const FPWArchetype& PWArchetype(int32 Type) { return PWArchetypes[FMath::Clamp(Type, 0, APWPlayerState::NumArchetypes - 1)]; }
+}
+
+FString APWPlayerState::GetArchetypeName(int32 Type) { return PWArchetype(Type).Name; }
+FString APWPlayerState::GetArchetypeSummary(int32 Type) { return PWArchetype(Type).Summary; }
+float APWPlayerState::GetArchetypeDamageScale(int32 Type) { return PWArchetype(Type).Damage; }
+float APWPlayerState::GetArchetypeHealthScale(int32 Type) { return PWArchetype(Type).Health; }
+float APWPlayerState::GetArchetypeResistance(int32 Type) { return PWArchetype(Type).Resistance; }
+float APWPlayerState::GetArchetypeEnduranceScale(int32 Type) { return PWArchetype(Type).Endurance; }
+float APWPlayerState::GetArchetypeRechargeScale(int32 Type) { return PWArchetype(Type).Recharge; }
+
+bool APWPlayerState::SetArchetype(int32 NewArchetype)
+{
+	NewArchetype = FMath::Clamp(NewArchetype, 0, NumArchetypes - 1);
+	if (NewArchetype == Archetype)
+	{
+		return false;
+	}
+	APWGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<APWGameMode>() : nullptr;
+	const int32 Cost = GetArchetypeChangeCost();
+	if (Influence < Cost)
+	{
+		if (GM)
+		{
+			GM->ShowMessage(FString::Printf(TEXT("Changing archetype costs %d influence (you have %d)."), Cost, Influence), FLinearColor(1.f, 0.6f, 0.4f), 4.f);
+		}
+		return false;
+	}
+	Influence -= Cost;
+	Archetype = NewArchetype;
+	if (APWPlayerCharacter* Hero = GetPawn<APWPlayerCharacter>())
+	{
+		Hero->ApplyLevelStats(false);
+	}
+	if (GM)
+	{
+		GM->ShowMessage(FString::Printf(TEXT("Archetype: %s (%s)."), *GetArchetypeName(Archetype), *GetArchetypeSummary(Archetype)), FLinearColor(1.f, 0.85f, 0.2f), 5.f);
+	}
+	SaveProgress();
+	return true;
+}
+
 FString APWPlayerState::GetTipText(int32 Tip)
 {
 	static const TCHAR* const Tips[NumTips] = {
@@ -378,6 +434,7 @@ void APWPlayerState::SaveProgress() const
 	Save->TravelChoice = TravelChoice;
 	Save->Notoriety = Notoriety;
 	Save->Title = Title;
+	Save->Archetype = Archetype;
 	Save->TipsSeen = TipsSeen;
 	Save->FreeEnhancements = FreeEnhancements;
 	Save->Defeats = Defeats;
@@ -452,6 +509,7 @@ bool APWPlayerState::LoadProgress()
 	TravelChoice = FMath::Clamp(Save->TravelChoice, 0, 2);
 	Notoriety = FMath::Clamp(Save->Notoriety, 0, NumNotorietyLevels - 1);
 	Title = FMath::Clamp(Save->Title, 0, NumTitles - 1);
+	Archetype = FMath::Clamp(Save->Archetype, 0, NumArchetypes - 1);
 	TipsSeen = Save->TipsSeen;
 	FreeEnhancements = FMath::Max(0, Save->FreeEnhancements);
 	Defeats = FMath::Max(0, Save->Defeats);

@@ -48,6 +48,9 @@ public:
 	/** Takes Fraction (0..1) less damage for Duration seconds. */
 	void AddDamageResistance(float Fraction, float Duration);
 	float GetDamageResistance() const;
+	/** Always-on traits of the character itself (the hero's archetype). */
+	virtual float GetInnateResistance() const { return 0.f; }
+	virtual float GetInnateDamageScale() const { return 1.f; }
 	float GetDamageResistanceRemaining() const;
 	/** Deals (1 + Fraction) damage for Duration seconds. */
 	void AddDamageBoost(float Fraction, float Duration);

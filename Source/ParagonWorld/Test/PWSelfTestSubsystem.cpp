@@ -2822,6 +2822,50 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Victim = nullptr;
 		AimTarget = nullptr;
 	});
+	Add(TEXT("Archetypes"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		PS->AddInfluence(100000);
+		if (PS->GetArchetype() != 0) { PS->SetArchetype(0); }
+		H->ClearResonance();
+		const float Health0 = H->GetMaxHealth();
+		const float Damage0 = H->GetDamageMultiplier();
+		const float Cost0 = H->GetPowerCostScale(UPWAbility_MindBolt::StaticClass());
+		const float Rech0 = H->GetPowerRechargeScale(UPWAbility_MindBolt::StaticClass());
+		const int32 Purse = PS->GetInfluence();
+		const bool bStriker = PS->SetArchetype(1) && FMath::IsNearlyEqual(H->GetMaxHealth(), Health0 * 0.85f, 1.f) && FMath::IsNearlyEqual(H->GetDamageMultiplier(), Damage0 * 1.15f, 0.001f);
+		Check(bStriker,
+			FString::Printf(TEXT("Striker: more damage, less health (%.0f -> %.0f health, x%.2f damage)"), Health0, H->GetMaxHealth(), H->GetDamageMultiplier() / Damage0));
+		Check(PS->GetInfluence() == Purse - PS->GetArchetypeChangeCost() && PS->GetArchetypeChangeCost() > 0, TEXT("past level 1 a change of archetype costs influence"));
+		const bool bBulwark = PS->SetArchetype(2) && FMath::IsNearlyEqual(H->GetMaxHealth(), Health0 * 1.30f, 1.f) && H->GetDamageResistance() >= 0.149f && H->GetHealth() <= H->GetMaxHealth();
+		Check(bBulwark,
+			FString::Printf(TEXT("Bulwark: more health and built-in resistance (%.0f health, %.0f%% resistance)"), H->GetMaxHealth(), H->GetDamageResistance() * 100.f));
+		Check(PS->SetArchetype(3) && FMath::IsNearlyEqual(H->GetPowerCostScale(UPWAbility_MindBolt::StaticClass()), Cost0 * 0.8f, 0.001f) && FMath::IsNearlyEqual(H->GetPowerRechargeScale(UPWAbility_MindBolt::StaticClass()), Rech0 * 0.85f, 0.001f),
+			TEXT("Warden: powers cost less endurance and recharge faster"));
+		Check(!PS->SetArchetype(3), TEXT("choosing the archetype you already are does nothing"));
+		H->SetInfoScreenOpen(true);
+	});
+	Add(TEXT("Archetypes: picture"), 0.5f, [this]()
+	{
+		if (Hero()) { Shot(TEXT("52_archetype")); }
+	});
+	Add(TEXT("Archetypes: back to Adept"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS) { return; }
+		H->SetInfoScreenOpen(false);
+		PS->AddInfluence(-PS->GetInfluence());
+		Check(!PS->SetArchetype(0) && PS->GetArchetype() == 3, TEXT("no influence, no change"));
+		PS->AddInfluence(100000);
+		PS->SetArchetype(0);
+		Check(PS->GetArchetype() == 0 && FMath::IsNearlyEqual(H->GetInnateResistance(), 0.f, 0.001f) && FMath::IsNearlyEqual(H->GetInnateDamageScale(), 1.f, 0.001f), TEXT("back to Adept: the bonuses are gone"));
+		PS->AddInfluence(-PS->GetInfluence());
+		PS->AddInfluence(30000);
+		RefillHero();
+	});
 	Add(TEXT("Tips"), 0.5f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();

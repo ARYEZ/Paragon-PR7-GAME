@@ -68,7 +68,7 @@ protected:
 	static FLinearColor GetConColor(int32 EnemyLevel, int32 HeroLevel);
 	void DrawNameplates(const APWPlayerCharacter* Hero);
 	void DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM);
-	void DrawMessages(const APWGameMode* GM);
+	void DrawMessages(const APWGameMode* GM, bool bScreenOpen);
 	void DrawPowerChoice(const APWPlayerState* PS);
 	void DrawTip(const class APWPlayerCharacter* Hero);
 	/** Splits Text into rows no wider than MaxW. */

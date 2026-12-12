@@ -100,7 +100,6 @@ void APWHUD::DrawHUD()
 	if (GM)
 	{
 		DrawMission(Hero, GM);
-		DrawMessages(GM);
 	}
 	if (Hero && PS && Hero->IsEnhanceScreenOpen())
 	{
@@ -125,6 +124,12 @@ void APWHUD::DrawHUD()
 		{
 			DrawTip(Hero);
 		}
+	}
+	if (GM)
+	{
+		// After the screens, so a "press again to confirm" line is never hidden under one.
+		const bool bScreenOpen = Hero && (Hero->IsEnhanceScreenOpen() || Hero->IsInfoScreenOpen() || Hero->IsMapOpen() || Hero->IsJournalOpen());
+		DrawMessages(GM, bScreenOpen);
 	}
 	if (bShowHelp)
 	{
@@ -285,7 +290,7 @@ void APWHUD::DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 			FLinearColor(1.f, 0.55f, 0.35f), X, Y, SmallFont());
 		Y += 18.f;
 	}
-	if (Hero->GetDamageResistance() > 0.f)
+	if (Hero->GetDamageResistanceRemaining() > 0.f)
 	{
 		const bool bFull = Hero->GetDamageResistance() >= 0.99f;
 		DrawText(bFull
@@ -600,17 +605,19 @@ void APWHUD::DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 	}
 }
 
-void APWHUD::DrawMessages(const APWGameMode* GM)
+void APWHUD::DrawMessages(const APWGameMode* GM, bool bScreenOpen)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	float Y = Canvas->ClipY * 0.18f;
+	// With a screen open the lines move to the top edge, between the vitals and the mission panel, and only the newest two show.
+	float Y = bScreenOpen ? 6.f : Canvas->ClipY * 0.18f;
+	const float WrapW = bScreenOpen ? FMath::Min(440.f, Canvas->ClipX - 80.f) : FMath::Min(760.f, Canvas->ClipX - 80.f);
 	// Only the five newest messages: a longer stack would run into the panels below it.
 	int32 Live = 0;
 	for (const FPWHudMessage& Msg : GM->GetMessages())
 	{
 		Live += Msg.ExpireTime >= Now ? 1 : 0;
 	}
-	int32 Skip = FMath::Max(0, Live - 5);
+	int32 Skip = FMath::Max(0, Live - (bScreenOpen ? 2 : 5));
 	for (const FPWHudMessage& Msg : GM->GetMessages())
 	{
 		if (Msg.ExpireTime < Now || Skip-- > 0)
@@ -623,7 +630,7 @@ void APWHUD::DrawMessages(const APWGameMode* GM)
 		// A dark strip behind each line keeps it readable over the street and over nameplates.
 		// A long line (a contact's briefing) is wrapped so it stays clear of the panels at the sides.
 		TArray<FString> Lines;
-		WrapText(Msg.Text, MediumFont(), FMath::Min(760.f, Canvas->ClipX - 80.f), Lines);
+		WrapText(Msg.Text, MediumFont(), WrapW, Lines);
 		for (const FString& Row : Lines)
 		{
 			float TW = 0.f, TH = 0.f;
@@ -918,6 +925,7 @@ void APWHUD::DrawHelp()
 		{ TEXT("M"), TEXT("City map") },
 		{ TEXT("L"), TEXT("Mission journal") },
 		{ TEXT("U"), TEXT("Change your title (earned by level and badges)") },
+		{ TEXT("I"), TEXT("On the hero info screen (P): change archetype - Adept, Striker, Bulwark or Warden (free at level 1)") },
 		{ TEXT("K"), TEXT("On the enhancement screen: respec (press twice) - pay influence to choose your powers again") },
 		{ TEXT("-"), TEXT("Resonance (always on): each attack that lands adds +4% damage, up to +20%; fades after 8 s without a hit") },
 		{ TEXT("J"), TEXT("Emote (press again for the next one)") },
@@ -1540,9 +1548,9 @@ void APWHUD::DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 void APWHUD::DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
 {
 	const float W = 600.f;
-	const float H = 290.f + 20.f * APWPlayerState::NumBadges;
+	const float H = 334.f + 18.f * APWPlayerState::NumBadges;
 	const float X = (Canvas->ClipX - W) * 0.5f;
-	const float Y = FMath::Max(90.f, (Canvas->ClipY - H) * 0.5f - 20.f);
+	const float Y = FMath::Max(40.f, (Canvas->ClipY - H) * 0.5f); // (the panel must fit a 720-line screen)
 	const FLinearColor Gold = PR7Accent; // (name kept from the old gold chrome)
 	const FLinearColor Grey(0.8f, 0.8f, 0.8f);
 
@@ -1557,6 +1565,12 @@ void APWHUD::DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
 		DrawText(Value, FLinearColor::White, X + 230.f, RowY, SmallFont());
 		RowY += 20.f;
 	};
+	{
+		const int32 Cost = PS->GetArchetypeChangeCost();
+		Row(Cost > 0 ? FString::Printf(TEXT("Archetype  [I: change, %d]"), Cost) : FString(TEXT("Archetype  [I to change]")), APWPlayerState::GetArchetypeName(PS->GetArchetype()));
+		DrawText(APWPlayerState::GetArchetypeSummary(PS->GetArchetype()), Grey, X + 44.f, RowY, SmallFont());
+		RowY += 24.f;
+	}
 	Row(TEXT("Villains defeated"), FString::FromInt(PS->GetDefeats()));
 	Row(TEXT("Bosses defeated"), FString::FromInt(PS->GetBossDefeats()));
 	Row(TEXT("Missions completed"), FString::FromInt(PS->GetMissionsCompleted()));
@@ -1577,7 +1591,7 @@ void APWHUD::DrawInfo(const APWPlayerCharacter* Hero, const APWPlayerState* PS)
 	RowY += 12.f;
 	DrawText(FString::Printf(TEXT("BADGES  %d / %d"), PS->GetBadgeCount(), APWPlayerState::NumBadges), Gold, X + 24.f, RowY, SmallFont());
 	RowY += 24.f;
-	for (int32 i = 0; i < APWPlayerState::NumBadges; ++i, RowY += 20.f)
+	for (int32 i = 0; i < APWPlayerState::NumBadges; ++i, RowY += 18.f)
 	{
 		const bool bHas = PS->HasBadge(i);
 		DrawRect(bHas ? Gold : FLinearColor(0.f, 0.f, 0.f, 0.6f), X + 24.f, RowY + 2.f, 14.f, 14.f);
