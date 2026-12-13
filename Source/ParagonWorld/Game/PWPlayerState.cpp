@@ -89,6 +89,7 @@ void APWPlayerState::LevelUp()
 	{
 		Hero->ApplyLevelStats(true);
 		APWPowerVisual::SpawnEffect(Hero, TEXT("LevelUp"), Hero->GetActorLocation() - FVector(0.f, 0.f, Hero->GetSimpleCollisionHalfHeight()));
+		Hero->PlayGesture(TEXT("LevelUp")); // (only when standing with nothing else to do)
 	}
 
 	FString Message = FString::Printf(TEXT("Level up! You are now level %d."), HeroLevel);

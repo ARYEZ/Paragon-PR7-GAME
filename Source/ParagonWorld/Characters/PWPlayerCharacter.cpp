@@ -318,6 +318,7 @@ void APWPlayerCharacter::UpdateTips()
 void APWPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateHeroAnimation();
 	UpdateTips();
 	SafeGroundTimer -= DeltaSeconds;
 	if (SafeGroundTimer <= 0.f)
@@ -698,20 +699,230 @@ bool APWPlayerCharacter::PlayEmote(int32 Index)
 	{
 		return false;
 	}
-	// Play it where the power animations play: whatever slot those montages were authored for.
-	FName Slot = TEXT("DefaultSlot");
-	for (const TPair<FName, TSoftObjectPtr<UAnimMontage>>& Pair : Settings->PowerMontages)
+	SetResting(false);
+	EmoteMontage = Anim->PlaySlotAnimationAsDynamicMontage(Gesture, GetPowerSlot(), 0.25f, 0.25f, 1.f, 1);
+	return EmoteMontage != nullptr;
+}
+
+// ---------------------------------------------------------------------------
+// The hero's own animations
+// ---------------------------------------------------------------------------
+
+FName APWPlayerCharacter::GetPowerSlot() const
+{
+	if (CachedPowerSlot.IsNone())
 	{
-		const UAnimMontage* Known = Pair.Value.LoadSynchronous();
-		if (Known && Known->SlotAnimTracks.Num() > 0)
+		// Where the power animations play: whatever slot the pack's montages were authored for.
+		CachedPowerSlot = TEXT("DefaultSlot");
+		for (const TPair<FName, TSoftObjectPtr<UAnimMontage>>& Pair : UPWAssetSettings::Get()->PowerMontages)
 		{
-			Slot = Known->SlotAnimTracks[0].SlotName;
-			break;
+			const UAnimMontage* Known = Pair.Value.LoadSynchronous();
+			if (Known && Known->SlotAnimTracks.Num() > 0 && Known->GetSkeleton() && GetMesh() && GetMesh()->GetSkeletalMeshAsset() && Known->GetSkeleton() == GetMesh()->GetSkeletalMeshAsset()->GetSkeleton())
+			{
+				CachedPowerSlot = Known->SlotAnimTracks[0].SlotName;
+				break;
+			}
 		}
 	}
-	SetResting(false);
-	EmoteMontage = Anim->PlaySlotAnimationAsDynamicMontage(Gesture, Slot, 0.25f, 0.25f, 1.f, 1);
-	return EmoteMontage != nullptr;
+	return CachedPowerSlot;
+}
+
+bool APWPlayerCharacter::HasFullBodyCurve(const UAnimSequence* Sequence)
+{
+	return Sequence && Sequence->HasCurveData(TEXT("FullBody"), false);
+}
+
+UAnimSequence* APWPlayerCharacter::FindHeroAnim(FName Key) const
+{
+	const TSoftObjectPtr<UAnimSequence>* Entry = UPWAssetSettings::Get()->HeroAnims.Find(Key);
+	UAnimSequence* Sequence = (Entry && !Entry->IsNull()) ? Entry->LoadSynchronous() : nullptr;
+	return (Sequence && !Sequence->IsValidAdditive()) ? Sequence : nullptr;
+}
+
+bool APWPlayerCharacter::HasPowerAnimation(FName Key) const
+{
+	return !GetPowerAnimationName(Key).IsNone();
+}
+
+FName APWPlayerCharacter::GetPowerAnimationName(FName Key) const
+{
+	if (const UAnimSequence* Own = FindHeroAnim(Key))
+	{
+		return Own->GetFName();
+	}
+	const TSoftObjectPtr<UAnimMontage>* Entry = UPWAssetSettings::Get()->PowerMontages.Find(Key);
+	const UAnimMontage* Montage = (Entry && !Entry->IsNull()) ? Entry->LoadSynchronous() : nullptr;
+	return Montage ? Montage->GetFName() : NAME_None;
+}
+
+UAnimMontage* APWPlayerCharacter::PlayHeroSequence(UAnimSequence* Sequence, float BlendIn, float BlendOut, int32 Loops, float MaxSeconds, EPWHeroAnim Kind)
+{
+	UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (!Anim || !Sequence || Sequence->IsValidAdditive() || bUseSimpleAnim)
+	{
+		return nullptr;
+	}
+	UAnimMontage* Montage = Anim->PlaySlotAnimationAsDynamicMontage(Sequence, GetPowerSlot(), BlendIn, BlendOut, 1.f, FMath::Max(1, Loops));
+	if (!Montage)
+	{
+		return nullptr;
+	}
+	HeroAnimMontage = Montage;
+	HeroAnimKind = Kind;
+	HeroAnimName = Sequence->GetFName();
+	GetWorldTimerManager().ClearTimer(HeroAnimTimer);
+	if (MaxSeconds > 0.f && Sequence->GetPlayLength() * FMath::Max(1, Loops) > MaxSeconds + 0.1f)
+	{
+		// Long flourishes are cut short so the hero is never stuck in one.
+		TWeakObjectPtr<UAnimMontage> WeakMontage(Montage);
+		GetWorldTimerManager().SetTimer(HeroAnimTimer, FTimerDelegate::CreateWeakLambda(this, [this, WeakMontage]()
+		{
+			UAnimInstance* Now = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+			if (Now && WeakMontage.IsValid() && !bDead && Now->Montage_IsPlaying(WeakMontage.Get()))
+			{
+				Now->Montage_Stop(0.3f, WeakMontage.Get());
+			}
+		}), MaxSeconds, false);
+	}
+	return Montage;
+}
+
+void APWPlayerCharacter::StopHeroAnim(float BlendOut)
+{
+	UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (Anim && HeroAnimMontage && Anim->Montage_IsPlaying(HeroAnimMontage))
+	{
+		Anim->Montage_Stop(BlendOut, HeroAnimMontage);
+	}
+	GetWorldTimerManager().ClearTimer(HeroAnimTimer);
+}
+
+EPWHeroAnim APWPlayerCharacter::GetHeroAnimKind() const
+{
+	const UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	return (Anim && HeroAnimMontage && Anim->Montage_IsActive(HeroAnimMontage)) ? HeroAnimKind : EPWHeroAnim::None;
+}
+
+FName APWPlayerCharacter::GetHeroAnimPlaying() const
+{
+	return GetHeroAnimKind() != EPWHeroAnim::None ? HeroAnimName : FName();
+}
+
+void APWPlayerCharacter::PlayMontageByKey(FName Key)
+{
+	if (!bDead && !bUseSimpleAnim)
+	{
+		if (UAnimSequence* Own = FindHeroAnim(Key))
+		{
+			StopEmote();
+			if (PlayHeroSequence(Own, 0.1f, 0.22f, 1, 1.8f, EPWHeroAnim::Cast))
+			{
+				return;
+			}
+		}
+		// One of the pack's own montages: whatever of ours was playing gives way to it.
+		HeroAnimKind = EPWHeroAnim::None;
+		GetWorldTimerManager().ClearTimer(HeroAnimTimer);
+	}
+	Super::PlayMontageByKey(Key);
+}
+
+bool APWPlayerCharacter::PlayGesture(FName Key, float MaxSeconds, bool bEvenOverMontage)
+{
+	const UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (!Anim || bDead || IsStunned() || IsFlying() || GetCharacterMovement()->IsFalling() || (!bEvenOverMontage && Anim->IsAnyMontagePlaying()))
+	{
+		return false;
+	}
+	UAnimSequence* Sequence = FindHeroAnim(Key);
+	return Sequence && PlayHeroSequence(Sequence, 0.2f, 0.3f, 1, MaxSeconds, EPWHeroAnim::Gesture) != nullptr;
+}
+
+void APWPlayerCharacter::PlayHitReaction(const AActor* From)
+{
+	Super::PlayHitReaction(From);
+	const UWorld* World = GetWorld();
+	const UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (!Anim || !World || bDead || bUseSimpleAnim || IsStunned() || World->GetTimeSeconds() - LastHeroFlinch < 0.6)
+	{
+		return;
+	}
+	// A flinch never cuts a cast, a knock-back or one of the pack's attack montages short.
+	const EPWHeroAnim Now = GetHeroAnimKind();
+	if (Now == EPWHeroAnim::Cast || Now == EPWHeroAnim::Knock || Now == EPWHeroAnim::Death || (Now == EPWHeroAnim::None && Anim->IsAnyMontagePlaying() && !IsEmoting()))
+	{
+		return;
+	}
+	static const FName Keys[] = { TEXT("HitFront"), TEXT("HitBack"), TEXT("HitLeft"), TEXT("HitRight") };
+	UAnimSequence* Sequence = FindHeroAnim(Keys[FMath::Clamp(GetHitSide(From), 0, 3)]);
+	Sequence = Sequence ? Sequence : FindHeroAnim(Keys[0]);
+	if (!Sequence || (HasFullBodyCurve(Sequence) && GetVelocity().SizeSquared2D() > FMath::Square(60.f)))
+	{
+		return; // (a whole-body flinch would freeze the legs of a running hero)
+	}
+	if (PlayHeroSequence(Sequence, 0.06f, 0.2f, 1, 0.3f, EPWHeroAnim::Flinch))
+	{
+		LastHeroFlinch = World->GetTimeSeconds();
+		EmoteMontage = nullptr;
+	}
+}
+
+void APWPlayerCharacter::OnKnockedBack(float Strength, float UpStrength)
+{
+	Super::OnKnockedBack(Strength, UpStrength);
+	if (bDead || bUseSimpleAnim || (UpStrength < 200.f && Strength < 500.f))
+	{
+		return;
+	}
+	if (UAnimSequence* Sequence = FindHeroAnim(TEXT("Knock")))
+	{
+		StopEmote();
+		PlayHeroSequence(Sequence, 0.08f, 0.3f, 1, 1.5f, EPWHeroAnim::Knock);
+	}
+}
+
+bool APWPlayerCharacter::PlayDeathAnimation()
+{
+	UAnimSequence* Sequence = bDiedOnGround ? FindHeroAnim(TEXT("Death")) : nullptr;
+	UAnimMontage* Montage = Sequence ? PlayHeroSequence(Sequence, 0.1f, 0.f, 1, 0.f, EPWHeroAnim::Death) : nullptr;
+	if (Montage)
+	{
+		Montage->bEnableAutoBlendOut = false; // stays down
+	}
+	return Montage != nullptr;
+}
+
+void APWPlayerCharacter::UpdateHeroAnimation()
+{
+	UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	if (!Anim || bDead || bUseSimpleAnim)
+	{
+		return;
+	}
+	if (!QueuedGesture.IsNone())
+	{
+		if (GetWorld()->GetTimeSeconds() > QueuedGestureUntil || PlayGesture(QueuedGesture, 3.f, true))
+		{
+			QueuedGesture = NAME_None;
+		}
+	}
+	// Held or asleep: the stun loop for as long as it lasts.
+	const EPWHeroAnim Now = GetHeroAnimKind();
+	if (IsStunned())
+	{
+		if (Now != EPWHeroAnim::Stun && Now != EPWHeroAnim::Knock)
+		{
+			if (UAnimSequence* Sequence = FindHeroAnim(TEXT("Stun")))
+			{
+				StopEmote();
+				PlayHeroSequence(Sequence, 0.15f, 0.25f, 999, 0.f, EPWHeroAnim::Stun);
+			}
+		}
+	}
+	else if (Now == EPWHeroAnim::Stun)
+	{
+		StopHeroAnim(0.25f);
+	}
 }
 
 void APWPlayerCharacter::OnEmote()
@@ -967,6 +1178,8 @@ APWCharacterBase* APWPlayerCharacter::GetAimedEnemy() const
 
 void APWPlayerCharacter::HandleDeath(AActor* Killer)
 {
+	bDiedOnGround = !bDead && GetCharacterMovement()->IsMovingOnGround();
+	GetWorldTimerManager().ClearTimer(HeroAnimTimer);
 	Super::HandleDeath(Killer);
 	bResting = false;
 	QueuedPower = nullptr;
@@ -1190,6 +1403,10 @@ void APWPlayerCharacter::OnMove(const FInputActionValue& Value)
 	if (EmoteMontage && Axis.SizeSquared() > 0.04f)
 	{
 		StopEmote(); // walking off ends the gesture
+	}
+	if (Axis.SizeSquared() > 0.04f && GetHeroAnimKind() == EPWHeroAnim::Gesture)
+	{
+		StopHeroAnim(0.2f);
 	}
 	if (!Axis.IsNearlyZero(0.2f))
 	{

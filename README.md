@@ -59,6 +59,8 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | More pack effects: villain muzzle flashes (Spark Gunner, Mortar, Wisp), a bite impact, stars over a held villain, a column of light on level-up, a shield and a heal effect (Psi Barrier, Psychic Mend, Second Wind, Iron Hide, Shield Core, Gilded Mend), an arrival flash for ambushers, rift creatures, the Familiar and Teleport, a dust wave when a boss winds up a Ground Pound, and a burst of scrap when a defeated villain's body is cleared away | `Actors/PWPowerVisual`, `GAS/`, `Characters/PWEnemyCharacter` |
 | Villain animation: villains have no Animation Blueprint, so `UPWSimpleAnimInstance` cross-fades their plain sequences (idle and run by speed, then one action on top). Each villain type has several attacks (never the same twice running), flinches from four sides (additive, layered over whatever it is doing; not for poison ticks), a stun loop while held or asleep, a knock-back, and several falls. The giant monster's Ground Pound has its own wind-up. Set per villain in `Config/DefaultGame.ini` (`AttackAnims`, `HitAnims`, `DeathAnims`, `StunAnim`, `KnockAnim`, `HeavyAttackAnim`) | `Animation/PWSimpleAnimInstance`, `Characters/PWCharacterBase`, `Core/PWAssetSettings` |
 | Looks gallery (`-PWSelfTest -PWLooksProbe`): a short separate run that lines every villain type up in front of the camera, takes a picture of each animation state, then shows 52 of the packs' effects four at a time. Nothing is checked; it is for choosing by eye (`Saved/SelfTest/a*.png`, `f*.png`) | `Test/PWSelfTestSubsystem` |
+| Hero animation: the hero keeps the Phase pack's Animation Blueprint, and the pack's unused plain sequences are played over it in the slot its attack montages use (whole body when standing, upper body when running). 22 powers map to 17 different casts through `HeroAnims` in `Config/DefaultGame.ini`; the same map holds the flinch, stun loop, knock-back, fall, get-up and level-up flourish. The pack's hit reactions are additive and cannot be played this way, so the flinch is a shortened stun-start | `Characters/PWPlayerCharacter`, `Core/PWAssetSettings` |
+| Hero gallery (`-PWSelfTest -PWHeroLooksProbe`): plays 39 of the hero pack's animations facing the camera, two pictures each (`Saved/SelfTest/h*.png`), and reports each one's length and whether it can be played | `Test/PWSelfTestSubsystem` |
 | Gilt Seers heal: Gilded Mend restores 30% health to the most wounded Gilt ally within 11 m every 9 s, so Seers are the priority target | `GAS/PWEnemyPowers`, `AI/PWEnemyAIController` |
 | Voice sounds (wordless effort cues from the asset packs): hero cast, pain and defeat; boss and giant monster attack, slam, pain and defeat. Throttled; not yet checked by ear | `Actors/PWPowerVisual` |
 | Scrap Enforcers enrage below 40% health: +50% damage for 12 s, once (the Scrap answer to the Gilt healers) | `Characters/PWEnemyCharacter` |
@@ -250,7 +252,13 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
 26. Watch the effects (also new): a muzzle flash when a Spark Gunner fires, a column of light when you level up,
     a flash where ambushers and rift creatures appear, a dust wave when a boss winds up its Ground Pound. The
     first time each effect appears in a session it can be a moment late while Unreal prepares it.
-27. Listen: the hero and the boss have voice sounds (cast, pain, defeat). These have not been checked by ear yet,
+27. Watch the hero (new, and only checked in still pictures): each power should have its own cast, such as arms
+    flung wide for Kinetic Burst, hands to the head for Psychic Scream and a pointing throw for Telekinetic
+    Slam. Standing still the whole body moves; running, only the upper body. The hero should hunch briefly when
+    hit, slump with stars overhead when held, stagger when a boss throws them, fall down when defeated (go limp
+    if defeated in the air) and rise from a crouch on returning. Levelling up while standing still plays a
+    hand-on-hip pose that ends when you move. Say which casts look wrong for their power.
+28. Listen: the hero and the boss have voice sounds (cast, pain, defeat). These have not been checked by ear yet,
     so say if they are too loud, too frequent or just wrong.
 
 ## Git

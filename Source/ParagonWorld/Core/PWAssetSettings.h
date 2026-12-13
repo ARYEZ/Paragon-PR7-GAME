@@ -177,6 +177,14 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Animation")
 	TMap<FName, TSoftObjectPtr<UAnimMontage>> PowerMontages;
 
+	/**
+	 * The hero's own animations: plain sequences played in the slot the power montages use. A power key found here
+	 * wins over Power Montages. Other keys used by code: HitFront (and HitBack, HitLeft, HitRight if the pack has them), Knock, Stun, Death,
+	 * Respawn, LevelUp. Leave Death out to go limp instead.
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Animation")
+	TMap<FName, TSoftObjectPtr<class UAnimSequence>> HeroAnims;
+
 	/** Hero emotes (J cycles through them): plain animation sequences, played in the same slot as the power montages. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	TArray<TSoftObjectPtr<class UAnimSequence>> HeroEmotes;

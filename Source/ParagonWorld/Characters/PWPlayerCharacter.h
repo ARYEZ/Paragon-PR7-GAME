@@ -5,6 +5,9 @@
 #include "InputActionValue.h"
 #include "PWPlayerCharacter.generated.h"
 
+/** What the hero's own animation player is doing (see APWPlayerCharacter::PlayHeroSequence). */
+enum class EPWHeroAnim : uint8 { None, Cast, Flinch, Stun, Knock, Gesture, Death };
+
 class USpringArmComponent;
 class UCameraComponent;
 class UInputAction;
@@ -54,6 +57,26 @@ public:
 	/** Emotes (J): plays the next gesture from the asset settings. Moving or using a power cuts it short. */
 	bool PlayEmote(int32 Index);
 	bool IsEmoting() const;
+
+	// The hero's own animations (Project Settings > Hero Anims), played over the Animation Blueprint.
+	virtual void PlayMontageByKey(FName Key) override;
+	virtual void OnKnockedBack(float Strength, float UpStrength) override;
+	class UAnimMontage* PlayHeroSequence(class UAnimSequence* Sequence, float BlendIn, float BlendOut, int32 Loops, float MaxSeconds, EPWHeroAnim Kind);
+	/** A flourish that gives way to anything else: walking off, a power, a hit. */
+	bool PlayGesture(FName Key, float MaxSeconds = 2.5f, bool bEvenOverMontage = false);
+	/** Plays the gesture as soon as the hero can (on the ground, model ready), giving up after Window seconds. */
+	void QueueGesture(FName Key, float Window = 1.5f) { QueuedGesture = Key; QueuedGestureUntil = GetWorld() ? GetWorld()->GetTimeSeconds() + Window : 0.0; }
+	void StopHeroAnim(float BlendOut = 0.2f);
+	class UAnimSequence* FindHeroAnim(FName Key) const;
+	/** True if the key has an animation to play: one of the hero's own, or a pack montage. */
+	bool HasPowerAnimation(FName Key) const;
+	FName GetPowerAnimationName(FName Key) const;
+	/** What is playing now (None once it has finished or is fading out). */
+	EPWHeroAnim GetHeroAnimKind() const;
+	FName GetHeroAnimPlaying() const;
+	EPWHeroAnim GetLastHeroAnimKind() const { return HeroAnimKind; }
+	FName GetLastHeroAnimName() const { return HeroAnimName; }
+	static bool HasFullBodyCurve(const class UAnimSequence* Sequence);
 	static int32 GetEmoteCount();
 	static FString GetEmoteName(int32 Index);
 
@@ -191,6 +214,19 @@ protected:
 	int32 NextEmote = 0;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> EmoteAction;
 	UPROPERTY(Transient) TObjectPtr<class UAnimMontage> EmoteMontage;
+	UPROPERTY(Transient) TObjectPtr<class UAnimMontage> HeroAnimMontage;
+	EPWHeroAnim HeroAnimKind = EPWHeroAnim::None;
+	FName HeroAnimName;
+	FTimerHandle HeroAnimTimer;
+	double LastHeroFlinch = -100.0;
+	FName QueuedGesture;
+	double QueuedGestureUntil = 0.0;
+	bool bDiedOnGround = false;
+	mutable FName CachedPowerSlot;
+	FName GetPowerSlot() const;
+	void UpdateHeroAnimation();
+	virtual void PlayHitReaction(const AActor* From) override;
+	virtual bool PlayDeathAnimation() override;
 	bool bMapScreen = false;
 	bool bCreateScreen = false;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> ConfirmAction;

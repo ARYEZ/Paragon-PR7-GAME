@@ -170,6 +170,7 @@ UPWAbility_Teleport::UPWAbility_Teleport()
 	EnduranceCost = 12.f;
 	CooldownDuration = 1.5f;
 	PowerColor = FLinearColor(0.6f, 0.8f, 1.f);
+	MontageKey = TEXT("Teleport");
 }
 
 bool UPWAbility_Teleport::ExecutePower(APWCharacterBase* Character)
@@ -226,6 +227,7 @@ UPWAbility_EmberDart::UPWAbility_EmberDart()
 	BurnPerSecond = 3.f;
 	BurnSeconds = 3;
 	PowerColor = FLinearColor(1.f, 0.5f, 0.15f);
+	MontageKey = TEXT("EmberDart");
 }
 
 UPWAbility_SearingLance::UPWAbility_SearingLance()
@@ -237,6 +239,7 @@ UPWAbility_SearingLance::UPWAbility_SearingLance()
 	BurnPerSecond = 8.f;
 	BurnSeconds = 4;
 	PowerColor = FLinearColor(1.f, 0.35f, 0.1f);
+	MontageKey = TEXT("SearingLance");
 }
 
 UPWAbility_Flashfire::UPWAbility_Flashfire()
@@ -249,6 +252,7 @@ UPWAbility_Flashfire::UPWAbility_Flashfire()
 	BurnPerSecond = 5.f;
 	BurnSeconds = 4;
 	PowerColor = FLinearColor(1.f, 0.65f, 0.2f);
+	MontageKey = TEXT("Flashfire");
 }
 
 // ---------------------------------------------------------------------------
@@ -488,7 +492,7 @@ UPWAbility_MindStorm::UPWAbility_MindStorm()
 	Description = LOCTEXT("StormDesc", "Psionic detonation on your target that hits everything nearby.");
 	EnduranceCost = 22.f;
 	CooldownDuration = 14.f;
-	MontageKey = TEXT("PsionicLance");
+	MontageKey = TEXT("MindStorm");
 	PowerColor = FLinearColor(0.35f, 0.5f, 1.f);
 	MaxTargetRange = Range;
 }
@@ -534,7 +538,7 @@ UPWAbility_PsiBarrier::UPWAbility_PsiBarrier()
 	Description = LOCTEXT("BarrierDesc", "Wrap yourself in force: take half damage for 12 seconds.");
 	EnduranceCost = 15.f;
 	CooldownDuration = 30.f;
-	MontageKey = TEXT("KineticBurst");
+	MontageKey = TEXT("PsiBarrier");
 	PowerColor = FLinearColor(0.3f, 0.9f, 0.9f);
 }
 
@@ -557,7 +561,7 @@ UPWAbility_MindLock::UPWAbility_MindLock()
 	Description = LOCTEXT("LockDesc", "Seize your target's mind: it cannot move or attack for 6 seconds.");
 	EnduranceCost = 10.f;
 	CooldownDuration = 12.f;
-	MontageKey = TEXT("TelekineticSlam");
+	MontageKey = TEXT("MindLock");
 	PowerColor = FLinearColor(0.7f, 0.5f, 1.f);
 	bRequiresTarget = true;
 	MaxTargetRange = Range;
@@ -594,7 +598,7 @@ UPWAbility_DrainPsyche::UPWAbility_DrainPsyche()
 	Description = LOCTEXT("DrainDesc", "Leech your target's will: damages it and restores your endurance and some health.");
 	EnduranceCost = 5.f;
 	CooldownDuration = 16.f;
-	MontageKey = TEXT("TelekineticSlam");
+	MontageKey = TEXT("DrainPsyche");
 	PowerColor = FLinearColor(0.3f, 0.5f, 1.f);
 	bRequiresTarget = true;
 	MaxTargetRange = Range;
@@ -629,7 +633,7 @@ UPWAbility_DreadWave::UPWAbility_DreadWave()
 	Description = LOCTEXT("DreadDesc", "Every villain around you is held for 4 seconds (bosses 1). No damage.");
 	EnduranceCost = 25.f;
 	CooldownDuration = 35.f;
-	MontageKey = TEXT("KineticBurst");
+	MontageKey = TEXT("DreadWave");
 	PowerColor = FLinearColor(0.55f, 0.3f, 0.8f);
 }
 
@@ -656,6 +660,7 @@ UPWAbility_Focus::UPWAbility_Focus()
 	EnduranceCost = 10.f;
 	CooldownDuration = 45.f;
 	PowerColor = FLinearColor(1.f, 0.45f, 0.3f);
+	MontageKey = TEXT("Focus");
 }
 
 bool UPWAbility_Focus::ExecutePower(APWCharacterBase* Character)
@@ -685,7 +690,7 @@ UPWAbility_PsionicEcho::UPWAbility_PsionicEcho()
 	Description = LOCTEXT("EchoDesc", "Summon a psionic copy of yourself that fights beside you for 30 seconds.");
 	EnduranceCost = 30.f;
 	CooldownDuration = 75.f;
-	MontageKey = TEXT("KineticBurst");
+	MontageKey = TEXT("PsionicEcho");
 	PowerColor = FLinearColor(0.45f, 0.35f, 1.f);
 }
 
@@ -721,6 +726,7 @@ UPWAbility_MindfireAura::UPWAbility_MindfireAura()
 	CooldownDuration = 4.f;
 	bIsToggle = true;
 	PowerColor = FLinearColor(1.f, 0.45f, 0.85f);
+	MontageKey = TEXT("MindfireAura");
 }
 
 bool UPWAbility_MindfireAura::ExecutePower(APWCharacterBase* Character)
@@ -771,6 +777,7 @@ UPWAbility_MindVeil::UPWAbility_MindVeil()
 	CooldownDuration = 2.f;
 	bIsToggle = true;
 	PowerColor = FLinearColor(0.7f, 0.65f, 1.f);
+	MontageKey = TEXT("MindVeil");
 }
 
 bool UPWAbility_MindVeil::ExecutePower(APWCharacterBase* Character)
@@ -814,7 +821,7 @@ UPWAbility_Turncoat::UPWAbility_Turncoat()
 	Description = LOCTEXT("TurncoatDesc", "Twist your target's loyalties: it fights its own gang for 15 seconds. The rest do not notice you. Bosses are only dazed.");
 	EnduranceCost = 20.f;
 	CooldownDuration = 40.f;
-	MontageKey = TEXT("TelekineticSlam");
+	MontageKey = TEXT("Turncoat");
 	PowerColor = FLinearColor(0.85f, 0.55f, 1.f);
 	bRequiresTarget = true;
 	MaxTargetRange = Range;
@@ -852,7 +859,7 @@ UPWAbility_SummonFamiliar::UPWAbility_SummonFamiliar()
 	Description = LOCTEXT("FamiliarDesc", "Call a psychic familiar that follows you and blasts villains for 60 seconds. Villains ignore it. Only one at a time.");
 	EnduranceCost = 30.f;
 	CooldownDuration = 90.f;
-	MontageKey = TEXT("TelekineticSlam");
+	MontageKey = TEXT("SummonFamiliar");
 	PowerColor = FLinearColor(0.5f, 0.7f, 1.f);
 }
 
@@ -904,7 +911,7 @@ UPWAbility_Hush::UPWAbility_Hush()
 	Description = LOCTEXT("HushDesc", "Your target and every villain within 6 m of it fall asleep for 20 seconds (bosses 5). A hit wakes a sleeper. They do not notice you.");
 	EnduranceCost = 18.f;
 	CooldownDuration = 45.f;
-	MontageKey = TEXT("TelekineticSlam");
+	MontageKey = TEXT("Hush");
 	PowerColor = FLinearColor(0.6f, 0.75f, 1.f);
 	bRequiresTarget = true;
 	MaxTargetRange = Range;

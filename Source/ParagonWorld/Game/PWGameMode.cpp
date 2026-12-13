@@ -386,6 +386,10 @@ void APWGameMode::RespawnPlayer(AController* Controller)
 	if (APWCharacterBase* Hero = Cast<APWCharacterBase>(Controller->GetPawn()))
 	{
 		Hero->AddDamageResistance(1.f, 5.f);
+		if (APWPlayerCharacter* Player = Cast<APWPlayerCharacter>(Hero))
+		{
+			Player->QueueGesture(TEXT("Respawn")); // getting back up, once on the ground
+		}
 	}
 }
 

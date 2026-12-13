@@ -510,6 +510,43 @@ void UPWSelfTestSubsystem::BuildSteps()
 		return;
 	}
 
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWHeroLooksProbe")))
+	{
+		// A gallery, not a test: the hero turned to the camera and put through every plain animation in the hero pack,
+		// two pictures each. The report says how long each one is and whether it takes over the whole body.
+		static const TCHAR* const Names[] = { TEXT("Ability_E"), TEXT("Ability_E_Land"), TEXT("Ability_Q"), TEXT("Ability_R_Alt"), TEXT("Ability_R_Alt_Loop"), TEXT("Bound"), TEXT("Cast"), TEXT("Cast_MSA"), TEXT("Death"), TEXT("Death_Fwd_Proto"), TEXT("HitReact_Bwd"), TEXT("HitReact_Fwd"), TEXT("HitReact_Left"), TEXT("HitReact_Right"), TEXT("KnockBack"), TEXT("KnockBack_BWD"), TEXT("LevelStart"), TEXT("Primary_Attack_A_Fast"), TEXT("Primary_Attack_A_Medium"), TEXT("Primary_Attack_A_Slow"), TEXT("Primary_Attack_B_Fast"), TEXT("Primary_Attack_B_Slow"), TEXT("Primary_Attack_C_Fast"), TEXT("Primary_Attack_C_Slow"), TEXT("Primary_Attack_D_Fast"), TEXT("Primary_Attack_D_Slow"), TEXT("Recall"), TEXT("Respawn"), TEXT("RMB_Intro"), TEXT("RMB_Loop"), TEXT("RMB_Pull"), TEXT("RMB_Throw"), TEXT("R_Ability_Intro"), TEXT("R_Ability_Loop"), TEXT("Stun_Loop"), TEXT("Stun_Start"), TEXT("VictoryPose_1"), TEXT("Jump_Land"), TEXT("JumpPad") };
+		Add(TEXT("Hero looks: set up"), 20.f, [this]()
+		{
+			APWPlayerCharacter* H = Hero();
+			if (!H || !GM()) { return; }
+			GM()->CancelEvents();
+			for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+			RefillHero();
+			H->AddDamageResistance(0.99f, 600.f);
+			APWEnemyCharacter* Probe = SpawnKeyTarget(); // finds a clear direction and turns the camera to it
+			if (Probe) { Probe->Destroy(); }
+			if (APWPlayerState* PS = HeroState()) { while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); } }
+		});
+		for (int32 i = 0; i < UE_ARRAY_COUNT(Names); ++i)
+		{
+			Add(TEXT("Hero looks: play"), 1.6f, [this, i]()
+			{
+				APWPlayerCharacter* H = Hero();
+				if (!H) { return; }
+				const FString Name = Names[i];
+				UAnimSequence* S = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/ParagonPhase/Characters/Heroes/Phase/Animations/%s.%s"), *Name, *Name));
+				if (!S) { Note(FString::Printf(TEXT("LOOKS HERO %02d %s: MISSING"), i + 1, *Name)); return; }
+				H->SetActorRotation(FRotator(0.f, H->GetControlRotation().Yaw + 150.f, 0.f));
+				const bool bPlayed = H->PlayHeroSequence(S, 0.1f, 0.2f, 1, 0.f, EPWHeroAnim::Cast) != nullptr;
+				Note(FString::Printf(TEXT("LOOKS HERO %02d %s: length=%.2f additive=%d fullbody=%d rootmotion=%d played=%d"), i + 1, *Name, S->GetPlayLength(), S->IsValidAdditive(), APWPlayerCharacter::HasFullBodyCurve(S), S->HasRootMotion(), bPlayed));
+			});
+			Add(TEXT("Hero looks: first picture"), 0.35f, [this, i]() { Shot(FString::Printf(TEXT("h%02d_a_%s"), i + 1, Names[i])); });
+			Add(TEXT("Hero looks: second picture"), 0.55f, [this, i]() { Shot(FString::Printf(TEXT("h%02d_b_%s"), i + 1, Names[i])); });
+		}
+		Add(TEXT("Done"), 1.5f, [this]() {});
+		return;
+	}
+
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWLooksProbe")))
 	{
 		// A gallery, not a test: every villain type lined up in front of the camera and put through its animations
@@ -5127,6 +5164,111 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(bBroke, FString::Printf(TEXT("The body breaks apart when it is cleared away (gone %d, effects %d -> %d)"), !AnimVillain.IsValid(), SavedInt, APWPowerVisual::GetEffectsPlayed()));
 		Check(APWPowerVisual::HasEffect(TEXT("LevelUp")) && APWPowerVisual::HasEffect(TEXT("Shield")) && APWPowerVisual::HasEffect(TEXT("Heal")) && APWPowerVisual::HasEffect(TEXT("SpawnIn")) && APWPowerVisual::HasEffect(TEXT("BossRoar")) && APWPowerVisual::HasEffect(TEXT("MinionMuzzle")),
 			TEXT("The new level-up, shield, heal, arrival, boss roar and muzzle effects are all found in the packs"));
+	});
+
+	// --- Hero animation: a cast of its own for every power, flinches, a stun loop, a knock-back, a fall and getting back up ---
+	static bool bHeroAnims = false;
+	Add(TEXT("Hero animation"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		bHeroAnims = false;
+		if (!H || !GM()) { return; }
+		GM()->CancelEvents();
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+		RefillHero();
+		if (!H->HasPowerAnimation(TEXT("MindBolt")) || !H->FindHeroAnim(TEXT("KineticBurst"))) { Note(TEXT("hero has no animations of its own (asset packs missing?): hero animation checks skipped")); return; }
+		bHeroAnims = true;
+		static const TCHAR* const Keys[] = { TEXT("MindBolt"), TEXT("PsionicLance"), TEXT("KineticBurst"), TEXT("TelekineticSlam"), TEXT("PsychicMend"), TEXT("PsychicScream"), TEXT("MindStorm"), TEXT("PsiBarrier"), TEXT("MindLock"), TEXT("DrainPsyche"), TEXT("DreadWave"),
+			TEXT("Focus"), TEXT("PsionicEcho"), TEXT("Turncoat"), TEXT("SummonFamiliar"), TEXT("Hush"), TEXT("Teleport"), TEXT("EmberDart"), TEXT("SearingLance"), TEXT("Flashfire"), TEXT("MindfireAura"), TEXT("MindVeil") };
+		FString Missing;
+		TSet<FName> Distinct;
+		for (const TCHAR* Key : Keys)
+		{
+			const FName Anim = H->GetPowerAnimationName(Key);
+			if (Anim.IsNone()) { Missing += FString(Key) + TEXT(" "); } else { Distinct.Add(Anim); }
+		}
+		Check(Missing.IsEmpty(), FString::Printf(TEXT("Every hero power has an animation to play (missing: %s)"), Missing.IsEmpty() ? TEXT("none") : *Missing));
+		Check(Distinct.Num() >= 14, FString::Printf(TEXT("The hero's 22 animated powers use many different animations (%d)"), Distinct.Num()));
+		H->PlayMontageByKey(TEXT("KineticBurst"));
+	});
+	Add(TEXT("Hero animation: a cast"), 0.3f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !bHeroAnims) { return; }
+		Check(H->GetHeroAnimKind() == EPWHeroAnim::Cast && H->GetHeroAnimPlaying() == H->GetPowerAnimationName(TEXT("KineticBurst")), FString::Printf(TEXT("Kinetic Burst plays its own cast animation (%s)"), *H->GetHeroAnimPlaying().ToString()));
+	});
+	Add(TEXT("Hero animation: cast over, then a hit"), 2.4f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !bHeroAnims) { return; }
+		Check(H->GetHeroAnimKind() == EPWHeroAnim::None, FString::Printf(TEXT("The cast animation ends by itself (%s)"), *H->GetHeroAnimPlaying().ToString()));
+		H->OnDamaged(5.f, nullptr);
+	});
+	Add(TEXT("Hero animation: a flinch, then held"), 0.15f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !bHeroAnims) { return; }
+		Check(H->GetHeroAnimKind() == EPWHeroAnim::Flinch, FString::Printf(TEXT("A hit makes the hero flinch (%s)"), *H->GetHeroAnimPlaying().ToString()));
+		H->BreakFree(0.f);
+		H->Stun(1.2f);
+	});
+	Add(TEXT("Hero animation: held"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !bHeroAnims) { return; }
+		Check(H->IsStunned() && H->GetHeroAnimKind() == EPWHeroAnim::Stun, FString::Printf(TEXT("A held hero loops a stun animation (%s)"), *H->GetHeroAnimPlaying().ToString()));
+		Shot(TEXT("64_hero_held"));
+	});
+	Add(TEXT("Hero animation: free again, then thrown"), 1.3f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !bHeroAnims) { return; }
+		Check(!H->IsStunned() && H->GetHeroAnimKind() != EPWHeroAnim::Stun, TEXT("The hero's stun animation ends with the hold"));
+		H->OnKnockedBack(700.f, 450.f);
+	});
+	Add(TEXT("Hero animation: knock-back, then a level-up flourish"), 0.2f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !bHeroAnims) { return; }
+		Check(H->GetHeroAnimKind() == EPWHeroAnim::Knock, FString::Printf(TEXT("A thrown hero plays a knock-back animation (%s)"), *H->GetHeroAnimPlaying().ToString()));
+		H->StopHeroAnim(0.f);
+	});
+	Add(TEXT("Hero animation: flourish"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !bHeroAnims) { return; }
+		const bool bPlayed = H->PlayGesture(TEXT("LevelUp"));
+		Check(bPlayed && H->GetHeroAnimKind() == EPWHeroAnim::Gesture, FString::Printf(TEXT("A standing hero plays a flourish on levelling up (%s)"), *H->GetHeroAnimPlaying().ToString()));
+		H->PlayMontageByKey(TEXT("PsychicMend"));
+		Check(H->GetHeroAnimKind() == EPWHeroAnim::Cast, TEXT("A power takes over from the flourish"));
+	});
+	Add(TEXT("Hero animation: defeated"), 2.2f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !bHeroAnims) { return; }
+		SavedInt = H->GetCharacterMovement()->IsMovingOnGround() ? 1 : 0;
+		H->HandleDeath(nullptr);
+	});
+	Add(TEXT("Hero animation: the fall"), 0.9f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !bHeroAnims) { return; }
+		if (SavedInt == 1 && H->FindHeroAnim(TEXT("Death")))
+		{
+			Check(H->IsDead() && H->GetHeroAnimKind() == EPWHeroAnim::Death, FString::Printf(TEXT("A defeated hero plays a fall and stays down (%s)"), *H->GetHeroAnimPlaying().ToString()));
+		}
+		Shot(TEXT("65_hero_fall"));
+	});
+	Add(TEXT("Hero animation: back up"), 4.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!bHeroAnims) { return; }
+		const bool bUp = H && !H->IsDead();
+		Check(bUp, TEXT("The hero is back after the fall"));
+		if (bUp && H->FindHeroAnim(TEXT("Respawn")))
+		{
+			Check(H->GetLastHeroAnimKind() == EPWHeroAnim::Gesture && H->GetLastHeroAnimName() == H->FindHeroAnim(TEXT("Respawn"))->GetFName(), FString::Printf(TEXT("The hero gets back up with an animation (%s)"), *H->GetLastHeroAnimName().ToString()));
+		}
 	});
 
 	Add(TEXT("Done"), 1.5f, [this]() {});

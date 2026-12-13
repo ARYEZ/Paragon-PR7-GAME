@@ -416,6 +416,10 @@ void APWCharacterBase::HandleDeath(AActor* Killer)
 		// One of several ways to fall; the last frame is held until the body is cleared away.
 		Simple->PlayAction(SimpleDeaths[FMath::RandHelper(SimpleDeaths.Num())], 5, 0.1f, 0.f, false, true);
 	}
+	else if (PlayDeathAnimation())
+	{
+		// (the hero's own fall, held)
+	}
 	else if (MeshComp && MeshComp->GetSkeletalMeshAsset() && MeshComp->GetPhysicsAsset())
 	{
 		MeshComp->SetCollisionProfileName(TEXT("Ragdoll"));
@@ -676,19 +680,19 @@ int32 APWCharacterBase::GetNumSimpleHits() const
 
 void APWCharacterBase::UpdateSimpleAnimation(float DeltaSeconds)
 {
-	UPWSimpleAnimInstance* Simple = GetSimpleAnim();
-	if (!Simple || bDead)
+	if (bDead)
 	{
 		return;
 	}
 
-	// Held or asleep: the stun loop for as long as it lasts, with stars overhead.
+	// Held or asleep: stars overhead for everyone, and the stun loop for as long as it lasts.
 	const bool bHeld = IsStunned();
-	if (bHeld && SimpleStun && Simple->GetAction() != SimpleStun)
+	UPWSimpleAnimInstance* Simple = GetSimpleAnim();
+	if (Simple && bHeld && SimpleStun && Simple->GetAction() != SimpleStun)
 	{
 		Simple->PlayAction(SimpleStun, 3, 0.15f, 0.25f, true);
 	}
-	else if (!bHeld && SimpleStun && Simple->GetAction() == SimpleStun)
+	else if (Simple && !bHeld && SimpleStun && Simple->GetAction() == SimpleStun)
 	{
 		Simple->StopAction(SimpleStun);
 	}
@@ -714,13 +718,7 @@ void APWCharacterBase::PlayHitReaction(const AActor* From)
 	{
 		return;
 	}
-	// Which side it came from, as the character sees it.
-	int32 Side = 0;
-	if (From && From != this)
-	{
-		const FVector Local = GetActorTransform().InverseTransformVectorNoScale(From->GetActorLocation() - GetActorLocation());
-		Side = FMath::Abs(Local.X) >= FMath::Abs(Local.Y) ? (Local.X >= 0.f ? 0 : 1) : (Local.Y < 0.f ? 2 : 3);
-	}
+	const int32 Side = GetHitSide(From);
 	UAnimSequence* Hit = SimpleHits.IsValidIndex(Side) ? SimpleHits[Side].Get() : nullptr;
 	if (!Hit)
 	{
@@ -733,6 +731,16 @@ void APWCharacterBase::PlayHitReaction(const AActor* From)
 	{
 		LastHitReaction = GetWorld()->GetTimeSeconds();
 	}
+}
+
+int32 APWCharacterBase::GetHitSide(const AActor* From) const
+{
+	if (!From || From == this)
+	{
+		return 0;
+	}
+	const FVector Local = GetActorTransform().InverseTransformVectorNoScale(From->GetActorLocation() - GetActorLocation());
+	return FMath::Abs(Local.X) >= FMath::Abs(Local.Y) ? (Local.X >= 0.f ? 0 : 1) : (Local.Y < 0.f ? 2 : 3);
 }
 
 void APWCharacterBase::OnKnockedBack(float Strength, float UpStrength)

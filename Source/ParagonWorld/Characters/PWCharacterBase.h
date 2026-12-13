@@ -42,7 +42,7 @@ public:
 	/** The villains' animation player (null for characters with an Animation Blueprint). */
 	UPWSimpleAnimInstance* GetSimpleAnim() const;
 	/** Animation only: the character was thrown back or into the air. */
-	void OnKnockedBack(float Strength, float UpStrength);
+	virtual void OnKnockedBack(float Strength, float UpStrength);
 	int32 GetNumSimpleAttacks() const { return SimpleAttacks.Num(); }
 	int32 GetNumSimpleDeaths() const { return SimpleDeaths.Num(); }
 	int32 GetNumSimpleHits() const;
@@ -159,7 +159,7 @@ public:
 	virtual float GetPowerRechargeScale(const UClass* AbilityClass) const { return 1.f; }
 	FVector GetMuzzleLocation() const;
 	void FaceTowards(const FVector& Point);
-	void PlayMontageByKey(FName Key);
+	virtual void PlayMontageByKey(FName Key);
 
 protected:
 	virtual void BeginPlay() override;
@@ -224,7 +224,11 @@ protected:
 
 	// Simple animation (no Anim BP): plain sequences cross-faded by UPWSimpleAnimInstance.
 	void UpdateSimpleAnimation(float DeltaSeconds);
-	void PlayHitReaction(const AActor* From);
+	virtual void PlayHitReaction(const AActor* From);
+	/** 0 front, 1 back, 2 left, 3 right: where a hit came from, as the character sees it. */
+	int32 GetHitSide(const AActor* From) const;
+	/** Characters with an Animation Blueprint: play a fall instead of going limp. False = go limp. */
+	virtual bool PlayDeathAnimation() { return false; }
 
 	UPROPERTY(Transient) TObjectPtr<UAnimSequence> SimpleIdle;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequence> SimpleMove;
