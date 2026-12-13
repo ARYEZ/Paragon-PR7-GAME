@@ -57,8 +57,7 @@ bool UPWAbility_EnemyMelee::ExecutePower(APWCharacterBase* Character)
 				UPWCombatLibrary::Knockback(Target, Attacker->GetActorLocation(), HitKnockback, 250.f);
 			}
 		}
-		APWPowerVisual::SpawnPulse(Attacker, Center, HitRange * 0.35f, Color, 0.15f);
-		APWPowerVisual::SpawnEffect(Attacker, Effect, Center, Attacker->GetActorRotation());
+		APWPowerVisual::SpawnEffectOrPulse(Attacker, Effect, Center, HitRange * 0.35f, Color, 0.15f, Attacker->GetActorRotation());
 	};
 
 	if (HitDelay > 0.f)
@@ -105,7 +104,7 @@ UPWAbility_EnemyBolt::UPWAbility_EnemyBolt()
 	CooldownDuration = 2.2f;
 	MontageKey = TEXT("MinionShot");
 	PowerColor = FLinearColor(1.f, 0.35f, 0.1f);
-	CastEffect = NAME_None;
+	CastEffect = TEXT("MinionMuzzle");
 	TrailEffect = NAME_None;
 	ImpactEffect = TEXT("EnemyBoltImpact");
 	WorldHitEffect = NAME_None;
@@ -190,8 +189,8 @@ bool UPWAbility_GiltMend::ExecutePower(APWCharacterBase* Character)
 	{
 		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Patient->GetActorLocation(), 10.f, PowerColor, 0.45f);
 	}
-	APWPowerVisual::SpawnPulse(Character, Patient->GetActorLocation(), 120.f, PowerColor, 0.45f);
-	APWPowerVisual::SpawnEffect(Character, TEXT("SelfBuff"), Patient->GetActorLocation());
+	APWPowerVisual::SpawnEffect(Character, TEXT("Heal"), Patient->GetActorLocation());
+	APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("SelfBuff"), Patient->GetActorLocation(), 120.f, PowerColor, 0.45f);
 	APWHUD::AddCombatLog(Character, Patient == Character
 		? FString::Printf(TEXT("%s mends its own wounds."), *Character->GetCharacterName().ToString())
 		: FString::Printf(TEXT("%s mends %s."), *Character->GetCharacterName().ToString(), *Patient->GetCharacterName().ToString()), PowerColor);
@@ -216,6 +215,7 @@ bool UPWAbility_BossSlam::ExecutePower(APWCharacterBase* Character)
 {
 	const FVector Center = Character->GetActorLocation();
 	APWPowerVisual::SpawnPulse(Character, Center, Radius, FLinearColor(1.f, 0.1f, 0.05f), WindUp);
+	APWPowerVisual::SpawnEffect(Character, TEXT("BossRoar"), Center - FVector(0.f, 0.f, Character->GetSimpleCollisionHalfHeight()));
 	APWPowerVisual::PlayVoice(Character, TEXT("BossSlam"), 0.f, Character->GetSimpleCollisionHalfHeight() > 160.f ? 0.75f : 1.f);
 
 	TWeakObjectPtr<APWCharacterBase> WeakCharacter(Character);
@@ -239,6 +239,7 @@ bool UPWAbility_BossSlam::ExecutePower(APWCharacterBase* Character)
 			UPWCombatLibrary::Knockback(Target, Center, Push, PushUp);
 		}
 		APWPowerVisual::SpawnPulse(Boss, Center, HitRadius, Color, 0.25f);
+		APWPowerVisual::SpawnEffect(Boss, TEXT("BossShockwave"), Center - FVector(0.f, 0.f, Boss->GetSimpleCollisionHalfHeight()));
 		const APWEnemyCharacter* Slammer = Cast<APWEnemyCharacter>(Boss);
 		APWPowerVisual::SpawnEffect(Boss, (Slammer && Slammer->GetRank() == EPWEnemyRank::Monster) ? FName(TEXT("MonsterSlam")) : FName(TEXT("BossSlam")),
 			Center - FVector(0.f, 0.f, Boss->GetSimpleCollisionHalfHeight()));
@@ -259,6 +260,7 @@ UPWAbility_HollowBite::UPWAbility_HollowBite()
 	PoisonPerSecond = 3.f;
 	PoisonSeconds = 5;
 	PowerColor = FLinearColor(0.5f, 1.f, 0.3f);
+	HitEffect = TEXT("BiteHit");
 }
 
 UPWAbility_HollowBossMelee::UPWAbility_HollowBossMelee()
@@ -289,10 +291,14 @@ bool UPWAbility_WispDrain::ExecutePower(APWCharacterBase* Character)
 	}
 	Character->FaceTowards(Target->GetActorLocation());
 	APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Target->GetActorLocation(), 9.f, PowerColor, 0.4f);
+	APWPowerVisual::SpawnEffect(Character, TEXT("SpitMuzzle"), Character->GetMuzzleLocation(), (Target->GetActorLocation() - Character->GetMuzzleLocation()).Rotation());
 	if (UPWCombatLibrary::ApplyDamage(Character, Target, Damage))
 	{
 		Target->AddEndurance(-EnduranceDrain);
-		APWPowerVisual::SpawnEffect(Character, TEXT("EnemyBoltImpact"), Target->GetActorLocation());
+		if (!APWPowerVisual::SpawnEffect(Character, TEXT("SpitHit"), Target->GetActorLocation()))
+		{
+			APWPowerVisual::SpawnEffect(Character, TEXT("EnemyBoltImpact"), Target->GetActorLocation());
+		}
 		if (Target->IsPlayerHero())
 		{
 			APWHUD::AddCombatLog(Character, FString::Printf(TEXT("%s drains %.0f of your endurance."), *Character->GetCharacterName().ToString(), EnduranceDrain), PowerColor);
@@ -349,6 +355,7 @@ bool UPWAbility_MortarShell::ExecutePower(APWCharacterBase* Character)
 
 	++GShellsFired;
 	APWPowerVisual::SpawnBeam(Character, Muzzle, Apex, 14.f, PowerColor, 0.35f);
+	APWPowerVisual::SpawnEffect(Character, TEXT("SiegeMuzzle"), Muzzle, (Apex - Muzzle).Rotation());
 	APWPowerVisual::SpawnPulse(Character, Center, Radius, FLinearColor(1.f, 0.15f, 0.05f), FlightTime);
 	if (Target->IsPlayerHero())
 	{

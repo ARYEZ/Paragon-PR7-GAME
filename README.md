@@ -55,7 +55,10 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Ambushes: after some boss hunts and recover missions a four-villain crew spawns a short run away and comes straight for the hero | `Game/PWGameMode` |
 | Battle cries: the villain who spots the hero shouts a line (speech bubble and combat log) | `Characters/PWEnemyCharacter`, `UI/PWHUD` |
 | City-wide navigation: at startup the level's nav bounds are stretched over every gang, contact and player start and the navmesh rebuilds (runtime generation is Dynamic), so villains path around buildings and fences | `Game/PWGameMode`, `Config/DefaultEngine.ini` |
-| Particle effects from the asset packs layered on the placeholder glows: bolt cast, trail and impact, beam impact, burst flash, buff and hold effects, villain hits, boss and monster slams. Missing packs are skipped silently | `Actors/PWPowerVisual` |
+| Particle effects from the asset packs: bolt cast, trail and impact, beam impact, burst flash, buff and hold effects, villain hits, boss and monster slams. Where a pack effect exists the plain glowing ball is no longer drawn with it (`SpawnEffectOrPulse`); area powers keep their flat disc because it shows the radius. Missing packs fall back to the glows | `Actors/PWPowerVisual` |
+| More pack effects: villain muzzle flashes (Spark Gunner, Mortar, Wisp), a bite impact, stars over a held villain, a column of light on level-up, a shield and a heal effect (Psi Barrier, Psychic Mend, Second Wind, Iron Hide, Shield Core, Gilded Mend), an arrival flash for ambushers, rift creatures, the Familiar and Teleport, a dust wave when a boss winds up a Ground Pound, and a burst of scrap when a defeated villain's body is cleared away | `Actors/PWPowerVisual`, `GAS/`, `Characters/PWEnemyCharacter` |
+| Villain animation: villains have no Animation Blueprint, so `UPWSimpleAnimInstance` cross-fades their plain sequences (idle and run by speed, then one action on top). Each villain type has several attacks (never the same twice running), flinches from four sides (additive, layered over whatever it is doing; not for poison ticks), a stun loop while held or asleep, a knock-back, and several falls. The giant monster's Ground Pound has its own wind-up. Set per villain in `Config/DefaultGame.ini` (`AttackAnims`, `HitAnims`, `DeathAnims`, `StunAnim`, `KnockAnim`, `HeavyAttackAnim`) | `Animation/PWSimpleAnimInstance`, `Characters/PWCharacterBase`, `Core/PWAssetSettings` |
+| Looks gallery (`-PWSelfTest -PWLooksProbe`): a short separate run that lines every villain type up in front of the camera, takes a picture of each animation state, then shows 52 of the packs' effects four at a time. Nothing is checked; it is for choosing by eye (`Saved/SelfTest/a*.png`, `f*.png`) | `Test/PWSelfTestSubsystem` |
 | Gilt Seers heal: Gilded Mend restores 30% health to the most wounded Gilt ally within 11 m every 9 s, so Seers are the priority target | `GAS/PWEnemyPowers`, `AI/PWEnemyAIController` |
 | Voice sounds (wordless effort cues from the asset packs): hero cast, pain and defeat; boss and giant monster attack, slam, pain and defeat. Throttled; not yet checked by ear | `Actors/PWPowerVisual` |
 | Scrap Enforcers enrage below 40% health: +50% damage for 12 s, once (the Scrap answer to the Gilt healers) | `Characters/PWEnemyCharacter` |
@@ -239,7 +242,15 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
     From level 4, open the map (`M`) and visit the second contact, Dr. Maren Okafor, for Hollow jobs.
 24. Villains shout when they spot you (speech bubble and combat log), and should now walk around fences and
     buildings to reach you instead of getting stuck on them.
-25. Listen: the hero and the boss have voice sounds (cast, pain, defeat). These have not been checked by ear yet,
+25. Watch the villains move (new, and only checked in still pictures): they should ease between standing, running
+    and attacking instead of snapping; swing in more than one way; flinch when you hit them; slump under a hold
+    with stars overhead; get thrown by Telekinetic Slam and Kinetic Burst; and fall in different ways. A few
+    seconds after a villain falls its body should break apart in a burst of scrap. Say if any of it looks wrong,
+    too slow, too floaty (the knock-back especially) or too busy.
+26. Watch the effects (also new): a muzzle flash when a Spark Gunner fires, a column of light when you level up,
+    a flash where ambushers and rift creatures appear, a dust wave when a boss winds up its Ground Pound. The
+    first time each effect appears in a session it can be a moment late while Unreal prepares it.
+27. Listen: the hero and the boss have voice sounds (cast, pain, defeat). These have not been checked by ear yet,
     so say if they are too loud, too frequent or just wrong.
 
 ## Git

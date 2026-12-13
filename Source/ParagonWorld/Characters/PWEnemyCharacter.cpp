@@ -470,4 +470,23 @@ void APWEnemyCharacter::HandleDeath(AActor* Killer)
 	SetLifeSpan(6.f);
 }
 
+void APWEnemyCharacter::LifeSpanExpired()
+{
+	if (IsDead() && IsUsingSimpleAnim())
+	{
+		FName Break;
+		if (Faction == EPWFaction::Hollow || Rank == EPWEnemyRank::Monster)
+		{
+			Break = Rank == EPWEnemyRank::Lieutenant ? TEXT("BreakBrute") : TEXT("BreakHollow");
+		}
+		else
+		{
+			Break = Rank == EPWEnemyRank::Lieutenant ? TEXT("BreakSuper") : Rank == EPWEnemyRank::Siege ? TEXT("BreakSiege") : Rank == EPWEnemyRank::RangedMinion ? TEXT("BreakRanged") : TEXT("BreakMelee");
+		}
+		const FVector Where = GetMesh() ? GetMesh()->Bounds.Origin : GetActorLocation(); // where the body ended up lying, not where it stood
+		APWPowerVisual::SpawnEffect(this, Break, Where);
+	}
+	Super::LifeSpanExpired();
+}
+
 #undef LOCTEXT_NAMESPACE

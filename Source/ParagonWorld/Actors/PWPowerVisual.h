@@ -32,6 +32,13 @@ public:
 	 */
 	static class UParticleSystemComponent* SpawnEffect(const UObject* WorldContext, FName Key, const FVector& Location,
 		const FRotator& Rotation = FRotator::ZeroRotator, float Scale = 1.f, USceneComponent* AttachTo = nullptr);
+	/** The same for any particle asset by its full path (the looks gallery uses this to audition effects). */
+	static class UParticleSystemComponent* SpawnEffectAsset(const UObject* WorldContext, const TCHAR* AssetPath, const FVector& Location,
+		const FRotator& Rotation = FRotator::ZeroRotator, float Scale = 1.f, USceneComponent* AttachTo = nullptr);
+	static bool HasEffect(FName Key);
+	/** The pack effect when there is one, the plain glowing pulse when there is not (so nothing ever shows both). */
+	static void SpawnEffectOrPulse(const UObject* WorldContext, FName Key, const FVector& Location, float PulseRadius, const FLinearColor& PulseColor, float PulseDuration,
+		const FRotator& Rotation = FRotator::ZeroRotator, float Scale = 1.f);
 	static int32 GetEffectsPlayed();
 
 	/**

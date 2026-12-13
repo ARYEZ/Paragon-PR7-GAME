@@ -11,6 +11,8 @@ class UPWAttributeSet;
 class UGameplayAbility;
 class UStaticMeshComponent;
 class UAnimSequenceBase;
+class UAnimSequence;
+class UPWSimpleAnimInstance;
 struct FPWCharacterVisual;
 
 /** Shared hero/villain character: GAS component, vitals, cooldown bookkeeping, death. */
@@ -37,6 +39,15 @@ public:
 	const FText& GetCharacterName() const { return CharacterName; }
 	bool IsUsingPlaceholder() const;
 	bool IsUsingSimpleAnim() const { return bUseSimpleAnim; }
+	/** The villains' animation player (null for characters with an Animation Blueprint). */
+	UPWSimpleAnimInstance* GetSimpleAnim() const;
+	/** Animation only: the character was thrown back or into the air. */
+	void OnKnockedBack(float Strength, float UpStrength);
+	int32 GetNumSimpleAttacks() const { return SimpleAttacks.Num(); }
+	int32 GetNumSimpleDeaths() const { return SimpleDeaths.Num(); }
+	int32 GetNumSimpleHits() const;
+	bool HasSimpleStun() const { return SimpleStun != nullptr; }
+	bool HasSimpleKnock() const { return SimpleKnock != nullptr; }
 
 	void SetMaxVitals(float NewMaxHealth, float NewMaxEndurance, bool bRefill);
 	void AddEndurance(float Delta);
@@ -211,17 +222,26 @@ protected:
 	double ResonanceUntil = 0.0;
 	double ResonanceLastGain = -100.0;
 
-	// Simple single-node animation (no Anim BP)
+	// Simple animation (no Anim BP): plain sequences cross-faded by UPWSimpleAnimInstance.
 	void UpdateSimpleAnimation(float DeltaSeconds);
-	void PlaySimpleAnim(UAnimSequenceBase* Anim, bool bLoop);
+	void PlayHitReaction(const AActor* From);
 
-	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> SimpleIdle;
-	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> SimpleMove;
-	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> SimpleAttack;
-	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> SimpleDeath;
-	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> SimpleCurrent;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequence> SimpleIdle;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequence> SimpleMove;
+	UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequence>> SimpleAttacks;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequence> SimpleHeavyAttack;
+	/** Front, back, left, right (any may be missing). */
+	UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequence>> SimpleHits;
+	UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequence>> SimpleDeaths;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequence> SimpleStun;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequence> SimpleKnock;
 	bool bUseSimpleAnim = false;
-	float SimpleOneShotRemaining = 0.f;
+	int32 LastSimpleAttack = INDEX_NONE;
+	/** True while a venom or burn tick is being applied: those do not make the victim flinch. */
+	bool bDamageOverTime = false;
+	double LastHitReaction = -100.0;
+	/** The "held" stars over a stunned character's head. */
+	UPROPERTY(Transient) TObjectPtr<class UParticleSystemComponent> StunEffect;
 
 private:
 	struct FCooldown

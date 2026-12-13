@@ -1,4 +1,6 @@
 #include "Test/PWSelfTestSubsystem.h"
+#include "Animation/PWSimpleAnimInstance.h"
+#include "Particles/ParticleSystemComponent.h"
 #include "Core/PWAssetSettings.h"
 #include "Actors/PWHostage.h"
 #include "Actors/PWExplorationMarker.h"
@@ -141,6 +143,10 @@ FString UPWSelfTestSubsystem::Describe(const APWCharacterBase* C) const
 	if (UAnimSingleNodeInstance* Single = Cast<UAnimSingleNodeInstance>(const_cast<UAnimInstance*>(Anim)))
 	{
 		AnimDesc += FString::Printf(TEXT(" playing=%s"), *GetNameSafe(Single->GetCurrentAsset()));
+	}
+	if (const UPWSimpleAnimInstance* Simple = Cast<UPWSimpleAnimInstance>(Anim))
+	{
+		AnimDesc += FString::Printf(TEXT(" playing=%s"), *GetNameSafe(Simple->GetCurrentSequence()));
 	}
 	const FBoxSphereBounds Bounds = Mesh ? Mesh->Bounds : FBoxSphereBounds();
 	const float CapsuleBottom = C->GetActorLocation().Z - C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
@@ -501,6 +507,163 @@ void UPWSelfTestSubsystem::BuildSteps()
 			if (!H || !PS || PS->WasLoadedFromSave() || !APWPlayerState::IsSavingEnabled()) { return; }
 			Check(!H->IsCreateScreenOpen(), TEXT("Enter starts the game"));
 		});
+		return;
+	}
+
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWLooksProbe")))
+	{
+		// A gallery, not a test: every villain type lined up in front of the camera and put through its animations
+		// (idle, attack, flinch, held, knocked back, defeated), then the asset packs' effects four at a time.
+		// The pictures are for a person to look at; the report says what each villain has to play.
+		static TArray<TWeakObjectPtr<APWEnemyCharacter>> Row;
+		static FVector Origin, Fwd, Right;
+		struct FKind { EPWEnemyRank Rank; EPWFaction Faction; };
+		static const FKind Kinds[] = {
+			{ EPWEnemyRank::MeleeMinion, EPWFaction::Scrap }, { EPWEnemyRank::RangedMinion, EPWFaction::Scrap }, { EPWEnemyRank::Lieutenant, EPWFaction::Scrap }, { EPWEnemyRank::Siege, EPWFaction::Scrap },
+			{ EPWEnemyRank::MeleeMinion, EPWFaction::Gilt }, { EPWEnemyRank::RangedMinion, EPWFaction::Gilt }, { EPWEnemyRank::Lieutenant, EPWFaction::Gilt }, { EPWEnemyRank::Siege, EPWFaction::Gilt },
+			{ EPWEnemyRank::MeleeMinion, EPWFaction::Hollow }, { EPWEnemyRank::RangedMinion, EPWFaction::Hollow }, { EPWEnemyRank::Lieutenant, EPWFaction::Hollow }, { EPWEnemyRank::Monster, EPWFaction::Scrap },
+		};
+		auto Slot = [](int32 i) { return Origin + Fwd * 650.f + Right * (-390.f + 260.f * i); };
+		for (int32 Group = 0; Group < 3; ++Group)
+		{
+			Add(TEXT("Looks: line up"), Group == 0 ? 20.f : 2.5f, [this, Group, Slot]()
+			{
+				APWPlayerCharacter* H = Hero();
+				if (!H || !GM()) { return; }
+				GM()->CancelEvents();
+				for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+				RefillHero();
+				H->AddDamageResistance(0.99f, 600.f);
+				if (Group == 0)
+				{
+					APWEnemyCharacter* Probe = SpawnKeyTarget(); // finds a clear direction and turns the camera to it
+					if (Probe) { Probe->Destroy(); }
+					Origin = H->GetActorLocation();
+					Fwd = FRotator(0.f, H->GetControlRotation().Yaw, 0.f).Vector();
+					Right = FRotator(0.f, H->GetControlRotation().Yaw + 90.f, 0.f).Vector();
+				}
+				if (APWPlayerState* PS = HeroState()) { while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); } }
+				Row.Reset();
+				for (int32 i = 0; i < 4; ++i)
+				{
+					const FKind& Kind = Kinds[Group * 4 + i];
+					const FTransform At(FRotator(0.f, (-Fwd).Rotation().Yaw + 35.f, 0.f), Slot(i) + FVector(0.f, 0.f, Kind.Rank == EPWEnemyRank::Monster ? 160.f : 40.f));
+					APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+					if (!V) { continue; }
+					V->SetupEnemy(Kind.Rank, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), Kind.Faction);
+					V->FinishSpawning(At);
+					if (AController* C = V->GetController()) { C->UnPossess(); C->Destroy(); } // a model on a stand: it does nothing by itself
+					Row.Add(V);
+					Note(FString::Printf(TEXT("LOOKS %d.%d %s: simple=%d attacks=%d hits=%d deaths=%d stun=%d knock=%d"), Group + 1, i + 1, *V->GetCharacterName().ToString(),
+						V->IsUsingSimpleAnim(), V->GetNumSimpleAttacks(), V->GetNumSimpleHits(), V->GetNumSimpleDeaths(), V->HasSimpleStun(), V->HasSimpleKnock()));
+				}
+			});
+			Add(TEXT("Looks: idle"), 1.2f, [this, Group]() { Shot(FString::Printf(TEXT("a%d_1_idle"), Group + 1)); });
+			Add(TEXT("Looks: attack"), 0.4f, [this]() { for (auto& V : Row) { if (V.IsValid()) { V->PlayMontageByKey(V->GetRank() == EPWEnemyRank::Monster ? TEXT("BossSlam") : TEXT("MinionMelee")); } } });
+			Add(TEXT("Looks: attack picture"), 0.45f, [this, Group]()
+			{
+				for (auto& V : Row) { const UPWSimpleAnimInstance* A = V.IsValid() ? V->GetSimpleAnim() : nullptr; Note(FString::Printf(TEXT("LOOKS attack: %s tracks=%d layer=%s"), A ? *GetNameSafe(A->GetCurrentSequence()) : TEXT("-"), A ? A->GetNumTracks() : 0, A ? *GetNameSafe(A->GetOverlay()) : TEXT("-"))); }
+				Shot(FString::Printf(TEXT("a%d_2_attack"), Group + 1));
+			});
+			Add(TEXT("Looks: flinch"), 1.6f, [this]() { for (auto& V : Row) { if (V.IsValid()) { V->OnDamaged(5.f, Hero()); } } });
+			Add(TEXT("Looks: flinch picture"), 0.2f, [this, Group]()
+			{
+				for (auto& V : Row) { const UPWSimpleAnimInstance* A = V.IsValid() ? V->GetSimpleAnim() : nullptr; Note(FString::Printf(TEXT("LOOKS flinch: %s layer=%s"), A ? *GetNameSafe(A->GetCurrentSequence()) : TEXT("-"), A ? *GetNameSafe(A->GetOverlay()) : TEXT("-"))); }
+				Shot(FString::Printf(TEXT("a%d_3_flinch"), Group + 1));
+			});
+			Add(TEXT("Looks: held"), 1.2f, [this]() { for (auto& V : Row) { if (V.IsValid()) { V->Stun(1.6f); } } });
+			Add(TEXT("Looks: held picture"), 0.8f, [this, Group]()
+			{
+				for (auto& V : Row) { const UPWSimpleAnimInstance* A = V.IsValid() ? V->GetSimpleAnim() : nullptr; Note(FString::Printf(TEXT("LOOKS held: %s"), A ? *GetNameSafe(A->GetCurrentSequence()) : TEXT("-"))); }
+				Shot(FString::Printf(TEXT("a%d_4_held"), Group + 1));
+			});
+			Add(TEXT("Looks: knocked back"), 1.6f, [this]()
+			{
+				for (auto& V : Row) { const UPWSimpleAnimInstance* A = V.IsValid() ? V->GetSimpleAnim() : nullptr; Note(FString::Printf(TEXT("LOOKS after hold: %s action=%d"), A ? *GetNameSafe(A->GetCurrentSequence()) : TEXT("-"), A ? A->IsActionPlaying() : 0)); }
+				for (auto& V : Row) { if (V.IsValid()) { V->OnKnockedBack(700.f, 400.f); } }
+			});
+			Add(TEXT("Looks: knocked back picture"), 0.4f, [this, Group]() { Shot(FString::Printf(TEXT("a%d_5_knock"), Group + 1)); });
+			Add(TEXT("Looks: defeated"), 2.0f, [this]() { for (auto& V : Row) { if (V.IsValid()) { V->HandleDeath(Hero()); } } });
+			Add(TEXT("Looks: defeated picture"), 1.8f, [this, Group]() { Shot(FString::Printf(TEXT("a%d_6_defeated"), Group + 1)); });
+		}
+
+		struct FFx { const TCHAR* Name; const TCHAR* Path; };
+		#define PWM TEXT("/Game/ParagonMinions/FX/Particles/")
+		#define PWG TEXT("/Game/ParagonGrux/FX/Particles/")
+		#define PWP TEXT("/Game/ParagonPhase/FX/Particles/")
+		static const FFx Effects[] = {
+			{ TEXT("MinionMuzzle"), PWM TEXT("Minions/Shared/P_MinionMuzzle.P_MinionMuzzle") }, { TEXT("SiegeMuzzle"), PWM TEXT("Minions/Shared/P_Minion_Seige_Muzzle.P_Minion_Seige_Muzzle") },
+			{ TEXT("MinionMeleeImpact"), PWM TEXT("Minions/Shared/P_Minion_Melee_Impact.P_Minion_Melee_Impact") }, { TEXT("ImpactDefault(now)"), PWM TEXT("Minions/Minion_melee/FX/Impacts/P_Minion_Impact_Default.P_Minion_Impact_Default") },
+
+			{ TEXT("BiteImpact"), PWM TEXT("Buffs/Buff_Black/Abilities/MeleeAttack/FX/P_BiteAttack_Impact.P_BiteAttack_Impact") }, { TEXT("SpitMuzzle"), PWM TEXT("Buffs/Buff_Black/Abilities/RangedAttack/FX/P_SpitAttack_MuzzleFlash.P_SpitAttack_MuzzleFlash") },
+			{ TEXT("SpitImpactBlack"), PWM TEXT("Buffs/Buff_Black/Abilities/RangedAttack/FX/P_Spit_Attack_Impact.P_Spit_Attack_Impact") }, { TEXT("SpitImpactBlue"), PWM TEXT("Buffs/Buff_Blue/FX/P_Spit_Attack_Impact.P_Spit_Attack_Impact") },
+
+			{ TEXT("RedMeleeImpact"), PWM TEXT("Buffs/Buff_Red/FX/P_Buff_Red_Melee_Impact.P_Buff_Red_Melee_Impact") }, { TEXT("GreenMeleeImpact"), PWM TEXT("Buffs/Buff_Green/FX/P_Buff_Green_Melee_Impact.P_Buff_Green_Melee_Impact") },
+			{ TEXT("BlackMeleeImpact"), PWM TEXT("Buffs/Buff_Black_V2/FX/P_Buff_Black_Melee_Impact.P_Buff_Black_Melee_Impact") }, { TEXT("RedBigSmash(now)"), PWM TEXT("Buffs/Buff_Red/FX/P_Buff_Red_BigSmash_Impact.P_Buff_Red_BigSmash_Impact") },
+
+			{ TEXT("MeleeChunks"), PWM TEXT("Minions/Minion_melee/FX/Death/P_MeleeMinion_Chunks_Ranged.P_MeleeMinion_Chunks_Ranged") }, { TEXT("RangedChunks"), PWM TEXT("Minions/Minion_melee/FX/Death/P_RangedMinion_Chunks3.P_RangedMinion_Chunks3") },
+			{ TEXT("SuperChunks"), PWM TEXT("Minions/Minion_Super/FX/Death/P_SuperMinion_Chunks.P_SuperMinion_Chunks") }, { TEXT("SiegeChunks"), PWM TEXT("Minions/Minion_Siege/FX/Death/P_SiegeMinion_Chunks.P_SiegeMinion_Chunks") },
+
+			{ TEXT("DeathDefault"), PWM TEXT("SharedGameplay/States/Death/FX/P_Death_Default.P_Death_Default") }, { TEXT("DeathBuff"), PWM TEXT("SharedGameplay/States/Death/FX/P_Death_Buff.P_Death_Buff") },
+			{ TEXT("BugDeath"), PWM TEXT("Buffs/Buff_Blue/FX/P_Buff_Bug_Death.P_Buff_Bug_Death") }, { TEXT("JungleChunks"), PWM TEXT("Buffs/Buff_White/FX/P_JungleMinion_DeathChunks.P_JungleMinion_DeathChunks") },
+
+			{ TEXT("StunnedLoop"), PWM TEXT("SharedGameplay/States/Stun/P_StunnedLoop.P_StunnedLoop") }, { TEXT("StunnedActivation"), PWM TEXT("SharedGameplay/States/Stun/P_StunnedActivation.P_StunnedActivation") },
+			{ TEXT("LevelUp"), PWM TEXT("SharedGameplay/States/LevelUp/P_LevelUp.P_LevelUp") }, { TEXT("ShieldActivated"), PWM TEXT("SharedGameplay/States/Shield/P_Shield_Activated.P_Shield_Activated") },
+
+			{ TEXT("HealthRegen"), PWM TEXT("PlayerBuffs/P_DroppedBuff_HealthRegen.P_DroppedBuff_HealthRegen") }, { TEXT("ManaGain"), PWM TEXT("SharedGameplay/States/Mana/P_ManaGain.P_ManaGain") },
+			{ TEXT("SpeedBuff"), PWM TEXT("SharedGameplay/States/Speed/P_Shared_SpeedBuff.P_Shared_SpeedBuff") }, { TEXT("Weakness"), PWM TEXT("SharedGameplay/States/Weakness/P_Weakness.P_Weakness") },
+
+			{ TEXT("Poison"), PWM TEXT("SharedGameplay/States/Poison/P_Poison.P_Poison") }, { TEXT("SlowHeroes"), PWM TEXT("SharedGameplay/States/Slow/P_Slow_Heroes.P_Slow_Heroes") },
+			{ TEXT("MinionSpawn"), PWM TEXT("Minions/Shared/P_MinionSpawn.P_MinionSpawn") }, { TEXT("DeathDirBlast"), PWM TEXT("SharedGameplay/States/Death/FX/P_Death_Dir_Blast.P_Death_Dir_Blast") },
+
+			{ TEXT("GruxRoar"), PWG TEXT("Abilities/Ultimate/FX/Rework/P_GruxUlt_Roar.P_GruxUlt_Roar") }, { TEXT("GruxShockwaveImpact"), PWG TEXT("Abilities/Primary/FX/P_Grux_Melee_ShockwaveImpact.P_Grux_Melee_ShockwaveImpact") },
+			{ TEXT("GruxKnockup"), PWG TEXT("Abilities/HardKnocks/FX/P_Grux_Knockup.P_Grux_Knockup") }, { TEXT("StampedeCast"), PWG TEXT("Abilities/Stampede/FX/P_Stampede_Cast.P_Stampede_Cast") },
+
+			{ TEXT("PhaseUlt"), PWP TEXT("Abilities/Ultimate/FX/P_PhaseUlt.P_PhaseUlt") }, { TEXT("PhaseUltEnd"), PWP TEXT("Abilities/Ultimate/FX/P_PhaseUltEnd.P_PhaseUltEnd") },
+			{ TEXT("FlashImpact"), PWP TEXT("Abilities/Flash/FX/P_FlashImpact.P_FlashImpact") }, { TEXT("PhaseFlash(now)"), PWP TEXT("Abilities/Flash/FX/P_PhaseFlash.P_PhaseFlash") },
+
+			{ TEXT("LinkCast"), PWP TEXT("Abilities/Link/FX/P_PhaseLinkCast.P_PhaseLinkCast") }, { TEXT("HandFlash"), PWP TEXT("P_Phase_HandFlash.P_Phase_HandFlash") },
+			{ TEXT("LinkSelf"), PWP TEXT("Abilities/Link/FX/P_PhaseLinkSelf.P_PhaseLinkSelf") }, { TEXT("UltAura"), PWP TEXT("Abilities/Beam/FX/P_PhaseUltAura.P_PhaseUltAura") },
+
+			{ TEXT("PH_Shockwave"), PWM TEXT("Minions/Prime_Helix/Abilities/SpecialAttack2/FX/P_PH_Shockwave.P_PH_Shockwave") }, { TEXT("PrimeGroundFist"), PWM TEXT("Minions/Prime_Helix/Abilities/SpecialAttack3/FX/P_Prime_Ground_Fist_Impact.P_Prime_Ground_Fist_Impact") },
+			{ TEXT("DragonFireballImpact"), PWM TEXT("Minions/Dragon/FX/P_Dragon_FireBall_CharacterImpact.P_Dragon_FireBall_CharacterImpact") }, { TEXT("DragonMuzzle"), PWM TEXT("Minions/Dragon/FX/P_Dragon_Fireball_MuzzleFlash.P_Dragon_Fireball_MuzzleFlash") },
+
+			{ TEXT("PhaseBeam(->right)"), PWP TEXT("Abilities/Beam/FX/P_PhaseBeam.P_PhaseBeam") }, { TEXT("BeamEnd"), PWP TEXT("Abilities/Beam/FX/P_BeamEnd.P_BeamEnd") },
+			{ TEXT("PrimaryCastL"), PWP TEXT("Abilities/Primary/FX/P_PhasePrimaryCastL.P_PhasePrimaryCastL") }, { TEXT("BuffReceived"), PWM TEXT("PlayerBuffs/P_CarriedBuff_Received.P_CarriedBuff_Received") },
+		};
+		#undef PWM
+		#undef PWG
+		#undef PWP
+		const int32 NumBatches = UE_ARRAY_COUNT(Effects) / 4;
+		for (int32 Batch = 0; Batch < NumBatches; ++Batch)
+		{
+			Add(TEXT("Looks: effects"), Batch == 0 ? 3.f : 1.6f, [this, Batch, Slot]()
+			{
+				APWPlayerCharacter* H = Hero();
+				if (!H) { return; }
+				if (Batch == 0) { for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } } }
+				if (APWPlayerState* PS = HeroState()) { while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); } }
+				FString Names;
+				for (int32 i = 0; i < 4; ++i)
+				{
+					const FFx& Fx = Effects[Batch * 4 + i];
+					UParticleSystemComponent* Made = APWPowerVisual::SpawnEffectAsset(H, Fx.Path, Slot(i), FRotator::ZeroRotator);
+					if (Made && FCString::Strstr(Fx.Name, TEXT("PhaseBeam")))
+					{
+						for (int32 Emitter = 0; Emitter < 8; ++Emitter)
+						{
+							Made->SetBeamSourcePoint(Emitter, Slot(i) + FVector(0.f, 0.f, 60.f), 0);
+							Made->SetBeamTargetPoint(Emitter, Slot(i) + Right * 240.f + FVector(0.f, 0.f, 60.f), 0);
+						}
+					}
+					Names += FString::Printf(TEXT("%s%s  "), Fx.Name, Made ? TEXT("") : TEXT(" (MISSING)"));
+				}
+				Note(FString::Printf(TEXT("LOOKS effects %02d, left to right: %s"), Batch + 1, *Names));
+			});
+			Add(TEXT("Looks: effects picture"), 0.3f, [this, Batch]() { Shot(FString::Printf(TEXT("f%02d_a"), Batch + 1)); });
+			Add(TEXT("Looks: effects picture later"), 0.7f, [this, Batch]() { Shot(FString::Printf(TEXT("f%02d_b"), Batch + 1)); });
+		}
+		Add(TEXT("Done"), 1.5f, [this]() {});
 		return;
 	}
 
@@ -4877,5 +5040,94 @@ void UPWSelfTestSubsystem::BuildSteps()
 	});
 	// Long enough for the last bodies to be cleaned up and two garbage collections to pass.
 	for (int32 i = 0; i < 4; ++i) { Add(TEXT("Settle"), 3.0f, [this]() {}); }
+	// --- Villain animation: several attacks, flinches layered on, a stun loop, a fall that is held, a body that breaks apart ---
+	static TWeakObjectPtr<APWEnemyCharacter> AnimVillain;
+	Add(TEXT("Villain animation"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM()) { return; }
+		GM()->CancelEvents();
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+		RefillHero();
+		APWEnemyCharacter* Probe = SpawnKeyTarget(); // only to find a clear spot in view
+		const FTransform At = Probe ? Probe->GetActorTransform() : FTransform(H->GetActorLocation() + H->GetActorForwardVector() * 500.f);
+		if (Probe) { Probe->Destroy(); }
+		APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		AnimVillain = V;
+		if (!V) { Check(false, TEXT("A villain to animate")); return; }
+		V->SetupEnemy(EPWEnemyRank::MeleeMinion, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+		V->FinishSpawning(At);
+		if (AController* C = V->GetController()) { C->UnPossess(); C->Destroy(); }
+		if (!V->IsUsingSimpleAnim()) { Note(TEXT("villain has no simple animation set (asset packs missing?): animation checks skipped")); AnimVillain = nullptr; V->Destroy(); return; }
+		Check(V->GetSimpleAnim() != nullptr, TEXT("Villains use the cross-fading animation player"));
+		Check(V->GetNumSimpleAttacks() >= 2 && V->GetNumSimpleDeaths() >= 2, FString::Printf(TEXT("A villain has several attacks and falls to pick from (%d attacks, %d falls)"), V->GetNumSimpleAttacks(), V->GetNumSimpleDeaths()));
+		Check(V->GetNumSimpleHits() == 4 && V->HasSimpleStun() && V->HasSimpleKnock(), FString::Printf(TEXT("A villain has flinches from four sides, a stun and a knock-back (%d flinches)"), V->GetNumSimpleHits()));
+		V->PlayMontageByKey(TEXT("MinionMelee"));
+	});
+	Add(TEXT("Villain animation: attack"), 0.3f, [this]()
+	{
+		APWEnemyCharacter* V = AnimVillain.Get();
+		const UPWSimpleAnimInstance* A = V ? V->GetSimpleAnim() : nullptr;
+		if (!A) { return; }
+		const bool bAttacking = A->IsActionPlaying() && GetNameSafe(A->GetCurrentSequence()).Contains(TEXT("Attack"));
+		Check(bAttacking, FString::Printf(TEXT("An attack plays an attack animation (%s)"), *GetNameSafe(A->GetCurrentSequence())));
+	});
+	Add(TEXT("Villain animation: back to idle, then a flinch"), 1.7f, [this]()
+	{
+		APWEnemyCharacter* V = AnimVillain.Get();
+		const UPWSimpleAnimInstance* A = V ? V->GetSimpleAnim() : nullptr;
+		if (!A) { return; }
+		const bool bIdle = !A->IsActionPlaying() && GetNameSafe(A->GetCurrentSequence()).Contains(TEXT("Idle"));
+		Check(bIdle, FString::Printf(TEXT("After the attack the villain is back in its idle (%s)"), *GetNameSafe(A->GetCurrentSequence())));
+		V->OnDamaged(5.f, Hero());
+	});
+	Add(TEXT("Villain animation: flinch, then held"), 0.15f, [this]()
+	{
+		APWEnemyCharacter* V = AnimVillain.Get();
+		const UPWSimpleAnimInstance* A = V ? V->GetSimpleAnim() : nullptr;
+		if (!A) { return; }
+		const bool bFlinch = A->GetOverlay() != nullptr && GetNameSafe(A->GetCurrentSequence()).Contains(TEXT("Idle"));
+		Check(bFlinch, FString::Printf(TEXT("A hit lays a flinch over what the villain was doing (%s over %s)"), *GetNameSafe(A->GetOverlay()), *GetNameSafe(A->GetCurrentSequence())));
+		V->Stun(0.9f);
+	});
+	Add(TEXT("Villain animation: held"), 0.5f, [this]()
+	{
+		APWEnemyCharacter* V = AnimVillain.Get();
+		const UPWSimpleAnimInstance* A = V ? V->GetSimpleAnim() : nullptr;
+		if (!A) { return; }
+		const bool bStun = V->IsStunned() && GetNameSafe(A->GetAction()).Contains(TEXT("Stun"));
+		Check(bStun, FString::Printf(TEXT("A held villain loops its stun animation (%s)"), *GetNameSafe(A->GetAction())));
+	});
+	Add(TEXT("Villain animation: free again, then defeated"), 0.9f, [this]()
+	{
+		APWEnemyCharacter* V = AnimVillain.Get();
+		const UPWSimpleAnimInstance* A = V ? V->GetSimpleAnim() : nullptr;
+		if (!A) { return; }
+		const bool bFree = !V->IsStunned() && !A->IsActionPlaying();
+		Check(bFree, FString::Printf(TEXT("The stun animation ends with the hold (%s)"), *GetNameSafe(A->GetCurrentSequence())));
+		V->HandleDeath(Hero());
+		V->SetLifeSpan(1.2f); // (six seconds in play)
+	});
+	Add(TEXT("Villain animation: the fall"), 0.6f, [this]()
+	{
+		APWEnemyCharacter* V = AnimVillain.Get();
+		const UPWSimpleAnimInstance* A = V ? V->GetSimpleAnim() : nullptr;
+		if (!A) { return; }
+		const bool bFall = A->IsActionPlaying() && GetNameSafe(A->GetCurrentSequence()).Contains(TEXT("Death"));
+		Check(bFall, FString::Printf(TEXT("A defeated villain plays one of its falls and stays down (%s)"), *GetNameSafe(A->GetCurrentSequence())));
+		V->OnDamaged(5.f, Hero());
+		Check(A->GetOverlay() == nullptr, TEXT("A body does not flinch"));
+		SavedInt = APWPowerVisual::GetEffectsPlayed();
+		Shot(TEXT("63_villain_fall"));
+	});
+	Add(TEXT("Villain animation: the body breaks apart"), 1.0f, [this]()
+	{
+		if (!APWPowerVisual::HasEffect(TEXT("BreakMelee"))) { return; }
+		const bool bBroke = !AnimVillain.IsValid() && APWPowerVisual::GetEffectsPlayed() > SavedInt;
+		Check(bBroke, FString::Printf(TEXT("The body breaks apart when it is cleared away (gone %d, effects %d -> %d)"), !AnimVillain.IsValid(), SavedInt, APWPowerVisual::GetEffectsPlayed()));
+		Check(APWPowerVisual::HasEffect(TEXT("LevelUp")) && APWPowerVisual::HasEffect(TEXT("Shield")) && APWPowerVisual::HasEffect(TEXT("Heal")) && APWPowerVisual::HasEffect(TEXT("SpawnIn")) && APWPowerVisual::HasEffect(TEXT("BossRoar")) && APWPowerVisual::HasEffect(TEXT("MinionMuzzle")),
+			TEXT("The new level-up, shield, heal, arrival, boss roar and muzzle effects are all found in the packs"));
+	});
+
 	Add(TEXT("Done"), 1.5f, [this]() {});
 }

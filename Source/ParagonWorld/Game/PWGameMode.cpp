@@ -1502,6 +1502,7 @@ void APWGameMode::SpawnRiftWave()
 			Creature->SetupEnemy(bFirst ? First[i] : Later[i], PS ? PS->GetHeroLevel() : 1, nullptr, FText::GetEmpty(), EPWFaction::Hollow);
 			Creature->FinishSpawning(Transform);
 			RiftCreatures.Add(Creature);
+			APWPowerVisual::SpawnEffect(this, TEXT("SpawnIn"), Where - FVector(0.f, 0.f, Creature->GetSimpleCollisionHalfHeight()));
 		}
 	}
 	APWPowerVisual::SpawnPulse(this, RiftLocation, 520.f, FLinearColor(0.5f, 1.f, 0.3f), 1.0f);
@@ -1934,6 +1935,7 @@ bool APWGameMode::StartAmbush(EPWFaction Faction)
 		Enemy->SetupEnemy(Crew[i], Level, nullptr, FText::GetEmpty(), Faction);
 		Enemy->FinishSpawning(Transform);
 		Ambushers.Add(Enemy);
+		APWPowerVisual::SpawnEffect(this, TEXT("SpawnIn"), Location - FVector(0.f, 0.f, Enemy->GetSimpleCollisionHalfHeight()));
 		if (APWEnemyAIController* AI = Cast<APWEnemyAIController>(Enemy->GetController()))
 		{
 			AI->Aggro(Hero, false);

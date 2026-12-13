@@ -88,6 +88,7 @@ void APWPlayerState::LevelUp()
 	if (APWPlayerCharacter* Hero = GetPawn<APWPlayerCharacter>())
 	{
 		Hero->ApplyLevelStats(true);
+		APWPowerVisual::SpawnEffect(Hero, TEXT("LevelUp"), Hero->GetActorLocation() - FVector(0.f, 0.f, Hero->GetSimpleCollisionHalfHeight()));
 	}
 
 	FString Message = FString::Printf(TEXT("Level up! You are now level %d."), HeroLevel);
@@ -862,8 +863,8 @@ bool APWPlayerState::UseTempPower()
 	{
 		UPWCombatLibrary::ApplyHealing(Hero, Hero, Hero->GetMaxHealth() * 0.25f);
 		Hero->AddDamageResistance(0.6f, 15.f);
-		APWPowerVisual::SpawnPulse(Hero, Hero->GetActorLocation(), 180.f, Color, 0.6f);
-		APWPowerVisual::SpawnEffect(Hero, TEXT("SelfBuff"), Hero->GetActorLocation());
+		APWPowerVisual::SpawnEffect(Hero, TEXT("Heal"), Hero->GetActorLocation());
+		APWPowerVisual::SpawnEffectOrPulse(Hero, TEXT("Shield"), Hero->GetActorLocation(), 180.f, Color, 0.6f);
 	}
 	else
 	{
@@ -1136,7 +1137,8 @@ bool APWPlayerState::UseInspiration(int32 Slot)
 	default:
 		break;
 	}
-	APWPowerVisual::SpawnPulse(Hero, Hero->GetActorLocation(), 120.f, GetInspirationColor(Type), 0.4f);
+	APWPowerVisual::SpawnEffectOrPulse(Hero, Type == EPWInspiration::SecondWind ? FName(TEXT("Heal")) : Type == EPWInspiration::IronHide ? FName(TEXT("Shield")) : FName(NAME_None),
+		Hero->GetActorLocation(), 120.f, GetInspirationColor(Type), 0.4f);
 	SaveProgress();
 	return true;
 }

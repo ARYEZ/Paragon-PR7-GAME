@@ -109,6 +109,25 @@ namespace
 			{ TEXT("EnemyBoltImpact"), TEXT("/Game/ParagonMinions/FX/Particles/Minions/Minion_melee/FX/Impacts/P_Minion_Impact_Default.P_Minion_Impact_Default") },
 			{ TEXT("BossHit"),         TEXT("/Game/ParagonGrux/FX/Particles/Abilities/Primary/FX/P_Grux_Melee_SucessfulImpact.P_Grux_Melee_SucessfulImpact") },
 			{ TEXT("BossSlam"),        TEXT("/Game/ParagonGrux/FX/Particles/Abilities/HardKnocks/FX/P_Hardknocks_AOE.P_Hardknocks_AOE") },
+			{ TEXT("MinionMuzzle"), TEXT("/Game/ParagonMinions/FX/Particles/Minions/Shared/P_MinionMuzzle.P_MinionMuzzle") },
+			{ TEXT("SiegeMuzzle"), TEXT("/Game/ParagonMinions/FX/Particles/Minions/Shared/P_Minion_Seige_Muzzle.P_Minion_Seige_Muzzle") },
+			{ TEXT("SpitMuzzle"), TEXT("/Game/ParagonMinions/FX/Particles/Buffs/Buff_Black/Abilities/RangedAttack/FX/P_SpitAttack_MuzzleFlash.P_SpitAttack_MuzzleFlash") },
+			{ TEXT("SpitHit"), TEXT("/Game/ParagonMinions/FX/Particles/Buffs/Buff_Blue/FX/P_Spit_Attack_Impact.P_Spit_Attack_Impact") },
+			{ TEXT("BiteHit"), TEXT("/Game/ParagonMinions/FX/Particles/Buffs/Buff_Black/Abilities/MeleeAttack/FX/P_BiteAttack_Impact.P_BiteAttack_Impact") },
+			{ TEXT("BreakMelee"), TEXT("/Game/ParagonMinions/FX/Particles/Minions/Minion_melee/FX/Death/P_MeleeMinion_Chunks_Ranged.P_MeleeMinion_Chunks_Ranged") },
+			{ TEXT("BreakRanged"), TEXT("/Game/ParagonMinions/FX/Particles/Minions/Minion_melee/FX/Death/P_RangedMinion_Chunks3.P_RangedMinion_Chunks3") },
+			{ TEXT("BreakSuper"), TEXT("/Game/ParagonMinions/FX/Particles/Minions/Minion_Super/FX/Death/P_SuperMinion_Chunks.P_SuperMinion_Chunks") },
+			{ TEXT("BreakSiege"), TEXT("/Game/ParagonMinions/FX/Particles/Minions/Minion_Siege/FX/Death/P_SiegeMinion_Chunks.P_SiegeMinion_Chunks") },
+			{ TEXT("BreakHollow"), TEXT("/Game/ParagonMinions/FX/Particles/Buffs/Buff_Blue/FX/P_Buff_Bug_Death.P_Buff_Bug_Death") },
+			{ TEXT("BreakBrute"), TEXT("/Game/ParagonMinions/FX/Particles/Buffs/Buff_White/FX/P_JungleMinion_DeathChunks.P_JungleMinion_DeathChunks") },
+			{ TEXT("LevelUp"), TEXT("/Game/ParagonMinions/FX/Particles/SharedGameplay/States/LevelUp/P_LevelUp.P_LevelUp") },
+			{ TEXT("Shield"), TEXT("/Game/ParagonMinions/FX/Particles/SharedGameplay/States/Shield/P_Shield_Activated.P_Shield_Activated") },
+			{ TEXT("Heal"), TEXT("/Game/ParagonMinions/FX/Particles/PlayerBuffs/P_DroppedBuff_HealthRegen.P_DroppedBuff_HealthRegen") },
+			{ TEXT("SpawnIn"), TEXT("/Game/ParagonMinions/FX/Particles/Minions/Shared/P_MinionSpawn.P_MinionSpawn") },
+			{ TEXT("BossRoar"), TEXT("/Game/ParagonGrux/FX/Particles/Abilities/Ultimate/FX/Rework/P_GruxUlt_Roar.P_GruxUlt_Roar") },
+			{ TEXT("BossShockwave"), TEXT("/Game/ParagonGrux/FX/Particles/Abilities/Primary/FX/P_Grux_Melee_ShockwaveImpact.P_Grux_Melee_ShockwaveImpact") },
+			{ TEXT("BigBurst"), TEXT("/Game/ParagonPhase/FX/Particles/Abilities/Ultimate/FX/P_PhaseUlt.P_PhaseUlt") },
+			{ TEXT("Stunned"),         TEXT("/Game/ParagonMinions/FX/Particles/SharedGameplay/States/Stun/P_StunnedLoop.P_StunnedLoop") },
 			{ TEXT("MonsterSlam"),     TEXT("/Game/ParagonMinions/FX/Particles/Buffs/Buff_Red/FX/P_Buff_Red_BigSmash_Impact.P_Buff_Red_BigSmash_Impact") },
 		};
 		return Paths;
@@ -133,11 +152,43 @@ namespace
 	}
 }
 
+namespace
+{
+	UParticleSystemComponent* PlayParticles(UWorld* World, UParticleSystem* Effect, const FVector& Location, const FRotator& Rotation, float Scale, USceneComponent* AttachTo);
+}
+
+bool APWPowerVisual::HasEffect(FName Key)
+{
+	return !Key.IsNone() && FindEffect(Key) != nullptr;
+}
+
+void APWPowerVisual::SpawnEffectOrPulse(const UObject* WorldContext, FName Key, const FVector& Location, float PulseRadius, const FLinearColor& PulseColor, float PulseDuration, const FRotator& Rotation, float Scale)
+{
+	if (!SpawnEffect(WorldContext, Key, Location, Rotation, Scale))
+	{
+		SpawnPulse(WorldContext, Location, PulseRadius, PulseColor, PulseDuration);
+	}
+}
+
 UParticleSystemComponent* APWPowerVisual::SpawnEffect(const UObject* WorldContext, FName Key, const FVector& Location, const FRotator& Rotation, float Scale, USceneComponent* AttachTo)
 {
 	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
 	UParticleSystem* Effect = (World && !Key.IsNone()) ? FindEffect(Key) : nullptr;
-	if (!Effect)
+	return PlayParticles(World, Effect, Location, Rotation, Scale, AttachTo);
+}
+
+UParticleSystemComponent* APWPowerVisual::SpawnEffectAsset(const UObject* WorldContext, const TCHAR* AssetPath, const FVector& Location, const FRotator& Rotation, float Scale, USceneComponent* AttachTo)
+{
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	UParticleSystem* Effect = (World && AssetPath) ? LoadObject<UParticleSystem>(nullptr, AssetPath, nullptr, LOAD_NoWarn | LOAD_Quiet) : nullptr;
+	return PlayParticles(World, Effect, Location, Rotation, Scale, AttachTo);
+}
+
+namespace
+{
+UParticleSystemComponent* PlayParticles(UWorld* World, UParticleSystem* Effect, const FVector& Location, const FRotator& Rotation, float Scale, USceneComponent* AttachTo)
+{
+	if (!World || !Effect)
 	{
 		return nullptr;
 	}
@@ -159,6 +210,7 @@ UParticleSystemComponent* APWPowerVisual::SpawnEffect(const UObject* WorldContex
 	}
 	GEffectsPlayed += Component ? 1 : 0;
 	return Component;
+}
 }
 
 namespace

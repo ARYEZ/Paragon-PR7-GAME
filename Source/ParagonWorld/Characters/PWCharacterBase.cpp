@@ -4,6 +4,7 @@
 #include "ParagonWorld.h"
 #include "Core/PWAssetSettings.h"
 #include "UI/PWHUD.h"
+#include "Actors/PWPowerVisual.h"
 #include "GAS/PWAttributeSet.h"
 #include "GAS/PWGameplayAbility.h"
 #include "AbilitySystemComponent.h"
@@ -11,6 +12,9 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequenceBase.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/PWSimpleAnimInstance.h"
+#include "Particles/ParticleSystemComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -137,6 +141,10 @@ void APWCharacterBase::OnDamaged(float Amount, AActor* DamageInstigator)
 	{
 		return;
 	}
+	if (!bDamageOverTime)
+	{
+		PlayHitReaction(DamageInstigator); // (not for venom and burns ticking away)
+	}
 	const bool bHero = IsPlayerHero();
 	const FVector Where = GetActorLocation() + FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 20.f);
 	APWHUD::AddFloatingText(this, Where, FString::Printf(TEXT("%d"), FMath::RoundToInt(Amount)),
@@ -252,6 +260,7 @@ void APWCharacterBase::PoisonTick()
 	{
 		// Venom already in the blood does not "miss".
 		TGuardValue<bool> Sure(UPWCombatLibrary::bAlwaysHit, true);
+		TGuardValue<bool> Tick(bDamageOverTime, true);
 		UPWCombatLibrary::ApplyDamage(Source, this, PoisonDamage);
 	}
 	if (PoisonTicksLeft <= 0)
@@ -396,9 +405,16 @@ void APWCharacterBase::HandleDeath(AActor* Killer)
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 	USkeletalMeshComponent* MeshComp = GetMesh();
-	if (bUseSimpleAnim && SimpleDeath)
+	if (StunEffect)
 	{
-		PlaySimpleAnim(SimpleDeath, false);
+		StunEffect->DestroyComponent();
+		StunEffect = nullptr;
+	}
+	UPWSimpleAnimInstance* Simple = GetSimpleAnim();
+	if (Simple && SimpleDeaths.Num() > 0)
+	{
+		// One of several ways to fall; the last frame is held until the body is cleared away.
+		Simple->PlayAction(SimpleDeaths[FMath::RandHelper(SimpleDeaths.Num())], 5, 0.1f, 0.f, false, true);
 	}
 	else if (MeshComp && MeshComp->GetSkeletalMeshAsset() && MeshComp->GetPhysicsAsset())
 	{
@@ -527,13 +543,28 @@ void APWCharacterBase::FaceTowards(const FVector& Point)
 
 void APWCharacterBase::PlayMontageByKey(FName Key)
 {
-	// Single-node meshes can't play montages; use the attack sequence instead.
+	// Characters without an Animation Blueprint can't play montages; they play one of their attack sequences instead.
 	if (bUseSimpleAnim)
 	{
-		if (SimpleAttack && !bDead)
+		UPWSimpleAnimInstance* Simple = GetSimpleAnim();
+		if (!Simple || bDead)
 		{
-			PlaySimpleAnim(SimpleAttack, false);
-			SimpleOneShotRemaining = SimpleAttack->GetPlayLength();
+			return;
+		}
+		if (Key == TEXT("BossSlam") && SimpleHeavyAttack)
+		{
+			Simple->PlayAction(SimpleHeavyAttack, 2, 0.1f, 0.25f);
+		}
+		else if (SimpleAttacks.Num() > 0)
+		{
+			// Never the same swing twice in a row when there is a choice.
+			int32 Index = FMath::RandHelper(SimpleAttacks.Num());
+			if (Index == LastSimpleAttack && SimpleAttacks.Num() > 1)
+			{
+				Index = (Index + 1 + FMath::RandHelper(SimpleAttacks.Num() - 1)) % SimpleAttacks.Num();
+			}
+			LastSimpleAttack = Index;
+			Simple->PlayAction(SimpleAttacks[Index], 2, 0.1f, 0.25f);
 		}
 		return;
 	}
@@ -565,15 +596,46 @@ void APWCharacterBase::ApplyVisual(const FPWCharacterVisual& Visual, const FLine
 		}
 		else
 		{
-			SimpleIdle = Visual.IdleAnim.LoadSynchronous();
-			SimpleMove = Visual.MoveAnim.LoadSynchronous();
-			SimpleAttack = Visual.AttackAnim.LoadSynchronous();
-			SimpleDeath = Visual.DeathAnim.LoadSynchronous();
+			// (Additive animations are layers, not whole poses: fine for a flinch or a recoil over the idle,
+			// no use as the idle, the run, the stun or the fall itself.)
+			auto Load = [](const TSoftObjectPtr<UAnimSequenceBase>& Soft, bool bLayerOk = false) -> UAnimSequence*
+			{
+				UAnimSequence* Sequence = Cast<UAnimSequence>(Soft.LoadSynchronous());
+				return (Sequence && (bLayerOk || !Sequence->IsValidAdditive())) ? Sequence : nullptr;
+			};
+			auto LoadAll = [&Load](const TSoftObjectPtr<UAnimSequenceBase>& First, const TArray<TSoftObjectPtr<UAnimSequenceBase>>& More, TArray<TObjectPtr<UAnimSequence>>& Out, bool bLayerOk)
+			{
+				Out.Reset();
+				if (UAnimSequence* Sequence = Load(First, bLayerOk))
+				{
+					Out.Add(Sequence);
+				}
+				for (const TSoftObjectPtr<UAnimSequenceBase>& Soft : More)
+				{
+					if (UAnimSequence* Sequence = Load(Soft, bLayerOk))
+					{
+						Out.AddUnique(Sequence);
+					}
+				}
+			};
+			SimpleIdle = Load(Visual.IdleAnim);
+			SimpleMove = Load(Visual.MoveAnim);
+			LoadAll(Visual.AttackAnim, Visual.AttackAnims, SimpleAttacks, true);
+			LoadAll(Visual.DeathAnim, Visual.DeathAnims, SimpleDeaths, false);
+			SimpleHeavyAttack = Load(Visual.HeavyAttackAnim, true);
+			SimpleStun = Load(Visual.StunAnim);
+			SimpleKnock = Load(Visual.KnockAnim);
+			SimpleHits.Reset();
+			for (int32 i = 0; i < 4; ++i)
+			{
+				SimpleHits.Add(Visual.HitAnims.IsValidIndex(i) ? Load(Visual.HitAnims[i], true) : nullptr);
+			}
+			LastSimpleAttack = INDEX_NONE;
 			bUseSimpleAnim = SimpleIdle != nullptr;
 			if (bUseSimpleAnim)
 			{
-				GetMesh()->SetAnimationMode(EAnimationMode::AnimationSingleNode);
-				PlaySimpleAnim(SimpleIdle, true);
+				GetMesh()->SetAnimInstanceClass(UPWSimpleAnimInstance::StaticClass());
+				GetSimpleAnim();
 			}
 		}
 		GetMesh()->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -HalfHeight + Visual.ZOffset), FRotator(0.f, Visual.YawOffset, 0.f));
@@ -592,33 +654,93 @@ void APWCharacterBase::ApplyVisual(const FPWCharacterVisual& Visual, const FLine
 	}
 }
 
-void APWCharacterBase::PlaySimpleAnim(UAnimSequenceBase* Anim, bool bLoop)
+UPWSimpleAnimInstance* APWCharacterBase::GetSimpleAnim() const
 {
-	if (Anim && GetMesh())
+	UPWSimpleAnimInstance* Simple = (bUseSimpleAnim && GetMesh()) ? Cast<UPWSimpleAnimInstance>(GetMesh()->GetAnimInstance()) : nullptr;
+	if (Simple && !Simple->HasLocomotion())
 	{
-		GetMesh()->PlayAnimation(Anim, bLoop);
-		SimpleCurrent = Anim;
+		Simple->SetLocomotion(SimpleIdle, SimpleMove);
 	}
+	return Simple;
+}
+
+int32 APWCharacterBase::GetNumSimpleHits() const
+{
+	int32 Count = 0;
+	for (const UAnimSequence* Hit : SimpleHits)
+	{
+		Count += Hit ? 1 : 0;
+	}
+	return Count;
 }
 
 void APWCharacterBase::UpdateSimpleAnimation(float DeltaSeconds)
 {
-	if (!bUseSimpleAnim || bDead)
+	UPWSimpleAnimInstance* Simple = GetSimpleAnim();
+	if (!Simple || bDead)
 	{
 		return;
 	}
 
-	if (SimpleOneShotRemaining > 0.f)
+	// Held or asleep: the stun loop for as long as it lasts, with stars overhead.
+	const bool bHeld = IsStunned();
+	if (bHeld && SimpleStun && Simple->GetAction() != SimpleStun)
 	{
-		SimpleOneShotRemaining -= DeltaSeconds;
-		return; // let the attack finish
+		Simple->PlayAction(SimpleStun, 3, 0.15f, 0.25f, true);
 	}
-
-	const bool bMoving = GetVelocity().Size2D() > 40.f;
-	UAnimSequenceBase* Wanted = (bMoving && SimpleMove) ? SimpleMove.Get() : SimpleIdle.Get();
-	if (Wanted && Wanted != SimpleCurrent)
+	else if (!bHeld && SimpleStun && Simple->GetAction() == SimpleStun)
 	{
-		PlaySimpleAnim(Wanted, true);
+		Simple->StopAction(SimpleStun);
+	}
+	if (bHeld && !StunEffect)
+	{
+		StunEffect = APWPowerVisual::SpawnEffect(this, TEXT("Stunned"), FVector::ZeroVector, FRotator::ZeroRotator, 1.f, GetCapsuleComponent());
+		if (StunEffect)
+		{
+			StunEffect->SetRelativeLocation(FVector(0.f, 0.f, GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() + 20.f));
+		}
+	}
+	else if (!bHeld && StunEffect)
+	{
+		StunEffect->DestroyComponent();
+		StunEffect = nullptr;
+	}
+}
+
+void APWCharacterBase::PlayHitReaction(const AActor* From)
+{
+	UPWSimpleAnimInstance* Simple = GetSimpleAnim();
+	if (!Simple || bDead || !GetWorld() || GetWorld()->GetTimeSeconds() - LastHitReaction < 0.45)
+	{
+		return;
+	}
+	// Which side it came from, as the character sees it.
+	int32 Side = 0;
+	if (From && From != this)
+	{
+		const FVector Local = GetActorTransform().InverseTransformVectorNoScale(From->GetActorLocation() - GetActorLocation());
+		Side = FMath::Abs(Local.X) >= FMath::Abs(Local.Y) ? (Local.X >= 0.f ? 0 : 1) : (Local.Y < 0.f ? 2 : 3);
+	}
+	UAnimSequence* Hit = SimpleHits.IsValidIndex(Side) ? SimpleHits[Side].Get() : nullptr;
+	if (!Hit)
+	{
+		for (UAnimSequence* Other : SimpleHits)
+		{
+			Hit = Hit ? Hit : Other;
+		}
+	}
+	if (Hit && Simple->PlayAction(Hit, 1, 0.06f, 0.2f))
+	{
+		LastHitReaction = GetWorld()->GetTimeSeconds();
+	}
+}
+
+void APWCharacterBase::OnKnockedBack(float Strength, float UpStrength)
+{
+	UPWSimpleAnimInstance* Simple = GetSimpleAnim();
+	if (Simple && SimpleKnock && !bDead && (UpStrength >= 200.f || Strength >= 500.f))
+	{
+		Simple->PlayAction(SimpleKnock, 2, 0.08f, 0.3f);
 	}
 }
 

@@ -203,8 +203,8 @@ bool UPWAbility_Teleport::ExecutePower(APWCharacterBase* Character)
 	if (bMoved)
 	{
 		Character->GetCharacterMovement()->StopMovementImmediately();
-		APWPowerVisual::SpawnPulse(Character, From, 160.f, PowerColor, 0.35f);
-		APWPowerVisual::SpawnPulse(Character, Character->GetActorLocation(), 160.f, PowerColor, 0.35f);
+		APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("Burst"), From, 160.f, PowerColor, 0.35f);
+		APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("SpawnIn"), Character->GetActorLocation() - FVector(0.f, 0.f, Character->GetSimpleCollisionHalfHeight()), 160.f, PowerColor, 0.35f);
 	}
 	else
 	{
@@ -412,8 +412,7 @@ bool UPWAbility_TelekineticSlam::ExecutePower(APWCharacterBase* Character)
 		UPWCombatLibrary::ApplyDamage(Character, Target, Damage);
 		Target->LaunchCharacter(FVector(0.f, 0.f, LaunchUp), true, true);
 		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Target->GetActorLocation(), 12.f, PowerColor, 0.25f);
-		APWPowerVisual::SpawnPulse(Character, Target->GetActorLocation(), 120.f, PowerColor, 0.25f);
-		APWPowerVisual::SpawnEffect(Character, TEXT("TargetHit"), Target->GetActorLocation());
+		APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("TargetHit"), Target->GetActorLocation(), 120.f, PowerColor, 0.25f);
 	}
 	return false;
 }
@@ -436,8 +435,8 @@ UPWAbility_PsychicMend::UPWAbility_PsychicMend()
 bool UPWAbility_PsychicMend::ExecutePower(APWCharacterBase* Character)
 {
 	UPWCombatLibrary::ApplyHealing(Character, Character, Character->GetMaxHealth() * HealFraction);
-	APWPowerVisual::SpawnPulse(Character, Character->GetActorLocation(), 150.f, PowerColor, 0.4f);
-	APWPowerVisual::SpawnEffect(Character, TEXT("SelfBuff"), Character->GetActorLocation());
+	APWPowerVisual::SpawnEffect(Character, TEXT("Heal"), Character->GetActorLocation());
+	APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("SelfBuff"), Character->GetActorLocation(), 150.f, PowerColor, 0.4f);
 	return false;
 }
 
@@ -520,6 +519,7 @@ bool UPWAbility_MindStorm::ExecutePower(APWCharacterBase* Character)
 	APWPowerVisual::SpawnBeam(Character, Point + FVector(0.f, 0.f, 1500.f), Point, 60.f, PowerColor, 0.35f);
 	APWPowerVisual::SpawnPulse(Character, Point + FVector(0.f, 0.f, 40.f), Radius, PowerColor, 0.45f);
 	APWPowerVisual::SpawnEffect(Character, TEXT("Burst"), Point + FVector(0.f, 0.f, 60.f));
+	APWPowerVisual::SpawnEffect(Character, TEXT("BigBurst"), Point + FVector(0.f, 0.f, 20.f));
 	return false;
 }
 
@@ -541,8 +541,8 @@ UPWAbility_PsiBarrier::UPWAbility_PsiBarrier()
 bool UPWAbility_PsiBarrier::ExecutePower(APWCharacterBase* Character)
 {
 	Character->AddDamageResistance(Resistance, Duration);
-	APWPowerVisual::SpawnPulse(Character, Character->GetActorLocation(), 130.f, PowerColor, 0.5f);
-	APWPowerVisual::SpawnEffect(Character, TEXT("SelfBuff"), Character->GetActorLocation());
+	APWPowerVisual::SpawnEffect(Character, TEXT("Shield"), Character->GetActorLocation());
+	APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("SelfBuff"), Character->GetActorLocation(), 130.f, PowerColor, 0.5f);
 	return false;
 }
 
@@ -578,8 +578,7 @@ bool UPWAbility_MindLock::ExecutePower(APWCharacterBase* Character)
 		const bool bBoss = Enemy && Enemy->GetRank() == EPWEnemyRank::Boss;
 		Target->Stun((bBoss ? BossHoldSeconds : HoldSeconds) * Character->GetControlDurationScale());
 		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Target->GetActorLocation(), 10.f, PowerColor, 0.3f);
-		APWPowerVisual::SpawnPulse(Character, Target->GetActorLocation(), 110.f, PowerColor, 0.4f);
-		APWPowerVisual::SpawnEffect(Character, TEXT("TargetHit"), Target->GetActorLocation());
+		APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("TargetHit"), Target->GetActorLocation(), 110.f, PowerColor, 0.4f);
 	}
 	return false;
 }
@@ -617,8 +616,7 @@ bool UPWAbility_DrainPsyche::ExecutePower(APWCharacterBase* Character)
 		{
 			Character->AddEndurance(EnduranceGain);
 			UPWCombatLibrary::ApplyHealing(Character, Character, Character->GetMaxHealth() * HealthFractionGain);
-			APWPowerVisual::SpawnPulse(Character, Character->GetActorLocation(), 100.f, PowerColor, 0.4f);
-			APWPowerVisual::SpawnEffect(Character, TEXT("SelfBuff"), Character->GetActorLocation());
+			APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("SelfBuff"), Character->GetActorLocation(), 100.f, PowerColor, 0.4f);
 		}
 	}
 	return false;
@@ -663,8 +661,7 @@ UPWAbility_Focus::UPWAbility_Focus()
 bool UPWAbility_Focus::ExecutePower(APWCharacterBase* Character)
 {
 	Character->AddDamageBoost(DamageBonus, Duration);
-	APWPowerVisual::SpawnPulse(Character, Character->GetActorLocation(), 130.f, PowerColor, 0.4f);
-	APWPowerVisual::SpawnEffect(Character, TEXT("SelfBuff"), Character->GetActorLocation());
+	APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("SelfBuff"), Character->GetActorLocation(), 130.f, PowerColor, 0.4f);
 	return false;
 }
 
@@ -839,8 +836,7 @@ bool UPWAbility_Turncoat::ExecutePower(APWCharacterBase* Character)
 			Target->Stun(BossDazeSeconds * Character->GetControlDurationScale()); // too strong-willed to turn
 		}
 		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Target->GetActorLocation(), 8.f, PowerColor, 0.35f);
-		APWPowerVisual::SpawnPulse(Character, Target->GetActorLocation(), 130.f, PowerColor, 0.5f);
-		APWPowerVisual::SpawnEffect(Character, TEXT("TargetHit"), Target->GetActorLocation());
+		APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("TargetHit"), Target->GetActorLocation(), 130.f, PowerColor, 0.5f);
 	}
 	return false;
 }
@@ -890,7 +886,7 @@ bool UPWAbility_SummonFamiliar::ExecutePower(APWCharacterBase* Character)
 		Familiar->SetupEnemy(EPWEnemyRank::RangedMinion, Character->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap);
 		Familiar->FinishSpawning(Transform);
 		Familiar->BeginSummon(SummonSeconds);
-		APWPowerVisual::SpawnPulse(Character, Where, 160.f, PowerColor, 0.6f);
+		APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("SpawnIn"), Where - FVector(0.f, 0.f, Familiar->GetSimpleCollisionHalfHeight()), 160.f, PowerColor, 0.6f);
 		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Where, 8.f, PowerColor, 0.35f);
 		APWHUD::AddCombatLog(Character, FString::Printf(TEXT("A Psi Familiar answers your call (%.0fs)."), SummonSeconds), PowerColor);
 	}

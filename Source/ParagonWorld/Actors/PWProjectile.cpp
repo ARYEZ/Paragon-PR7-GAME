@@ -136,8 +136,7 @@ void APWProjectile::OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Other
 			Struck->AddSlow(SlowFraction, SlowDuration);
 		}
 	}
-	APWPowerVisual::SpawnPulse(this, GetActorLocation(), 60.f, FLinearColor(1.f, 1.f, 1.f), 0.15f);
-	APWPowerVisual::SpawnEffect(this, ImpactEffect, GetActorLocation(), (-GetVelocity()).Rotation());
+	APWPowerVisual::SpawnEffectOrPulse(this, ImpactEffect, GetActorLocation(), 60.f, FLinearColor(1.f, 1.f, 1.f), 0.15f, (-GetVelocity()).Rotation());
 	Destroy();
 }
 
@@ -154,8 +153,7 @@ void APWProjectile::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPri
 	if (!bConsumed)
 	{
 		bConsumed = true;
-		APWPowerVisual::SpawnPulse(this, GetActorLocation(), 40.f, FLinearColor(0.8f, 0.8f, 0.8f), 0.12f);
-		APWPowerVisual::SpawnEffect(this, WorldHitEffect, GetActorLocation(), Hit.ImpactNormal.Rotation());
+		APWPowerVisual::SpawnEffectOrPulse(this, WorldHitEffect, GetActorLocation(), 40.f, FLinearColor(0.8f, 0.8f, 0.8f), 0.12f, Hit.ImpactNormal.Rotation());
 		Destroy();
 	}
 }

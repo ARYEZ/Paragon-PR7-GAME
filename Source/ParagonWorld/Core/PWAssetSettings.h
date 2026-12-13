@@ -52,6 +52,30 @@ struct FPWCharacterVisual
 
 	UPROPERTY(EditAnywhere, Category = "Simple Animation")
 	TSoftObjectPtr<UAnimSequenceBase> DeathAnim;
+
+	/** More attacks: one is picked at random each time (Attack Anim is one of the choices). */
+	UPROPERTY(EditAnywhere, Category = "Simple Animation")
+	TArray<TSoftObjectPtr<UAnimSequenceBase>> AttackAnims;
+
+	/** Played for the big wind-up attacks (ground pounds) instead of an ordinary attack. */
+	UPROPERTY(EditAnywhere, Category = "Simple Animation")
+	TSoftObjectPtr<UAnimSequenceBase> HeavyAttackAnim;
+
+	/** Flinches when hit, in this order: from the front, from behind, from the left, from the right. */
+	UPROPERTY(EditAnywhere, Category = "Simple Animation")
+	TArray<TSoftObjectPtr<UAnimSequenceBase>> HitAnims;
+
+	/** More ways to fall: one is picked at random (Death Anim is one of the choices). */
+	UPROPERTY(EditAnywhere, Category = "Simple Animation")
+	TArray<TSoftObjectPtr<UAnimSequenceBase>> DeathAnims;
+
+	/** Looped while the character is held or asleep. */
+	UPROPERTY(EditAnywhere, Category = "Simple Animation")
+	TSoftObjectPtr<UAnimSequenceBase> StunAnim;
+
+	/** Played when the character is knocked back or into the air. */
+	UPROPERTY(EditAnywhere, Category = "Simple Animation")
+	TSoftObjectPtr<UAnimSequenceBase> KnockAnim;
 };
 
 /** One more look for the hero: the same skeleton as the Player mesh, so it keeps the Player's animation. */

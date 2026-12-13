@@ -190,6 +190,10 @@ void UPWCombatLibrary::Knockback(AActor* Target, const FVector& Origin, float St
 		Dir = Character->GetActorForwardVector() * -1.f;
 	}
 	Character->LaunchCharacter(Dir * Strength + FVector::UpVector * UpStrength, true, true);
+	if (APWCharacterBase* Thrown = Cast<APWCharacterBase>(Character))
+	{
+		Thrown->OnKnockedBack(Strength, UpStrength);
+	}
 }
 
 TArray<APWCharacterBase*> UPWCombatLibrary::GetHostilesInSphere(const AActor* Source, const FVector& Center, float Radius)
