@@ -43,6 +43,9 @@ public:
 
 	/** Call before FinishSpawning (the spawn group does this). */
 	void SetupEnemy(EPWEnemyRank InRank, int32 InLevel, APWEnemySpawnGroup* InGroup, const FText& InNameOverride, EPWFaction InFaction = EPWFaction::Scrap);
+	/** Which of the faction's boss looks a named boss wears; -1 for the standard model. */
+	int32 GetBossLook() const { return BossLook; }
+	int32 BossLook = -1;
 
 	/**
 	 * A hero's summoned ally: call MarkSummoned before the spawn finishes (it picks the look and attack),

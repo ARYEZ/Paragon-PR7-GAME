@@ -93,6 +93,24 @@ struct FPWCityLookSettings
 };
 
 /** How a character type looks. Leave Mesh empty to use the placeholder cylinder. */
+/** One colour of a character's materials set to something else (jacket leather, hair tips, lipstick...). */
+USTRUCT(BlueprintType)
+struct FPWColorChange
+{
+	GENERATED_BODY()
+
+	/** The material's name for the colour, e.g. "Leather Color" or "TipColor". */
+	UPROPERTY(EditAnywhere, Category = "Colour")
+	FName Parameter;
+
+	UPROPERTY(EditAnywhere, Category = "Colour")
+	FLinearColor Color = FLinearColor::White;
+
+	/** Only parts of the model whose name contains this (e.g. "hair"); empty for every part that has the colour. */
+	UPROPERTY(EditAnywhere, Category = "Colour")
+	FString Part;
+};
+
 USTRUCT(BlueprintType)
 struct FPWCharacterVisual
 {
@@ -119,6 +137,10 @@ struct FPWCharacterVisual
 	/** Optional socket that projectiles and beams start from (e.g. a hand socket). */
 	UPROPERTY(EditAnywhere, Category = "Visual")
 	FName MuzzleSocket;
+
+	/** Recolours the model, so the same model can be a different person. */
+	UPROPERTY(EditAnywhere, Category = "Visual")
+	TArray<FPWColorChange> Colors;
 
 	// --- Simple animation: used only when Anim Class is empty (e.g. Paragon Minions, which ship no Anim BP) ---
 
@@ -172,6 +194,18 @@ struct FPWCostume
 
 	UPROPERTY(EditAnywhere, Category = "Costume")
 	TSoftObjectPtr<USkeletalMesh> Mesh;
+
+	/** Recolours the model. */
+	UPROPERTY(EditAnywhere, Category = "Costume")
+	TArray<FPWColorChange> Colors;
+
+	/** For citizens and bosses: the names that always get this look. Any other name is dealt one of the looks by its spelling. */
+	UPROPERTY(EditAnywhere, Category = "Costume")
+	TArray<FString> Names;
+
+	/** Size, on top of the character's own (used for the citizens, who are not all one height). */
+	UPROPERTY(EditAnywhere, Category = "Costume")
+	float Scale = 1.f;
 };
 
 /**
@@ -195,6 +229,18 @@ public:
 	/** Extra costumes the player can pick on the hero info screen (F6). Costume 0 is always the Player mesh. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	TArray<FPWCostume> Costumes;
+
+	/** Looks for the citizens the hero rescues: the same name always gets the same look. Models must share the Hostage model's skeleton. */
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	TArray<FPWCostume> Civilians;
+
+	/** Looks for named bosses of the scrap gangs (the same name always gets the same look). Models must share the Boss model's skeleton. */
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	TArray<FPWCostume> BossLooks;
+
+	/** Looks for named bosses of the Gilt Circle. */
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	TArray<FPWCostume> GiltBossLooks;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual MeleeMinion;

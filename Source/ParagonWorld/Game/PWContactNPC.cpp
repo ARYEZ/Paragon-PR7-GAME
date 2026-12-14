@@ -1,4 +1,5 @@
 #include "Game/PWContactNPC.h"
+#include "Core/PWLook.h"
 #include "Core/PWAssetSettings.h"
 #include "Animation/AnimInstance.h"
 #include "Components/CapsuleComponent.h"
@@ -53,6 +54,7 @@ void APWContactNPC::BeginPlay()
 	if (USkeletalMesh* SkelMesh = Visual.Mesh.LoadSynchronous())
 	{
 		Mesh->SetSkeletalMeshAsset(SkelMesh);
+		PaintedParts = PWLook::Paint(Mesh, Visual.Colors);
 		if (UClass* AnimClass = Visual.AnimClass.LoadSynchronous())
 		{
 			Mesh->SetAnimInstanceClass(AnimClass);

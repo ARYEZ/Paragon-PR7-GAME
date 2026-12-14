@@ -29,6 +29,8 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Materials/MaterialInterface.h"
+#include "Materials/Material.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -509,6 +511,158 @@ void UPWSelfTestSubsystem::BuildSteps()
 			if (!H || !PS || PS->WasLoadedFromSave() || !APWPlayerState::IsSavingEnabled()) { return; }
 			Check(!H->IsCreateScreenOpen(), TEXT("Enter starts the game"));
 		});
+		return;
+	}
+
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWCharProbe")))
+	{
+		// A list, not a test: what each character model is made of and which colours its materials let us change.
+		Add(TEXT("Character probe: materials"), 20.f, [this]()
+		{
+			const TCHAR* Paths[] = {
+				TEXT("/Game/ParagonPhase/Characters/Heroes/Phase/Meshes/Phase_GDC.Phase_GDC"),
+				TEXT("/Game/ParagonPhase/Characters/Heroes/Phase/Skins/Tier_1_5/Kitty/Meshes/Phase_Kitty_GDC.Phase_Kitty_GDC"),
+				TEXT("/Game/ParagonPhase/Characters/Heroes/Phase/Skins/Tier_1_5/Pandapack/Meshes/Phase_Pandapack_GDC.Phase_Pandapack_GDC"),
+				TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Meshes/Grux.Grux"),
+				TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Skins/Tier_1/Halloween/Meshes/GruxHalloween.GruxHalloween"),
+				TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Skins/Tier_1/War_Chief/Meshes/GruxWarchief.GruxWarchief"),
+				TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Skins/Tier_1_5/Chestplate/Meshes/GruxChestplate.GruxChestplate"),
+				TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Skins/Tier_2/Grux_Beetle_Molten/Meshes/GruxMolten.GruxMolten"),
+				TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Skins/Tier_2/Grux_Beetle_Red/Meshes/GruxBeetleRed.GruxBeetleRed"),
+				TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Skins/Tier_2/Grux_Qilin/Meshes/GruxQilin.GruxQilin"),
+				TEXT("/Game/ParagonMinions/Characters/Minions/Prime_Helix/Meshes/Prime_Helix.Prime_Helix"),
+				TEXT("/Game/ParagonMinions/Characters/Buff/Buff_Green/Meshes/Buff_Green.Buff_Green") };
+			for (const TCHAR* Path : Paths)
+			{
+				USkeletalMesh* SkelMesh = LoadObject<USkeletalMesh>(nullptr, Path);
+				if (!SkelMesh) { Note(FString::Printf(TEXT("CHAR %s: MISSING"), Path)); continue; }
+				Note(FString::Printf(TEXT("CHAR %s: skeleton %s, %d slots, radius %.0f"), *SkelMesh->GetName(), *GetNameSafe(SkelMesh->GetSkeleton()), SkelMesh->GetMaterials().Num(), SkelMesh->GetBounds().SphereRadius));
+				int32 Slot = 0;
+				for (const FSkeletalMaterial& SM : SkelMesh->GetMaterials())
+				{
+					UMaterialInterface* M = SM.MaterialInterface;
+					FString Line = FString::Printf(TEXT("CHAR   slot %d %s = %s (base %s):"), Slot++, *SM.MaterialSlotName.ToString(), *GetNameSafe(M), M ? *GetNameSafe(M->GetMaterial()) : TEXT("-"));
+					if (M)
+					{
+						TArray<FMaterialParameterInfo> Infos; TArray<FGuid> Ids;
+						M->GetAllVectorParameterInfo(Infos, Ids);
+						for (const FMaterialParameterInfo& Info : Infos)
+						{
+							FLinearColor C;
+							if (M->GetVectorParameterValue(Info, C)) { Line += FString::Printf(TEXT(" V:%s(%.2f,%.2f,%.2f)"), *Info.Name.ToString(), C.R, C.G, C.B); }
+						}
+						Infos.Reset(); Ids.Reset();
+						M->GetAllScalarParameterInfo(Infos, Ids);
+						for (const FMaterialParameterInfo& Info : Infos)
+						{
+							float F = 0.f;
+							if (M->GetScalarParameterValue(Info, F)) { Line += FString::Printf(TEXT(" S:%s(%.2f)"), *Info.Name.ToString(), F); }
+						}
+					}
+					Note(Line);
+				}
+			}
+		});
+		Add(TEXT("Done"), 1.f, [this]() {});
+		return;
+	}
+
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWCastProbe")))
+	{
+		// A gallery, not a test: every costume on the hero, then the contacts and citizens in a row, then every boss look.
+		static float CastYaw = 0.f;
+		static FVector CastHome;
+		static TArray<TWeakObjectPtr<AActor>> CastRow;
+		Add(TEXT("Cast probe: set up"), 20.f, [this]()
+		{
+			APWPlayerCharacter* H = Hero();
+			if (!H || !GM()) { return; }
+			GM()->CancelEvents();
+			for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+			RefillHero();
+			H->AddDamageResistance(0.99f, 600.f);
+			if (APWEnemyCharacter* Probe = SpawnKeyTarget()) { Probe->Destroy(); }
+			if (APWPlayerState* PS = HeroState()) { while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); } }
+			CastYaw = H->GetControlRotation().Yaw;
+			CastHome = H->GetActorLocation();
+			if (APWCityLook* Look = APWCityLook::Get(this)) { Look->SetLook(0); }
+		});
+		for (int32 i = 0; i < APWPlayerState::GetNumCostumes(); ++i)
+		{
+			Add(TEXT("Cast probe: costume"), 0.6f, [this, i]()
+			{
+				APWPlayerCharacter* H = Hero();
+				APWPlayerState* PS = HeroState();
+				if (!H || !PS) { return; }
+				PS->SetCostume(i);
+				H->SetActorRotation(FRotator(0.f, CastYaw + 160.f, 0.f));
+				if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-4.f, CastYaw, 0.f)); }
+				Note(FString::Printf(TEXT("CAST costume %d %s: model %s, %d parts recoloured"), i + 1, *APWPlayerState::GetCostumeName(i), *GetNameSafe(H->GetMesh()->GetSkeletalMeshAsset()), H->GetCostumePaintedParts()));
+			});
+			Add(TEXT("Cast probe: costume picture"), 0.8f, [this, i]() { Shot(FString::Printf(TEXT("c1_costume_%d"), i + 1)); });
+		}
+		auto ClearRow = [this]() { for (const TWeakObjectPtr<AActor>& A : CastRow) { if (A.IsValid()) { A->Destroy(); } } CastRow.Reset(); };
+		auto Spot = [](float Forward, float Right) { const FRotator R(0.f, CastYaw, 0.f); return CastHome + R.Vector() * Forward + FRotationMatrix(R).GetUnitAxis(EAxis::Y) * Right; };
+		Add(TEXT("Cast probe: people"), 0.5f, [this, Spot]()
+		{
+			APWPlayerCharacter* H = Hero();
+			if (!H) { return; }
+			if (APWPlayerState* PS = HeroState()) { PS->SetCostume(0); }
+			H->SetActorHiddenInGame(true); // out of the picture, so the row is in clear view
+			if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-4.f, CastYaw, 0.f)); }
+			const FRotator Facing(0.f, CastYaw + 180.f, 0.f);
+			int32 Place = 0;
+			auto Where = [&Place, Spot]() { const float Right = (Place - 3) * 62.f; ++Place; return Spot(-170.f, Right) + FVector(0.f, 0.f, 6.f); };
+			for (int32 Kind = 0; Kind < 2; ++Kind)
+			{
+				const FTransform T(Facing, Where());
+				if (APWContactNPC* C = GetWorld()->SpawnActorDeferred<APWContactNPC>(APWContactNPC::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+				{
+					C->bRiftContact = Kind == 1;
+					C->MinLevel = 99;
+					C->FinishSpawning(T);
+					CastRow.Add(C);
+					Note(FString::Printf(TEXT("CAST contact %d: model %s, %d parts recoloured"), Kind + 1, *GetNameSafe(C->GetBodyMesh()->GetSkeletalMeshAsset()), C->GetPaintedParts()));
+				}
+			}
+			static const TCHAR* const People[] = { TEXT("Dr. Imre Solace"), TEXT("Councilwoman Adaeze Roth"), TEXT("Mina Calder"), TEXT("Professor Wen Halloran"), TEXT("Officer Tobias Reyne") };
+			for (const TCHAR* Name : People)
+			{
+				if (APWHostage* P = GetWorld()->SpawnActor<APWHostage>(APWHostage::StaticClass(), Where(), Facing))
+				{
+					P->Setup(Name);
+					P->SetActorRotation(Facing);
+					CastRow.Add(P);
+					Note(FString::Printf(TEXT("CAST citizen %s: look %d, model %s, %d parts recoloured"), Name, P->GetLookIndex() + 1, *GetNameSafe(P->GetBodyMesh()->GetSkeletalMeshAsset()), P->GetPaintedParts()));
+				}
+			}
+		});
+		Add(TEXT("Cast probe: people picture"), 3.f, [this]() { Shot(TEXT("c2_people")); });
+		static const TCHAR* const Bosses[] = { TEXT(""), TEXT("Ironjaw Vex"), TEXT("Brakka Stonehide"), TEXT("Gorehowl Dren"), TEXT("Mauler Thrix"), TEXT("Old Rivet"), TEXT("The Ledgerkeeper"), TEXT("The Burrower"),
+			TEXT("Aurelian Vance"), TEXT("High Templar Oryn"), TEXT("Lady Corvane"), TEXT("The Gilded Hand") };
+		for (int32 Row = 0; Row < UE_ARRAY_COUNT(Bosses); Row += 3)
+		{
+			Add(TEXT("Cast probe: bosses"), 0.5f, [this, Spot, ClearRow, Row]()
+			{
+				ClearRow();
+				const FRotator Facing(0.f, CastYaw + 180.f, 0.f);
+				for (int32 i = Row; i < FMath::Min<int32>(Row + 3, UE_ARRAY_COUNT(Bosses)); ++i)
+				{
+					const bool bGiltBoss = i >= 8;
+					const FTransform T(Facing, Spot(260.f, (i - Row - 1) * 300.f) + FVector(0.f, 0.f, 60.f));
+					if (APWEnemyCharacter* B = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+					{
+						B->SetupEnemy(EPWEnemyRank::Boss, 1, nullptr, FText::FromString(Bosses[i]), bGiltBoss ? EPWFaction::Gilt : EPWFaction::Scrap);
+						B->FinishSpawning(T);
+						B->Stun(30.f);
+						CastRow.Add(B);
+						Note(FString::Printf(TEXT("CAST boss '%s' (%s): look %d, model %s"), Bosses[i], bGiltBoss ? TEXT("Gilt") : TEXT("Scrap"), B->GetBossLook() + 1, *GetNameSafe(B->GetMesh()->GetSkeletalMeshAsset())));
+					}
+				}
+			});
+			Add(TEXT("Cast probe: boss picture"), 3.f, [this, Row]() { Shot(FString::Printf(TEXT("c3_bosses_%d"), Row / 3 + 1)); });
+		}
+		Add(TEXT("Done"), 1.5f, [this, ClearRow]() { ClearRow(); if (APWPlayerCharacter* H = Hero()) { H->SetActorHiddenInGame(false); } });
 		return;
 	}
 
@@ -5481,6 +5635,89 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (APWPlayerState* PS = HeroState()) { PS->AddInspiration(EPWInspiration::SecondWind); PS->AddInspiration(EPWInspiration::Surge); PS->AddInspiration(EPWInspiration::LuckyBreak); }
 	});
 	Add(TEXT("HUD art: the hotbar"), 0.8f, [this]() { Shot(TEXT("69_hud_art")); });
+
+	// --- Characters: one model dressed as several people ---
+	static TArray<TWeakObjectPtr<AActor>> CastMade;
+	Add(TEXT("Characters: costumes in other colours"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		const UPWAssetSettings* Settings = UPWAssetSettings::Get();
+		if (!H || !PS || !H->GetMesh() || !H->GetMesh()->GetSkeletalMeshAsset() || Settings->Player.Mesh.IsNull())
+		{
+			Note(TEXT("placeholder hero: characters not checked"));
+			return;
+		}
+		int32 Recoloured = -1;
+		for (int32 i = 0; i < Settings->Costumes.Num(); ++i) { if (Settings->Costumes[i].Colors.Num() > 0) { Recoloured = i + 1; break; } }
+		if (Recoloured < 0) { Note(TEXT("no recoloured costume set up: not checked")); }
+		else
+		{
+			PS->SetCostume(Recoloured);
+			const int32 Parts = H->GetCostumePaintedParts();
+			Check(Parts > 0, FString::Printf(TEXT("A recoloured costume changes the model's colours (%s, %d parts, %d costumes in all)"), *APWPlayerState::GetCostumeName(Recoloured), Parts, APWPlayerState::GetNumCostumes()));
+			PS->SetCostume(0);
+			Check((Settings->Player.Colors.Num() > 0 || H->GetMesh()->GetNumOverrideMaterials() == 0), TEXT("The standard costume puts the model's own colours back"));
+		}
+		// The contact that is already standing in the street.
+		for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It)
+		{
+			if (!It->bRiftContact && It->GetBodyMesh() && It->GetBodyMesh()->GetSkeletalMeshAsset() && Settings->Contact.Colors.Num() > 0)
+			{
+				Check(It->GetPaintedParts() > 0, FString::Printf(TEXT("The contact wears colours of their own (%d parts)"), It->GetPaintedParts()));
+				break;
+			}
+		}
+	});
+	Add(TEXT("Characters: citizens and bosses"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		const UPWAssetSettings* Settings = UPWAssetSettings::Get();
+		if (!H) { return; }
+		const FVector Near = H->GetActorLocation() + H->GetActorForwardVector() * 300.f;
+		if (Settings->Civilians.Num() >= 2 && !Settings->Hostage.Mesh.IsNull())
+		{
+			APWHostage* A = GetWorld()->SpawnActor<APWHostage>(APWHostage::StaticClass(), Near + FVector(0.f, -120.f, 0.f), FRotator::ZeroRotator);
+			APWHostage* B = GetWorld()->SpawnActor<APWHostage>(APWHostage::StaticClass(), Near + FVector(0.f, 120.f, 0.f), FRotator::ZeroRotator);
+			APWHostage* C = GetWorld()->SpawnActor<APWHostage>(APWHostage::StaticClass(), Near + FVector(120.f, 0.f, 0.f), FRotator::ZeroRotator);
+			if (A && B && C)
+			{
+				A->Setup(TEXT("Dr. Imre Solace")); B->Setup(TEXT("Mina Calder")); C->Setup(TEXT("Dr. Imre Solace"));
+				Check(A->GetLookIndex() >= 0 && A->GetLookIndex() != B->GetLookIndex(), FString::Printf(TEXT("Two citizens look different (looks %d and %d of %d)"), A->GetLookIndex() + 1, B->GetLookIndex() + 1, Settings->Civilians.Num()));
+				Check(A->GetLookIndex() == C->GetLookIndex() && A->GetPaintedParts() > 0, TEXT("The same citizen always looks the same"));
+			}
+			CastMade.Add(A); CastMade.Add(B); CastMade.Add(C);
+		}
+		else { Note(TEXT("no citizen looks set up: not checked")); }
+		if (Settings->BossLooks.Num() > 0 && !Settings->Boss.Mesh.IsNull())
+		{
+			USkeletalMesh* Standard = Settings->Boss.Mesh.LoadSynchronous();
+			auto MakeBoss = [this, &Near](const TCHAR* Name, float Side) -> APWEnemyCharacter*
+			{
+				const FTransform T(FRotator::ZeroRotator, Near + FVector(500.f, Side, 80.f));
+				APWEnemyCharacter* Boss = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+				if (Boss) { Boss->SetupEnemy(EPWEnemyRank::Boss, 1, nullptr, FText::FromString(Name), EPWFaction::Scrap); Boss->FinishSpawning(T); Boss->Stun(10.f); CastMade.Add(Boss); }
+				return Boss;
+			};
+			APWEnemyCharacter* Plain = MakeBoss(TEXT(""), -300.f);
+			APWEnemyCharacter* Named = MakeBoss(TEXT("Ironjaw Vex"), 300.f);
+			if (Plain && Named)
+			{
+				Check(Plain->GetBossLook() < 0 && Plain->GetMesh()->GetSkeletalMeshAsset() == Standard, TEXT("An unnamed boss keeps the standard model"));
+				const bool bOwn = Named->GetBossLook() >= 0 && Named->GetMesh()->GetSkeletalMeshAsset() && Named->GetMesh()->GetSkeletalMeshAsset() != Standard;
+				Check(bOwn, FString::Printf(TEXT("A named boss wears a look of its own (%s wears %s)"), TEXT("Ironjaw Vex"), *GetNameSafe(Named->GetMesh()->GetSkeletalMeshAsset())));
+				Check(Named->GetMesh()->GetAnimInstance() != nullptr, TEXT("The boss look keeps the boss's animation"));
+			}
+		}
+		else { Note(TEXT("no boss looks set up: not checked")); }
+	});
+	Add(TEXT("Characters: picture"), 2.0f, [this]() { Shot(TEXT("70_characters")); });
+	Add(TEXT("Characters: tidy up"), 0.5f, [this]()
+	{
+		for (const TWeakObjectPtr<AActor>& Made : CastMade) { if (Made.IsValid()) { Made->Destroy(); } }
+		CastMade.Reset();
+		RefillHero();
+	});
 
 	Add(TEXT("Done"), 1.5f, [this]() {});
 }

@@ -113,6 +113,9 @@ public:
 	void ApplyCostume();
 	/** The mesh for a costume; null for the standard look or if the asset is missing. */
 	static USkeletalMesh* GetCostumeMesh(int32 Index);
+	/** How many parts of the model the costume in use recoloured (for the self-test). */
+	int32 GetCostumePaintedParts() const { return CostumePaintedParts; }
+	int32 CostumePaintedParts = 0;
 	/** "Create your hero": shown once to a brand-new hero. I, F5 and F6 make the choices, Enter closes it. */
 	bool IsCreateScreenOpen() const { return bCreateScreen; }
 	void SetCreateScreenOpen(bool bOpen) { bCreateScreen = bOpen; }

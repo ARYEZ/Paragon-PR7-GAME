@@ -46,6 +46,11 @@ void APWAllyCharacter::BeginPlay()
 		if (Original->GetMesh() && Original->GetMesh()->GetSkeletalMeshAsset() && GetMesh()->GetSkeletalMeshAsset())
 		{
 			GetMesh()->SetSkeletalMeshAsset(Original->GetMesh()->GetSkeletalMeshAsset());
+			GetMesh()->EmptyOverrideMaterials();
+			for (int32 Slot = 0; Slot < Original->GetMesh()->GetNumMaterials(); ++Slot)
+			{
+				GetMesh()->SetMaterial(Slot, Original->GetMesh()->GetMaterial(Slot)); // the costume's colours too
+			}
 		}
 	}
 

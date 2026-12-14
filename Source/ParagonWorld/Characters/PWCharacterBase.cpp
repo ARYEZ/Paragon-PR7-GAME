@@ -1,4 +1,5 @@
 #include "Characters/PWCharacterBase.h"
+#include "Core/PWLook.h"
 #include "GAS/PWCombatLibrary.h"
 #include "TimerManager.h"
 #include "ParagonWorld.h"
@@ -592,6 +593,7 @@ void APWCharacterBase::ApplyVisual(const FPWCharacterVisual& Visual, const FLine
 	if (USkeletalMesh* SkelMesh = Visual.Mesh.LoadSynchronous())
 	{
 		GetMesh()->SetSkeletalMeshAsset(SkelMesh);
+		PWLook::Paint(GetMesh(), Visual.Colors);
 		if (UClass* AnimClass = Visual.AnimClass.LoadSynchronous())
 		{
 			bUseSimpleAnim = false;

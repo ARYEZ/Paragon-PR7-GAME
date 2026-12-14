@@ -22,7 +22,11 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 
-	void Setup(const FString& InName) { HostageName = InName; }
+	void Setup(const FString& InName) { HostageName = InName; Dress(); }
+	/** Which citizen look this one wears (-1 for the plain hostage model), and how many parts were recoloured. */
+	int32 GetLookIndex() const { return LookIndex; }
+	int32 GetPaintedParts() const { return PaintedParts; }
+	USkeletalMeshComponent* GetBodyMesh() const { return Mesh; }
 	const FString& GetHostageName() const { return HostageName; }
 
 	bool IsCaptive() const { return !bFreed && !bSafe; }
@@ -44,6 +48,11 @@ protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> PlaceholderBody;
 
 	FString HostageName = TEXT("A citizen");
+	/** Picks the citizen look that goes with the name and puts it on. */
+	void Dress();
+	int32 LookIndex = -1;
+	int32 PaintedParts = 0;
+	float BaseScale = 1.f;
 	TWeakObjectPtr<AActor> Leader;
 	bool bFreed = false;
 	bool bSafe = false;

@@ -1,4 +1,5 @@
 #include "Actors/PWHostage.h"
+#include "Core/PWLook.h"
 #include "Core/PWAssetSettings.h"
 #include "Animation/AnimSequenceBase.h"
 #include "Components/CapsuleComponent.h"
@@ -59,14 +60,39 @@ void APWHostage::BeginPlay()
 			}
 		}
 		Mesh->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -Capsule->GetUnscaledCapsuleHalfHeight() + Visual.ZOffset), FRotator(0.f, Visual.YawOffset, 0.f));
-		Mesh->SetRelativeScale3D(FVector(Visual.Scale * 0.92f));
+		BaseScale = Visual.Scale * 0.92f;
+		Mesh->SetRelativeScale3D(FVector(BaseScale));
+		PaintedParts = PWLook::Paint(Mesh, Visual.Colors);
 		PlaceholderBody->SetVisibility(false);
+		Dress();
 	}
 	else if (UMaterialInstanceDynamic* MID = PlaceholderBody->CreateDynamicMaterialInstance(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"))))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.3f, 0.7f, 1.f));
 	}
 	SetActorLocation(OnGround(GetActorLocation()));
+}
+
+void APWHostage::Dress()
+{
+	// The same citizen always looks the same: the look goes with the name.
+	const TArray<FPWCostume>& Looks = UPWAssetSettings::Get()->Civilians;
+	if (!Mesh || !Mesh->GetSkeletalMeshAsset() || Looks.Num() == 0)
+	{
+		return;
+	}
+	LookIndex = PWLook::PickByName(HostageName, Looks);
+	USkeletalMesh* Before = Mesh->GetSkeletalMeshAsset();
+	PaintedParts = PWLook::Wear(Mesh, Looks[LookIndex], BaseScale);
+	if (Mesh->GetSkeletalMeshAsset() != Before)
+	{
+		// A new model drops the animation that was playing: start it again.
+		bMoveAnimPlaying = false;
+		if (IdleSequence)
+		{
+			Mesh->PlayAnimation(IdleSequence, true);
+		}
+	}
 }
 
 bool APWHostage::IsInRange(const AActor* Other) const

@@ -19,6 +19,9 @@ public:
 
 	bool IsInRange(const AActor* Other) const;
 	const FText& GetContactName() const { return ContactName; }
+	/** The model this contact wears and how many of its parts were recoloured (for the self-test). */
+	USkeletalMeshComponent* GetBodyMesh() const { return Mesh; }
+	int32 GetPaintedParts() const { return PaintedParts; }
 
 	UPROPERTY(EditAnywhere, Category = "Contact")
 	FText ContactName;
@@ -51,6 +54,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	int32 PaintedParts = 0;
 
 	UPROPERTY(VisibleAnywhere, Category = "Contact")
 	TObjectPtr<UCapsuleComponent> Capsule;

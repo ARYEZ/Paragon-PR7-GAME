@@ -1,4 +1,5 @@
 #include "Characters/PWEnemyCharacter.h"
+#include "Core/PWLook.h"
 #include "GAS/PWCombatLibrary.h"
 #include "Kismet/GameplayStatics.h"
 #include "Game/PWPlayerState.h"
@@ -282,6 +283,15 @@ void APWEnemyCharacter::ApplyRankDefaults()
 			break;
 		}
 		ApplyVisual(Settings->Boss, FLinearColor(0.5f, 0.1f, 0.6f));
+		{
+			// A named boss is its own person: the name picks one of the looks set up for its faction.
+			const TArray<FPWCostume>& Looks = (bGilt && Settings->GiltBossLooks.Num() > 0) ? Settings->GiltBossLooks : Settings->BossLooks;
+			if (!NameOverride.IsEmpty() && Looks.Num() > 0 && GetMesh()->GetSkeletalMeshAsset())
+			{
+				BossLook = PWLook::PickByName(NameOverride.ToString(), Looks);
+				PWLook::Wear(GetMesh(), Looks[BossLook], Settings->Boss.Scale);
+			}
+		}
 		break;
 	}
 

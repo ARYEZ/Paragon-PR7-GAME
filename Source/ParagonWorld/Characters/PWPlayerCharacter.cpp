@@ -1,4 +1,5 @@
 #include "Characters/PWPlayerCharacter.h"
+#include "Core/PWLook.h"
 #include "Actors/PWCityLook.h"
 #include "NavigationSystem.h"
 #include "NavigationData.h"
@@ -565,7 +566,13 @@ void APWPlayerCharacter::UpdateSafeGround()
 USkeletalMesh* APWPlayerCharacter::GetCostumeMesh(int32 Index)
 {
 	const TArray<FPWCostume>& Extra = UPWAssetSettings::Get()->Costumes;
-	return Extra.IsValidIndex(Index - 1) ? Extra[Index - 1].Mesh.LoadSynchronous() : nullptr;
+	if (!Extra.IsValidIndex(Index - 1))
+	{
+		return nullptr;
+	}
+	// (A costume without a model of its own is the standard model in other colours.)
+	USkeletalMesh* Own = Extra[Index - 1].Mesh.LoadSynchronous();
+	return Own ? Own : UPWAssetSettings::Get()->Player.Mesh.LoadSynchronous();
 }
 
 void APWPlayerCharacter::ApplyCostume()
@@ -585,6 +592,10 @@ void APWPlayerCharacter::ApplyCostume()
 	{
 		GetMesh()->SetSkeletalMeshAsset(Wanted);
 	}
+	// Several costumes are one model in different colours.
+	const TArray<FPWCostume>& Extra = UPWAssetSettings::Get()->Costumes;
+	const int32 Index = PS->GetCostume() - 1;
+	CostumePaintedParts = PWLook::Paint(GetMesh(), Extra.IsValidIndex(Index) ? Extra[Index].Colors : UPWAssetSettings::Get()->Player.Colors);
 }
 
 void APWPlayerCharacter::OnCycleCityLook()
