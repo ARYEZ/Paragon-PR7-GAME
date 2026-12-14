@@ -92,6 +92,62 @@ struct FPWCityLookSettings
 	float Sharpen = 0.5f;
 };
 
+/**
+ * The comic-book ink: black outlines round characters and buildings and deep shadow filled with black,
+ * drawn over whichever city look is showing. F7 turns it on and off.
+ */
+USTRUCT(BlueprintType)
+struct FPWInkSettings
+{
+	GENERATED_BODY()
+
+	/** The full-screen effect, made by Tools/make_ink_material.py. Empty or missing = no ink. */
+	UPROPERTY(EditAnywhere, Category = "Ink", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))
+	FSoftObjectPath Material;
+
+	/** On the first time the game starts (after that the F7 choice is remembered). */
+	UPROPERTY(EditAnywhere, Category = "Ink")
+	bool bOnAtStart = true;
+
+	/** Outline thickness in pixels on a 1080p screen (thicker on bigger screens). */
+	UPROPERTY(EditAnywhere, Category = "Ink")
+	float LineWidth = 2.f;
+
+	/** How big a jump in distance draws a line: smaller = more lines. */
+	UPROPERTY(EditAnywhere, Category = "Ink")
+	float DepthEdge = 0.02f;
+
+	/** How sharp a crease draws a line: smaller = more lines inside shapes. */
+	UPROPERTY(EditAnywhere, Category = "Ink")
+	float NormalEdge = 0.5f;
+
+	/** Crease lines fade out by this distance (cm), so far buildings do not turn into scribble. */
+	UPROPERTY(EditAnywhere, Category = "Ink")
+	float FadeDistance = 6000.f;
+
+	/** How black the lines are, 0 to 1. */
+	UPROPERTY(EditAnywhere, Category = "Ink")
+	float Ink = 1.f;
+
+	/** Anything darker than this (0.18 is mid grey) is filled with black; ShadowSoft is the width of the edge. */
+	UPROPERTY(EditAnywhere, Category = "Ink")
+	float ShadowLevel = 0.04f;
+
+	UPROPERTY(EditAnywhere, Category = "Ink")
+	float ShadowSoft = 0.02f;
+
+	/** How black the filled shadow is, 0 to 1. */
+	UPROPERTY(EditAnywhere, Category = "Ink")
+	float ShadowInk = 0.8f;
+
+	/** Times the look's own colour strength and contrast while the ink is on. */
+	UPROPERTY(EditAnywhere, Category = "Ink")
+	float Saturation = 1.15f;
+
+	UPROPERTY(EditAnywhere, Category = "Ink")
+	float Contrast = 1.1f;
+};
+
 /** How a character type looks. Leave Mesh empty to use the placeholder cylinder. */
 /** One colour of a character's materials set to something else (jacket leather, hair tips, lipstick...). */
 USTRUCT(BlueprintType)
@@ -301,6 +357,10 @@ public:
 	/** The looks F8 goes through; the first is the one the game starts in. None listed = the level as shipped. */
 	UPROPERTY(Config, EditAnywhere, Category = "City")
 	TArray<FPWCityLookSettings> CityLooks;
+
+	/** The comic-book ink drawn over every look (F7). */
+	UPROPERTY(Config, EditAnywhere, Category = "City")
+	FPWInkSettings Ink;
 
 	/**
 	 * Montages played when powers fire. Keys used by code:

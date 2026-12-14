@@ -23,6 +23,8 @@
 #include "GameFramework/WorldSettings.h"
 #include "GameFramework/Pawn.h"
 #include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 APWCityLook::APWCityLook()
 {
@@ -81,9 +83,39 @@ void APWCityLook::BeginPlay()
 		Grade->bEnabled = false;
 	}
 
-	// Start in the look chosen last time (the self-test always starts in the first one).
+	// The comic-book ink: one more unbound volume that only carries the full-screen outline effect.
+	const FPWInkSettings& Ink = GetDefault<UPWAssetSettings>()->Ink;
+	if (UMaterialInterface* Base = Cast<UMaterialInterface>(Ink.Material.TryLoad()))
+	{
+		InkMaterial = UMaterialInstanceDynamic::Create(Base, this);
+		InkMaterial->SetScalarParameterValue(TEXT("LineWidth"), Ink.LineWidth);
+		InkMaterial->SetScalarParameterValue(TEXT("DepthEdge"), Ink.DepthEdge);
+		InkMaterial->SetScalarParameterValue(TEXT("NormalEdge"), Ink.NormalEdge);
+		InkMaterial->SetScalarParameterValue(TEXT("FadeDistance"), Ink.FadeDistance);
+		InkMaterial->SetScalarParameterValue(TEXT("Ink"), Ink.Ink);
+		InkMaterial->SetScalarParameterValue(TEXT("ShadowLevel"), Ink.ShadowLevel);
+		InkMaterial->SetScalarParameterValue(TEXT("ShadowSoft"), Ink.ShadowSoft);
+		InkMaterial->SetScalarParameterValue(TEXT("ShadowInk"), Ink.ShadowInk);
+		InkVolume = World->SpawnActor<APostProcessVolume>(APostProcessVolume::StaticClass(), FTransform::Identity);
+		if (InkVolume)
+		{
+			InkVolume->bUnbound = true;
+			InkVolume->Priority = 110.f;
+			InkVolume->BlendWeight = 1.f;
+			InkVolume->bEnabled = false;
+			InkVolume->Settings.AddBlendable(InkMaterial, 1.f);
+		}
+	}
+	else if (!Ink.Material.IsNull()) { UE_LOG(LogParagonWorld, Warning, TEXT("Comic ink effect not found: %s"), *Ink.Material.ToString()); }
+
+	// Start in the look chosen last time (the self-test always starts in the first one, without ink unless asked).
 	int32 Start = 0;
-	if (!FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest"))) { GConfig->GetInt(TEXT("ParagonWorld"), TEXT("CityLook"), Start, GGameUserSettingsIni); }
+	const bool bTest = FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest"));
+	if (!bTest) { GConfig->GetInt(TEXT("ParagonWorld"), TEXT("CityLook"), Start, GGameUserSettingsIni); }
+	bool bStartInk = bTest ? FParse::Param(FCommandLine::Get(), TEXT("PWInk")) : Ink.bOnAtStart;
+	if (!bTest) { GConfig->GetBool(TEXT("ParagonWorld"), TEXT("CityInk"), bStartInk, GGameUserSettingsIni); }
+	bInk = bStartInk && InkVolume;
+	if (InkVolume) { InkVolume->bEnabled = bInk; }
 	SetLook(FMath::Clamp(Start, 0, FMath::Max(0, GetNumLooks() - 1)));
 }
 
@@ -122,6 +154,19 @@ float APWCityLook::GetLampBrightness() const
 bool APWCityLook::IsGradeOn() const
 {
 	return Grade && Grade->bEnabled;
+}
+
+void APWCityLook::SetInk(bool bOn, bool bRemember)
+{
+	bInk = bOn && InkVolume;
+	if (InkVolume) { InkVolume->bEnabled = bInk; }
+	SetLook(Look);
+	if (bRemember && !FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest")))
+	{
+		GConfig->SetBool(TEXT("ParagonWorld"), TEXT("CityInk"), bInk, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+	UE_LOG(LogParagonWorld, Log, TEXT("Comic ink %s"), bInk ? TEXT("on") : TEXT("off"));
 }
 
 void APWCityLook::SetLook(int32 Index, bool bRemember)
@@ -164,9 +209,11 @@ void APWCityLook::SetLook(int32 Index, bool bRemember)
 			S.bOverride_AutoExposureBias = true;
 			S.AutoExposureBias = L.Exposure;
 			S.bOverride_ColorSaturation = true;
-			S.ColorSaturation = FVector4(1.f, 1.f, 1.f, L.Saturation);
+			// Inked pictures want flatter, stronger colour.
+			const FPWInkSettings& Ink = GetDefault<UPWAssetSettings>()->Ink;
+			S.ColorSaturation = FVector4(1.f, 1.f, 1.f, L.Saturation * (bInk ? Ink.Saturation : 1.f));
 			S.bOverride_ColorContrast = true;
-			S.ColorContrast = FVector4(1.f, 1.f, 1.f, L.Contrast);
+			S.ColorContrast = FVector4(1.f, 1.f, 1.f, L.Contrast * (bInk ? Ink.Contrast : 1.f));
 			S.bOverride_ColorGain = true;
 			S.ColorGain = FVector4(L.Tint.R, L.Tint.G, L.Tint.B, 1.f);
 			S.bOverride_ColorGainShadows = true;

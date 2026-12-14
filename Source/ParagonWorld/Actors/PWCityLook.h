@@ -5,6 +5,7 @@
 #include "PWCityLook.generated.h"
 
 class APostProcessVolume;
+class UMaterialInstanceDynamic;
 class UDirectionalLightComponent;
 class USkyLightComponent;
 class UExponentialHeightFogComponent;
@@ -44,13 +45,25 @@ public:
 	bool IsGradeOn() const;
 	const APostProcessVolume* GetGrade() const { return Grade; }
 
+	/** The comic-book ink (outlines and black-filled shadow) over whichever look is showing. */
+	bool HasInk() const { return InkMaterial != nullptr; }
+	bool IsInkOn() const { return bInk; }
+	void SetInk(bool bOn, bool bRemember = false);
+	void ToggleInk() { SetInk(!bInk, true); }
+	const APostProcessVolume* GetInkVolume() const { return InkVolume; }
+	const UMaterialInstanceDynamic* GetInkMaterial() const { return InkMaterial; }
+
 protected:
 	virtual void BeginPlay() override;
 	const FPWCityLookSettings& GetSettings(int32 Index) const;
 
 	int32 Look = 0;
 
+	bool bInk = false;
+
 	UPROPERTY(Transient) TObjectPtr<APostProcessVolume> Grade;
+	UPROPERTY(Transient) TObjectPtr<APostProcessVolume> InkVolume;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> InkMaterial;
 	UPROPERTY(Transient) TObjectPtr<UDirectionalLightComponent> Sun;
 	UPROPERTY(Transient) TObjectPtr<USkyLightComponent> SkyLight;
 	UPROPERTY(Transient) TObjectPtr<UExponentialHeightFogComponent> Fog;

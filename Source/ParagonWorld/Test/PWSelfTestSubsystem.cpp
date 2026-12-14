@@ -1,6 +1,7 @@
 #include "Test/PWSelfTestSubsystem.h"
 #include "UI/PWHUDArt.h"
 #include "Actors/PWCityLook.h"
+#include "Engine/PostProcessVolume.h"
 #include "Animation/PWSimpleAnimInstance.h"
 #include "Particles/ParticleSystemComponent.h"
 #include "Core/PWAssetSettings.h"
@@ -5717,6 +5718,37 @@ void UPWSelfTestSubsystem::BuildSteps()
 		for (const TWeakObjectPtr<AActor>& Made : CastMade) { if (Made.IsValid()) { Made->Destroy(); } }
 		CastMade.Reset();
 		RefillHero();
+	});
+
+	// ---- Comic ink: outlines and black-filled shadow over the picture, on F7 ----
+	Add(TEXT("Comic ink: off to start with"), 1.0f, [this]()
+	{
+		APWCityLook* Look = APWCityLook::Get(this);
+		if (!Look) { return; }
+		Look->SetLook(0);
+		Check(Look->HasInk(), TEXT("The comic ink effect is installed"));
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWInk"))) { Look->SetInk(false); }
+		Check(!Look->IsInkOn() && (!Look->GetInkVolume() || !Look->GetInkVolume()->bEnabled), TEXT("The ink is off until it is asked for"));
+		PressKey(EKeys::F7);
+	});
+	Add(TEXT("Comic ink: F7 turns it on"), 2.5f, [this]()
+	{
+		const APWCityLook* Look = APWCityLook::Get(this);
+		if (!Look || !Look->HasInk()) { return; }
+		const APostProcessVolume* V = Look->GetInkVolume();
+		Check(Look->IsInkOn() && V && V->bEnabled && V->bUnbound, TEXT("F7 turns the comic ink on for the whole city"));
+		Check(V && V->Settings.WeightedBlendables.Array.Num() == 1 && V->Settings.WeightedBlendables.Array[0].Weight >= 1.f && V->Settings.WeightedBlendables.Array[0].Object == Look->GetInkMaterial(),
+			TEXT("The ink is drawn by its one full-screen effect at full strength"));
+		Check(Look->IsGradeOn(), TEXT("The city's look stays on under the ink"));
+		Shot(TEXT("71_comic_ink"));
+		PressKey(EKeys::F7);
+	});
+	Add(TEXT("Comic ink: F7 turns it off"), 1.5f, [this]()
+	{
+		APWCityLook* Look = APWCityLook::Get(this);
+		if (!Look || !Look->HasInk()) { return; }
+		Check(!Look->IsInkOn() && Look->GetInkVolume() && !Look->GetInkVolume()->bEnabled, TEXT("F7 again turns the comic ink off"));
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWInk"))) { Look->SetInk(true); }
 	});
 
 	Add(TEXT("Done"), 1.5f, [this]() {});

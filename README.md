@@ -67,6 +67,7 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Icon gallery (`-PWSelfTest -PWIconProbe`): every HUD picture on one sheet, then the HUD with a full tray (`Saved/SelfTest/i*.png`). | `Test/PWSelfTestSubsystem.*` |
 | Characters: the pack's character materials expose their colours (jacket, cloth, hair, lips), so one model is dressed as several people. Three more costumes on `F6` ("Ember", "Frostline", "Verdant": six in all), Agent Veyra Holt and Dr. Maren Okafor in colours of their own, five citizen looks for the people you rescue (each named citizen always looks the same), and a look per named boss: the scrap gangs' bosses wear the boss pack's five extra skins, the Gilt Circle's wear its sixth in four colourways. Every look is one line under `Costumes`, `Civilians`, `BossLooks`, `GiltBossLooks` or a `Colors=` list in `Config/DefaultGame.ini`. No new art: every person is still the hero pack's one model. | `Core/PWLook.*`, `Core/PWAssetSettings.h` |
 | Character gallery (`-PWSelfTest -PWCastProbe`): every costume on the hero, the contacts and citizens in a row, then every boss look (`Saved/SelfTest/c*.png`). `-PWCharProbe` lists each model's parts and the colours they let you change. | `Test/PWSelfTestSubsystem.*` |
+| Comic ink (`F7`): a 90s comic-book look over whichever city look is showing: black outlines round characters, vehicles and buildings, deep shadow filled with black, and stronger colour. Glowing power effects are drawn on top of the ink, so they stay bright. On by default; the choice is remembered. Thickness, how many lines and how much black are one `Ink=` line in `Config/DefaultGame.ini`. The effect itself is one project-owned file, `Content/PW/Effects/M_PW_Ink`, made by `Tools/make_ink_material.py` (the comment at its top says how to run it). Add `-PWInk` to any gallery or self-test run to take its pictures with the ink on. | `Actors/PWCityLook.*`, `Tools/make_ink_material.py` |
 | Gilt Seers heal: Gilded Mend restores 30% health to the most wounded Gilt ally within 11 m every 9 s, so Seers are the priority target | `GAS/PWEnemyPowers`, `AI/PWEnemyAIController` |
 | Voice sounds (wordless effort cues from the asset packs): hero cast, pain and defeat; boss and giant monster attack, slam, pain and defeat. Throttled; not yet checked by ear | `Actors/PWPowerVisual` |
 | Scrap Enforcers enrage below 40% health: +50% damage for 12 s, once (the Scrap answer to the Gilt healers) | `Characters/PWEnemyCharacter` |
@@ -166,7 +167,7 @@ If the level has no contact, the mission is handed out automatically after 2 sec
 WASD move · Mouse aim · Space jump / fly up · C or Ctrl fly down · 1–9 powers · F flight ·
 Tab next target · Left click target the enemy under the crosshair · Shift sprint on/off ·
 Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · M city map · L mission journal (Enter there takes a police-band job) · U title · K respec (twice, on the enhancement screen) · I archetype (on the hero info screen) · F5 power set and F6 costume (on the hero info screen) · J emote · Y swap power tray · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
-F8 changes the city's look (afternoon, sunset, night, as shipped) · F10 twice erases the saved hero and starts over at level 1
+F7 turns the comic-book ink on and off · F8 changes the city's look (afternoon, sunset, night, as shipped) · F10 twice erases the saved hero and starts over at level 1
 
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With
 nothing selected they go to the enemy under the crosshair, which then becomes your target.
@@ -275,7 +276,12 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
     Veyra Holt and compare her with your hero; take a rescue mission and a few boss hunts and see whether each citizen
     and each named boss looks like their own person. Say which colours look wrong. Every person is still the same
     woman's model, so the citizens with men's names will not look right until we add more character models.
-31. Listen: the hero and the boss have voice sounds (cast, pain, defeat). These have not been checked by ear yet,
+31. Look at the comic ink (new, and only checked in still pictures): the game now starts with black outlines and
+    black-filled shadows. Press `F7` to turn it off and on and compare, and try it in each `F8` look. Watch, while
+    moving and turning the camera, for lines that flicker or crawl, for dark villains (the bosses especially) turning
+    into black shapes you cannot read in a fight, and for a frame-rate drop. Say whether you want the lines thicker or
+    thinner and the shadows more or less black: each is one number on the `Ink=` line in `Config/DefaultGame.ini`.
+32. Listen: the hero and the boss have voice sounds (cast, pain, defeat). These have not been checked by ear yet,
     so say if they are too loud, too frequent or just wrong.
 
 ## Git

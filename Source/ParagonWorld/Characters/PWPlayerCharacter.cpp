@@ -598,6 +598,17 @@ void APWPlayerCharacter::ApplyCostume()
 	CostumePaintedParts = PWLook::Paint(GetMesh(), Extra.IsValidIndex(Index) ? Extra[Index].Colors : UPWAssetSettings::Get()->Player.Colors);
 }
 
+void APWPlayerCharacter::OnToggleInk()
+{
+	APWCityLook* Look = APWCityLook::Get(this);
+	if (!Look) { return; }
+	if (Look->HasInk()) { Look->ToggleInk(); }
+	if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+	{
+		GM->ShowMessage(!Look->HasInk() ? TEXT("Comic ink is not installed") : Look->IsInkOn() ? TEXT("Comic ink: on") : TEXT("Comic ink: off"), FLinearColor(0.7f, 0.9f, 1.f), 3.f);
+	}
+}
+
 void APWPlayerCharacter::OnCycleCityLook()
 {
 	APWCityLook* Look = APWCityLook::Get(this);
@@ -1296,6 +1307,8 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(CostumeAction, EKeys::F6);
 	CityLookAction = MakeAction(this, TEXT("IA_CityLook"), EInputActionValueType::Boolean);
 	InputContext->MapKey(CityLookAction, EKeys::F8);
+	InkAction = MakeAction(this, TEXT("IA_Ink"), EInputActionValueType::Boolean);
+	InputContext->MapKey(InkAction, EKeys::F7);
 	RespecAction = MakeAction(this, TEXT("IA_Respec"), EInputActionValueType::Boolean);
 	InputContext->MapKey(RespecAction, EKeys::K);
 	NotorietyAction = MakeAction(this, TEXT("IA_Notoriety"), EInputActionValueType::Boolean);
@@ -1399,6 +1412,7 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(PowerSetAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCyclePowerSet);
 	Input->BindAction(CostumeAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleCostume);
 	Input->BindAction(CityLookAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleCityLook);
+	Input->BindAction(InkAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnToggleInk);
 	Input->BindAction(ConfirmAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnConfirm);
 	for (int32 i = 0; i < InspirationActions.Num(); ++i)
 	{
