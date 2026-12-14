@@ -1,4 +1,5 @@
 #include "Test/PWSelfTestSubsystem.h"
+#include "UI/PWHUDArt.h"
 #include "Actors/PWCityLook.h"
 #include "Animation/PWSimpleAnimInstance.h"
 #include "Particles/ParticleSystemComponent.h"
@@ -508,6 +509,33 @@ void UPWSelfTestSubsystem::BuildSteps()
 			if (!H || !PS || PS->WasLoadedFromSave() || !APWPlayerState::IsSavingEnabled()) { return; }
 			Check(!H->IsCreateScreenOpen(), TEXT("Enter starts the game"));
 		});
+		return;
+	}
+
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWIconProbe")))
+	{
+		// A gallery, not a test: every HUD picture on one sheet, then the HUD itself with a full tray.
+		Add(TEXT("Icon probe: the sheet"), 20.f, [this]()
+		{
+			if (GM()) { GM()->CancelEvents(); }
+			APWPlayerState* PS = HeroState();
+			if (!PS) { return; }
+			int32 Guard = 0;
+			while (PS->GetHeroLevel() < 12 && Guard++ < 40) { PS->AddXP(PS->GetXPForNextLevel()); }
+			while (PS->GetPendingChoices().Num() > 1) { PS->ChoosePower(0); }
+			PS->AddInspiration(EPWInspiration::SecondWind); PS->AddInspiration(EPWInspiration::Surge); PS->AddInspiration(EPWInspiration::LuckyBreak); PS->AddInspiration(EPWInspiration::BreakFree);
+			APWHUD::bShowIconSheet = true;
+		});
+		Add(TEXT("Icon probe: sheet picture"), 1.f, [this]() { Shot(TEXT("i1_sheet")); });
+		Add(TEXT("Icon probe: the HUD"), 0.5f, [this]()
+		{
+			APWHUD::bShowIconSheet = false;
+			if (APWPlayerCharacter* H = Hero()) { H->TryActivatePower(UPWAbility_MindBolt::StaticClass()); H->TryActivatePower(UPWAbility_KineticBurst::StaticClass()); }
+		});
+		Add(TEXT("Icon probe: HUD picture"), 0.8f, [this]() { Shot(TEXT("i2_hud")); });
+		Add(TEXT("Icon probe: choose"), 0.3f, [this]() { if (APWPlayerState* PS = HeroState()) { while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); } } });
+		Add(TEXT("Icon probe: HUD picture later"), 1.5f, [this]() { Shot(TEXT("i3_hud")); });
+		Add(TEXT("Done"), 1.5f, [this]() {});
 		return;
 	}
 
@@ -5400,6 +5428,59 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(Look->GetLook() == 0 && Look->IsGradeOn() && FMath::IsNearlyEqual(Look->GetSunHeight(), SavedA, 1.f) && FMath::IsNearlyEqual(Look->GetSunBrightness(), SavedB, 0.01f),
 			FString::Printf(TEXT("F8 from the last look comes round to the first (%s, sun %.0f degrees up)"), *Look->GetLookName(Look->GetLook()), Look->GetSunHeight()));
 	});
+
+	// ---- HUD art: every power, inspiration and temporary power has a picture of its own ----
+	Add(TEXT("HUD art: a picture for everything"), 1.0f, [this]()
+	{
+		APWPlayerState* PS = HeroState();
+		if (!PS) { return; }
+		TArray<FString> Missing;
+		TSet<FString> Seen;
+		int32 Powers = 0;
+		for (TObjectIterator<UClass> It; It; ++It)
+		{
+			if (!It->IsChildOf(UPWGameplayAbility::StaticClass()) || It->HasAnyClassFlags(CLASS_Abstract)) { continue; }
+			const UPWGameplayAbility* CDO = It->GetDefaultObject<UPWGameplayAbility>();
+			if (!It->GetName().StartsWith(TEXT("PWAbility_")) || It->GetName().Contains(TEXT("Enemy")) || CDO->ShortName.IsEmpty()) { continue; }
+			if (!PS->GetPowers().Contains(*It) && !PWHUDArt::HasGlyph(CDO->ShortName)) { continue; } // villain powers never reach the hotbar
+			++Powers;
+			Seen.Add(CDO->ShortName);
+		}
+		for (const TSubclassOf<UPWGameplayAbility>& Power : PS->GetPowers())
+		{
+			if (Power && !PWHUDArt::HasGlyph(Power->GetDefaultObject<UPWGameplayAbility>()->ShortName)) { Missing.AddUnique(Power->GetDefaultObject<UPWGameplayAbility>()->ShortName); }
+		}
+		for (const TCHAR* Name : { TEXT("Bolt"), TEXT("Lance"), TEXT("Burst"), TEXT("Port"), TEXT("Dart"), TEXT("Sear"), TEXT("Flash"), TEXT("Fly"), TEXT("Jump"), TEXT("Speed"), TEXT("Slam"), TEXT("Mend"), TEXT("Scream"),
+			TEXT("Storm"), TEXT("Barrier"), TEXT("Lock"), TEXT("Drain"), TEXT("Dread"), TEXT("Focus"), TEXT("Echo"), TEXT("Aura"), TEXT("Veil"), TEXT("Turn"), TEXT("Pet"), TEXT("Hush") })
+		{
+			if (!PWHUDArt::HasGlyph(Name)) { Missing.AddUnique(Name); }
+		}
+		Check(Missing.Num() == 0, FString::Printf(TEXT("Every hero power has a picture of its own (%d known, missing: %s)"), Seen.Num(), Missing.Num() ? *FString::Join(Missing, TEXT(", ")) : TEXT("none")));
+		TArray<FString> NoPicture;
+		for (int32 i = 0; i <= (int32)EPWInspiration::IronHide; ++i)
+		{
+			if (!PWHUDArt::HasGlyph(APWPlayerState::GetInspirationName((EPWInspiration)i))) { NoPicture.Add(APWPlayerState::GetInspirationName((EPWInspiration)i)); }
+		}
+		for (EPWTempPower T : { EPWTempPower::ShieldCore, EPWTempPower::BlastCharge })
+		{
+			if (!PWHUDArt::HasGlyph(APWPlayerState::GetTempPowerName(T))) { NoPicture.Add(APWPlayerState::GetTempPowerName(T)); }
+		}
+		Check(NoPicture.Num() == 0, FString::Printf(TEXT("Every inspiration and temporary power has a picture (missing: %s)"), NoPicture.Num() ? *FString::Join(NoPicture, TEXT(", ")) : TEXT("none")));
+		APWHUD::bShowIconSheet = true;
+	});
+	Add(TEXT("HUD art: the icon sheet"), 1.0f, [this]()
+	{
+		const APlayerController* PC = Hero() ? Cast<APlayerController>(Hero()->GetController()) : nullptr;
+		const APWHUD* HUD = PC ? Cast<APWHUD>(PC->GetHUD()) : nullptr;
+		Check(HUD && HUD->GetIconCount() >= PWHUDArt::GetGlyphNames().Num(), FString::Printf(TEXT("The HUD made its pictures (%d made, %d glyphs)"), HUD ? HUD->GetIconCount() : 0, PWHUDArt::GetGlyphNames().Num()));
+		Shot(TEXT("68_icon_sheet"));
+	});
+	Add(TEXT("HUD art: back to the game"), 0.6f, [this]()
+	{
+		APWHUD::bShowIconSheet = false;
+		if (APWPlayerState* PS = HeroState()) { PS->AddInspiration(EPWInspiration::SecondWind); PS->AddInspiration(EPWInspiration::Surge); PS->AddInspiration(EPWInspiration::LuckyBreak); }
+	});
+	Add(TEXT("HUD art: the hotbar"), 0.8f, [this]() { Shot(TEXT("69_hud_art")); });
 
 	Add(TEXT("Done"), 1.5f, [this]() {});
 }

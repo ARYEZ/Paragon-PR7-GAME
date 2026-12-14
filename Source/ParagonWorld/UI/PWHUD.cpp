@@ -18,6 +18,8 @@
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 #include "Engine/World.h"
+#include "Engine/Texture2D.h"
+#include "UI/PWHUDArt.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 
@@ -138,6 +140,10 @@ void APWHUD::DrawHUD()
 		const bool bScreenOpen = Hero && (Hero->IsEnhanceScreenOpen() || Hero->IsInfoScreenOpen() || Hero->IsMapOpen() || Hero->IsJournalOpen());
 		DrawMessages(GM, bScreenOpen);
 	}
+	if (bShowIconSheet)
+	{
+		DrawIconSheet();
+	}
 	if (bShowHelp)
 	{
 		DrawHelp();
@@ -159,12 +165,101 @@ void APWHUD::DrawHUD()
 // Primitives
 // ---------------------------------------------------------------------------
 
+bool APWHUD::bShowIconSheet = false;
+
+UTexture2D* APWHUD::GetIcon(const FString& Glyph, const FLinearColor& Color, float DrawSize)
+{
+	const int32 Pixels = DrawSize * HudScale > 48.f ? 128 : 64;
+	const FString Key = FString::Printf(TEXT("%s#%s@%d"), *Glyph, *Color.ToFColor(true).ToHex(), Pixels);
+	if (const TObjectPtr<UTexture2D>* Found = ArtCache.Find(Key)) { return *Found; }
+	return ArtCache.Add(Key, PWHUDArt::MakeIcon(Glyph, Color, Pixels));
+}
+
+UTexture2D* APWHUD::GetFrameArt()
+{
+	if (const TObjectPtr<UTexture2D>* Found = ArtCache.Find(TEXT("frame"))) { return *Found; }
+	return ArtCache.Add(TEXT("frame"), PWHUDArt::MakeFrame(160));
+}
+
+UTexture2D* APWHUD::GetBarArt()
+{
+	if (const TObjectPtr<UTexture2D>* Found = ArtCache.Find(TEXT("bar"))) { return *Found; }
+	return ArtCache.Add(TEXT("bar"), PWHUDArt::MakeBarFill());
+}
+
+void APWHUD::DrawIcon(const FString& Glyph, const FLinearColor& Color, float X, float Y, float Size, const FLinearColor& Tint)
+{
+	if (UTexture2D* Icon = GetIcon(Glyph, Color, Size))
+	{
+		DrawTexture(Icon, X, Y, Size, Size, 0.f, 0.f, 1.f, 1.f, Tint);
+	}
+	else
+	{
+		DrawRect(Color * 0.55f, X, Y, Size, Size);
+	}
+}
+
+void APWHUD::DrawIconFrame(float X, float Y, float Size, const FLinearColor& Color)
+{
+	if (UTexture2D* Frame = GetFrameArt())
+	{
+		// The frame picture keeps a margin for its glow: the button is the middle 0.8 of it.
+		const float Big = Size / 0.8f;
+		DrawTexture(Frame, X - (Big - Size) * 0.5f, Y - (Big - Size) * 0.5f, Big, Big, 0.f, 0.f, 1.f, 1.f, Color);
+	}
+	else
+	{
+		DrawFrame(X, Y, Size, Size, Color, 2.f);
+	}
+}
+
+void APWHUD::DrawIconSheet()
+{
+	static const FLinearColor Colors[] = { FLinearColor(0.7f, 0.3f, 1.f), FLinearColor(0.3f, 0.6f, 1.f), FLinearColor(1.f, 0.8f, 0.3f), FLinearColor(1.f, 0.4f, 0.15f), FLinearColor(0.3f, 1.f, 0.4f), FLinearColor(1.f, 0.4f, 0.8f), FLinearColor(0.3f, 0.9f, 0.9f) };
+	const TArray<FString> Names = PWHUDArt::GetGlyphNames();
+	const int32 Columns = 9;
+	const float Size = 84.f, GapX = 48.f, GapY = 34.f;
+	const float W = Columns * (Size + GapX), X0 = (Canvas->ClipX - W) * 0.5f + GapX * 0.5f;
+	DrawRect(PR7Screen(0.96f), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+	for (int32 i = 0; i < Names.Num(); ++i)
+	{
+		const float X = X0 + (i % Columns) * (Size + GapX), Y = 40.f + (i / Columns) * (Size + GapY);
+		DrawIcon(Names[i], Colors[i % UE_ARRAY_COUNT(Colors)], X, Y, Size);
+		DrawTextCentered(Names[i], X + Size * 0.5f, Y + Size + 3.f, PR7Pearl, 1.f, SmallFont());
+	}
+	// The same button in every state, and at the small sizes the trays use.
+	const float Y = 40.f + ((Names.Num() + Columns - 1) / Columns) * (Size + GapY) + 10.f;
+	DrawIcon(TEXT("Bolt"), Colors[0], X0, Y, 64.f);
+	DrawIcon(TEXT("Bolt"), Colors[0], X0 + 90.f, Y, 64.f);
+	DrawIconFrame(X0 + 90.f, Y, 64.f, PR7Accent);
+	DrawIcon(TEXT("Bolt"), Colors[0], X0 + 180.f, Y, 64.f, FLinearColor(0.75f, 0.25f, 0.25f));
+	DrawIcon(TEXT("Bolt"), Colors[0], X0 + 270.f, Y, 44.f);
+	DrawIcon(TEXT("Second Wind"), FLinearColor(0.3f, 0.9f, 0.35f), X0 + 340.f, Y, 34.f);
+	DrawIcon(TEXT("Surge"), FLinearColor(1.f, 0.35f, 0.25f), X0 + 384.f, Y, 34.f);
+	DrawBar(X0 + 450.f, Y, 320.f, 22.f, 0.7f, HealthColor, TEXT("Health 140 / 200"));
+	DrawBar(X0 + 450.f, Y + 26.f, 320.f, 22.f, 0.45f, EnduranceColor, TEXT("Endurance 45 / 100"));
+	DrawBar(X0 + 450.f, Y + 52.f, 320.f, 14.f, 0.3f, XPColor, TEXT("XP 30 / 100"));
+}
+
 void APWHUD::DrawBar(float X, float Y, float W, float H, float Fraction, const FLinearColor& Fill, const FString& Label)
 {
 	DrawRect(PanelColor, X, Y, W, H);
-	DrawRect(Fill, X + 2.f, Y + 2.f, (W - 4.f) * FMath::Clamp(Fraction, 0.f, 1.f), H - 4.f);
+	const float FillW = (W - 4.f) * FMath::Clamp(Fraction, 0.f, 1.f);
+	if (UTexture2D* Art = GetBarArt())
+	{
+		// The empty part keeps a faint trace of the bar's colour, so its full length reads at a glance.
+		DrawRect(FLinearColor(Fill.R * 0.12f, Fill.G * 0.12f, Fill.B * 0.12f, 0.8f), X + 2.f, Y + 2.f, W - 4.f, H - 4.f);
+		if (FillW > 0.f) { DrawTexture(Art, X + 2.f, Y + 2.f, FillW, H - 4.f, 0.f, 0.f, 1.f, 1.f, Fill); }
+		if (FillW > 2.f && Fraction < 0.995f) { DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.55f), X + 2.f + FillW - 1.5f, Y + 2.f, 1.5f, H - 4.f); }
+		DrawFrame(X, Y, W, H, PR7Hex(0x3A343E, 0.9f), 1.f);
+	}
+	else
+	{
+		DrawRect(Fill, X + 2.f, Y + 2.f, FillW, H - 4.f);
+	}
 	if (!Label.IsEmpty())
 	{
+		if (H >= 18.f) { DrawText(Label, FLinearColor(0.f, 0.f, 0.f, 0.7f), X + 7.f, Y + (H - 12.f) * 0.5f + 1.f, SmallFont()); }
 		DrawText(Label, FLinearColor::White, X + 6.f, Y + (H - 12.f) * 0.5f, SmallFont());
 	}
 }
@@ -389,42 +484,47 @@ void APWHUD::DrawPowerButton(const APWPlayerCharacter* Hero, TSubclassOf<UPWGame
 	const float PowerCost = CDO->EnduranceCost * Hero->GetPowerCostScale(Power);
 	const bool bCanAfford = Hero->GetEndurance() >= PowerCost;
 
-	FLinearColor Base = CDO->PowerColor * 0.55f;
-	Base.A = 0.9f;
-	if (!bCanAfford)
-	{
-		Base = FLinearColor(0.25f, 0.05f, 0.05f, 0.9f);
-	}
-	DrawRect(Base, X, Y, Size, Size);
+	// The power's own picture; dull red when there is not the endurance for it.
+	DrawIcon(CDO->ShortName, CDO->PowerColor, X, Y, Size, bCanAfford ? FLinearColor::White : FLinearColor(0.7f, 0.22f, 0.22f));
 
-	// Cooldown: dark overlay that shrinks from the top as it recharges.
+	// Cooldown: dark overlay that shrinks from the top as it recharges, with a bright line at its edge.
 	if (Remaining > 0.f && Duration > 0.f)
 	{
 		const float Fraction = Remaining / Duration;
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.65f), X, Y, Size, Size * Fraction);
+		const float Inset = Size * 0.05f;
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.68f), X + Inset, Y + Inset, Size - Inset * 2.f, (Size - Inset * 2.f) * Fraction);
+		DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.5f), X + Inset, Y + Inset + (Size - Inset * 2.f) * Fraction - 1.f, Size - Inset * 2.f, 1.f);
+		DrawTextCentered(FString::Printf(TEXT("%.1f"), Remaining), X + Size * 0.5f + 1.f, Y + Size * 0.5f - 9.f, FLinearColor(0.f, 0.f, 0.f, 0.8f), 1.f, MediumFont());
 		DrawTextCentered(FString::Printf(TEXT("%.1f"), Remaining), X + Size * 0.5f, Y + Size * 0.5f - 10.f, FLinearColor::White, 1.f, MediumFont());
 	}
 
-	DrawFrame(X, Y, Size, Size, bActive ? PR7Accent : PR7Hex(0xE8E8EA, 0.4f), bActive ? 3.f : 1.5f);
+	if (bActive) { DrawIconFrame(X, Y, Size, PR7Accent); }
 	const APWPlayerState* AutoPS = Hero->GetPlayerState<APWPlayerState>();
 	if (Hero->IsAutoAttacking() && AutoPS && AutoPS->GetPowers().Num() > 0 && AutoPS->GetPowers()[0] == Power)
 	{
-		DrawFrame(X - 3.f, Y - 3.f, Size + 6.f, Size + 6.f, FLinearColor(0.4f, 1.f, 0.4f), 2.f);
+		DrawIconFrame(X, Y, Size, FLinearColor(0.4f, 1.f, 0.4f));
 		DrawTextCentered(TEXT("AUTO"), X + Size * 0.5f, Y + Size - 32.f, FLinearColor(0.6f, 1.f, 0.6f), 1.f, SmallFont());
 	}
 	if (Hero->GetQueuedPower() == Power)
 	{
 		// Queued: fires as soon as it has recharged.
-		DrawFrame(X - 3.f, Y - 3.f, Size + 6.f, Size + 6.f, FLinearColor(1.f, 0.25f, 0.2f), 3.f);
+		DrawIconFrame(X, Y, Size, FLinearColor(1.f, 0.25f, 0.2f));
 		DrawTextCentered(TEXT("QUEUED"), X + Size * 0.5f, Y + Size - 18.f, FLinearColor(1.f, 0.6f, 0.5f), 1.f, SmallFont());
 	}
 
-	DrawText(Key, FLinearColor(1.f, 0.9f, 0.4f), X + 4.f, Y + 2.f, SmallFont());
+	if (!Key.IsEmpty())
+	{
+		float KW = 0.f, KH = 0.f;
+		GetTextSize(Key, KW, KH, SmallFont());
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), X + 2.f, Y + 2.f, KW + 5.f, 14.f);
+		DrawText(Key, FLinearColor(1.f, 0.9f, 0.4f), X + 4.f, Y + 2.f, SmallFont());
+	}
 	if (CDO->EnduranceCost > 0.f)
 	{
 		const FString Cost = FString::Printf(TEXT("%d"), FMath::RoundToInt(PowerCost));
 		float W = 0.f, H = 0.f;
 		GetTextSize(Cost, W, H, SmallFont());
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), X + Size - W - 7.f, Y + 2.f, W + 5.f, 14.f);
 		DrawText(Cost, bCanAfford ? EnduranceColor * 1.4f : FLinearColor(1.f, 0.3f, 0.3f), X + Size - W - 4.f, Y + 2.f, SmallFont());
 	}
 	DrawTextCentered(CDO->ShortName, X + Size * 0.5f, Y + Size + 2.f, FLinearColor::White, 1.f, SmallFont());
@@ -754,7 +854,7 @@ void APWHUD::DrawPowerChoice(const APWPlayerState* PS)
 		if (Choice)
 		{
 			const UPWGameplayAbility* CDO = Choice->GetDefaultObject<UPWGameplayAbility>();
-			WrapText(FString::Printf(TEXT("%s   (End %d, Recharge %.0fs)"), *CDO->Description.ToString(), FMath::RoundToInt(CDO->EnduranceCost), CDO->CooldownDuration), SmallFont(), W - 48.f, Lines);
+			WrapText(FString::Printf(TEXT("%s   (End %d, Recharge %.0fs)"), *CDO->Description.ToString(), FMath::RoundToInt(CDO->EnduranceCost), CDO->CooldownDuration), SmallFont(), W - 74.f, Lines);
 		}
 		RowsH += 38.f + 18.f * FMath::Max(1, Lines.Num());
 	}
@@ -776,11 +876,11 @@ void APWHUD::DrawPowerChoice(const APWPlayerState* PS)
 		if (Choices[i])
 		{
 			const UPWGameplayAbility* CDO = Choices[i]->GetDefaultObject<UPWGameplayAbility>();
-			DrawRect(CDO->PowerColor * 0.6f, X + 12.f, RowY + 4.f, 8.f, RowH - 12.f);
-			DrawText(FString::Printf(TEXT("[F%d]  %s"), i + 1, *CDO->PowerName.ToString()), FLinearColor::White, X + 30.f, RowY, MediumFont());
+			DrawIcon(CDO->ShortName, CDO->PowerColor, X + 10.f, RowY + 2.f, 36.f);
+			DrawText(FString::Printf(TEXT("[F%d]  %s"), i + 1, *CDO->PowerName.ToString()), FLinearColor::White, X + 56.f, RowY, MediumFont());
 			for (int32 Line = 0; Line < Wrapped[i].Num(); ++Line)
 			{
-				DrawText(Wrapped[i][Line], FLinearColor(0.8f, 0.8f, 0.8f), X + 30.f, RowY + 24.f + 18.f * Line, SmallFont());
+				DrawText(Wrapped[i][Line], FLinearColor(0.8f, 0.8f, 0.8f), X + 56.f, RowY + 24.f + 18.f * Line, SmallFont());
 			}
 		}
 		RowY += RowH;
@@ -1130,7 +1230,8 @@ void APWHUD::DrawInspirations(const APWPlayerState* PS)
 		DrawRect(Fill, TX + 3.f, Y + 3.f, 98.f, Size - 6.f);
 		Fill.A = 1.f;
 		DrawFrame(TX, Y, 104.f, Size, Fill, 1.f);
-		DrawTextCentered(FString::Printf(TEXT("%s x%d"), *APWPlayerState::GetTempPowerName(PS->GetTempPower()), PS->GetTempCharges()), TX + 52.f, Y + 9.f, FLinearColor::White, 1.f, SmallFont());
+		DrawIcon(APWPlayerState::GetTempPowerName(PS->GetTempPower()), Fill, TX, Y, Size);
+		DrawTextCentered(FString::Printf(TEXT("%s x%d"), *APWPlayerState::GetTempPowerName(PS->GetTempPower()).LeftChop(0).Mid(0, APWPlayerState::GetTempPowerName(PS->GetTempPower()).Find(TEXT(" ")) > 0 ? APWPlayerState::GetTempPowerName(PS->GetTempPower()).Find(TEXT(" ")) : 99), PS->GetTempCharges()), TX + Size + (104.f - Size) * 0.5f, Y + 9.f, FLinearColor::White, 1.f, SmallFont());
 		DrawTextCentered(TEXT("Q"), TX + 52.f, Y + Size + 1.f, FLinearColor(1.f, 1.f, 1.f, 0.7f), 1.f, SmallFont());
 	}
 
@@ -1141,13 +1242,12 @@ void APWHUD::DrawInspirations(const APWPlayerState* PS)
 		DrawRect(PanelColor, X, Y, Size, Size);
 		if (Tray.IsValidIndex(i))
 		{
-			FLinearColor Fill = APWPlayerState::GetInspirationColor(Tray[i]);
-			Fill.A = 0.85f;
-			DrawRect(Fill, X + 3.f, Y + 3.f, Size - 6.f, Size - 6.f);
-			// First letter of the name is enough to tell them apart at a glance.
-			DrawTextCentered(APWPlayerState::GetInspirationName(Tray[i]).Left(1), X + Size * 0.5f, Y + 7.f, FLinearColor::Black, 1.f, MediumFont());
+			DrawIcon(APWPlayerState::GetInspirationName(Tray[i]), APWPlayerState::GetInspirationColor(Tray[i]), X, Y, Size);
 		}
-		DrawFrame(X, Y, Size, Size, FLinearColor(1.f, 1.f, 1.f, 0.35f), 1.f);
+		else
+		{
+			DrawFrame(X, Y, Size, Size, FLinearColor(1.f, 1.f, 1.f, 0.22f), 1.f);
+		}
 		DrawTextCentered(Keys[i], X + Size * 0.5f, Y + Size + 1.f, FLinearColor(1.f, 1.f, 1.f, 0.7f), 1.f, SmallFont());
 	}
 }

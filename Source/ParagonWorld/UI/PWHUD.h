@@ -25,6 +25,10 @@ public:
 	virtual void DrawHUD() override;
 
 	void ToggleHelp() { bShowHelp = !bShowHelp; }
+
+	/** For the self-test: every icon the HUD can draw, on one sheet over the screen. */
+	static bool bShowIconSheet;
+	int32 GetIconCount() const { return ArtCache.Num(); }
 	bool IsHelpShown() const { return bShowHelp; }
 
 	/** Floating combat text (damage / healing numbers) that rises from a world position. */
@@ -110,4 +114,17 @@ protected:
 	UFont* SmallFont() const;
 	UFont* MediumFont() const;
 	UFont* LargeFont() const;
+
+	// --- Pictures (made in code on first use, see PWHUDArt) ---
+	UPROPERTY(Transient)
+	TMap<FString, TObjectPtr<class UTexture2D>> ArtCache;
+
+	class UTexture2D* GetIcon(const FString& Glyph, const FLinearColor& Color, float DrawSize);
+	class UTexture2D* GetFrameArt();
+	class UTexture2D* GetBarArt();
+	/** A glyph button at X, Y. Tint darkens or reddens it without making a new picture. */
+	void DrawIcon(const FString& Glyph, const FLinearColor& Color, float X, float Y, float Size, const FLinearColor& Tint = FLinearColor::White);
+	/** The glowing rounded frame round a button of that size. */
+	void DrawIconFrame(float X, float Y, float Size, const FLinearColor& Color);
+	void DrawIconSheet();
 };

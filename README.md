@@ -63,6 +63,8 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Hero gallery (`-PWSelfTest -PWHeroLooksProbe`): plays 39 of the hero pack's animations facing the camera, two pictures each (`Saved/SelfTest/h*.png`), and reports each one's length and whether it can be played | `Test/PWSelfTestSubsystem` |
 | City looks (`F8`): the city's lighting and picture grade are set when the game starts, without changing the purchased map. Four looks, each one line under `CityLooks` in `Config/DefaultGame.ini`: **Afternoon** (the default: lower, warmer sun, brighter shadows, more colour and contrast), **Sunset**, **Night** (moonlight, street lamps turned up 40 times) and **As shipped** (the level exactly as the asset pack made it). Each look sets the sun's height, direction, strength and colour, the sky fill light, fog, street lamps, brightness, saturation, contrast, tints, bloom, vignette, contact shadows and sharpening. The look you pick is remembered for the next start. | `Actors/PWCityLook.*` |
 | Light gallery (`-PWSelfTest -PWLightProbe`): lists what lights the level (sun, sky, fog, lamps, post-process volumes), then takes four pictures in each look from the same spots (`Saved/SelfTest/L*.png`) and reports the frame rate. | `Test/PWSelfTestSubsystem.*` |
+| HUD art: every hero power, inspiration and temporary power has a picture of its own on a glossy button in the power's colour (35 glyphs: a lightning bolt for Mind Bolt, a shield for Psi Barrier, a paw for Summon Familiar, a heart for Second Wind...). The hotbar, the stacked trays, the inspiration tray, the temporary power and the level-up panel all use them. Buttons glow with a rounded frame when active (red), on auto (green) or queued, and turn dull red when there is not the endurance for them. Health, endurance, XP and target bars are glossy with a faint trace of their colour in the empty part. The pictures are drawn in code when the game starts (the asset packs ship no icon art), so there is nothing to import. | `UI/PWHUDArt.*`, `UI/PWHUD.*` |
+| Icon gallery (`-PWSelfTest -PWIconProbe`): every HUD picture on one sheet, then the HUD with a full tray (`Saved/SelfTest/i*.png`). | `Test/PWSelfTestSubsystem.*` |
 | Gilt Seers heal: Gilded Mend restores 30% health to the most wounded Gilt ally within 11 m every 9 s, so Seers are the priority target | `GAS/PWEnemyPowers`, `AI/PWEnemyAIController` |
 | Voice sounds (wordless effort cues from the asset packs): hero cast, pain and defeat; boss and giant monster attack, slam, pain and defeat. Throttled; not yet checked by ear | `Actors/PWPowerVisual` |
 | Scrap Enforcers enrage below 40% health: +50% damage for 12 s, once (the Scrap answer to the Gilt healers) | `Characters/PWEnemyCharacter` |
@@ -264,7 +266,10 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
     Night and As shipped. Say which you like to start in, whether shadows are too dark to see villains in, whether
     Night is too dark or too blue, whether glow around powers is too strong, and whether anything flickers or
     the frame rate drops when you switch.
-29. Listen: the hero and the boss have voice sounds (cast, pain, defeat). These have not been checked by ear yet,
+29. Look at the HUD (new, and only checked in still pictures): each power on the hotbar has its own picture. Say
+    which pictures do not suit their power, whether any are hard to tell apart at a glance, and whether the key
+    number and endurance cost in the corners are easy to read.
+30. Listen: the hero and the boss have voice sounds (cast, pain, defeat). These have not been checked by ear yet,
     so say if they are too loud, too frequent or just wrong.
 
 ## Git
