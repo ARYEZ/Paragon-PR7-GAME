@@ -5737,10 +5737,30 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!Look || !Look->HasInk()) { return; }
 		const APostProcessVolume* V = Look->GetInkVolume();
 		Check(Look->IsInkOn() && V && V->bEnabled && V->bUnbound, TEXT("F7 turns the comic ink on for the whole city"));
-		Check(V && V->Settings.WeightedBlendables.Array.Num() == 1 && V->Settings.WeightedBlendables.Array[0].Weight >= 1.f && V->Settings.WeightedBlendables.Array[0].Object == Look->GetInkMaterial(),
-			TEXT("The ink is drawn by its one full-screen effect at full strength"));
+		Check(V && V->Settings.WeightedBlendables.Array.Num() >= 1 && V->Settings.WeightedBlendables.Array[0].Weight >= 1.f && V->Settings.WeightedBlendables.Array[0].Object == Look->GetInkMaterial(),
+			TEXT("The ink is drawn by its full-screen effect at full strength"));
+		Check(V && Look->GetPrintMaterial() && V->Settings.WeightedBlendables.Array.Num() == 2 && V->Settings.WeightedBlendables.Array[1].Object == Look->GetPrintMaterial(),
+			TEXT("The print (hatching, paper grain) is drawn on the finished picture"));
 		Check(Look->IsGradeOn(), TEXT("The city's look stays on under the ink"));
 		Shot(TEXT("71_comic_ink"));
+		// Comic lettering: a big hit gets a sound-effect word and speed lines, and speech goes in a balloon.
+		APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		APWHUD* HUD = PC ? Cast<APWHUD>(PC->GetHUD()) : nullptr;
+		APWPlayerCharacter* H = Hero();
+		if (!HUD || !H) { return; }
+		Check(HUD->IsComic(), TEXT("The HUD letters itself like a comic while the ink is on"));
+		SavedInt = HUD->GetImpactCount();
+		const FVector Ahead = H->GetActorLocation() + H->GetActorForwardVector() * 300.f + FVector(0.f, 0.f, 60.f);
+		APWHUD::AddImpact(H, Ahead);
+		APWHUD::AddImpact(H, Ahead);
+		Check(HUD->GetImpactCount() == SavedInt + 1, TEXT("A big hit shows one impact word, and a second one straight after does not strobe"));
+		APWHUD::AddFloatingText(H, Ahead + FVector(0.f, 120.f, 0.f), TEXT("128"), FLinearColor(1.f, 0.9f, 0.4f), 1.4f);
+		APWHUD::AddSpeech(H, TEXT("Not in my city!"), 4.f);
+	});
+	Add(TEXT("Comic ink: lettering picture"), 0.08f, [this]() { Shot(TEXT("72_comic_lettering")); });
+	Add(TEXT("Comic ink: balloon picture"), 1.2f, [this]()
+	{
+		Shot(TEXT("73_comic_balloon"));
 		PressKey(EKeys::F7);
 	});
 	Add(TEXT("Comic ink: F7 turns it off"), 1.5f, [this]()
@@ -5748,6 +5768,14 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWCityLook* Look = APWCityLook::Get(this);
 		if (!Look || !Look->HasInk()) { return; }
 		Check(!Look->IsInkOn() && Look->GetInkVolume() && !Look->GetInkVolume()->bEnabled, TEXT("F7 again turns the comic ink off"));
+		APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		APWHUD* HUD = PC ? Cast<APWHUD>(PC->GetHUD()) : nullptr;
+		if (HUD && Hero())
+		{
+			const int32 Before = HUD->GetImpactCount();
+			APWHUD::AddImpact(Hero(), Hero()->GetActorLocation());
+			Check(!HUD->IsComic() && HUD->GetImpactCount() == Before, TEXT("With the ink off there are no comic impact words"));
+		}
 		if (FParse::Param(FCommandLine::Get(), TEXT("PWInk"))) { Look->SetInk(true); }
 	});
 

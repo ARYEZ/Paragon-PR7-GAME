@@ -150,6 +150,8 @@ void APWCharacterBase::OnDamaged(float Amount, AActor* DamageInstigator)
 	const FVector Where = GetActorLocation() + FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 20.f);
 	APWHUD::AddFloatingText(this, Where, FString::Printf(TEXT("%d"), FMath::RoundToInt(Amount)),
 		bHero ? FLinearColor(1.f, 0.3f, 0.25f) : FLinearColor(1.f, 0.9f, 0.4f), Amount >= 50.f ? 1.4f : 1.f);
+	// A hit that takes a real bite (not a tick of poison or fire) gets a comic sound-effect word and speed lines.
+	if (!bDamageOverTime && Amount >= FMath::Max(50.f, GetMaxHealth() * 0.15f)) { APWHUD::AddImpact(this, Where); }
 	const APWCharacterBase* Attacker = Cast<APWCharacterBase>(DamageInstigator);
 	if (bHero)
 	{

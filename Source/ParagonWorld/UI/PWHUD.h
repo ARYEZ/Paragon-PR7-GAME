@@ -39,6 +39,12 @@ public:
 	static void AddSpeech(const AActor* Speaker, const FString& Text, float Duration = 3.f);
 	int32 GetSpeechCount() const { return Speeches.Num(); }
 
+	/** A big hit, comic style: a sound-effect word in a burst and a split-second of speed lines. Only while the comic ink is on. */
+	static void AddImpact(const UObject* WorldContext, const FVector& WorldLocation);
+	int32 GetImpactCount() const { return ImpactCount; }
+	/** True while the comic ink (F7) is on: the HUD letters and frames itself like a comic page. */
+	bool IsComic() const;
+
 	static void AddFloatingText(const UObject* WorldContext, const FVector& WorldLocation, const FString& Text, const FLinearColor& Color, float Scale = 1.f);
 
 	/** Brief red flash around the screen edge when the hero is hit. */
@@ -81,6 +87,12 @@ protected:
 	void WrapText(const FString& Text, UFont* Font, float MaxW, TArray<FString>& OutRows);
 	void DrawFloatingText(float DeltaSeconds);
 	void DrawDamageFlash();
+	void DrawImpactFrame();
+	void DrawPanel(float X, float Y, float W, float H);
+	void DrawCaption(float X, float Y, float W, float H);
+	void DrawInkText(const FString& Text, float X, float Y, const FLinearColor& Color, float Scale, UFont* Font, float Outline = 2.f);
+	void DrawBurst(float CenterX, float CenterY, float Radius, float Alpha, int32 Seed);
+	void DrawTriangle(const FVector2D& A, const FVector2D& B, const FVector2D& C, const FLinearColor& Color);
 	void DrawInteractPrompt(const APWPlayerCharacter* Hero, const APWGameMode* GM);
 
 	void DrawBar(float X, float Y, float W, float H, float Fraction, const FLinearColor& Fill, const FString& Label);
@@ -95,7 +107,14 @@ protected:
 		float Scale = 1.f;
 		float Age = 0.f;
 		float Drift = 0.f;
+		bool bBurst = false;
+		int32 Seed = 0;
 	};
+	bool bComic = false;
+	float LastImpactTime = -100.f;
+	FVector ImpactWhere = FVector::ZeroVector;
+	int32 ImpactCount = 0;
+	mutable TWeakObjectPtr<class APWCityLook> CityLook;
 	TArray<FFloatingText> FloatingTexts;
 
 	struct FSpeech

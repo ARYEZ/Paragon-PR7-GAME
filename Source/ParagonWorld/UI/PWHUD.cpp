@@ -20,6 +20,9 @@
 #include "Engine/World.h"
 #include "Engine/Texture2D.h"
 #include "UI/PWHUDArt.h"
+#include "Actors/PWCityLook.h"
+#include "CanvasItem.h"
+#include "TextureResource.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 
@@ -43,6 +46,9 @@ namespace
 	/** Background of a full screen (info, map, journal...). */
 	FLinearColor PR7Screen(float Alpha) { return PR7Hex(0x060407, Alpha); }
 	const FLinearColor PanelColor = PR7Hex(0x0C0A0D, 0.72f); // small HUD panels
+	const FLinearColor InkBlack(0.f, 0.f, 0.f, 1.f);          // comic outlines
+	const FLinearColor PR7Onyx = PR7Hex(0x0C0A0D);           // text on pearl caption boxes
+	float InkHash(int32 I, int32 Seed) { return FMath::Frac(FMath::Sin(I * 12.9898f + Seed * 78.233f) * 43758.5453f); }
 	const FLinearColor HealthColor(0.15f, 0.8f, 0.25f);
 	const FLinearColor EnduranceColor(0.2f, 0.45f, 1.f);
 	const FLinearColor XPColor(0.85f, 0.7f, 0.15f);
@@ -56,6 +62,7 @@ UFont* APWHUD::LargeFont() const { return GEngine->GetLargeFont(); }
 void APWHUD::DrawHUD()
 {
 	Super::DrawHUD();
+	bComic = IsComic();
 	if (!Canvas)
 	{
 		return;
@@ -87,6 +94,7 @@ void APWHUD::DrawHUD()
 
 	if (Hero)
 	{
+		DrawImpactFrame();
 		DrawDamageFlash();
 		DrawNameplates(Hero);
 		DrawFloatingText(RenderDelta);
@@ -431,7 +439,7 @@ void APWHUD::DrawHotbar(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 	float X = Left;
 	const float Y = Canvas->ClipY - Size - 28.f;
 
-	DrawRect(PanelColor, X - 10.f, Y - 10.f, TotalW + 20.f, Size + 30.f);
+	DrawPanel(X - 10.f, Y - 10.f, TotalW + 20.f, Size + 30.f);
 
 	for (int32 i = 0; i < InTray; ++i)
 	{
@@ -455,7 +463,7 @@ void APWHUD::DrawHotbar(const APWPlayerCharacter* Hero, const APWPlayerState* PS
 			const int32 TrayFirst = Tray * PerTray;
 			const int32 TrayCount = FMath::Clamp(Powers.Num() - TrayFirst, 0, PerTray);
 			const float RowW = TrayCount * (Small + Gap) + 150.f;
-			DrawRect(PanelColor, Left - 10.f, RowY - 6.f, RowW, Small + 26.f);
+			DrawPanel(Left - 10.f, RowY - 6.f, RowW, Small + 26.f);
 			float RX = Left;
 			for (int32 i = 0; i < TrayCount; ++i)
 			{
@@ -649,7 +657,7 @@ void APWHUD::DrawNameplates(const APWPlayerCharacter* Hero)
 			DrawFrame(X - W * 0.5f - 3.f, Y - 3.f, W + 6.f, H + 6.f, FLinearColor(1.f, 0.9f, 0.3f), 1.f);
 		}
 		DrawTextCentered(Label, X, Y - 18.f, NameColor, 1.f, SmallFont());
-		DrawRect(PanelColor, X - W * 0.5f, Y, W, H);
+		DrawPanel(X - W * 0.5f, Y, W, H);
 		DrawRect(EnemyHealthColor, X - W * 0.5f + 1.f, Y + 1.f, (W - 2.f) * Fraction, H - 2.f);
 	}
 }
@@ -660,7 +668,7 @@ void APWHUD::DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 	const float X = Canvas->ClipX - W - 24.f;
 	const float Y = 24.f;
 
-	DrawRect(PanelColor, X, Y, W, 58.f);
+	if (bComic) { DrawCaption(X, Y, W, 58.f); } else { DrawRect(PanelColor, X, Y, W, 58.f); }
 	DrawText(TEXT("MISSION"), PR7Accent, X + 10.f, Y + 6.f, SmallFont());
 
 	FString Objective = GM->GetMissionObjectiveText();
@@ -711,7 +719,7 @@ void APWHUD::DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 	// A running clock turns the objective red for its last half minute.
 	const float TimeLeft = GM->GetMissionTimeLeft();
 	const bool bUrgent = TimeLeft > 0.f && TimeLeft < 30.f && FMath::Fmod(TimeLeft, 1.f) > 0.4f;
-	DrawText(Objective, bUrgent ? FLinearColor(1.f, 0.3f, 0.2f) : FLinearColor::White, X + 10.f, Y + 26.f, MediumFont());
+	DrawText(Objective, bUrgent ? FLinearColor(1.f, 0.3f, 0.2f) : bComic ? PR7Onyx : FLinearColor::White, X + 10.f, Y + 26.f, MediumFont());
 
 	// Street event, under the radar.
 	if (GM->HasEvent())
@@ -720,7 +728,7 @@ void APWHUD::DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM)
 		const float EW = 300.f;
 		const float EX = Canvas->ClipX - EW - 24.f;
 		const float EY = 256.f;
-		DrawRect(PanelColor, EX, EY, EW, 46.f);
+		DrawPanel(EX, EY, EW, 46.f);
 		DrawText(GM->IsRiftOpen() ? TEXT("RIFT") : GM->IsRobbery() ? TEXT("ROBBERY") : GM->IsMonsterEvent() ? TEXT("CITY ALERT") : TEXT("STREET EVENT"), Orange, EX + 10.f, EY + 4.f, SmallFont());
 		FString Line = GM->GetEventText();
 		const APWEnemyCharacter* Runner = GM->IsBagmanRunning() ? GM->GetRobberyBagman() : nullptr;
@@ -1014,6 +1022,20 @@ void APWHUD::DrawFloatingText(float DeltaSeconds)
 		float TW = 0.f, TH = 0.f;
 		Canvas->StrLen(SmallFont(), Entry.Text, TW, TH);
 		const float BY = Screen.Y - 52.f;
+		if (bComic)
+		{
+			// A speech balloon: pearl with a black edge and a tail pointing down at the speaker.
+			const float BX = Screen.X - TW * 0.5f - 9.f;
+			const float BW = TW + 18.f;
+			const float BH = TH + 8.f;
+			const float Top = BY - 4.f;
+			DrawRect(InkBlack, BX - 2.f, Top - 2.f, BW + 4.f, BH + 4.f);
+			DrawTriangle(FVector2D(Screen.X - 9.f, Top + BH), FVector2D(Screen.X + 9.f, Top + BH), FVector2D(Screen.X - 3.f, Top + BH + 15.f), InkBlack);
+			DrawRect(PR7Pearl, BX, Top, BW, BH);
+			DrawTriangle(FVector2D(Screen.X - 6.f, Top + BH - 1.f), FVector2D(Screen.X + 6.f, Top + BH - 1.f), FVector2D(Screen.X - 2.5f, Top + BH + 10.f), PR7Pearl);
+			DrawTextCentered(Entry.Text, Screen.X, BY, PR7Onyx, 1.f, SmallFont());
+			continue;
+		}
 		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), Screen.X - TW * 0.5f - 8.f, BY - 3.f, TW + 16.f, TH + 6.f);
 		DrawTextCentered(Entry.Text, Screen.X, BY, FLinearColor(1.f, 0.95f, 0.75f), 1.f, SmallFont());
 	}
@@ -1036,7 +1058,153 @@ void APWHUD::DrawFloatingText(float DeltaSeconds)
 		const float T = Entry.Age / Lifetime;
 		FLinearColor Color = Entry.Color;
 		Color.A = 1.f - T * T;
+		if (bComic)
+		{
+			// Comic lettering: bigger, with a heavy black edge, popping in large and settling.
+			const float Pop = 1.f + 0.6f * FMath::Clamp(1.f - Entry.Age / 0.12f, 0.f, 1.f);
+			const float S = Entry.Scale * 1.25f * Pop;
+			float TW = 0.f, TH = 0.f;
+			GetTextSize(Entry.Text, TW, TH, MediumFont(), S);
+			const float CX = Screen.X + Entry.Drift * T;
+			const float CY = Screen.Y - 70.f * T;
+			if (Entry.bBurst) { DrawBurst(CX, CY + TH * 0.5f, FMath::Max(TW * 0.72f, 30.f), Color.A, Entry.Seed); }
+			DrawInkText(Entry.Text, CX - TW * 0.5f, CY, Color, S, MediumFont(), 2.f);
+			continue;
+		}
 		DrawTextCentered(Entry.Text, Screen.X + Entry.Drift * T, Screen.Y - 70.f * T, Color, Entry.Scale, MediumFont());
+	}
+}
+
+bool APWHUD::IsComic() const
+{
+	if (!CityLook.IsValid()) { CityLook = APWCityLook::Get(this); }
+	return CityLook.IsValid() && CityLook->IsInkOn();
+}
+
+void APWHUD::AddImpact(const UObject* WorldContext, const FVector& WorldLocation)
+{
+	APWHUD* HUD = FindLocalHUD(WorldContext);
+	if (!HUD || !HUD->IsComic())
+	{
+		return;
+	}
+	// Never a strobe: at most one impact every 0.6 s however many big hits land.
+	const float Now = HUD->GetWorld()->GetTimeSeconds();
+	if (Now - HUD->LastImpactTime < 0.6f)
+	{
+		return;
+	}
+	HUD->LastImpactTime = Now;
+	HUD->ImpactWhere = WorldLocation;
+	++HUD->ImpactCount;
+	static const TCHAR* Words[] = { TEXT("WHAM!"), TEXT("KRAK!"), TEXT("THOOM!"), TEXT("BAM!"), TEXT("KA-POW!"), TEXT("CRASH!"), TEXT("WHUD!"), TEXT("SMASH!") };
+	FFloatingText& Entry = HUD->FloatingTexts.AddDefaulted_GetRef();
+	Entry.WorldLocation = WorldLocation + FVector(0.f, 0.f, 70.f);
+	Entry.Text = Words[HUD->ImpactCount % UE_ARRAY_COUNT(Words)];
+	Entry.Color = PR7Accent;
+	Entry.Scale = 1.5f;
+	Entry.Drift = FMath::FRandRange(-20.f, 20.f);
+	Entry.bBurst = true;
+	Entry.Seed = HUD->ImpactCount;
+}
+
+void APWHUD::DrawTriangle(const FVector2D& A, const FVector2D& B, const FVector2D& C, const FLinearColor& Color)
+{
+	if (!Canvas || !Canvas->DefaultTexture || !Canvas->DefaultTexture->GetResource())
+	{
+		return;
+	}
+	FCanvasTriangleItem Tri(A, B, C, Canvas->DefaultTexture->GetResource());
+	Tri.SetColor(Color);
+	Tri.BlendMode = SE_BLEND_Translucent;
+	Canvas->DrawItem(Tri);
+}
+
+void APWHUD::DrawInkText(const FString& Text, float X, float Y, const FLinearColor& Color, float Scale, UFont* Font, float Outline)
+{
+	const FLinearColor Edge(0.f, 0.f, 0.f, Color.A);
+	for (int32 DY = -1; DY <= 1; ++DY)
+	{
+		for (int32 DX = -1; DX <= 1; ++DX)
+		{
+			if (DX != 0 || DY != 0) { DrawText(Text, Edge, X + DX * Outline, Y + DY * Outline, Font, Scale); }
+		}
+	}
+	DrawText(Text, Color, X, Y, Font, Scale);
+}
+
+void APWHUD::DrawBurst(float CenterX, float CenterY, float Radius, float Alpha, int32 Seed)
+{
+	// A spiky star, wider than tall: black first and a little bigger, then pearl on top.
+	const int32 Points = 16;
+	for (int32 Pass = 0; Pass < 2; ++Pass)
+	{
+		const float Grow = Pass == 0 ? 5.f : 0.f;
+		const FLinearColor Color = Pass == 0 ? FLinearColor(0.f, 0.f, 0.f, Alpha) : FLinearColor(PR7Pearl.R, PR7Pearl.G, PR7Pearl.B, Alpha);
+		FVector2D Ring[16];
+		for (int32 i = 0; i < Points; ++i)
+		{
+			const float Angle = (i + 0.3f * InkHash(i, Seed)) * 2.f * PI / Points;
+			const float R = ((i % 2 == 0) ? Radius * (1.15f + 0.3f * InkHash(i + 40, Seed)) : Radius * 0.72f) + Grow;
+			Ring[i] = FVector2D(CenterX + FMath::Cos(Angle) * R * 1.25f, CenterY + FMath::Sin(Angle) * R * 0.8f);
+		}
+		const FVector2D Center(CenterX, CenterY);
+		for (int32 i = 0; i < Points; ++i) { DrawTriangle(Center, Ring[i], Ring[(i + 1) % Points], Color); }
+	}
+}
+
+void APWHUD::DrawPanel(float X, float Y, float W, float H)
+{
+	if (bComic)
+	{
+		// A comic panel: a hard drop shadow and a heavy black edge.
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.8f), X + 4.f, Y + 4.f, W, H);
+		DrawRect(PR7Hex(0x0C0A0D, 0.9f), X, Y, W, H);
+		DrawFrame(X - 2.f, Y - 2.f, W + 4.f, H + 4.f, InkBlack, 2.f);
+		return;
+	}
+	DrawRect(PanelColor, X, Y, W, H);
+}
+
+void APWHUD::DrawCaption(float X, float Y, float W, float H)
+{
+	// A caption box, as at the top of a comic panel: pearl with a black edge and a hard shadow.
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.8f), X + 4.f, Y + 4.f, W, H);
+	DrawRect(PR7Pearl, X, Y, W, H);
+	DrawFrame(X - 2.f, Y - 2.f, W + 4.f, H + 4.f, InkBlack, 2.f);
+}
+
+void APWHUD::DrawImpactFrame()
+{
+	if (!bComic)
+	{
+		return;
+	}
+	const float Since = GetWorld()->GetTimeSeconds() - LastImpactTime;
+	const float Duration = 0.16f;
+	if (Since < 0.f || Since > Duration)
+	{
+		return;
+	}
+	const float T = Since / Duration;
+	const float W = Canvas->ClipX;
+	const float H = Canvas->ClipY;
+	const FVector Screen = Canvas->Project(ImpactWhere);
+	const FVector2D Center = Screen.Z > 0.f ? FVector2D(FMath::Clamp<float>(Screen.X, 0.f, W), FMath::Clamp<float>(Screen.Y, 0.f, H)) : FVector2D(W * 0.5f, H * 0.5f);
+	// A mild flash (never full white) and black speed lines pointing in at the hit.
+	DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.12f * (1.f - T)), 0.f, 0.f, W, H);
+	const float Diag = FMath::Sqrt(W * W + H * H);
+	const int32 Lines = 26;
+	const FLinearColor Ink(0.f, 0.f, 0.f, 0.7f * (1.f - T));
+	for (int32 i = 0; i < Lines; ++i)
+	{
+		const float Angle = (i + InkHash(i, ImpactCount)) * 2.f * PI / Lines;
+		const float Near = Diag * (0.26f + 0.2f * InkHash(i + 50, ImpactCount)) * (0.7f + 0.5f * T);
+		const float Half = 0.01f + 0.018f * InkHash(i + 90, ImpactCount);
+		const FVector2D Tip = Center + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Near;
+		const FVector2D A = Center + FVector2D(FMath::Cos(Angle - Half), FMath::Sin(Angle - Half)) * Diag;
+		const FVector2D C = Center + FVector2D(FMath::Cos(Angle + Half), FMath::Sin(Angle + Half)) * Diag;
+		DrawTriangle(Tip, A, C, Ink);
 	}
 }
 
@@ -1150,7 +1318,7 @@ void APWHUD::DrawTargetWindow(const APWPlayerCharacter* Hero)
 	const float X = (Canvas->ClipX - W) * 0.5f;
 	const float Y = 20.f;
 
-	DrawRect(PanelColor, X, Y, W, H);
+	DrawPanel(X, Y, W, H);
 	DrawFrame(X, Y, W, H, PR7Edge, 1.f);
 
 	const FLinearColor Con = GetConColor(Target->GetCharacterLevel(), Hero->GetCharacterLevel());
@@ -1186,7 +1354,7 @@ void APWHUD::DrawTargetWindow(const APWPlayerCharacter* Hero)
 			TotalW += TW + 18.f;
 		}
 		const float TagY = Y + H + 2.f;
-		DrawRect(PanelColor, X + (W - TotalW) * 0.5f - 6.f, TagY, TotalW + 12.f - 18.f + 12.f, 20.f);
+		DrawPanel(X + (W - TotalW) * 0.5f - 6.f, TagY, TotalW + 12.f - 18.f + 12.f, 20.f);
 		float TagX = X + (W - TotalW) * 0.5f + 9.f - 6.f;
 		for (int32 i = 0; i < StatusTags.Num(); ++i)
 		{
@@ -1226,7 +1394,7 @@ void APWHUD::DrawInspirations(const APWPlayerState* PS)
 		const float TX = X0 + APWPlayerState::MaxInspirations * (Size + Gap) + 10.f;
 		FLinearColor Fill = APWPlayerState::GetTempPowerColor(PS->GetTempPower());
 		DrawText(TEXT("TEMP POWER"), PR7Hex(0xE8E8EA, 0.8f), TX, Y - 18.f, SmallFont());
-		DrawRect(PanelColor, TX, Y, 104.f, Size);
+		DrawPanel(TX, Y, 104.f, Size);
 		Fill.A = 0.3f;
 		DrawRect(Fill, TX + 3.f, Y + 3.f, 98.f, Size - 6.f);
 		Fill.A = 1.f;
@@ -1240,7 +1408,7 @@ void APWHUD::DrawInspirations(const APWPlayerState* PS)
 	for (int32 i = 0; i < APWPlayerState::MaxInspirations; ++i)
 	{
 		const float X = X0 + i * (Size + Gap);
-		DrawRect(PanelColor, X, Y, Size, Size);
+		DrawPanel(X, Y, Size, Size);
 		if (Tray.IsValidIndex(i))
 		{
 			DrawIcon(APWPlayerState::GetInspirationName(Tray[i]), APWPlayerState::GetInspirationColor(Tray[i]), X, Y, Size);

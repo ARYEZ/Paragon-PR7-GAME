@@ -88,14 +88,19 @@ void APWCityLook::BeginPlay()
 	if (UMaterialInterface* Base = Cast<UMaterialInterface>(Ink.Material.TryLoad()))
 	{
 		InkMaterial = UMaterialInstanceDynamic::Create(Base, this);
-		InkMaterial->SetScalarParameterValue(TEXT("LineWidth"), Ink.LineWidth);
-		InkMaterial->SetScalarParameterValue(TEXT("DepthEdge"), Ink.DepthEdge);
-		InkMaterial->SetScalarParameterValue(TEXT("NormalEdge"), Ink.NormalEdge);
-		InkMaterial->SetScalarParameterValue(TEXT("FadeDistance"), Ink.FadeDistance);
-		InkMaterial->SetScalarParameterValue(TEXT("Ink"), Ink.Ink);
-		InkMaterial->SetScalarParameterValue(TEXT("ShadowLevel"), Ink.ShadowLevel);
-		InkMaterial->SetScalarParameterValue(TEXT("ShadowSoft"), Ink.ShadowSoft);
-		InkMaterial->SetScalarParameterValue(TEXT("ShadowInk"), Ink.ShadowInk);
+		const TPair<const TCHAR*, float> Values[] = {
+			{ TEXT("LineWidth"), Ink.LineWidth }, { TEXT("NearWeight"), Ink.NearWeight }, { TEXT("FarWeight"), Ink.FarWeight }, { TEXT("WeightDistance"), Ink.WeightDistance },
+			{ TEXT("DepthEdge"), Ink.DepthEdge }, { TEXT("NormalEdge"), Ink.NormalEdge }, { TEXT("FadeDistance"), Ink.FadeDistance }, { TEXT("Ink"), Ink.Ink },
+			{ TEXT("ShadowLevel"), Ink.ShadowLevel }, { TEXT("ShadowSoft"), Ink.ShadowSoft }, { TEXT("ShadowInk"), Ink.ShadowInk },
+			{ TEXT("Flat"), Ink.Flat }, { TEXT("FlatRadius"), Ink.FlatRadius }, { TEXT("Bands"), Ink.Bands }, { TEXT("BandStops"), Ink.BandStops },
+			{ TEXT("HatchLevel"), Ink.HatchLevel }, { TEXT("BlackLevel"), Ink.BlackLevel }, { TEXT("HatchInk"), Ink.HatchInk }, { TEXT("HatchSpacing"), Ink.HatchSpacing },
+			{ TEXT("Grain"), Ink.Grain }, { TEXT("Rough"), Ink.Rough } };
+		if (UMaterialInterface* PrintBase = Cast<UMaterialInterface>(Ink.PrintMaterial.TryLoad())) { PrintMaterial = UMaterialInstanceDynamic::Create(PrintBase, this); }
+		for (const TPair<const TCHAR*, float>& V : Values)
+		{
+			InkMaterial->SetScalarParameterValue(V.Key, V.Value);
+			if (PrintMaterial) { PrintMaterial->SetScalarParameterValue(V.Key, V.Value); }
+		}
 		InkVolume = World->SpawnActor<APostProcessVolume>(APostProcessVolume::StaticClass(), FTransform::Identity);
 		if (InkVolume)
 		{
@@ -104,6 +109,7 @@ void APWCityLook::BeginPlay()
 			InkVolume->BlendWeight = 1.f;
 			InkVolume->bEnabled = false;
 			InkVolume->Settings.AddBlendable(InkMaterial, 1.f);
+			if (PrintMaterial) { InkVolume->Settings.AddBlendable(PrintMaterial, 1.f); }
 		}
 	}
 	else if (!Ink.Material.IsNull()) { UE_LOG(LogParagonWorld, Warning, TEXT("Comic ink effect not found: %s"), *Ink.Material.ToString()); }
@@ -217,7 +223,10 @@ void APWCityLook::SetLook(int32 Index, bool bRemember)
 			S.bOverride_ColorGain = true;
 			S.ColorGain = FVector4(L.Tint.R, L.Tint.G, L.Tint.B, 1.f);
 			S.bOverride_ColorGainShadows = true;
-			S.ColorGainShadows = FVector4(L.ShadowTint.R, L.ShadowTint.G, L.ShadowTint.B, 1.f);
+			const FLinearColor Shadows = L.ShadowTint * (bInk ? L.InkShadowTint : FLinearColor::White);
+			S.ColorGainShadows = FVector4(Shadows.R, Shadows.G, Shadows.B, 1.f);
+			S.bOverride_ColorGainHighlights = true;
+			S.ColorGainHighlights = bInk ? FVector4(L.InkHighlightTint.R, L.InkHighlightTint.G, L.InkHighlightTint.B, 1.f) : FVector4(1.f, 1.f, 1.f, 1.f);
 			S.bOverride_BloomIntensity = true;
 			S.BloomIntensity = L.Bloom;
 			S.bOverride_VignetteIntensity = true;

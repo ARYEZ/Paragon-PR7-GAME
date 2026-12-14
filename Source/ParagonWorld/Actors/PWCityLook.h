@@ -52,6 +52,7 @@ public:
 	void ToggleInk() { SetInk(!bInk, true); }
 	const APostProcessVolume* GetInkVolume() const { return InkVolume; }
 	const UMaterialInstanceDynamic* GetInkMaterial() const { return InkMaterial; }
+	const UMaterialInstanceDynamic* GetPrintMaterial() const { return PrintMaterial; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -64,6 +65,7 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<APostProcessVolume> Grade;
 	UPROPERTY(Transient) TObjectPtr<APostProcessVolume> InkVolume;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> InkMaterial;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> PrintMaterial;
 	UPROPERTY(Transient) TObjectPtr<UDirectionalLightComponent> Sun;
 	UPROPERTY(Transient) TObjectPtr<USkyLightComponent> SkyLight;
 	UPROPERTY(Transient) TObjectPtr<UExponentialHeightFogComponent> Fog;
