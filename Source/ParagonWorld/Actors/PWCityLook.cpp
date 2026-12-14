@@ -1,0 +1,301 @@
+#include "Actors/PWCityLook.h"
+#include "ParagonWorld.h"
+#include "Core/PWAssetSettings.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "EngineUtils.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/SkyLight.h"
+#include "Engine/PointLight.h"
+#include "Engine/SpotLight.h"
+#include "Engine/RectLight.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/TextureCube.h"
+#include "Engine/Texture.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/LocalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/VolumetricCloudComponent.h"
+#include "GameFramework/WorldSettings.h"
+#include "GameFramework/Pawn.h"
+#include "HAL/IConsoleManager.h"
+
+APWCityLook::APWCityLook()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+APWCityLook* APWCityLook::Get(const UObject* WorldContext)
+{
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (!World) { return nullptr; }
+	for (TActorIterator<APWCityLook> It(World); It; ++It) { return *It; }
+	return nullptr;
+}
+
+void APWCityLook::BeginPlay()
+{
+	Super::BeginPlay();
+	UWorld* World = GetWorld();
+	for (const FString& Line : DescribeLevel()) { UE_LOG(LogParagonWorld, Log, TEXT("LIGHT %s"), *Line); }
+
+	// The level's own sun (the one the sky follows), sky light, fog and lamps.
+	for (TActorIterator<ADirectionalLight> It(World); It; ++It)
+	{
+		UDirectionalLightComponent* C = Cast<UDirectionalLightComponent>(It->GetLightComponent());
+		if (C && C->Mobility == EComponentMobility::Movable && (!Sun || (C->bAtmosphereSunLight && !Sun->bAtmosphereSunLight))) { Sun = C; }
+	}
+	for (TActorIterator<ASkyLight> It(World); It; ++It)
+	{
+		if (It->GetLightComponent() && It->GetLightComponent()->Mobility == EComponentMobility::Movable) { SkyLight = It->GetLightComponent(); break; }
+	}
+	for (TActorIterator<AExponentialHeightFog> It(World); It; ++It) { Fog = It->GetComponent(); break; }
+	for (TActorIterator<AActor> It(World); It; ++It)
+	{
+		// Street lamps only: not the game's own lights, not headlights and tail lights.
+		const FString ClassName = It->GetClass()->GetName();
+		if (It->IsA<APawn>() || It->GetClass()->IsNative() || ClassName.Contains(TEXT("Vehicle")) || ClassName.Contains(TEXT("Car"))) { continue; }
+		TInlineComponentArray<ULocalLightComponent*> Lights(*It);
+		for (ULocalLightComponent* L : Lights)
+		{
+			if (L->Mobility == EComponentMobility::Movable) { Lamps.Add(L); LampIntensity0.Add(L->Intensity); LampColor0.Add(L->LightColor); }
+		}
+	}
+	if (Sun) { SunRotation0 = Sun->GetComponentRotation(); SunIntensity0 = Sun->Intensity; SunColor0 = Sun->LightColor; SunContact0 = Sun->ContactShadowLength; }
+	if (SkyLight) { SkyIntensity0 = SkyLight->Intensity; SkyColor0 = SkyLight->LightColor; }
+	if (Fog) { FogDensity0 = Fog->FogDensity; }
+	if (const IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Tonemapper.Sharpen"))) { Sharpen0 = V->GetFloat(); }
+
+	// One picture grade for the whole city, on top of whatever the level has.
+	Grade = World->SpawnActor<APostProcessVolume>(APostProcessVolume::StaticClass(), FTransform::Identity);
+	if (Grade)
+	{
+		Grade->bUnbound = true;
+		Grade->Priority = 100.f;
+		Grade->BlendWeight = 1.f;
+		Grade->bEnabled = false;
+	}
+
+	// Start in the look chosen last time (the self-test always starts in the first one).
+	int32 Start = 0;
+	if (!FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest"))) { GConfig->GetInt(TEXT("ParagonWorld"), TEXT("CityLook"), Start, GGameUserSettingsIni); }
+	SetLook(FMath::Clamp(Start, 0, FMath::Max(0, GetNumLooks() - 1)));
+}
+
+int32 APWCityLook::GetNumLooks() const
+{
+	return FMath::Max(1, GetDefault<UPWAssetSettings>()->CityLooks.Num());
+}
+
+const FPWCityLookSettings& APWCityLook::GetSettings(int32 Index) const
+{
+	static const FPWCityLookSettings Shipped = []() { FPWCityLookSettings S; S.Name = TEXT("As shipped"); S.bAsShipped = true; return S; }();
+	const TArray<FPWCityLookSettings>& Looks = GetDefault<UPWAssetSettings>()->CityLooks;
+	return Looks.IsValidIndex(Index) ? Looks[Index] : Shipped;
+}
+
+FString APWCityLook::GetLookName(int32 Index) const
+{
+	return GetSettings(Index).Name;
+}
+
+float APWCityLook::GetSunHeight() const
+{
+	return Sun ? -Sun->GetComponentRotation().Pitch : 0.f;
+}
+
+float APWCityLook::GetSunBrightness() const
+{
+	return Sun ? Sun->Intensity : 0.f;
+}
+
+float APWCityLook::GetLampBrightness() const
+{
+	return Lamps.Num() > 0 && Lamps[0] ? Lamps[0]->Intensity : 0.f;
+}
+
+bool APWCityLook::IsGradeOn() const
+{
+	return Grade && Grade->bEnabled;
+}
+
+void APWCityLook::SetLook(int32 Index, bool bRemember)
+{
+	Look = FMath::Clamp(Index, 0, GetNumLooks() - 1);
+	const FPWCityLookSettings& L = GetSettings(Look);
+	const bool bOn = !L.bAsShipped;
+
+	if (Sun)
+	{
+		Sun->SetWorldRotation(bOn ? FRotator(-FMath::Clamp(L.SunHeight, 1.f, 90.f), L.SunYaw, 0.f) : SunRotation0);
+		Sun->SetIntensity(bOn ? SunIntensity0 * L.SunScale : SunIntensity0);
+		Sun->SetLightColor(bOn ? (FLinearColor(SunColor0) * L.SunColor).ToFColor(true) : SunColor0);
+		// Short screen-space shadows where feet and wheels touch the ground: the far-reaching sun shadows are too soft for that.
+		Sun->ContactShadowLength = bOn ? FMath::Max(SunContact0, 0.06f) : SunContact0;
+		Sun->MarkRenderStateDirty();
+	}
+	if (SkyLight)
+	{
+		SkyLight->SetIntensity(bOn ? SkyIntensity0 * L.SkyLightScale : SkyIntensity0);
+		SkyLight->SetLightColor(bOn ? (FLinearColor(SkyColor0) * L.SkyLightColor) : FLinearColor(SkyColor0));
+		if (!SkyLight->bRealTimeCapture) { SkyLight->RecaptureSky(); }
+	}
+	if (Fog) { Fog->SetFogDensity(bOn ? FogDensity0 * L.FogScale : FogDensity0); }
+	for (int32 i = 0; i < Lamps.Num(); ++i)
+	{
+		if (!Lamps[i]) { continue; }
+		Lamps[i]->SetIntensity(LampIntensity0[i] * (bOn ? L.LampScale : 1.f));
+		Lamps[i]->SetLightColor(bOn ? (FLinearColor(LampColor0[i]) * L.LampColor).ToFColor(true) : LampColor0[i]);
+	}
+	if (IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Tonemapper.Sharpen"))) { V->Set(bOn ? L.Sharpen : Sharpen0, ECVF_SetByGameSetting); }
+
+	if (Grade)
+	{
+		Grade->bEnabled = bOn;
+		FPostProcessSettings& S = Grade->Settings;
+		S = FPostProcessSettings();
+		if (bOn)
+		{
+			S.bOverride_AutoExposureBias = true;
+			S.AutoExposureBias = L.Exposure;
+			S.bOverride_ColorSaturation = true;
+			S.ColorSaturation = FVector4(1.f, 1.f, 1.f, L.Saturation);
+			S.bOverride_ColorContrast = true;
+			S.ColorContrast = FVector4(1.f, 1.f, 1.f, L.Contrast);
+			S.bOverride_ColorGain = true;
+			S.ColorGain = FVector4(L.Tint.R, L.Tint.G, L.Tint.B, 1.f);
+			S.bOverride_ColorGainShadows = true;
+			S.ColorGainShadows = FVector4(L.ShadowTint.R, L.ShadowTint.G, L.ShadowTint.B, 1.f);
+			S.bOverride_BloomIntensity = true;
+			S.BloomIntensity = L.Bloom;
+			S.bOverride_VignetteIntensity = true;
+			S.VignetteIntensity = L.Vignette;
+			S.bOverride_AmbientOcclusionIntensity = true;
+			S.AmbientOcclusionIntensity = L.AmbientOcclusion;
+			S.bOverride_AmbientOcclusionRadius = true;
+			S.AmbientOcclusionRadius = 120.f;
+			// The hero is always in the middle of the picture: no lens tricks that smear or speckle her.
+			S.bOverride_SceneFringeIntensity = true;
+			S.SceneFringeIntensity = 0.f;
+			S.bOverride_FilmGrainIntensity = true;
+			S.FilmGrainIntensity = 0.f;
+		}
+	}
+
+	if (bRemember && !FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest")))
+	{
+		GConfig->SetInt(TEXT("ParagonWorld"), TEXT("CityLook"), Look, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+	UE_LOG(LogParagonWorld, Log, TEXT("City look %d of %d: %s"), Look + 1, GetNumLooks(), *L.Name);
+}
+
+static const TCHAR* MobilityName(EComponentMobility::Type M)
+{
+	return M == EComponentMobility::Static ? TEXT("static") : M == EComponentMobility::Stationary ? TEXT("stationary") : TEXT("movable");
+}
+
+TArray<FString> APWCityLook::DescribeLevel() const
+{
+	TArray<FString> Out;
+	UWorld* World = GetWorld();
+	if (!World) { return Out; }
+
+	for (TActorIterator<ADirectionalLight> It(World); It; ++It)
+	{
+		const UDirectionalLightComponent* C = Cast<UDirectionalLightComponent>(It->GetLightComponent());
+		if (!C) { continue; }
+		Out.Add(FString::Printf(TEXT("sun %s: %s, visible=%d, intensity=%.2f, colour=%s, temperature=%s%.0f, rotation=%s, atmosphere=%d index=%d, shadows=%d, dynamic shadow distance=%.0f, cascades=%d, indirect=%.2f, volumetric=%.2f"),
+			*It->GetName(), MobilityName(C->Mobility), C->IsVisible(), C->Intensity, *C->LightColor.ToString(), C->bUseTemperature ? TEXT("") : TEXT("(off) "), C->Temperature,
+			*It->GetActorRotation().ToCompactString(), C->bAtmosphereSunLight, C->AtmosphereSunLightIndex, C->CastShadows, C->DynamicShadowDistanceMovableLight, C->DynamicShadowCascades,
+			C->IndirectLightingIntensity, C->VolumetricScatteringIntensity));
+	}
+	for (TActorIterator<ASkyLight> It(World); It; ++It)
+	{
+		const USkyLightComponent* C = It->GetLightComponent();
+		if (!C) { continue; }
+		Out.Add(FString::Printf(TEXT("sky light %s: %s, visible=%d, intensity=%.2f, colour=%s, realtime=%d, source=%d, cubemap=%s, lower hemisphere black=%d"),
+			*It->GetName(), MobilityName(C->Mobility), C->IsVisible(), C->Intensity, *C->LightColor.ToString(), C->bRealTimeCapture, (int32)C->SourceType.GetValue(),
+			C->Cubemap ? *C->Cubemap->GetName() : TEXT("none"), C->bLowerHemisphereIsBlack));
+	}
+	for (TActorIterator<AExponentialHeightFog> It(World); It; ++It)
+	{
+		const UExponentialHeightFogComponent* C = It->GetComponent();
+		if (!C) { continue; }
+		Out.Add(FString::Printf(TEXT("fog %s: visible=%d, density=%.4f, falloff=%.3f, height=%.0f, inscattering=%s, directional=%s exp=%.1f, start=%.0f, max opacity=%.2f, volumetric=%d"),
+			*It->GetName(), C->IsVisible(), C->FogDensity, C->FogHeightFalloff, It->GetActorLocation().Z, *C->FogInscatteringLuminance.ToString(), *C->DirectionalInscatteringLuminance.ToString(),
+			C->DirectionalInscatteringExponent, C->StartDistance, C->FogMaxOpacity, C->bEnableVolumetricFog));
+	}
+	int32 Local[3] = { 0, 0, 0 };
+	int32 LocalTotal = 0;
+	TMap<FString, int32> LampKinds;
+	for (TActorIterator<AActor> It(World); It; ++It)
+	{
+		TInlineComponentArray<ULocalLightComponent*> Lights(*It);
+		for (const ULocalLightComponent* L : Lights)
+		{
+			++LocalTotal;
+			++Local[FMath::Clamp((int32)L->Mobility.GetValue(), 0, 2)];
+			++LampKinds.FindOrAdd(FString::Printf(TEXT("%s on %s, %s, visible=%d, intensity=%.1f units=%d, radius=%.0f, colour=%s, shadows=%d"), *L->GetClass()->GetName(), *It->GetClass()->GetName(),
+				MobilityName(L->Mobility), L->IsVisible(), L->Intensity, (int32)L->IntensityUnits, L->AttenuationRadius, *L->LightColor.ToString(), L->CastShadows));
+		}
+		if (It->FindComponentByClass<USkyAtmosphereComponent>()) { Out.Add(FString::Printf(TEXT("sky atmosphere on %s (%s)"), *It->GetName(), *It->GetClass()->GetName())); }
+		if (It->FindComponentByClass<UVolumetricCloudComponent>()) { Out.Add(FString::Printf(TEXT("volumetric clouds on %s (%s)"), *It->GetName(), *It->GetClass()->GetName())); }
+		const FString ClassName = It->GetClass()->GetName();
+		if (ClassName.Contains(TEXT("Sky")) && !It->IsA<ASkyLight>()) { Out.Add(FString::Printf(TEXT("sky actor %s (%s)"), *It->GetName(), *ClassName)); }
+	}
+	Out.Add(FString::Printf(TEXT("local lights: %d (static %d, stationary %d, movable %d)"), LocalTotal, Local[0], Local[1], Local[2]));
+	for (const TPair<FString, int32>& Kind : LampKinds) { Out.Add(FString::Printf(TEXT("  %d x %s"), Kind.Value, *Kind.Key)); }
+
+	for (TActorIterator<APostProcessVolume> It(World); It; ++It)
+	{
+		const FPostProcessSettings& S = It->Settings;
+		FString O;
+		auto Add = [&O](bool bOn, const FString& Text) { if (bOn) { O += Text + TEXT("; "); } };
+		Add(S.bOverride_AutoExposureMethod, FString::Printf(TEXT("exposure method %d"), (int32)S.AutoExposureMethod.GetValue()));
+		Add(S.bOverride_AutoExposureBias, FString::Printf(TEXT("exposure bias %.2f"), S.AutoExposureBias));
+		Add(S.bOverride_AutoExposureMinBrightness || S.bOverride_AutoExposureMaxBrightness, FString::Printf(TEXT("exposure min %.2f max %.2f"), S.AutoExposureMinBrightness, S.AutoExposureMaxBrightness));
+		Add(S.bOverride_BloomIntensity, FString::Printf(TEXT("bloom %.2f"), S.BloomIntensity));
+		Add(S.bOverride_BloomThreshold, FString::Printf(TEXT("bloom threshold %.2f"), S.BloomThreshold));
+		Add(S.bOverride_BloomMethod, FString::Printf(TEXT("bloom method %d"), (int32)S.BloomMethod.GetValue()));
+		Add(S.bOverride_VignetteIntensity, FString::Printf(TEXT("vignette %.2f"), S.VignetteIntensity));
+		Add(S.bOverride_ColorSaturation, FString::Printf(TEXT("saturation %s"), *S.ColorSaturation.ToString()));
+		Add(S.bOverride_ColorContrast, FString::Printf(TEXT("contrast %s"), *S.ColorContrast.ToString()));
+		Add(S.bOverride_ColorGamma, FString::Printf(TEXT("gamma %s"), *S.ColorGamma.ToString()));
+		Add(S.bOverride_ColorGain, FString::Printf(TEXT("gain %s"), *S.ColorGain.ToString()));
+		Add(S.bOverride_ColorOffset, FString::Printf(TEXT("offset %s"), *S.ColorOffset.ToString()));
+		Add(S.bOverride_WhiteTemp, FString::Printf(TEXT("white temp %.0f"), S.WhiteTemp));
+		Add(S.bOverride_WhiteTint, FString::Printf(TEXT("white tint %.2f"), S.WhiteTint));
+		Add(S.bOverride_FilmSlope, FString::Printf(TEXT("film slope %.2f"), S.FilmSlope));
+		Add(S.bOverride_FilmToe, FString::Printf(TEXT("film toe %.2f"), S.FilmToe));
+		Add(S.bOverride_FilmShoulder, FString::Printf(TEXT("film shoulder %.2f"), S.FilmShoulder));
+		Add(S.bOverride_ColorGradingLUT, FString::Printf(TEXT("LUT %s at %.2f"), S.ColorGradingLUT ? *S.ColorGradingLUT->GetName() : TEXT("none"), S.ColorGradingIntensity));
+		Add(S.bOverride_AmbientOcclusionIntensity, FString::Printf(TEXT("AO %.2f radius %.0f"), S.AmbientOcclusionIntensity, S.AmbientOcclusionRadius));
+		Add(S.bOverride_DynamicGlobalIlluminationMethod, FString::Printf(TEXT("GI method %d"), (int32)S.DynamicGlobalIlluminationMethod.GetValue()));
+		Add(S.bOverride_ReflectionMethod, FString::Printf(TEXT("reflection method %d"), (int32)S.ReflectionMethod.GetValue()));
+		Add(S.bOverride_MotionBlurAmount, FString::Printf(TEXT("motion blur %.2f"), S.MotionBlurAmount));
+		Add(S.bOverride_SceneFringeIntensity, FString::Printf(TEXT("fringe %.2f"), S.SceneFringeIntensity));
+		Add(S.bOverride_FilmGrainIntensity, FString::Printf(TEXT("grain %.2f"), S.FilmGrainIntensity));
+		Add(S.bOverride_LensFlareIntensity, FString::Printf(TEXT("lens flare %.2f"), S.LensFlareIntensity));
+		Add(S.bOverride_DepthOfFieldFocalDistance, FString::Printf(TEXT("depth of field focal %.0f"), S.DepthOfFieldFocalDistance));
+		Add(S.bOverride_IndirectLightingIntensity, FString::Printf(TEXT("indirect %.2f"), S.IndirectLightingIntensity));
+		Add(S.WeightedBlendables.Array.Num() > 0, FString::Printf(TEXT("%d blendables"), S.WeightedBlendables.Array.Num()));
+		Out.Add(FString::Printf(TEXT("post-process %s: enabled=%d, unbound=%d, priority=%.0f, weight=%.2f: %s"), *It->GetName(), It->bEnabled, It->bUnbound, It->Priority, It->BlendWeight, *O));
+	}
+
+	FString Vars;
+	for (const TCHAR* Name : { TEXT("r.DynamicGlobalIlluminationMethod"), TEXT("r.ReflectionMethod"), TEXT("r.Shadow.Virtual.Enable"), TEXT("r.AntiAliasingMethod"), TEXT("r.RayTracing"),
+		TEXT("r.DefaultFeature.AutoExposure"), TEXT("r.DefaultFeature.Bloom"), TEXT("r.DefaultFeature.AmbientOcclusion"), TEXT("r.Tonemapper.Sharpen"), TEXT("r.ScreenPercentage"),
+		TEXT("sg.ShadowQuality"), TEXT("sg.GlobalIlluminationQuality"), TEXT("sg.PostProcessQuality"), TEXT("sg.EffectsQuality"), TEXT("sg.ReflectionQuality"), TEXT("r.AllowStaticLighting") })
+	{
+		if (const IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(Name)) { Vars += FString::Printf(TEXT("%s=%s "), Name, *V->GetString()); }
+	}
+	Out.Add(TEXT("settings: ") + Vars);
+	if (const AWorldSettings* WS = World->GetWorldSettings()) { Out.Add(FString::Printf(TEXT("world: no precomputed lighting=%d"), WS->bForceNoPrecomputedLighting)); }
+	return Out;
+}

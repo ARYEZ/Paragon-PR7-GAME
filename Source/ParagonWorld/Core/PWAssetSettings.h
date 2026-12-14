@@ -9,6 +9,89 @@ class UAnimInstance;
 class UAnimMontage;
 class UAnimSequenceBase;
 
+/**
+ * One look for the city: where the sun is, how strong the sky and fog are, and the picture grade on top.
+ * The level is never changed on disk; these are applied when the game starts and when F8 is pressed.
+ */
+USTRUCT(BlueprintType)
+struct FPWCityLookSettings
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Look")
+	FString Name = TEXT("Look");
+
+	/** Leave the level exactly as its asset pack made it (everything below is ignored). */
+	UPROPERTY(EditAnywhere, Category = "Look")
+	bool bAsShipped = false;
+
+	/** Sun height in degrees above the horizon (90 = straight overhead) and compass direction it shines towards. */
+	UPROPERTY(EditAnywhere, Category = "Sun")
+	float SunHeight = 40.f;
+
+	UPROPERTY(EditAnywhere, Category = "Sun")
+	float SunYaw = 60.f;
+
+	/** Times the level's own sun brightness. */
+	UPROPERTY(EditAnywhere, Category = "Sun")
+	float SunScale = 1.f;
+
+	UPROPERTY(EditAnywhere, Category = "Sun")
+	FLinearColor SunColor = FLinearColor::White;
+
+	/** Times the level's own sky light (the fill light in shadows). */
+	UPROPERTY(EditAnywhere, Category = "Sky")
+	float SkyLightScale = 1.f;
+
+	UPROPERTY(EditAnywhere, Category = "Sky")
+	FLinearColor SkyLightColor = FLinearColor::White;
+
+	/** Times the level's own fog density. */
+	UPROPERTY(EditAnywhere, Category = "Sky")
+	float FogScale = 1.f;
+
+	/** Times the brightness of the level's street lamps (not vehicle lights). The pack's lamps are very dim: night wants about 40. */
+	UPROPERTY(EditAnywhere, Category = "Sky")
+	float LampScale = 1.f;
+
+	UPROPERTY(EditAnywhere, Category = "Sky")
+	FLinearColor LampColor = FLinearColor::White;
+
+	/** Picture brightness in stops: +1 is twice as bright. */
+	UPROPERTY(EditAnywhere, Category = "Picture")
+	float Exposure = 0.f;
+
+	UPROPERTY(EditAnywhere, Category = "Picture")
+	float Saturation = 1.f;
+
+	UPROPERTY(EditAnywhere, Category = "Picture")
+	float Contrast = 1.f;
+
+	/** Overall colour cast (white = none). */
+	UPROPERTY(EditAnywhere, Category = "Picture")
+	FLinearColor Tint = FLinearColor::White;
+
+	/** Colour cast in the dark parts of the picture only (white = none). */
+	UPROPERTY(EditAnywhere, Category = "Picture")
+	FLinearColor ShadowTint = FLinearColor::White;
+
+	/** Glow around bright things. The level ships with 0.1. */
+	UPROPERTY(EditAnywhere, Category = "Picture")
+	float Bloom = 0.4f;
+
+	/** Darkening towards the corners. */
+	UPROPERTY(EditAnywhere, Category = "Picture")
+	float Vignette = 0.25f;
+
+	/** Contact shadows in corners and under things. */
+	UPROPERTY(EditAnywhere, Category = "Picture")
+	float AmbientOcclusion = 0.6f;
+
+	/** Sharpening, 0 = none. */
+	UPROPERTY(EditAnywhere, Category = "Picture")
+	float Sharpen = 0.5f;
+};
+
 /** How a character type looks. Leave Mesh empty to use the placeholder cylinder. */
 USTRUCT(BlueprintType)
 struct FPWCharacterVisual
@@ -168,6 +251,10 @@ public:
 	/** Hostages in rescue missions. Empty mesh = looks like the first contact. Idle Anim while waiting, Move Anim while following. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual Hostage;
+
+	/** The looks F8 goes through; the first is the one the game starts in. None listed = the level as shipped. */
+	UPROPERTY(Config, EditAnywhere, Category = "City")
+	TArray<FPWCityLookSettings> CityLooks;
 
 	/**
 	 * Montages played when powers fire. Keys used by code:

@@ -205,6 +205,8 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> PowerSetAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> CostumeAction;
 	void OnCycleCostume();
+	void OnCycleCityLook();
+	UPROPERTY(Transient) TObjectPtr<UInputAction> CityLookAction;
 	double PowerSetArmedUntil = 0.0;
 	double RespecArmedUntil = 0.0;
 	bool bJournalScreen = false;

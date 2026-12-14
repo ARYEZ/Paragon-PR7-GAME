@@ -987,6 +987,7 @@ void APWHUD::DrawHelp()
 		{ TEXT("I"), TEXT("Change archetype, on the hero screen (free at level 1)") },
 		{ TEXT("F5"), TEXT("Change power set, on the hero screen (free at level 1)") },
 		{ TEXT("F6"), TEXT("Change costume (free)") },
+		{ TEXT("F8"), TEXT("Change the city's look (time of day)") },
 		{ TEXT("K"), TEXT("Respec, on the enhancement screen (press twice)") },
 		{ TEXT("-"), TEXT("Resonance (always on): each hit adds +4% damage, up to +20%") },
 		{ TEXT("J"), TEXT("Emote (press again for the next one)") },

@@ -61,6 +61,8 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Looks gallery (`-PWSelfTest -PWLooksProbe`): a short separate run that lines every villain type up in front of the camera, takes a picture of each animation state, then shows 52 of the packs' effects four at a time. Nothing is checked; it is for choosing by eye (`Saved/SelfTest/a*.png`, `f*.png`) | `Test/PWSelfTestSubsystem` |
 | Hero animation: the hero keeps the Phase pack's Animation Blueprint, and the pack's unused plain sequences are played over it in the slot its attack montages use (whole body when standing, upper body when running). 22 powers map to 17 different casts through `HeroAnims` in `Config/DefaultGame.ini`; the same map holds the flinch, stun loop, knock-back, fall, get-up and level-up flourish. The pack's hit reactions are additive and cannot be played this way, so the flinch is a shortened stun-start | `Characters/PWPlayerCharacter`, `Core/PWAssetSettings` |
 | Hero gallery (`-PWSelfTest -PWHeroLooksProbe`): plays 39 of the hero pack's animations facing the camera, two pictures each (`Saved/SelfTest/h*.png`), and reports each one's length and whether it can be played | `Test/PWSelfTestSubsystem` |
+| City looks (`F8`): the city's lighting and picture grade are set when the game starts, without changing the purchased map. Four looks, each one line under `CityLooks` in `Config/DefaultGame.ini`: **Afternoon** (the default: lower, warmer sun, brighter shadows, more colour and contrast), **Sunset**, **Night** (moonlight, street lamps turned up 40 times) and **As shipped** (the level exactly as the asset pack made it). Each look sets the sun's height, direction, strength and colour, the sky fill light, fog, street lamps, brightness, saturation, contrast, tints, bloom, vignette, contact shadows and sharpening. The look you pick is remembered for the next start. | `Actors/PWCityLook.*` |
+| Light gallery (`-PWSelfTest -PWLightProbe`): lists what lights the level (sun, sky, fog, lamps, post-process volumes), then takes four pictures in each look from the same spots (`Saved/SelfTest/L*.png`) and reports the frame rate. | `Test/PWSelfTestSubsystem.*` |
 | Gilt Seers heal: Gilded Mend restores 30% health to the most wounded Gilt ally within 11 m every 9 s, so Seers are the priority target | `GAS/PWEnemyPowers`, `AI/PWEnemyAIController` |
 | Voice sounds (wordless effort cues from the asset packs): hero cast, pain and defeat; boss and giant monster attack, slam, pain and defeat. Throttled; not yet checked by ear | `Actors/PWPowerVisual` |
 | Scrap Enforcers enrage below 40% health: +50% damage for 12 s, once (the Scrap answer to the Gilt healers) | `Characters/PWEnemyCharacter` |
@@ -160,7 +162,7 @@ If the level has no contact, the mission is handed out automatically after 2 sec
 WASD move · Mouse aim · Space jump / fly up · C or Ctrl fly down · 1–9 powers · F flight ·
 Tab next target · Left click target the enemy under the crosshair · Shift sprint on/off ·
 Z X V B use an inspiration (buy one on the enhancement screen) · Q temporary power · R rest · G auto-attack · P hero info · O notoriety · T switch travel power · N enhancements · M city map · L mission journal (Enter there takes a police-band job) · U title · K respec (twice, on the enhancement screen) · I archetype (on the hero info screen) · F5 power set and F6 costume (on the hero info screen) · J emote · Y swap power tray · E talk / search a crate · F1/F2/F3 choose a power on level-up · H controls panel ·
-F10 twice erases the saved hero and starts over at level 1
+F8 changes the city's look (afternoon, sunset, night, as shipped) · F10 twice erases the saved hero and starts over at level 1
 
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With
 nothing selected they go to the enemy under the crosshair, which then becomes your target.
@@ -258,7 +260,11 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
     hit, slump with stars overhead when held, stagger when a boss throws them, fall down when defeated (go limp
     if defeated in the air) and rise from a crouch on returning. Levelling up while standing still plays a
     hand-on-hip pose that ends when you move. Say which casts look wrong for their power.
-28. Listen: the hero and the boss have voice sounds (cast, pain, defeat). These have not been checked by ear yet,
+28. Look at the city (new, and only checked in small still pictures): press `F8` to go through Afternoon, Sunset,
+    Night and As shipped. Say which you like to start in, whether shadows are too dark to see villains in, whether
+    Night is too dark or too blue, whether glow around powers is too strong, and whether anything flickers or
+    the frame rate drops when you switch.
+29. Listen: the hero and the boss have voice sounds (cast, pain, defeat). These have not been checked by ear yet,
     so say if they are too loud, too frequent or just wrong.
 
 ## Git

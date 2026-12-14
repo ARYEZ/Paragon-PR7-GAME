@@ -1,4 +1,5 @@
 #include "Game/PWGameMode.h"
+#include "Actors/PWCityLook.h"
 #include "Core/PWAssetSettings.h"
 #include "UObject/UnrealType.h"
 #include "UObject/SoftObjectPtr.h"
@@ -127,6 +128,7 @@ void APWGameMode::BeginPlay()
 	PinCharacterAssets();
 	ExpandNavigation();
 	APWPowerVisual::PreloadEffects();
+	GetWorld()->SpawnActor<APWCityLook>(APWCityLook::StaticClass(), FTransform::Identity);
 	// (A moment later: the saved hero has to be loaded first, to know which places are already found.)
 	FTimerHandle PlacesHandle;
 	GetWorldTimerManager().SetTimer(PlacesHandle, this, &APWGameMode::SpawnExplorationMarkers, 1.f, false);

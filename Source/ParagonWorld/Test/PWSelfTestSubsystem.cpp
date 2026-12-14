@@ -1,4 +1,5 @@
 #include "Test/PWSelfTestSubsystem.h"
+#include "Actors/PWCityLook.h"
 #include "Animation/PWSimpleAnimInstance.h"
 #include "Particles/ParticleSystemComponent.h"
 #include "Core/PWAssetSettings.h"
@@ -507,6 +508,71 @@ void UPWSelfTestSubsystem::BuildSteps()
 			if (!H || !PS || PS->WasLoadedFromSave() || !APWPlayerState::IsSavingEnabled()) { return; }
 			Check(!H->IsCreateScreenOpen(), TEXT("Enter starts the game"));
 		});
+		return;
+	}
+
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWLightProbe")))
+	{
+		// A gallery, not a test: what lights the level, then the same views of the city for a person to compare.
+		Add(TEXT("Light probe: what the level has"), 20.f, [this]()
+		{
+			if (GM()) { GM()->CancelEvents(); }
+			if (const APWCityLook* Look = APWCityLook::Get(this)) { for (const FString& Line : Look->DescribeLevel()) { Note(TEXT("LIGHT ") + Line); } }
+			APWPlayerCharacter* H = Hero();
+			if (!H) { return; }
+			for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+			H->AddDamageResistance(0.99f, 600.f);
+			if (APWPlayerState* PS = HeroState()) { while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); } }
+		});
+		static FVector Home;
+		static float HomeYaw = 0.f;
+		const int32 NumLooks = FMath::Max(1, GetDefault<UPWAssetSettings>()->CityLooks.Num());
+		for (int32 i = 0; i < NumLooks; ++i)
+		{
+			Add(TEXT("Light probe: switch look"), 1.f, [this, i]()
+			{
+				APWPlayerCharacter* H = Hero();
+				APWCityLook* Look = APWCityLook::Get(this);
+				if (!H || !Look) { return; }
+				if (i == 0) { Home = H->GetActorLocation(); HomeYaw = H->GetControlRotation().Yaw; }
+				Look->SetLook(i);
+				if (H->IsFlying()) { H->TryActivatePower(H->GetTravelPower()); }
+				TeleportHero(Home);
+				if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-8.f, HomeYaw, 0.f)); }
+				Note(FString::Printf(TEXT("LIGHT look %d %s: sun height %.0f, sun brightness %.2f, grade %d"), i + 1, *Look->GetLookName(i), Look->GetSunHeight(), Look->GetSunBrightness(), Look->IsGradeOn()));
+			});
+			Add(TEXT("Light probe: street"), 3.f, [this, i]()
+			{
+				extern ENGINE_API float GAverageFPS;
+				Note(FString::Printf(TEXT("LIGHT look %d: %.0f frames a second, camera yaw %.0f"), i + 1, GAverageFPS, HomeYaw));
+				Shot(FString::Printf(TEXT("L%d_a_street"), i + 1));
+			});
+			Add(TEXT("Light probe: turn round"), 0.5f, [this]()
+			{
+				APWPlayerCharacter* H = Hero();
+				if (H && H->GetController()) { H->GetController()->SetControlRotation(FRotator(-4.f, HomeYaw + 180.f, 0.f)); }
+			});
+			Add(TEXT("Light probe: other way"), 1.5f, [this, i]() { Shot(FString::Printf(TEXT("L%d_b_other_way"), i + 1)); });
+			Add(TEXT("Light probe: power"), 0.5f, [this, Burst]()
+			{
+				APWPlayerCharacter* H = Hero();
+				if (!H) { return; }
+				RefillHero();
+				H->GetController()->SetControlRotation(FRotator(-8.f, HomeYaw, 0.f));
+				H->TryActivatePower(Burst);
+			});
+			Add(TEXT("Light probe: power picture"), 0.45f, [this, i]() { Shot(FString::Printf(TEXT("L%d_c_power"), i + 1)); });
+			Add(TEXT("Light probe: go up"), 0.8f, [this]()
+			{
+				APWPlayerCharacter* H = Hero();
+				if (!H) { return; }
+				if (!H->IsFlying()) { H->TryActivatePower(H->GetTravelPower()); }
+				H->SetActorLocation(Home + FVector(0.f, 0.f, 6000.f), false, nullptr, ETeleportType::TeleportPhysics);
+				if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-22.f, HomeYaw, 0.f)); }
+			});
+			Add(TEXT("Light probe: from above"), 2.f, [this, i]() { Shot(FString::Printf(TEXT("L%d_d_above"), i + 1)); });
+		}
+		Add(TEXT("Done"), 1.5f, [this]() {});
 		return;
 	}
 
@@ -5269,6 +5335,70 @@ void UPWSelfTestSubsystem::BuildSteps()
 		{
 			Check(H->GetLastHeroAnimKind() == EPWHeroAnim::Gesture && H->GetLastHeroAnimName() == H->FindHeroAnim(TEXT("Respawn"))->GetFName(), FString::Printf(TEXT("The hero gets back up with an animation (%s)"), *H->GetLastHeroAnimName().ToString()));
 		}
+	});
+
+	// ---- The city's look: the sun, sky, lamps and picture grade, changed with F8 ----
+	static bool bLooks = false;
+	Add(TEXT("City look: the game starts in the first look"), 1.0f, [this]()
+	{
+		const APWCityLook* Look = APWCityLook::Get(this);
+		const TArray<FPWCityLookSettings>& Looks = GetDefault<UPWAssetSettings>()->CityLooks;
+		Check(Look != nullptr, TEXT("The city has a look director"));
+		bLooks = Look && Looks.Num() >= 2 && !Looks[0].bAsShipped;
+		if (!bLooks) { return; }
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (Hero() && It->GetTeamId() != Hero()->GetTeamId()) { It->Destroy(); } }
+		Check(Look->GetLook() == 0 && Look->IsGradeOn(), FString::Printf(TEXT("The game starts in the first look with its picture grade on (%s)"), *Look->GetLookName(Look->GetLook())));
+		Check(FMath::IsNearlyEqual(Look->GetSunHeight(), Looks[0].SunHeight, 1.f), FString::Printf(TEXT("The sun is where the first look puts it (%.0f degrees up, wanted %.0f)"), Look->GetSunHeight(), Looks[0].SunHeight));
+		SavedA = Look->GetSunHeight();
+		SavedB = Look->GetSunBrightness();
+		PressKey(EKeys::F8);
+	});
+	Add(TEXT("City look: F8 goes to the next look"), 2.5f, [this]()
+	{
+		const APWCityLook* Look = APWCityLook::Get(this);
+		if (!bLooks || !Look) { return; }
+		const TArray<FPWCityLookSettings>& Looks = GetDefault<UPWAssetSettings>()->CityLooks;
+		Check(Look->GetLook() == 1, FString::Printf(TEXT("F8 changes the city's look (now %s)"), *Look->GetLookName(Look->GetLook())));
+		Check(FMath::IsNearlyEqual(Look->GetSunHeight(), Looks[1].SunHeight, 1.f) && !FMath::IsNearlyEqual(Look->GetSunHeight(), SavedA, 1.f), FString::Printf(TEXT("The sun moved with the look (%.0f degrees up, was %.0f)"), Look->GetSunHeight(), SavedA));
+		Shot(TEXT("66_look_two"));
+		PressKey(EKeys::F8);
+	});
+	Add(TEXT("City look: the third look"), 2.5f, [this]()
+	{
+		APWCityLook* Look = APWCityLook::Get(this);
+		if (!bLooks || !Look) { return; }
+		if (Look->GetNumLooks() >= 3) { Check(Look->GetLook() == 2, FString::Printf(TEXT("F8 again goes to the third look (%s)"), *Look->GetLookName(Look->GetLook()))); }
+		const TArray<FPWCityLookSettings>& Looks = GetDefault<UPWAssetSettings>()->CityLooks;
+		if (Looks.IsValidIndex(2) && Looks[2].LampScale > 1.f && Look->GetNumLamps() > 0)
+		{
+			Check(Look->GetLampBrightness() > 100.f * Looks[2].LampScale * 0.5f, FString::Printf(TEXT("The street lamps are turned up (%d lamps at %.0f)"), Look->GetNumLamps(), Look->GetLampBrightness()));
+		}
+		Shot(TEXT("67_look_three"));
+		// On to the last look, which leaves the level as its asset pack made it.
+		int32 Shipped = INDEX_NONE;
+		for (int32 i = 0; i < Looks.Num(); ++i) { if (Looks[i].bAsShipped) { Shipped = i; } }
+		SavedInt = Shipped;
+		if (Shipped != INDEX_NONE) { Look->SetLook(Shipped); }
+	});
+	Add(TEXT("City look: as shipped"), 1.5f, [this]()
+	{
+		APWCityLook* Look = APWCityLook::Get(this);
+		if (!bLooks || !Look) { return; }
+		if (SavedInt != INDEX_NONE)
+		{
+			Check(!Look->IsGradeOn(), TEXT("The as-shipped look turns the picture grade off"));
+			Check(Look->GetSunHeight() > 70.f && FMath::IsNearlyEqual(Look->GetSunBrightness(), 3.f, 0.05f), FString::Printf(TEXT("The as-shipped look puts the sun back (%.0f degrees up, brightness %.2f)"), Look->GetSunHeight(), Look->GetSunBrightness()));
+			Look->SetLook(Look->GetNumLooks() - 1);
+			PressKey(EKeys::F8);
+		}
+		else { Look->SetLook(0); }
+	});
+	Add(TEXT("City look: round to the first again"), 1.5f, [this]()
+	{
+		const APWCityLook* Look = APWCityLook::Get(this);
+		if (!bLooks || !Look) { return; }
+		Check(Look->GetLook() == 0 && Look->IsGradeOn() && FMath::IsNearlyEqual(Look->GetSunHeight(), SavedA, 1.f) && FMath::IsNearlyEqual(Look->GetSunBrightness(), SavedB, 0.01f),
+			FString::Printf(TEXT("F8 from the last look comes round to the first (%s, sun %.0f degrees up)"), *Look->GetLookName(Look->GetLook()), Look->GetSunHeight()));
 	});
 
 	Add(TEXT("Done"), 1.5f, [this]() {});

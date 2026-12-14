@@ -1,4 +1,5 @@
 #include "Characters/PWPlayerCharacter.h"
+#include "Actors/PWCityLook.h"
 #include "NavigationSystem.h"
 #include "NavigationData.h"
 #include "GAS/PWCombatLibrary.h"
@@ -583,6 +584,20 @@ void APWPlayerCharacter::ApplyCostume()
 	if (GetMesh()->GetSkeletalMeshAsset() != Wanted)
 	{
 		GetMesh()->SetSkeletalMeshAsset(Wanted);
+	}
+}
+
+void APWPlayerCharacter::OnCycleCityLook()
+{
+	APWCityLook* Look = APWCityLook::Get(this);
+	if (!Look || Look->GetNumLooks() < 2)
+	{
+		return;
+	}
+	Look->NextLook();
+	if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+	{
+		GM->ShowMessage(FString::Printf(TEXT("City look: %s  (%d of %d)"), *Look->GetLookName(Look->GetLook()), Look->GetLook() + 1, Look->GetNumLooks()), FLinearColor(0.7f, 0.9f, 1.f), 3.f);
 	}
 }
 
@@ -1268,6 +1283,8 @@ void APWPlayerCharacter::BuildInput()
 	InputContext->MapKey(ConfirmAction, EKeys::Enter);
 	CostumeAction = MakeAction(this, TEXT("IA_Costume"), EInputActionValueType::Boolean);
 	InputContext->MapKey(CostumeAction, EKeys::F6);
+	CityLookAction = MakeAction(this, TEXT("IA_CityLook"), EInputActionValueType::Boolean);
+	InputContext->MapKey(CityLookAction, EKeys::F8);
 	RespecAction = MakeAction(this, TEXT("IA_Respec"), EInputActionValueType::Boolean);
 	InputContext->MapKey(RespecAction, EKeys::K);
 	NotorietyAction = MakeAction(this, TEXT("IA_Notoriety"), EInputActionValueType::Boolean);
@@ -1370,6 +1387,7 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	Input->BindAction(ArchetypeAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleArchetype);
 	Input->BindAction(PowerSetAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCyclePowerSet);
 	Input->BindAction(CostumeAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleCostume);
+	Input->BindAction(CityLookAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleCityLook);
 	Input->BindAction(ConfirmAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnConfirm);
 	for (int32 i = 0; i < InspirationActions.Num(); ++i)
 	{
