@@ -1,5 +1,6 @@
 #include "GAS/PWPlayerPowers.h"
 #include "Actors/PWEnergyFX.h"
+#include "Actors/PWPsychicFX.h"
 #include "Core/PWSound.h"
 #include "Core/PWFeel.h"
 #include "UI/PWHUD.h"
@@ -80,6 +81,13 @@ bool UPWAbility_MindBolt::ExecutePower(APWCharacterBase* Character)
 		Projectile->BlastRadius = BlastRadius;
 		Projectile->SetEffects(TrailEffect, ImpactEffect, WorldHitEffect, EffectScale);
 		APWPowerVisual::SpawnEffect(Character, CastEffect, Start, Dir.Rotation());
+		if (GetClass() == UPWAbility_MindBolt::StaticClass() || GetClass() == UPWAbility_EchoBolt::StaticClass())
+		{
+			Projectile->bPsychicTrail = true;
+			const float Width = Character->GetDamageBoostRemaining() > 0.f ? 1.45f : (Character->IsPlayerHero() ? 1.f : 0.7f);
+			APWPsychicFX::Play(Character, EPWPsi::Bolt, Start, 10.f, Width, FVector::ZeroVector, Projectile);
+			APWPsychicFX::Play(Character, EPWPsi::Hit, Start, 0.16f, 31.f * Width);
+		}
 	}
 	return false;
 }
@@ -129,11 +137,23 @@ bool UPWAbility_PsionicLance::ExecutePower(APWCharacterBase* Character)
 		{
 			Damaged.Add(Target);
 			APWPowerVisual::SpawnEffect(Character, StruckEffect, Target->GetActorLocation());
+			if (GetClass() == UPWAbility_PsionicLance::StaticClass())
+			{
+				APWPsychicFX::Play(Character, EPWPsi::Hit, Hit.ImpactPoint, 0.31f, 81.f);
+			}
 			if (APWCharacterBase* Struck = BurnSeconds > 0 ? Cast<APWCharacterBase>(Target) : nullptr) { Struck->AddPoison(BurnPerSecond, BurnSeconds, Character, true); }
 		}
 	}
 
-	APWPowerVisual::SpawnBeam(Character, Start, End, 30.f, PowerColor, 0.35f);
+	if (GetClass() == UPWAbility_PsionicLance::StaticClass())
+	{
+		APWPsychicFX::Play(Character, EPWPsi::Lance, Start, 0.38f, 1.f, End);
+		if (WallHit.bBlockingHit) { APWPsychicFX::Play(Character, EPWPsi::Hit, End, 0.4f, 128.f); }
+	}
+	else
+	{
+		APWPowerVisual::SpawnBeam(Character, Start, End, 30.f, PowerColor, 0.35f);
+	}
 	APWPowerVisual::SpawnEffect(Character, EndEffect, End);
 	return false;
 }
@@ -162,7 +182,16 @@ bool UPWAbility_KineticBurst::ExecutePower(APWCharacterBase* Character)
 		if (KnockbackStrength > 0.f) { UPWCombatLibrary::Knockback(Target, Center, KnockbackStrength, KnockbackUp); }
 		if (bLanded && BurnSeconds > 0) { Target->AddPoison(BurnPerSecond, BurnSeconds, Character, true); }
 	}
-	APWPowerVisual::SpawnPulse(Character, Center, Radius, PowerColor, 0.3f);
+	if (GetClass() == UPWAbility_KineticBurst::StaticClass())
+	{
+		const bool bAir = !Character->GetCharacterMovement()->IsMovingOnGround();
+		const FVector Base = bAir ? Center : Center - FVector::UpVector * (Character->GetSimpleCollisionHalfHeight() - 8.f);
+		APWPsychicFX::Play(Character, EPWPsi::Burst, Base, 0.43f, Radius, FVector::ZeroVector, nullptr, bAir ? 1.f : 0.f);
+	}
+	else
+	{
+		APWPowerVisual::SpawnPulse(Character, Center, Radius, PowerColor, 0.3f);
+	}
 	PWFeel::Shake(Character, Center, 0.35f, 3000.f);
 	APWPowerVisual::SpawnEffect(Character, BurstEffect, Center - FVector(0.f, 0.f, bBurstOnGround ? Character->GetSimpleCollisionHalfHeight() : 0.f), FRotator::ZeroRotator, BurstEffectScale);
 	return false;
@@ -648,7 +677,7 @@ bool UPWAbility_TelekineticSlam::ExecutePower(APWCharacterBase* Character)
 		Character->FaceTowards(Target->GetActorLocation());
 		UPWCombatLibrary::ApplyDamage(Character, Target, Damage);
 		Target->LaunchCharacter(FVector(0.f, 0.f, LaunchUp), true, true);
-		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Target->GetActorLocation(), 12.f, PowerColor, 0.25f);
+		APWPsychicFX::Play(Character, EPWPsi::Lift, Target->GetActorLocation(), 4.f, 1.f, FVector::ZeroVector, Target);
 		APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("TargetHit"), Target->GetActorLocation(), 120.f, PowerColor, 0.25f);
 	}
 	return false;
@@ -673,6 +702,7 @@ bool UPWAbility_PsychicMend::ExecutePower(APWCharacterBase* Character)
 {
 	UPWCombatLibrary::ApplyHealing(Character, Character, Character->GetMaxHealth() * HealFraction);
 	APWPowerVisual::SpawnEffect(Character, TEXT("Heal"), Character->GetActorLocation());
+	APWPsychicFX::Play(Character, EPWPsi::Mend, Character->GetActorLocation(), 0.95f, 1.f, FVector::ZeroVector, Character);
 	APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("SelfBuff"), Character->GetActorLocation(), 150.f, PowerColor, 0.4f);
 	return false;
 }
@@ -709,7 +739,8 @@ bool UPWAbility_PsychicScream::ExecutePower(APWCharacterBase* Character)
 		}
 	}
 
-	APWPowerVisual::SpawnPulse(Character, Origin + Forward * Range * 0.5f, Range * 0.45f, PowerColor, 0.3f);
+	APWPsychicFX::Play(Character, EPWPsi::Scream, Origin, 0.48f, Range, Origin + Forward, nullptr, HalfAngleDegrees);
+	PWSound::Play(Character, TEXT("PsiHold"), Origin, 0.65f, 1.42f);
 	APWPowerVisual::SpawnEffect(Character, TEXT("Burst"), Origin + Forward * 200.f, Forward.Rotation());
 	return false;
 }
@@ -753,8 +784,8 @@ bool UPWAbility_MindStorm::ExecutePower(APWCharacterBase* Character)
 		UPWCombatLibrary::ApplyDamage(Character, Target, Damage);
 	}
 
-	APWPowerVisual::SpawnBeam(Character, Point + FVector(0.f, 0.f, 1500.f), Point, 60.f, PowerColor, 0.35f);
-	APWPowerVisual::SpawnPulse(Character, Point + FVector(0.f, 0.f, 40.f), Radius, PowerColor, 0.45f);
+	APWPsychicFX::Play(Character, EPWPsi::Storm, Point, 0.88f, Radius);
+
 	PWFeel::Slam(Character, Point, Radius * 0.5f, 0.6f);
 	APWPowerVisual::SpawnEffect(Character, TEXT("Burst"), Point + FVector(0.f, 0.f, 60.f));
 	APWPowerVisual::SpawnEffect(Character, TEXT("BigBurst"), Point + FVector(0.f, 0.f, 20.f));
@@ -779,6 +810,7 @@ UPWAbility_PsiBarrier::UPWAbility_PsiBarrier()
 bool UPWAbility_PsiBarrier::ExecutePower(APWCharacterBase* Character)
 {
 	Character->AddDamageResistance(Resistance, Duration);
+	APWPsychicFX::Play(Character, EPWPsi::Barrier, Character->GetActorLocation(), Duration, 1.f, FVector::ZeroVector, Character);
 	if (UParticleSystemComponent* Dome = APWPowerVisual::SpawnEffect(Character, TEXT("PsiShield"), Character->GetActorLocation(), FRotator::ZeroRotator, 1.f, Character->GetRootComponent()))
 	{
 		// The dome is there for as long as the protection is.
@@ -821,7 +853,11 @@ bool UPWAbility_MindLock::ExecutePower(APWCharacterBase* Character)
 		const APWEnemyCharacter* Enemy = Cast<APWEnemyCharacter>(Target);
 		const bool bBoss = Enemy && Enemy->GetRank() == EPWEnemyRank::Boss;
 		Target->Stun((bBoss ? BossHoldSeconds : HoldSeconds) * Character->GetControlDurationScale());
-		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Target->GetActorLocation(), 10.f, PowerColor, 0.3f);
+		if (Target->IsStunned() && !Target->IsAsleep() && Target->GetStunImmunityRemaining() <= 0.f)
+		{
+			APWPsychicFX::Play(Character, EPWPsi::Lock, Target->GetActorLocation(),
+				(bBoss ? BossHoldSeconds : HoldSeconds) * Character->GetControlDurationScale(), 1.f, FVector::ZeroVector, Target);
+		}
 		APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("TargetHit"), Target->GetActorLocation(), 110.f, PowerColor, 0.4f);
 	}
 	return false;
@@ -854,12 +890,14 @@ bool UPWAbility_DrainPsyche::ExecutePower(APWCharacterBase* Character)
 	if (APWCharacterBase* Target = FindAimedHostile(Character, Range))
 	{
 		Character->FaceTowards(Target->GetActorLocation());
-		APWPowerVisual::SpawnBeam(Character, Target->GetActorLocation(), Character->GetMuzzleLocation(), 8.f, PowerColor, 0.4f);
+		APWPsychicFX::Play(Character, EPWPsi::Glance, Target->GetActorLocation(), 0.2f, 42.f);
 		// The drain only works if the attack connects.
 		if (UPWCombatLibrary::ApplyDamage(Character, Target, Damage))
 		{
 			Character->AddEndurance(EnduranceGain);
 			UPWCombatLibrary::ApplyHealing(Character, Character, Character->GetMaxHealth() * HealthFractionGain);
+			APWPsychicFX::Play(Character, EPWPsi::Drain, Target->GetActorLocation(), 0.6f, 1.f, Character->GetMuzzleLocation());
+			PWSound::Play(Character, TEXT("PsiBeam"), Target->GetActorLocation(), 0.5f, 0.73f);
 			APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("SelfBuff"), Character->GetActorLocation(), 100.f, PowerColor, 0.4f);
 		}
 	}
@@ -886,8 +924,13 @@ bool UPWAbility_DreadWave::ExecutePower(APWCharacterBase* Character)
 		const bool bBoss = Enemy && Enemy->GetRank() == EPWEnemyRank::Boss;
 		Target->OnDamaged(0.f, Character); // they notice
 		Target->Stun((bBoss ? BossHoldSeconds : HoldSeconds) * Character->GetControlDurationScale());
+		if (Target->IsStunned() && !Target->IsAsleep() && Target->GetStunImmunityRemaining() <= 0.f)
+		{
+			APWPsychicFX::Play(Character, EPWPsi::Nightmare, Target->GetActorLocation(),
+				(bBoss ? BossHoldSeconds : HoldSeconds) * Character->GetControlDurationScale(), 1.f, FVector::ZeroVector, Target);
+		}
 	}
-	APWPowerVisual::SpawnPulse(Character, Center, Radius, PowerColor, 0.5f);
+	APWPsychicFX::Play(Character, EPWPsi::Dread, Center - FVector::UpVector * 60.f, 0.61f, Radius);
 	APWPowerVisual::SpawnEffect(Character, TEXT("Burst"), Center);
 	return false;
 }
@@ -906,6 +949,7 @@ UPWAbility_Focus::UPWAbility_Focus()
 bool UPWAbility_Focus::ExecutePower(APWCharacterBase* Character)
 {
 	Character->AddDamageBoost(DamageBonus, Duration);
+	APWPsychicFX::Play(Character, EPWPsi::Focus, Character->GetActorLocation(), Duration, 1.f, FVector::ZeroVector, Character);
 	APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("SelfBuff"), Character->GetActorLocation(), 130.f, PowerColor, 0.4f);
 	return false;
 }
@@ -949,6 +993,8 @@ bool UPWAbility_PsionicEcho::ExecutePower(APWCharacterBase* Character)
 		Ally->SetupAlly(Character, Lifetime);
 		Ally->FinishSpawning(Transform);
 		Echo = Ally;
+		APWPsychicFX::Play(Character, EPWPsi::Echo, Ally->GetActorLocation(), Lifetime, 1.f, Character->GetActorLocation(), Ally);
+		PWSound::Play(Character, TEXT("Teleport"), Location, 0.55f, 1.25f);
 	}
 	return false;
 }
@@ -973,6 +1019,7 @@ bool UPWAbility_MindfireAura::ExecutePower(APWCharacterBase* Character)
 {
 	Character->GetWorld()->GetTimerManager().SetTimer(AuraTimer, this, &UPWAbility_MindfireAura::AuraTick, PulseInterval, true, 0.1f);
 	APWPowerVisual::SpawnEffect(Character, TEXT("SelfBuff"), Character->GetActorLocation());
+	APWPsychicFX::Play(Character, EPWPsi::Aura, Character->GetActorLocation(), 1.f, Radius, FVector::ZeroVector, Character);
 	return true; // stays on until toggled off, defeated or out of endurance
 }
 
@@ -992,7 +1039,7 @@ void UPWAbility_MindfireAura::AuraTick()
 	{
 		UPWCombatLibrary::ApplyDamage(Character, Target, Damage);
 	}
-	APWPowerVisual::SpawnPulse(Character, Center, Radius, PowerColor, 0.45f);
+	APWPsychicFX::Play(Character, EPWPsi::Flare, Center - FVector::UpVector * 55.f, 0.47f, Radius);
 }
 
 void UPWAbility_MindfireAura::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled)
@@ -1025,6 +1072,8 @@ bool UPWAbility_MindVeil::ExecutePower(APWCharacterBase* Character)
 	Character->SetVeiled(true);
 	Character->GetWorld()->GetTimerManager().SetTimer(VeilTimer, this, &UPWAbility_MindVeil::VeilTick, TickInterval, true);
 	APWPowerVisual::SpawnEffect(Character, TEXT("SelfBuff"), Character->GetActorLocation());
+	APWPsychicFX::Play(Character, EPWPsi::Veil, Character->GetActorLocation(), 1.f, 1.f, FVector::ZeroVector, Character);
+	PWSound::Play(Character, TEXT("Teleport"), Character->GetActorLocation(), 0.45f, 0.72f);
 	return true; // stays on until toggled off, the hero attacks, is defeated or runs out of endurance
 }
 
@@ -1081,8 +1130,16 @@ bool UPWAbility_Turncoat::ExecutePower(APWCharacterBase* Character)
 		if (!Enemy || !Enemy->Confuse(ConfuseSeconds * Character->GetControlDurationScale()))
 		{
 			Target->Stun(BossDazeSeconds * Character->GetControlDurationScale()); // too strong-willed to turn
+			if (Target->IsStunned() && !Target->IsAsleep())
+			{
+				APWPsychicFX::Play(Character, EPWPsi::Lock, Target->GetActorLocation(),
+					BossDazeSeconds * Character->GetControlDurationScale(), 1.f, FVector::ZeroVector, Target);
+			}
 		}
-		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Target->GetActorLocation(), 8.f, PowerColor, 0.35f);
+		else
+		{
+			APWPsychicFX::Play(Character, EPWPsi::Turn, Target->GetActorLocation(), Enemy->GetConfuseRemaining(), 1.f, FVector::ZeroVector, Target);
+		}
 		APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("TargetHit"), Target->GetActorLocation(), 130.f, PowerColor, 0.5f);
 	}
 	return false;
@@ -1134,7 +1191,7 @@ bool UPWAbility_SummonFamiliar::ExecutePower(APWCharacterBase* Character)
 		Familiar->FinishSpawning(Transform);
 		Familiar->BeginSummon(SummonSeconds);
 		APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("SpawnIn"), Where - FVector(0.f, 0.f, Familiar->GetSimpleCollisionHalfHeight()), 160.f, PowerColor, 0.6f);
-		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Where, 8.f, PowerColor, 0.35f);
+		APWPsychicFX::Play(Character, EPWPsi::Familiar, Familiar->GetActorLocation(), SummonSeconds, 1.f, FVector::ZeroVector, Familiar);
 		APWHUD::AddCombatLog(Character, FString::Printf(TEXT("A Psi Familiar answers your call (%.0fs)."), SummonSeconds), PowerColor);
 	}
 	return false;
@@ -1173,9 +1230,14 @@ bool UPWAbility_Hush::ExecutePower(APWCharacterBase* Character)
 			const APWEnemyCharacter* Enemy = Cast<APWEnemyCharacter>(Sleeper);
 			const bool bBig = Enemy && (Enemy->GetRank() == EPWEnemyRank::Boss || Enemy->GetRank() == EPWEnemyRank::Monster);
 			Sleeper->Sleep((bBig ? BossSleepSeconds : SleepSeconds) * Character->GetControlDurationScale());
+			if (Sleeper->IsAsleep())
+			{
+				APWPsychicFX::Play(Character, EPWPsi::Dream, Sleeper->GetActorLocation(),
+					(bBig ? BossSleepSeconds : SleepSeconds) * Character->GetControlDurationScale(), 1.f, FVector::ZeroVector, Sleeper);
+			}
 		}
-		APWPowerVisual::SpawnBeam(Character, Character->GetMuzzleLocation(), Center, 8.f, PowerColor, 0.35f);
-		APWPowerVisual::SpawnPulse(Character, Center, Radius, PowerColor, 0.7f);
+		APWPsychicFX::Play(Character, EPWPsi::Hush, Center, 0.94f, Radius);
+		PWSound::Play(Character, TEXT("PsiHold"), Center, 0.45f, 0.67f);
 	}
 	return false;
 }

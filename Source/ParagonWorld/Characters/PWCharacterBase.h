@@ -58,6 +58,7 @@ public:
 	int32 GetNumHardLandings() const { return HardLandings; }
 	/** How heavy the last direct hit was, 0..1. */
 	float GetLastHitWeight() const { return LastHitWeight; }
+	FVector GetLastHitDirection() const { return LastHitDirection; }
 	int32 GetNumSimpleAttacks() const { return SimpleAttacks.Num(); }
 	int32 GetNumSimpleDeaths() const { return SimpleDeaths.Num(); }
 	int32 GetNumSimpleHits() const;
