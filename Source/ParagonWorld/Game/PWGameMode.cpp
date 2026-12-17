@@ -1,4 +1,5 @@
 #include "Game/PWGameMode.h"
+#include "Core/PWFeel.h"
 #include "Actors/PWCityLife.h"
 #include "Actors/PWCityLook.h"
 #include "Misc/CommandLine.h"
@@ -820,6 +821,7 @@ void APWGameMode::ExpireMissionTimer()
 		if (Bomb.IsValid())
 		{
 			APWPowerVisual::SpawnPulse(this, Bomb->GetActorLocation(), 700.f, FLinearColor(1.f, 0.35f, 0.05f), 0.8f);
+			PWFeel::Slam(this, Bomb->GetActorLocation(), 350.f, 1.f);
 			APWPowerVisual::SpawnEffect(this, TEXT("MonsterSlam"), Bomb->GetActorLocation() - FVector(0.f, 0.f, 40.f));
 			Bomb->Destroy();
 		}

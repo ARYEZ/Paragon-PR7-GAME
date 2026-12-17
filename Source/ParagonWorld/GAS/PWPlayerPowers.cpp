@@ -1,4 +1,5 @@
 #include "GAS/PWPlayerPowers.h"
+#include "Core/PWFeel.h"
 #include "UI/PWHUD.h"
 #include "EngineUtils.h"
 #include "Characters/PWAllyCharacter.h"
@@ -156,6 +157,7 @@ bool UPWAbility_KineticBurst::ExecutePower(APWCharacterBase* Character)
 		if (bLanded && BurnSeconds > 0) { Target->AddPoison(BurnPerSecond, BurnSeconds, Character, true); }
 	}
 	APWPowerVisual::SpawnPulse(Character, Center, Radius, PowerColor, 0.3f);
+	PWFeel::Shake(Character, Center, 0.35f, 3000.f);
 	APWPowerVisual::SpawnEffect(Character, BurstEffect, Center - FVector(0.f, 0.f, bBurstOnGround ? Character->GetSimpleCollisionHalfHeight() : 0.f), FRotator::ZeroRotator, BurstEffectScale);
 	return false;
 }
@@ -533,6 +535,7 @@ bool UPWAbility_MindStorm::ExecutePower(APWCharacterBase* Character)
 
 	APWPowerVisual::SpawnBeam(Character, Point + FVector(0.f, 0.f, 1500.f), Point, 60.f, PowerColor, 0.35f);
 	APWPowerVisual::SpawnPulse(Character, Point + FVector(0.f, 0.f, 40.f), Radius, PowerColor, 0.45f);
+	PWFeel::Slam(Character, Point, Radius * 0.5f, 0.6f);
 	APWPowerVisual::SpawnEffect(Character, TEXT("Burst"), Point + FVector(0.f, 0.f, 60.f));
 	APWPowerVisual::SpawnEffect(Character, TEXT("BigBurst"), Point + FVector(0.f, 0.f, 20.f));
 	return false;

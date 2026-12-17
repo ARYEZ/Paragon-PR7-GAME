@@ -192,6 +192,11 @@ void UPWCombatLibrary::Knockback(AActor* Target, const FVector& Origin, float St
 	Character->LaunchCharacter(Dir * Strength + FVector::UpVector * UpStrength, true, true);
 	if (APWCharacterBase* Thrown = Cast<APWCharacterBase>(Character))
 	{
+		if (Thrown->IsDead())
+		{
+			Thrown->ThrowBody(Dir * FMath::Min(Strength, 900.f) + FVector::UpVector * FMath::Min(UpStrength, 500.f));
+			return;
+		}
 		Thrown->OnKnockedBack(Strength, UpStrength);
 	}
 }

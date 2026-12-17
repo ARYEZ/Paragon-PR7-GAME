@@ -383,6 +383,46 @@ struct FPWCityCarLook
 	float Share = 1.f;
 };
 
+/** Weight and impact: how hard things look and feel. For the eye only: none of it changes a fight. 0 switches a part off. */
+USTRUCT(BlueprintType)
+struct FPWFeelSettings
+{
+	GENERATED_BODY()
+
+	/** Camera shake. 0 = none, 0.5 = half. */
+	UPROPERTY(EditAnywhere, Category = "Feel")
+	float Shake = 1.f;
+
+	/** The split second both fighters freeze when a heavy blow lands. */
+	UPROPERTY(EditAnywhere, Category = "Feel")
+	float HitPause = 1.f;
+
+	/** Leaning into turns, speed and flight. */
+	UPROPERTY(EditAnywhere, Category = "Feel")
+	float Lean = 1.f;
+
+	/** How much the view widens and pulls back at high speed. */
+	UPROPERTY(EditAnywhere, Category = "Feel")
+	float SpeedView = 1.f;
+
+	/** How much faster than normal the hero drops after the top of an ordinary jump (Super Jump is not changed). */
+	UPROPERTY(EditAnywhere, Category = "Feel")
+	float FallGravity = 1.45f;
+
+	/** Villains finished by a heavy blow are thrown as limp bodies. */
+	UPROPERTY(EditAnywhere, Category = "Feel")
+	bool bThrowBodies = true;
+
+	UPROPERTY(EditAnywhere, Category = "Feel")
+	TSoftObjectPtr<class UMaterialInterface> Crack;
+
+	UPROPERTY(EditAnywhere, Category = "Feel")
+	float CrackSeconds = 12.f;
+
+	UPROPERTY(EditAnywhere, Category = "Feel")
+	int32 MaxCracks = 12;
+};
+
 /** Traffic, people on the sidewalks, traffic lights and steam. */
 USTRUCT(BlueprintType)
 struct FPWCityLifeSettings
@@ -518,6 +558,10 @@ public:
 	/** Traffic, people, traffic lights and steam. */
 	UPROPERTY(Config, EditAnywhere, Category = "City")
 	FPWCityLifeSettings CityLife;
+
+	/** Weight and impact: shake, hit pause, leaning, dust and cracked ground. */
+	UPROPERTY(Config, EditAnywhere, Category = "Feel")
+	FPWFeelSettings Feel;
 
 	/**
 	 * Montages played when powers fire. Keys used by code:

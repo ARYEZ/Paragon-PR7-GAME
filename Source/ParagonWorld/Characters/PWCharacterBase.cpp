@@ -1,5 +1,6 @@
 #include "Characters/PWCharacterBase.h"
 #include "Core/PWLook.h"
+#include "Core/PWFeel.h"
 #include "GAS/PWCombatLibrary.h"
 #include "TimerManager.h"
 #include "ParagonWorld.h"
@@ -23,6 +24,7 @@
 #include "Engine/StaticMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "PhysicsEngine/PhysicsAsset.h"
 #include "UObject/ConstructorHelpers.h"
 
 APWCharacterBase::APWCharacterBase()
@@ -35,6 +37,8 @@ APWCharacterBase::APWCharacterBase()
 	// Characters never push the third-person camera in.
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 	GetMesh()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+
+	GetMesh()->bReceivesDecals = false; // cracked ground belongs to the ground, not to the boots standing on it
 
 	PlaceholderBody = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlaceholderBody"));
 	PlaceholderBody->SetupAttachment(GetCapsuleComponent());
@@ -86,6 +90,9 @@ void APWCharacterBase::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	UpdateSimpleAnimation(DeltaSeconds);
+	UpdateModelFeel(DeltaSeconds);
+	UpdateSteps(DeltaSeconds);
+	UpdateThrownArc(DeltaSeconds);
 
 	if (bDead || !AbilitySystem)
 	{
@@ -145,6 +152,7 @@ void APWCharacterBase::OnDamaged(float Amount, AActor* DamageInstigator)
 	if (!bDamageOverTime)
 	{
 		PlayHitReaction(DamageInstigator); // (not for venom and burns ticking away)
+		FeelHit(Amount, DamageInstigator);
 	}
 	const bool bHero = IsPlayerHero();
 	const FVector Where = GetActorLocation() + FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 20.f);
@@ -413,6 +421,248 @@ float APWCharacterBase::GetResonanceRemaining() const
 	return GetWorld() ? FMath::Max(0.f, static_cast<float>(ResonanceUntil - GetWorld()->GetTimeSeconds())) : 0.f;
 }
 
+void APWCharacterBase::GoLimp()
+{
+	USkeletalMeshComponent* MeshComp = GetMesh();
+	MeshComp->SetCollisionProfileName(TEXT("Ragdoll"));
+	// Bodies must not shove the camera around or block the living.
+	MeshComp->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	MeshComp->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	MeshComp->SetSimulatePhysics(true);
+	MeshComp->SetAllBodiesSimulatePhysics(true); // some models have feet set to stay put, which would hold a thrown body to the spot
+	MeshComp->WakeAllRigidBodies();
+}
+
+// ---------------------------------------------------------------------------
+// Weight and impact
+// ---------------------------------------------------------------------------
+
+bool APWCharacterBase::CanThrowBody() const
+{
+	const USkeletalMeshComponent* MeshComp = GetMesh();
+	const UPhysicsAsset* Joints = (MeshComp && MeshComp->GetSkeletalMeshAsset()) ? MeshComp->GetPhysicsAsset() : nullptr;
+	// Some models only carry a few rough blocks for aiming at: thrown, those would fly as a stiff statue.
+	return Joints && PWFeel::Get().bThrowBodies && Joints->SkeletalBodySetups.Num() >= 10 && Joints->ConstraintSetup.Num() >= 9;
+}
+
+bool APWCharacterBase::ThrowBody(const FVector& Velocity)
+{
+	if (!bDead || IsPlayerHero() || IsTooBigToThrow() || !PWFeel::Get().bThrowBodies)
+	{
+		return false;
+	}
+	if (!CanThrowBody())
+	{
+		ArcSpeed = Velocity.GetClampedToMaxSize2D(480.f);
+		ArcSpeed.Z = FMath::Clamp(Velocity.Z, 150.f, 320.f);
+		bBodyThrown = true;
+		return false;
+	}
+	USkeletalMeshComponent* MeshComp = GetMesh();
+	if (!MeshComp->IsSimulatingPhysics())
+	{
+		GoLimp();
+	}
+	const FVector Flight = Velocity.GetClampedToMaxSize(1300.f);
+	MeshComp->SetAllPhysicsLinearVelocity(Flight);
+	// A slow tumble, so that nobody sails off standing upright.
+	MeshComp->SetAllPhysicsAngularVelocityInDegrees(FVector::CrossProduct(FVector::UpVector, Flight.GetSafeNormal2D()) * 200.f + FMath::VRand() * 60.f);
+	bBodyThrown = true;
+	return true;
+}
+
+void APWCharacterBase::UpdateThrownArc(float DeltaSeconds)
+{
+	if (!bDead || ArcSpeed.IsZero())
+	{
+		return;
+	}
+	ArcSpeed.Z -= 980.f * DeltaSeconds;
+	const float Half = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FVector From = GetActorLocation();
+	FVector To = From + ArcSpeed * DeltaSeconds;
+	FHitResult Wall;
+	const FVector Ahead = ArcSpeed.GetSafeNormal2D() * 50.f;
+	if (GetWorld()->LineTraceSingleByObjectType(Wall, From, FVector(To.X, To.Y, From.Z) + Ahead, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(NAME_None, false, this)))
+	{
+		ArcSpeed.X = ArcSpeed.Y = 0.f;
+		To.X = From.X;
+		To.Y = From.Y;
+	}
+	FVector Ground, Normal;
+	if (ArcSpeed.Z < 0.f && PWFeel::FindGround(this, To, Ground, Normal, Half + 20.f) && To.Z <= Ground.Z + Half)
+	{
+		To.Z = Ground.Z + Half;
+		ArcSpeed = FVector::ZeroVector;
+		PWFeel::Dust(this, Ground, Normal, 50.f, 5, 2.f);
+	}
+	else if (From.Z - To.Z > 0.f && ArcSpeed.Z < -3000.f)
+	{
+		ArcSpeed = FVector::ZeroVector; // (over the edge of the world)
+	}
+	SetActorLocation(To, false, nullptr, ETeleportType::TeleportPhysics);
+}
+
+void APWCharacterBase::HitPause(float Seconds, bool bShudder)
+{
+	Seconds *= PWFeel::Get().HitPause;
+	if (bDead || Seconds < 0.01f || !GetWorld() || !GetMesh())
+	{
+		return;
+	}
+	PausedUntil = GetWorld()->GetTimeSeconds() + Seconds;
+	PauseLength = Seconds;
+	bShuddering = bShudder;
+	bPaused = true;
+	GetMesh()->GlobalAnimRateScale = 0.04f;
+}
+
+bool APWCharacterBase::IsHitPaused() const
+{
+	return bPaused;
+}
+
+void APWCharacterBase::UpdateModelFeel(float DeltaSeconds)
+{
+	USkeletalMeshComponent* MeshComp = GetMesh();
+	if (!MeshComp || !bModelHomeKnown || !GetWorld())
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (bPaused && Now >= PausedUntil)
+	{
+		bPaused = false;
+		MeshComp->GlobalAnimRateScale = 1.f;
+	}
+	if (MeshComp->IsSimulatingPhysics())
+	{
+		return;
+	}
+	float WantMiddle = 0.f;
+	const FRotator Want = bDead ? FRotator::ZeroRotator : GetWantedLean(DeltaSeconds, WantMiddle) * PWFeel::Get().Lean;
+	Lean = FMath::RInterpTo(Lean, Want, DeltaSeconds, 6.f);
+	LeanAboutMiddle = FMath::FInterpTo(LeanAboutMiddle, WantMiddle, DeltaSeconds, 6.f);
+	FVector Nudge = GetModelDrift();
+	if (bPaused && bShuddering)
+	{
+		const float Left = PauseLength > 0.0 ? static_cast<float>((PausedUntil - Now) / PauseLength) : 0.f;
+		Nudge += GetActorTransform().InverseTransformVectorNoScale(LastHitDirection) * 5.f * Left * FMath::Sin(static_cast<float>(Now) * 130.f);
+	}
+	const bool bAtRest = Lean.IsNearlyZero(0.05f) && Nudge.IsNearlyZero(0.05f);
+	if (bAtRest && !bModelMoved)
+	{
+		return;
+	}
+	const FVector Pivot(0.f, 0.f, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() * (1.f - LeanAboutMiddle));
+	const FQuat Turn = bAtRest ? FQuat::Identity : Lean.Quaternion();
+	MeshComp->SetRelativeLocationAndRotation(bAtRest ? ModelHome : Pivot + Turn.RotateVector(ModelHome - Pivot) + Nudge, Turn * ModelHomeTurn);
+	bModelMoved = !bAtRest;
+}
+
+float APWCharacterBase::GetDustStride() const
+{
+	return GetCapsuleComponent()->GetScaledCapsuleHalfHeight() >= 150.f ? 300.f : 0.f; // only giants shake the street by walking
+}
+
+void APWCharacterBase::UpdateSteps(float DeltaSeconds)
+{
+	const float Stride = bDead ? 0.f : GetDustStride();
+	if (Stride <= 0.f || !GetCharacterMovement()->IsMovingOnGround())
+	{
+		return;
+	}
+	StepDistance += GetVelocity().Size2D() * DeltaSeconds;
+	if (StepDistance < Stride)
+	{
+		return;
+	}
+	StepDistance = 0.f;
+	bLeftStep = !bLeftStep;
+	const float Half = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	FVector Foot = GetActorLocation() - FVector(0.f, 0.f, Half) + GetActorRightVector() * (bLeftStep ? -0.15f : 0.15f) * Half;
+	const FName Bone = bLeftStep ? TEXT("foot_l") : TEXT("foot_r");
+	if (GetMesh() && GetMesh()->GetBoneIndex(Bone) != INDEX_NONE)
+	{
+		const FVector At = GetMesh()->GetBoneLocation(Bone);
+		Foot = FVector(At.X, At.Y, Foot.Z);
+	}
+	const bool bGiant = Half >= 150.f;
+	APWPowerVisual::SpawnEffect(this, TEXT("DustStep"), Foot + FVector(0.f, 0.f, bGiant ? Half / 4.f : 16.f), GetActorRotation(), bGiant ? Half / 80.f : 1.f);
+	if (bGiant)
+	{
+		PWFeel::Shake(this, Foot, FMath::Clamp(Half / 800.f, 0.2f, 0.4f), 2500.f);
+	}
+}
+
+void APWCharacterBase::Landed(const FHitResult& Hit)
+{
+	const float Speed = -GetVelocity().Z;
+	Super::Landed(Hit);
+	const bool bWasKnocked = bKnocked;
+	bKnocked = false;
+	if (bDead || Speed < 650.f)
+	{
+		return;
+	}
+	const FVector Feet = GetActorLocation() - FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+	const float Hard = FMath::Clamp((Speed - 1400.f) / 1600.f, 0.f, 1.f);
+	if (Speed >= 1400.f || (bWasKnocked && Speed >= 900.f))
+	{
+		++HardLandings;
+		PWFeel::Slam(this, Feet, FMath::Lerp(110.f, 230.f, Hard), FMath::Lerp(0.35f, 0.7f, Hard));
+	}
+	else
+	{
+		PWFeel::Dust(this, Feet, FVector::UpVector, 35.f, 4, 1.5f);
+	}
+}
+
+void APWCharacterBase::MoveBlockedBy(const FHitResult& Impact)
+{
+	Super::MoveBlockedBy(Impact);
+	// Thrown into a wall: dust where it hit. Once per throw.
+	const float Into = -FVector::DotProduct(GetVelocity(), Impact.ImpactNormal);
+	if (bKnocked && !bDead && FMath::Abs(Impact.ImpactNormal.Z) < 0.4f && Into > 450.f && !Cast<APawn>(Impact.GetActor()))
+	{
+		bKnocked = false;
+		HitPause(0.06f, true);
+		PWFeel::Dust(this, Impact.ImpactPoint, Impact.ImpactNormal, 70.f, 7, 2.5f);
+		PWFeel::Shake(this, Impact.ImpactPoint, 0.35f, 2000.f);
+	}
+}
+
+void APWCharacterBase::FeelHit(float Amount, AActor* From)
+{
+	const APWCharacterBase* Attacker = Cast<APWCharacterBase>(From);
+	const bool bHero = IsPlayerHero();
+	// The hero feels a hit by how much it took; a villain by how strong it was for the level of whoever threw it.
+	LastHitWeight = FMath::Clamp(bHero ? Amount / FMath::Max(1.f, GetMaxHealth()) * 4.f : Amount / (60.f * UPWCombatLibrary::GetLevelScale(From)), 0.f, 1.f);
+	LastHitDirection = From ? (GetActorLocation() - From->GetActorLocation()).GetSafeNormal2D() : -GetActorForwardVector();
+	const bool bHeroHit = Attacker && Attacker->IsPlayerHero();
+	if (!bHero && !bHeroHit)
+	{
+		return; // other people's fights stay in the background
+	}
+	const bool bFinal = GetHealth() <= 0.f;
+	if (LastHitWeight >= 0.3f || bFinal)
+	{
+		const float Seconds = 0.04f + 0.06f * LastHitWeight;
+		HitPause(Seconds, true);
+		if (From && FVector::DistSquared(From->GetActorLocation(), GetActorLocation()) < FMath::Square(450.f))
+		{
+			const_cast<APWCharacterBase*>(Attacker)->HitPause(Seconds * 0.8f, false); // at arm's length the fist stops too
+		}
+	}
+	if (LastHitWeight >= 0.55f)
+	{
+		const FVector Back = -LastHitDirection;
+		APWPowerVisual::SpawnEffect(this, TEXT("HeavyHit"), GetActorLocation() + Back * GetCapsuleComponent()->GetScaledCapsuleRadius(), Back.Rotation(), 0.35f + 0.4f * LastHitWeight);
+	}
+	const float Felt = bHero ? 0.15f + 0.6f * LastHitWeight : (LastHitWeight >= 0.35f || bFinal) ? 0.12f + 0.3f * LastHitWeight : 0.f;
+	PWFeel::Shake(this, GetActorLocation(), Felt, bHero ? 3000.f : 4500.f);
+}
+
 void APWCharacterBase::HandleDeath(AActor* Killer)
 {
 	if (bDead)
@@ -438,7 +688,17 @@ void APWCharacterBase::HandleDeath(AActor* Killer)
 		StunEffect = nullptr;
 	}
 	UPWSimpleAnimInstance* Simple = GetSimpleAnim();
-	if (Simple && SimpleDeaths.Num() > 0)
+	if (bPaused)
+	{
+		PausedUntil = 0.0;
+		UpdateModelFeel(0.f); // nobody falls frozen
+	}
+	const bool bHeavyBlow = !bDamageOverTime && LastHitWeight >= 0.55f && !IsPlayerHero();
+	if (bHeavyBlow && ThrowBody(LastHitDirection * FMath::Lerp(350.f, 700.f, LastHitWeight) + FVector(0.f, 0.f, FMath::Lerp(220.f, 380.f, LastHitWeight))))
+	{
+		// (finished by a heavy blow: thrown)
+	}
+	else if (Simple && SimpleDeaths.Num() > 0)
 	{
 		// One of several ways to fall; the last frame is held until the body is cleared away.
 		Simple->PlayAction(SimpleDeaths[FMath::RandHelper(SimpleDeaths.Num())], 5, 0.1f, 0.f, false, true);
@@ -449,11 +709,7 @@ void APWCharacterBase::HandleDeath(AActor* Killer)
 	}
 	else if (MeshComp && MeshComp->GetSkeletalMeshAsset() && MeshComp->GetPhysicsAsset())
 	{
-		MeshComp->SetCollisionProfileName(TEXT("Ragdoll"));
-		// Bodies must not shove the camera around or block the living.
-		MeshComp->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
-		MeshComp->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
-		MeshComp->SetSimulatePhysics(true);
+		GoLimp();
 	}
 	else
 	{
@@ -672,6 +928,9 @@ void APWCharacterBase::ApplyVisual(const FPWCharacterVisual& Visual, const FLine
 		}
 		GetMesh()->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -HalfHeight + Visual.ZOffset), FRotator(0.f, Visual.YawOffset, 0.f));
 		GetMesh()->SetRelativeScale3D(FVector(Visual.Scale));
+		ModelHome = GetMesh()->GetRelativeLocation();
+		ModelHomeTurn = GetMesh()->GetRelativeRotation().Quaternion();
+		bModelHomeKnown = true;
 		MuzzleSocket = Visual.MuzzleSocket;
 		PlaceholderBody->SetVisibility(false);
 		return;
@@ -773,6 +1032,7 @@ int32 APWCharacterBase::GetHitSide(const AActor* From) const
 
 void APWCharacterBase::OnKnockedBack(float Strength, float UpStrength)
 {
+	bKnocked = !bDead && (UpStrength >= 200.f || Strength >= 500.f);
 	UPWSimpleAnimInstance* Simple = GetSimpleAnim();
 	if (Simple && SimpleKnock && !bDead && (UpStrength >= 200.f || Strength >= 500.f))
 	{

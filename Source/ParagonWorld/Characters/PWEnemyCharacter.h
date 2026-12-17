@@ -59,6 +59,7 @@ public:
 
 	virtual void OnDamaged(float Amount, AActor* DamageInstigator) override;
 	virtual void HandleDeath(AActor* Killer) override;
+	virtual bool IsTooBigToThrow() const override;
 	/** A defeated villain does not just blink out: the body breaks apart. */
 	virtual void LifeSpanExpired() override;
 

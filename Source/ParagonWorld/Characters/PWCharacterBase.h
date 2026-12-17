@@ -43,6 +43,21 @@ public:
 	UPWSimpleAnimInstance* GetSimpleAnim() const;
 	/** Animation only: the character was thrown back or into the air. */
 	virtual void OnKnockedBack(float Strength, float UpStrength);
+
+	// --- Weight and impact (for the eye only, see Core/PWFeel.h) ---
+	virtual void Landed(const FHitResult& Hit) override;
+	virtual void MoveBlockedBy(const FHitResult& Impact) override;
+	/** The dead fly off with this speed: limp when the model has a full set of joints (returns true), else still playing its fall. */
+	bool ThrowBody(const FVector& Velocity);
+	bool CanThrowBody() const;
+	bool IsBodyThrown() const { return bBodyThrown; }
+	/** The model freezes for a moment, shuddering if it was the one hit. Movement and timers run on. */
+	void HitPause(float Seconds, bool bShudder);
+	bool IsHitPaused() const;
+	FRotator GetLean() const { return Lean; }
+	int32 GetNumHardLandings() const { return HardLandings; }
+	/** How heavy the last direct hit was, 0..1. */
+	float GetLastHitWeight() const { return LastHitWeight; }
 	int32 GetNumSimpleAttacks() const { return SimpleAttacks.Num(); }
 	int32 GetNumSimpleDeaths() const { return SimpleDeaths.Num(); }
 	int32 GetNumSimpleHits() const;
@@ -229,6 +244,39 @@ protected:
 	int32 GetHitSide(const AActor* From) const;
 	/** Characters with an Animation Blueprint: play a fall instead of going limp. False = go limp. */
 	virtual bool PlayDeathAnimation() { return false; }
+
+	// Weight and impact.
+	/** Where the model wants to lean, and whether it leans about its middle (1) or its feet (0). */
+	virtual FRotator GetWantedLean(float DeltaSeconds, float& OutAboutMiddle) { OutAboutMiddle = 0.f; return FRotator::ZeroRotator; }
+	/** Footfalls farther apart than this are left out; 0 = this character's steps raise no dust. */
+	virtual float GetDustStride() const;
+	/** Extra movement of the model, in the character's own space (hovering). */
+	virtual FVector GetModelDrift() const { return FVector::ZeroVector; }
+	void UpdateModelFeel(float DeltaSeconds);
+	void GoLimp();
+	/** Bosses and monsters have falls of their own and are too heavy to throw. */
+	virtual bool IsTooBigToThrow() const { return false; }
+	void UpdateThrownArc(float DeltaSeconds);
+	FVector ArcSpeed = FVector::ZeroVector;
+	void UpdateSteps(float DeltaSeconds);
+	void FeelHit(float Amount, AActor* From);
+	FVector ModelHome = FVector::ZeroVector;
+	FQuat ModelHomeTurn = FQuat::Identity;
+	bool bModelHomeKnown = false;
+	bool bModelMoved = false;
+	FRotator Lean = FRotator::ZeroRotator;
+	float LeanAboutMiddle = 0.f;
+	double PausedUntil = 0.0;
+	double PauseLength = 0.0;
+	bool bPaused = false;
+	bool bShuddering = false;
+	float StepDistance = 0.f;
+	bool bLeftStep = false;
+	bool bKnocked = false;
+	bool bBodyThrown = false;
+	int32 HardLandings = 0;
+	float LastHitWeight = 0.f;
+	FVector LastHitDirection = FVector::ZeroVector;
 
 	UPROPERTY(Transient) TObjectPtr<UAnimSequence> SimpleIdle;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequence> SimpleMove;

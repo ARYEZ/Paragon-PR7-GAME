@@ -1,4 +1,5 @@
 #include "GAS/PWEnemyPowers.h"
+#include "Core/PWFeel.h"
 #include "EngineUtils.h"
 #include "UI/PWHUD.h"
 #include "Characters/PWEnemyCharacter.h"
@@ -239,6 +240,7 @@ bool UPWAbility_BossSlam::ExecutePower(APWCharacterBase* Character)
 			UPWCombatLibrary::Knockback(Target, Center, Push, PushUp);
 		}
 		APWPowerVisual::SpawnPulse(Boss, Center, HitRadius, Color, 0.25f);
+		PWFeel::Slam(Boss, Center, HitRadius * 0.6f, 0.85f);
 		APWPowerVisual::SpawnEffect(Boss, TEXT("BossShockwave"), Center - FVector(0.f, 0.f, Boss->GetSimpleCollisionHalfHeight()));
 		const APWEnemyCharacter* Slammer = Cast<APWEnemyCharacter>(Boss);
 		APWPowerVisual::SpawnEffect(Boss, (Slammer && Slammer->GetRank() == EPWEnemyRank::Monster) ? FName(TEXT("MonsterSlam")) : FName(TEXT("BossSlam")),
@@ -385,6 +387,7 @@ bool UPWAbility_MortarShell::ExecutePower(APWCharacterBase* Character)
 		}
 		APWPowerVisual::SpawnBeam(Shooter, Apex, Center, 14.f, Color, 0.2f);
 		APWPowerVisual::SpawnPulse(Shooter, Center, HitRadius, Color, 0.3f);
+		PWFeel::Slam(Shooter, Center, HitRadius * 0.6f, 0.5f);
 		APWPowerVisual::SpawnEffect(Shooter, TEXT("BossSlam"), Center - FVector(0.f, 0.f, 40.f));
 	}), FlightTime, false);
 	return false;

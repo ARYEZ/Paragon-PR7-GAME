@@ -448,6 +448,11 @@ float APWEnemyCharacter::GetConfuseRemaining() const
 	return IsConfused() && GetWorld() ? FMath::Max(0.f, static_cast<float>(ConfusedUntil - GetWorld()->GetTimeSeconds())) : 0.f;
 }
 
+bool APWEnemyCharacter::IsTooBigToThrow() const
+{
+	return Rank == EPWEnemyRank::Boss || Rank == EPWEnemyRank::Monster;
+}
+
 void APWEnemyCharacter::HandleDeath(AActor* Killer)
 {
 	Super::HandleDeath(Killer);

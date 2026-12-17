@@ -6,7 +6,7 @@
 #include "PWPlayerCharacter.generated.h"
 
 /** What the hero's own animation player is doing (see APWPlayerCharacter::PlayHeroSequence). */
-enum class EPWHeroAnim : uint8 { None, Cast, Flinch, Stun, Knock, Gesture, Death };
+enum class EPWHeroAnim : uint8 { None, Cast, Flinch, Stun, Knock, Gesture, Death, Fly };
 
 class USpringArmComponent;
 class UCameraComponent;
@@ -152,6 +152,14 @@ public:
 	bool IsSprinting() const { return bSprinting; }
 	void SetSprinting(bool bEnable);
 	virtual void HandleDeath(AActor* Killer) override;
+	virtual void Landed(const FHitResult& Hit) override;
+
+	/** 0..1. The strongest shake wins: many small hits at once never add up to an earthquake. */
+	void ShakeCamera(float Strength) { CameraShake = FMath::Max(CameraShake, FMath::Clamp(Strength, 0.f, 1.f)); }
+	float GetCameraShake() const { return CameraShake; }
+	float GetViewWidth() const;
+	/** 0 at a sprint or slower, 1 at full flight or Super Speed. */
+	float GetRush() const;
 
 	/** Grants any powers the player state owns that this pawn does not have yet. */
 	void SyncPowersFromPlayerState();
@@ -234,6 +242,18 @@ protected:
 	void UpdateHeroAnimation();
 	virtual void PlayHitReaction(const AActor* From) override;
 	virtual bool PlayDeathAnimation() override;
+	virtual FRotator GetWantedLean(float DeltaSeconds, float& OutAboutMiddle) override;
+	virtual FVector GetModelDrift() const override;
+	virtual float GetDustStride() const override;
+	void UpdateCameraFeel(float DeltaSeconds);
+	float CameraShake = 0.f;
+	/** The moment of the "FlyPose" animation that is held in fast flight. */
+	UPROPERTY(EditDefaultsOnly, Category = "Animation") float FlyPoseTime = 1.9f;
+	bool bCracksWarm = false;
+	float CameraDip = 0.f;
+	float CameraDipSpeed = 0.f;
+	float LastFacing = 0.f;
+	float TurnRate = 0.f;
 	bool bMapScreen = false;
 	bool bCreateScreen = false;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> ConfirmAction;

@@ -1,5 +1,6 @@
 #include "Characters/PWPlayerCharacter.h"
 #include "Core/PWLook.h"
+#include "Core/PWFeel.h"
 #include "Actors/PWCityLook.h"
 #include "NavigationSystem.h"
 #include "NavigationData.h"
@@ -47,12 +48,17 @@ APWPlayerCharacter::APWPlayerCharacter()
 	Move->MaxWalkSpeed = 600.f;
 	Move->JumpZVelocity = 700.f;
 	Move->AirControl = 0.5f;
+	Move->MaxAcceleration = 2800.f; // off the mark at once
 
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
 	CameraBoom->TargetArmLength = 450.f;
 	CameraBoom->SocketOffset = FVector(0.f, 70.f, 60.f);
 	CameraBoom->bUsePawnControlRotation = true;
+	// The camera follows a moment behind, so starts, stops and jumps are seen. (Turning it is as direct as ever.)
+	CameraBoom->bEnableCameraLag = true;
+	CameraBoom->CameraLagSpeed = 14.f;
+	CameraBoom->CameraLagMaxDistance = 70.f;
 
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
 	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
@@ -385,6 +391,9 @@ void APWPlayerCharacter::Tick(float DeltaSeconds)
 		}
 	}
 	Move->MaxWalkSpeed = ((TravelSpeed > 0.f && !bDead) ? TravelSpeed : ((bSprinting && !bDead) ? SprintSpeed : WalkSpeed)) * GetSlowFactor();
+	// The way down is quicker than the way up, or an ordinary jump floats. Super Jump, flight and being thrown keep their arc.
+	const bool bPlainDrop = Move->IsFalling() && GetVelocity().Z < 0.f && Move->JumpZVelocity < 1000.f && !bKnocked && !bDead;
+	Move->GravityScale = bPlainDrop ? FMath::Max(0.5f, PWFeel::Get().FallGravity) : 1.f;
 
 	// Drop targets that died or were left far behind.
 	if (CurrentTarget.IsValid())
@@ -395,6 +404,117 @@ void APWPlayerCharacter::Tick(float DeltaSeconds)
 			CurrentTarget = nullptr;
 		}
 	}
+	UpdateCameraFeel(DeltaSeconds);
+}
+
+// ---------------------------------------------------------------------------
+// Weight and impact
+// ---------------------------------------------------------------------------
+
+float APWPlayerCharacter::GetRush() const
+{
+	return bDead ? 0.f : FMath::Clamp((GetVelocity().Size() - SprintSpeed - 50.f) / 900.f, 0.f, 1.f);
+}
+
+float APWPlayerCharacter::GetViewWidth() const
+{
+	return FollowCamera->FieldOfView;
+}
+
+FRotator APWPlayerCharacter::GetWantedLean(float DeltaSeconds, float& OutAboutMiddle)
+{
+	const float Facing = GetActorRotation().Yaw;
+	if (DeltaSeconds > KINDA_SMALL_NUMBER)
+	{
+		TurnRate = FMath::FInterpTo(TurnRate, FMath::FindDeltaAngleDegrees(LastFacing, Facing) / DeltaSeconds, DeltaSeconds, 8.f);
+	}
+	LastFacing = Facing;
+	OutAboutMiddle = IsFlying() ? 1.f : 0.f;
+	if (bResting || IsStunned())
+	{
+		return FRotator::ZeroRotator;
+	}
+	const UCharacterMovementComponent* Move = GetCharacterMovement();
+	const FVector Speed = GetActorTransform().InverseTransformVectorNoScale(GetVelocity());
+	FRotator Want = FRotator::ZeroRotator;
+	if (IsFlying())
+	{
+		const float Along = FMath::Clamp(Speed.X / FMath::Max(1.f, Move->MaxFlySpeed), -1.f, 1.f);
+		Want.Pitch = -68.f * Along + 22.f * FMath::Clamp(Speed.Z / FMath::Max(1.f, Move->MaxFlySpeed), -1.f, 1.f) * FMath::Abs(Along);
+		Want.Roll = FMath::Clamp(TurnRate * 0.14f, -32.f, 32.f) * FMath::Clamp(Speed.Size2D() / 600.f, 0.f, 1.f);
+	}
+	else if (Move->IsMovingOnGround())
+	{
+		const float Pace = Speed.Size2D() / 600.f;
+		Want.Pitch = -3.f * FMath::Clamp(Pace - 1.f, 0.f, 1.f) - 12.f * GetRush();
+		Want.Roll = FMath::Clamp(TurnRate * 0.02f * Pace, -1.f, 1.f) * FMath::Lerp(8.f, 18.f, GetRush());
+	}
+	// Powers are aimed from an upright body.
+	const EPWHeroAnim Now = GetHeroAnimKind();
+	const UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	const bool bBusy = Now != EPWHeroAnim::Fly && (Now != EPWHeroAnim::None || (Anim && Anim->IsAnyMontagePlaying()));
+	return bBusy ? Want * 0.3f : Want;
+}
+
+FVector APWPlayerCharacter::GetModelDrift() const
+{
+	if (!IsFlying() || bDead || !GetWorld())
+	{
+		return FVector::ZeroVector;
+	}
+	// Hovering is never quite still.
+	const float Still = 1.f - FMath::Clamp(GetVelocity().Size() / 400.f, 0.f, 1.f);
+	return FVector(0.f, 0.f, 5.f * Still * FMath::Sin(GetWorld()->GetTimeSeconds() * 1.9f));
+}
+
+float APWPlayerCharacter::GetDustStride() const
+{
+	const float Speed = GetVelocity().Size2D();
+	return Speed < 800.f ? 0.f : FMath::Lerp(210.f, 340.f, GetRush());
+}
+
+void APWPlayerCharacter::Landed(const FHitResult& Hit)
+{
+	const float Speed = -GetVelocity().Z;
+	const int32 Before = HardLandings;
+	Super::Landed(Hit);
+	CameraDipSpeed -= FMath::Clamp(Speed * 0.22f, 0.f, 420.f) * FMath::Clamp(PWFeel::Get().Shake, 0.f, 1.f);
+	if (HardLandings > Before && !bDead && !IsStunned() && GetVelocity().SizeSquared2D() < FMath::Square(250.f) && GetHeroAnimKind() == EPWHeroAnim::None)
+	{
+		if (UAnimSequence* Sequence = FindHeroAnim(TEXT("HardLanding")))
+		{
+			if (UAnimMontage* Montage = PlayHeroSequence(Sequence, 0.05f, 0.35f, 1, 0.75f, EPWHeroAnim::Gesture))
+			{
+				GetMesh()->GetAnimInstance()->Montage_SetPosition(Montage, 0.3f); // straight into the crouch
+			}
+		}
+	}
+}
+
+void APWPlayerCharacter::UpdateCameraFeel(float DeltaSeconds)
+{
+	const FPWFeelSettings& Feel = PWFeel::Get();
+	if (!bCracksWarm && GetCharacterMovement()->IsMovingOnGround())
+	{
+		bCracksWarm = true;
+		PWFeel::WarmUp(this, GetActorLocation() + GetActorForwardVector() * 80.f);
+	}
+	DeltaSeconds = FMath::Min(DeltaSeconds, 0.05f);
+	// The knees give on landing, and so does the view: a spring that settles without bouncing on.
+	CameraDipSpeed += (-190.f * CameraDip - 21.f * CameraDipSpeed) * DeltaSeconds;
+	CameraDip += CameraDipSpeed * DeltaSeconds;
+
+	// Only sideways, up, down and tilting: the middle of the view never moves off what it was aimed at.
+	const float Amp = FMath::Square(CameraShake) * FMath::Max(0.f, Feel.Shake);
+	const float T = GetWorld() ? GetWorld()->GetTimeSeconds() * 22.f : 0.f;
+	const FVector Jolt(0.f, FMath::PerlinNoise1D(T) * 26.f * Amp, FMath::PerlinNoise1D(T + 71.3f) * 26.f * Amp + CameraDip);
+	FollowCamera->SetRelativeLocationAndRotation(Jolt, FRotator(0.f, 0.f, FMath::PerlinNoise1D(T * 0.8f + 33.7f) * 5.f * Amp));
+	CameraShake = FMath::Max(0.f, CameraShake - 1.7f * DeltaSeconds);
+
+	const float Rush = GetRush() * FMath::Max(0.f, Feel.SpeedView);
+	FollowCamera->SetFieldOfView(FMath::FInterpTo(FollowCamera->FieldOfView, 90.f + 13.f * Rush, DeltaSeconds, 3.5f));
+	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, 450.f + 60.f * Rush, DeltaSeconds, 3.f);
+	FollowCamera->PostProcessSettings.MotionBlurAmount = 0.1f + 0.2f * Rush;
 }
 
 void APWPlayerCharacter::SetSprinting(bool bEnable)
@@ -960,6 +1080,30 @@ void APWPlayerCharacter::UpdateHeroAnimation()
 	else if (Now == EPWHeroAnim::Stun)
 	{
 		StopHeroAnim(0.25f);
+	}
+
+	// At speed through the air: stretched out, one arm leading. Powers, flinches and knock-backs take over whenever they come.
+	const bool bFast = IsFlying() && !IsStunned() && GetVelocity().Size2D() > (Now == EPWHeroAnim::Fly ? 350.f : 700.f);
+	if (Now == EPWHeroAnim::Fly)
+	{
+		if (bFast)
+		{
+			// One held moment of the animation, eased to and fro so that she is never a statue.
+			Anim->Montage_SetPosition(HeroAnimMontage, FlyPoseTime + 0.05f * FMath::Sin(GetWorld()->GetTimeSeconds() * 2.3f));
+		}
+		else
+		{
+			StopHeroAnim(0.3f);
+		}
+	}
+	else if (bFast && Now == EPWHeroAnim::None && !Anim->IsAnyMontagePlaying())
+	{
+		if (UAnimMontage* Montage = PlayHeroSequence(FindHeroAnim(TEXT("FlyPose")), 0.3f, 0.3f, 1, 0.f, EPWHeroAnim::Fly))
+		{
+			Montage->bEnableAutoBlendOut = false;
+			Anim->Montage_SetPosition(Montage, FlyPoseTime);
+			Anim->Montage_SetPlayRate(Montage, 0.001f);
+		}
 	}
 }
 

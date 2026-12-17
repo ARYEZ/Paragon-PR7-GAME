@@ -1,4 +1,5 @@
 #include "Actors/PWPowerVisual.h"
+#include "Core/PWFeel.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -137,6 +138,8 @@ namespace
 			{ TEXT("OnFire"), TEXT("/Game/InfinityBladeEffects/Effects/FX_Ambient/Fire/P_Env_Fire_Grate_01.P_Env_Fire_Grate_01") },
 			{ TEXT("PsiShield"), TEXT("/Game/InfinityBladeEffects/Effects/FX_Ability/Defense/P_Shield_Sphere_Buff.P_Shield_Sphere_Buff") },
 			{ TEXT("TeleportOut"), TEXT("/Game/InfinityBladeEffects/Effects/FX_Archive/P_Teleport_Target.P_Teleport_Target") },
+			{ TEXT("DustStep"), TEXT("/Game/InfinityBladeEffects/Effects/FX_Combat_Base/Notifies/P_FootSteps_Run.P_FootSteps_Run") },
+			{ TEXT("HeavyHit"), TEXT("/Game/InfinityBladeEffects/Effects/FX_Combat_Base/Impact/P_Impact_Enemy_Strong.P_Impact_Enemy_Strong") },
 			{ TEXT("MonsterSlam"),     TEXT("/Game/ParagonMinions/FX/Particles/Buffs/Buff_Red/FX/P_Buff_Red_BigSmash_Impact.P_Buff_Red_BigSmash_Impact") },
 		};
 		return Paths;
@@ -302,6 +305,7 @@ int32 APWPowerVisual::GetVoicesPlayed()
 
 void APWPowerVisual::PreloadEffects()
 {
+	PWFeel::Preload();
 	for (const TPair<FName, const TCHAR*>& Entry : GetVoicePaths())
 	{
 		FindVoice(Entry.Key);

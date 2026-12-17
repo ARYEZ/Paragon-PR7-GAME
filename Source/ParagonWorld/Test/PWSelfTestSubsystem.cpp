@@ -8,6 +8,7 @@
 #include "Animation/PWSimpleAnimInstance.h"
 #include "Particles/ParticleSystemComponent.h"
 #include "Core/PWAssetSettings.h"
+#include "Core/PWFeel.h"
 #include "Actors/PWHostage.h"
 #include "Actors/PWExplorationMarker.h"
 #include "Actors/PWPowerVisual.h"
@@ -922,6 +923,142 @@ void UPWSelfTestSubsystem::BuildSteps()
 			}
 		}
 		Add(TEXT("Done"), 1.5f, [this]() {});
+		return;
+	}
+
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWFeelProbe")))
+	{
+		// A gallery, not a test: the hero running, flying and landing, and villains being hit, frame by frame.
+		static FVector Drive;
+		static FVector FeelHome(2500.f, 2800.f, 120.f);
+		static TWeakObjectPtr<APWEnemyCharacter> Dummy;
+		auto LookFrom = [this](float Yaw, float Pitch) { if (APWPlayerCharacter* H = Hero()) { if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(Pitch, Yaw, 0.f)); } } };
+		auto Say = [this](const TCHAR* What)
+		{
+			if (const APWPlayerCharacter* H = Hero())
+			{
+				Note(FString::Printf(TEXT("FEEL %s: speed %.0f (down %.0f), lean %s, shake %.2f, view %.0f, hard landings %d, cracks %d"), What, H->GetVelocity().Size(), -H->GetVelocity().Z,
+					*H->GetLean().ToCompactString(), H->GetCameraShake(), H->GetViewWidth(), H->GetNumHardLandings(), PWFeel::GetNumCracks()));
+			}
+			Shot(FString::Printf(TEXT("F_%s"), What));
+		};
+		Add(TEXT("Feel probe: set up"), 20.f, [this]()
+		{
+			APWPlayerCharacter* H = Hero();
+			if (!H || !GM()) { return; }
+			GM()->CancelEvents();
+			for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+			H->AddDamageResistance(0.99f, 600.f);
+			if (APWPlayerState* PS = HeroState()) { while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); } }
+			UPWCombatLibrary::bAlwaysHit = true;
+			Drive = FVector::ZeroVector;
+			TeleportHero(FeelHome);
+			static FTimerHandle DriveTimer;
+			GetWorld()->GetTimerManager().SetTimer(DriveTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { if (APWPlayerCharacter* Now = Hero()) { if (!Drive.IsZero()) { Now->AddMovementInput(Drive, 1.f); } } }), 0.004f, true);
+		});
+		// The dust and impact effects to choose from, four at a time.
+		#define PWIB TEXT("/Game/InfinityBladeEffects/Effects/")
+		static const TCHAR* const Puffs[] = {
+			PWIB TEXT("FX_Combat_Base/Notifies/P_FootSteps_Run.P_FootSteps_Run"), PWIB TEXT("FX_Ambient/Fog/P_SmokePuff.P_SmokePuff"), PWIB TEXT("FX_Ambient/Fog/P_Dust_Heavy.P_Dust_Heavy"), PWIB TEXT("FX_Cines/cinema03/P_CIN_Dust_drag_01.P_CIN_Dust_drag_01"),
+			PWIB TEXT("FX_Combat_Base/Impact/P_Impact_Enemy_Strong.P_Impact_Enemy_Strong"), PWIB TEXT("FX_Combat_Base/Impact/P_Impact_Player_Strong.P_Impact_Player_Strong"), PWIB TEXT("FX_Combat_Base/Impact/P_ImpactSpark.P_ImpactSpark"), PWIB TEXT("FX_Mobile/Impacts/P_Impact_Enemy_Medium.P_Impact_Enemy_Medium"),
+			PWIB TEXT("FX_Cines/Ausar/P_CIN_Ausar_Player_Impact.P_CIN_Ausar_Player_Impact"), PWIB TEXT("FX_Mobile/Impacts/P_Impact_Enemy_Base.P_Impact_Enemy_Base"), PWIB TEXT("FX_Mobile/combat/P_SpearSplit_Impact.P_SpearSplit_Impact"), TEXT("/Game/ParagonGrux/FX/Particles/Abilities/Primary/FX/P_Grux_Melee_ShockwaveImpact.P_Grux_Melee_ShockwaveImpact") };
+		#undef PWIB
+		for (int32 Batch = 0; Batch < 3; ++Batch)
+		{
+			Add(TEXT("Feel probe: effects"), 1.5f, [this, Batch, LookFrom]()
+			{
+				LookFrom(180.f, -12.f);
+				for (int32 i = 0; i < 4; ++i)
+				{
+					const FVector Where = FeelHome + FVector(-450.f, (1.5f - i) * 260.f, Batch == 0 ? 2.f : 60.f);
+					FVector Ground = Where, Up;
+					PWFeel::FindGround(this, Where, Ground, Up);
+					APWPowerVisual::SpawnEffectAsset(this, Puffs[Batch * 4 + i], Batch == 0 ? Ground : Where);
+				}
+			});
+			Add(TEXT("Feel probe: effects early"), 0.15f, [this, Batch]() { Shot(FString::Printf(TEXT("F_fx%d_a"), Batch + 1)); });
+			Add(TEXT("Feel probe: effects later"), 0.4f, [this, Batch]() { Shot(FString::Printf(TEXT("F_fx%d_b"), Batch + 1)); });
+		}
+		Add(TEXT("Feel probe: a jump off a roof"), 4.f, [this, LookFrom]() { LookFrom(205.f, -14.f); if (APWPlayerCharacter* H = Hero()) { H->GetCharacterMovement()->StopMovementImmediately(); H->SetActorLocation(FeelHome + FVector(0.f, 0.f, 1600.f), false, nullptr, ETeleportType::TeleportPhysics); } });
+		for (int32 k = 0; k < 14; ++k)
+		{
+			Add(TEXT("Feel probe: falling"), k == 0 ? 1.0f : 0.12f, [this, k, Say]() { Say(*FString::Printf(TEXT("land_%02d"), k + 1)); });
+		}
+		// Running, sprinting, Super Speed, with a turn each.
+		static const TCHAR* const Gaits[] = { TEXT("run"), TEXT("sprint"), TEXT("speed") };
+		for (int32 g = 0; g < 3; ++g)
+		{
+			Add(TEXT("Feel probe: go"), 1.5f, [this, g, LookFrom]()
+			{
+				APWPlayerCharacter* H = Hero();
+				if (!H) { return; }
+				RefillHero();
+				TeleportHero(FeelHome + FVector(0.f, -250.f, 0.f));
+				H->SetSprinting(g == 1);
+				if (g == 2) { H->SetTravelSpeed(2000.f); }
+				LookFrom(180.f, -10.f);
+				Drive = FVector(-1.f, 0.f, 0.f);
+			});
+			Add(TEXT("Feel probe: straight"), 1.6f, [g, Say]() { Say(*FString::Printf(TEXT("%s_behind"), Gaits[g])); });
+			Add(TEXT("Feel probe: from the side"), 0.05f, [LookFrom]() { LookFrom(115.f, -6.f); });
+			Add(TEXT("Feel probe: side picture"), 0.5f, [g, Say]() { Say(*FString::Printf(TEXT("%s_side"), Gaits[g])); });
+			Add(TEXT("Feel probe: turn"), 0.05f, [LookFrom]() { LookFrom(180.f, -10.f); Drive = FVector(-0.4f, 1.f, 0.f).GetSafeNormal(); });
+			Add(TEXT("Feel probe: turning picture"), 0.14f, [g, Say]() { Say(*FString::Printf(TEXT("%s_turn"), Gaits[g])); });
+			Add(TEXT("Feel probe: stop"), 0.1f, [this]() { Drive = FVector::ZeroVector; if (APWPlayerCharacter* H = Hero()) { H->SetSprinting(false); H->SetTravelSpeed(0.f); } });
+		}
+		// Flight.
+		Add(TEXT("Feel probe: take off"), 1.5f, [this, LookFrom]()
+		{
+			APWPlayerCharacter* H = Hero();
+			if (!H) { return; }
+			RefillHero();
+			if (!H->IsFlying()) { H->TryActivatePower(H->GetTravelPower()); }
+			H->SetActorLocation(FeelHome + FVector(0.f, 0.f, 1200.f), false, nullptr, ETeleportType::TeleportPhysics);
+			LookFrom(250.f, -2.f);
+		});
+		Add(TEXT("Feel probe: hover"), 1.5f, [Say]() { Say(TEXT("fly_hover")); });
+		Add(TEXT("Feel probe: fly"), 0.1f, []() { Drive = FVector(-1.f, 0.f, 0.f); });
+		Add(TEXT("Feel probe: flying side"), 1.6f, [Say]() { Say(TEXT("fly_side")); });
+		Add(TEXT("Feel probe: view from behind"), 0.05f, [LookFrom]() { LookFrom(180.f, -8.f); });
+		Add(TEXT("Feel probe: flying behind"), 0.8f, [Say]() { Say(TEXT("fly_behind")); });
+		Add(TEXT("Feel probe: bank"), 0.05f, []() { Drive = FVector(0.f, 1.f, 0.f); });
+		Add(TEXT("Feel probe: banking"), 0.13f, [Say]() { Say(TEXT("fly_bank_a")); });
+		Add(TEXT("Feel probe: banking on"), 0.1f, [Say]() { Say(TEXT("fly_bank_b")); });
+		Add(TEXT("Feel probe: land again"), 0.1f, [this]() { Drive = FVector::ZeroVector; if (APWPlayerCharacter* H = Hero()) { if (H->IsFlying()) { H->TryActivatePower(H->GetTravelPower()); } TeleportHero(FeelHome); } });
+		// Finishing blows: one of each kind of villain.
+		struct FFall { EPWEnemyRank Rank; EPWFaction Faction; const TCHAR* Name; };
+		static const FFall Falls[] = { { EPWEnemyRank::MeleeMinion, EPWFaction::Scrap, TEXT("scrap_melee") }, { EPWEnemyRank::RangedMinion, EPWFaction::Scrap, TEXT("scrap_ranged") }, { EPWEnemyRank::Lieutenant, EPWFaction::Scrap, TEXT("scrap_lt") },
+			{ EPWEnemyRank::MeleeMinion, EPWFaction::Gilt, TEXT("gilt_melee") }, { EPWEnemyRank::RangedMinion, EPWFaction::Gilt, TEXT("gilt_ranged") }, { EPWEnemyRank::Lieutenant, EPWFaction::Gilt, TEXT("gilt_lt") }, { EPWEnemyRank::Siege, EPWFaction::Gilt, TEXT("gilt_siege") },
+			{ EPWEnemyRank::MeleeMinion, EPWFaction::Hollow, TEXT("hollow_melee") }, { EPWEnemyRank::Lieutenant, EPWFaction::Hollow, TEXT("hollow_lt") }, { EPWEnemyRank::Boss, EPWFaction::Scrap, TEXT("boss") }, { EPWEnemyRank::Boss, EPWFaction::Gilt, TEXT("gilt_boss") } };
+		for (const FFall& Fall : Falls)
+		{
+			Add(TEXT("Feel probe: a villain"), 2.0f, [this, Fall, LookFrom]()
+			{
+				APWPlayerCharacter* H = Hero();
+				if (!H) { return; }
+				TeleportHero(FeelHome);
+				H->SetActorRotation(FRotator(0.f, 180.f, 0.f));
+				LookFrom(205.f, -10.f);
+				const FTransform At(FRotator::ZeroRotator, FeelHome + FVector(-320.f, 0.f, 60.f));
+				APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+				if (!V) { return; }
+				V->SetupEnemy(Fall.Rank, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), Fall.Faction);
+				V->FinishSpawning(At);
+				V->Stun(30.f);
+				Dummy = V;
+			});
+			Add(TEXT("Feel probe: a heavy hit"), 1.2f, [this]() { if (Dummy.IsValid()) { Dummy->SetMaxVitals(5000.f, 100.f, true); UPWCombatLibrary::ApplyDamage(Hero(), Dummy.Get(), 60.f); } });
+			Add(TEXT("Feel probe: hit picture"), 0.06f, [this, Fall, Say]() { Note(FString::Printf(TEXT("FEEL %s: weight %.2f, paused %d"), Fall.Name, Dummy.IsValid() ? Dummy->GetLastHitWeight() : 0.f, Dummy.IsValid() && Dummy->IsHitPaused())); Say(*FString::Printf(TEXT("%s_1hit"), Fall.Name)); });
+			Add(TEXT("Feel probe: the last blow"), 0.6f, [this]() { if (Dummy.IsValid()) { Dummy->SetMaxVitals(40.f, 100.f, true); UPWCombatLibrary::ApplyDamage(Hero(), Dummy.Get(), 60.f); } });
+			Add(TEXT("Feel probe: thrown"), 0.3f, [Fall, Say]() { Say(*FString::Printf(TEXT("%s_2thrown"), Fall.Name)); });
+			Add(TEXT("Feel probe: down"), 1.3f, [this, Fall, Say]()
+			{
+				if (Dummy.IsValid()) { Note(FString::Printf(TEXT("FEEL %s: dead %d thrown %d (could %d), body is %.0f from where it stood, %.0f below"), Fall.Name, Dummy->IsDead(), Dummy->IsBodyThrown(), Dummy->CanThrowBody(), FVector::Dist2D(Dummy->GetMesh()->Bounds.Origin, Dummy->GetActorLocation()), Dummy->GetActorLocation().Z - Dummy->GetMesh()->Bounds.Origin.Z)); }
+				Say(*FString::Printf(TEXT("%s_3down"), Fall.Name));
+			});
+			Add(TEXT("Feel probe: clear away"), 0.2f, []() { if (Dummy.IsValid()) { Dummy->Destroy(); } });
+		}
+		Add(TEXT("Done"), 1.5f, [this]() { Drive = FVector::ZeroVector; });
 		return;
 	}
 
@@ -5722,6 +5859,127 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(bPlayed && H->GetHeroAnimKind() == EPWHeroAnim::Gesture, FString::Printf(TEXT("A standing hero plays a flourish on levelling up (%s)"), *H->GetHeroAnimPlaying().ToString()));
 		H->PlayMontageByKey(TEXT("PsychicMend"));
 		Check(H->GetHeroAnimKind() == EPWHeroAnim::Cast, TEXT("A power takes over from the flourish"));
+	});
+	// ---- Weight and impact ----
+	static TWeakObjectPtr<APWEnemyCharacter> FeelVillain;
+	static FVector FeelSpot;
+	static FVector FeelDrive;
+	static int32 FeelBefore = 0;
+	Add(TEXT("Feel: set up"), 2.2f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM()) { return; }
+		H->StopHeroAnim(0.f);
+		RefillHero();
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+		APWEnemyCharacter* Probe = SpawnKeyTarget(); // only to find a clear spot in view
+		const FTransform At = Probe ? Probe->GetActorTransform() : FTransform(H->GetActorLocation() + H->GetActorForwardVector() * 500.f);
+		if (Probe) { Probe->Destroy(); }
+		FeelSpot = H->GetActorLocation();
+		APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		FeelVillain = V;
+		if (!V) { Check(false, TEXT("A villain to hit")); return; }
+		V->SetupEnemy(EPWEnemyRank::MeleeMinion, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+		V->FinishSpawning(At);
+		if (AController* C = V->GetController()) { C->UnPossess(); C->Destroy(); }
+		V->SetMaxVitals(100000.f, 100.f, true);
+	});
+	Add(TEXT("Feel: a light hit, then a heavy one"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemyCharacter* V = FeelVillain.Get();
+		if (!H || !V) { return; }
+		const bool bWas = UPWCombatLibrary::bAlwaysHit;
+		UPWCombatLibrary::bAlwaysHit = true;
+		UPWCombatLibrary::ApplyDamage(H, V, 4.f);
+		Check(V->GetLastHitWeight() < 0.3f && !V->IsHitPaused(), FString::Printf(TEXT("A light hit does not stop anybody (weight %.2f)"), V->GetLastHitWeight()));
+		const int32 Shakes = PWFeel::GetNumShakes();
+		UPWCombatLibrary::ApplyDamage(H, V, 60.f);
+		Check(V->GetLastHitWeight() > 0.55f && V->IsHitPaused(), FString::Printf(TEXT("A heavy hit freezes its victim for a moment (weight %.2f)"), V->GetLastHitWeight()));
+		Check(PWFeel::GetNumShakes() > Shakes && H->GetCameraShake() > 0.1f && H->GetCameraShake() < 0.6f, FString::Printf(TEXT("A heavy hit is felt in the camera (%.2f)"), H->GetCameraShake()));
+		Check(FMath::IsNearlyEqual(GetWorld()->GetWorldSettings()->GetEffectiveTimeDilation(), 1.f), TEXT("Time itself runs on at full speed"));
+		V->AddPoison(3.f, 2, H);
+		UPWCombatLibrary::bAlwaysHit = bWas;
+	});
+	Add(TEXT("Feel: the last blow"), 0.4f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWEnemyCharacter* V = FeelVillain.Get();
+		if (!H || !V) { return; }
+		Check(!V->IsHitPaused() && FMath::IsNearlyEqual(V->GetMesh()->GlobalAnimRateScale, 1.f), TEXT("The freeze is over in a blink"));
+		const bool bWas = UPWCombatLibrary::bAlwaysHit;
+		UPWCombatLibrary::bAlwaysHit = true;
+		V->SetMaxVitals(10.f, 100.f, true);
+		UPWCombatLibrary::ApplyDamage(H, V, 60.f);
+		UPWCombatLibrary::bAlwaysHit = bWas;
+		Check(V->IsDead() && (V->IsBodyThrown() || !PWFeel::Get().bThrowBodies), TEXT("A villain finished by a heavy blow is thrown"));
+		H->ShakeCamera(1.f);
+	});
+	Add(TEXT("Feel: aim while shaking"), 0.1f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		const APlayerController* PC = H ? Cast<APlayerController>(H->GetController()) : nullptr;
+		if (!PC) { return; }
+		FVector At; FRotator View;
+		PC->GetPlayerViewPoint(At, View);
+		const float Off = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(View.Vector(), PC->GetControlRotation().Vector()), -1.0, 1.0)));
+		Check(H->GetCameraShake() > 0.3f && Off < 0.2f, FString::Printf(TEXT("A shaking camera still points where it was aimed (shake %.2f, off by %.2f degrees)"), H->GetCameraShake(), Off));
+	});
+	Add(TEXT("Feel: where the body ended up; a small drop"), 1.4f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (APWEnemyCharacter* V = FeelVillain.Get())
+		{
+			const float Far = FVector::Dist2D(V->GetMesh()->Bounds.Origin, V->GetActorLocation());
+			Check(!V->CanThrowBody() || (Far > 120.f && Far < 2500.f), FString::Printf(TEXT("The thrown body lands some way off (%.0f)"), Far));
+			V->Destroy();
+		}
+		if (!H) { return; }
+		Check(H->GetCameraShake() <= 0.f, TEXT("The shaking dies away"));
+		FeelBefore = PWFeel::GetNumCracks();
+		TeleportHero(FeelSpot);
+	});
+	Add(TEXT("Feel: a long drop"), 1.2f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		Check(PWFeel::GetNumCracks() == FeelBefore, TEXT("A small drop leaves the street whole"));
+		FeelBefore = H->GetNumHardLandings();
+		H->GetCharacterMovement()->StopMovementImmediately();
+		H->SetActorLocation(FeelSpot + FVector(0.f, 0.f, 1700.f), false, nullptr, ETeleportType::TeleportPhysics);
+	});
+	Add(TEXT("Feel: hard landing"), 2.2f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		Check(H->GetNumHardLandings() == FeelBefore + 1, FString::Printf(TEXT("A long drop ends in a hard landing (%d)"), H->GetNumHardLandings() - FeelBefore));
+		if (!PWFeel::Get().Crack.IsNull()) { Check(PWFeel::GetNumCracks() > 0, TEXT("It cracks the street")); }
+		Check(H->GetHealth() > 0.f && H->GetCharacterMovement()->IsMovingOnGround(), TEXT("and costs the hero nothing"));
+		RefillHero();
+		if (!H->IsFlying()) { H->TryActivatePower(UPWAbility_Flight::StaticClass()); }
+		H->SetActorLocation(FeelSpot + FVector(0.f, 0.f, 5000.f), false, nullptr, ETeleportType::TeleportPhysics);
+		FeelDrive = H->GetActorForwardVector();
+		static FTimerHandle Steer;
+		GetWorld()->GetTimerManager().SetTimer(Steer, FTimerDelegate::CreateWeakLambda(this, [this]() { if (APWPlayerCharacter* Now = Hero()) { if (!FeelDrive.IsZero()) { Now->AddMovementInput(FeelDrive, 1.f); } } }), 0.004f, true);
+	});
+	Add(TEXT("Feel: fast flight"), 1.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		Check(H->IsFlying() && H->GetLean().Pitch < -45.f, FString::Printf(TEXT("Fast flight stretches the hero out (%.0f degrees at %.0f)"), H->GetLean().Pitch, H->GetVelocity().Size()));
+		Check(H->GetViewWidth() > 94.f, FString::Printf(TEXT("The view widens with speed (%.0f)"), H->GetViewWidth()));
+		if (H->FindHeroAnim(TEXT("FlyPose"))) { Check(H->GetHeroAnimKind() == EPWHeroAnim::Fly, FString::Printf(TEXT("with a pose of its own (%s)"), *H->GetHeroAnimPlaying().ToString())); }
+		H->PlayMontageByKey(TEXT("KineticBurst"));
+		Check(H->GetHeroAnimKind() != EPWHeroAnim::Fly, TEXT("A power takes over from the flight pose"));
+		FeelDrive = FVector::ZeroVector;
+	});
+	Add(TEXT("Feel: hovering, then down"), 3.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H) { return; }
+		Check(FMath::Abs(H->GetLean().Pitch) < 4.f && H->GetViewWidth() < 92.f && H->GetHeroAnimKind() != EPWHeroAnim::Fly, FString::Printf(TEXT("Hovering stands her up again (%.1f degrees, view %.0f)"), H->GetLean().Pitch, H->GetViewWidth()));
+		if (H->IsFlying()) { H->TryActivatePower(UPWAbility_Flight::StaticClass()); }
+		TeleportHero(FeelSpot);
 	});
 	Add(TEXT("Hero animation: defeated"), 2.2f, [this]()
 	{
