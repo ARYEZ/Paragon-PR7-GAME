@@ -191,6 +191,25 @@ F7 turns the comic-book ink on and off · F8 changes the city's look (afternoon,
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With
 nothing selected they go to the enemy under the crosshair, which then becomes your target.
 
+## Graphic novel preview
+
+Close Unreal, build the editor and run the following from the project folder in PowerShell.
+The editor creates two local materials in Content/PW/GraphicNovel. Keep these generated files local.
+The generator reuses the named materials if already present. Back up and move both aside to regenerate them.
+
+```powershell
+$bin = "C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64"
+& "$bin\UnrealEditor-Cmd.exe" "$PWD\ParagonWorld.uproject" -run=pythonscript -script=Tools/build_graphic_novel.py -EnablePlugins=PythonScriptPlugin -AllowCommandletRendering -unattended -nosound
+& "$bin\UnrealEditor.exe" "$PWD\ParagonWorld.uproject" -game -PWGraphicNovel -PWPsychicPreview
+```
+
+Press Insert for the original view and again to restore the new look. F7 remains separate.
+The preview uses the deferred renderer and custom depth for visible character silhouettes. It leaves existing custom depth flags in place.
+The console accepts `pw.PanelTexture 0` to remove print marks or `pw.PanelWeight 0.7` for lighter lines.
+Defaults are 0.42 and 1.0. A material load failure leaves the normal view available.
+Add `-PWSelfTest -PWPanelCompare` to the game command for original, illustrated and casting shots in Saved/SelfTest.
+The automated game test clears this output folder before running. Preserve any previous results first.
+
 ## Psychic preview
 
 Launch a development build with `-game -PWPsychicPreview` for a fresh level 1 hero with all 18 psychic powers.

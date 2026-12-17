@@ -10,6 +10,7 @@
 #include "UI/PWHUDArt.h"
 #include "Actors/PWCityLife.h"
 #include "Actors/PWCityLook.h"
+#include "Actors/PWGraphicNovel.h"
 #include "Engine/PostProcessVolume.h"
 #include "Animation/PWSimpleAnimInstance.h"
 #include "Particles/ParticleSystemComponent.h"
@@ -474,6 +475,37 @@ void UPWSelfTestSubsystem::BuildSteps()
 	const TSubclassOf<UPWGameplayAbility> Burst = UPWAbility_KineticBurst::StaticClass();
 
 #if !UE_BUILD_SHIPPING
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWPanelCompare")) && FParse::Param(FCommandLine::Get(), TEXT("PWGraphicNovel")))
+	{
+		const auto FindPanel = [this]() -> APWGraphicNovel*
+		{
+			for (TActorIterator<APWGraphicNovel> It(GetWorld()); It; ++It) { return *It; }
+			return nullptr;
+		};
+		Add(TEXT("Check print passes"), 1.f, [this, FindPanel]()
+		{
+			APWGraphicNovel* Panel = FindPanel();
+			Check(Panel && Panel->IsRendering(), TEXT("Both graphic novel materials are active"));
+			if (Panel) { Panel->SetRendering(false); }
+		});
+		Add(TEXT("Original lighting"), 0.8f, [this, FindPanel]()
+		{
+			APWGraphicNovel* Panel = FindPanel();
+			Check(Panel && !Panel->IsRendering(), TEXT("Insert can bypass the print passes"));
+			Shot(TEXT("01_original"));
+		});
+		Add(TEXT("Switch on"), 0.5f, [FindPanel]() { if (APWGraphicNovel* Panel = FindPanel()) { Panel->SetRendering(true); } });
+		Add(TEXT("Graphic novel"), 0.8f, [this, FindPanel]()
+		{
+			APWGraphicNovel* Panel = FindPanel();
+			Check(Panel && Panel->IsRendering(), TEXT("Print passes restored"));
+			Shot(TEXT("02_graphic_novel"));
+		});
+		Add(TEXT("Cast"), 0.6f, [this]() { if (APWPlayerCharacter* H = Hero()) { H->TryActivatePower(UPWAbility_PsionicLance::StaticClass()); } });
+		Add(TEXT("Power"), 0.08f, [this]() { Shot(TEXT("03_psionic_lance")); });
+		Add(TEXT("Done"), 1.f, []() {});
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWPsychicPreview")))
 	{
 		Add(TEXT("Psychic preview"), 1.f, [this]()

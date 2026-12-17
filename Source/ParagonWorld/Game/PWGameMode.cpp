@@ -3,6 +3,7 @@
 #include "Core/PWFeel.h"
 #include "Actors/PWCityLife.h"
 #include "Actors/PWCityLook.h"
+#include "Actors/PWGraphicNovel.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Core/PWAssetSettings.h"
@@ -135,6 +136,10 @@ void APWGameMode::BeginPlay()
 	APWPowerVisual::PreloadEffects();
 	PWSound::SetStreet(GetWorld());
 	GetWorld()->SpawnActor<APWCityLook>(APWCityLook::StaticClass(), FTransform::Identity);
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWGraphicNovel")) && GetNetMode() != NM_DedicatedServer)
+	{
+		GetWorld()->SpawnActor<APWGraphicNovel>(APWGraphicNovel::StaticClass(), FTransform::Identity);
+	}
 	if (!FParse::Param(FCommandLine::Get(), TEXT("PWNoCityLife"))) { GetWorld()->SpawnActor<APWCityLife>(APWCityLife::StaticClass(), FTransform::Identity); }
 	// (A moment later: the saved hero has to be loaded first, to know which places are already found.)
 	FTimerHandle PlacesHandle;
