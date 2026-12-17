@@ -435,6 +435,10 @@ struct FPWFeelSettings
 	UPROPERTY(EditAnywhere, Category = "Feel")
 	float TalkLight = 1.f;
 
+	/** Size of everything on the screen display: 1 = normal, 1.2 = a fifth larger. (It never grows past what fits the window.) */
+	UPROPERTY(EditAnywhere, Category = "Feel")
+	float HudSize = 1.f;
+
 	/** Villains finished by a heavy blow are thrown as limp bodies. */
 	UPROPERTY(EditAnywhere, Category = "Feel")
 	bool bThrowBodies = true;

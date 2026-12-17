@@ -25,4 +25,10 @@ namespace PWHUDArt
 
 	/** A white top-lit gradient, to be tinted and stretched: the filled part of a bar. */
 	UTexture2D* MakeBarFill();
+
+	/** White shapes to be tinted: a rounded panel (cut in nine, so it stretches to any size) or its thin edge... */
+	UTexture2D* MakePanel(bool bEdge);
+
+	/** ...and a filled disc or a thin ring. */
+	UTexture2D* MakeDisc(bool bRing);
 }

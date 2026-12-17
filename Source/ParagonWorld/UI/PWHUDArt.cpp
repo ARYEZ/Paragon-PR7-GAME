@@ -311,3 +311,25 @@ UTexture2D* PWHUDArt::MakeBarFill()
 		return FLinearColor(L, L, L, 1.f);
 	});
 }
+
+UTexture2D* PWHUDArt::MakePanel(bool bEdge)
+{
+	const int32 Pixels = 48; // each corner is a third of it
+	const float Px = 2.f / Pixels;
+	return MakeTexture(Pixels, Pixels, [&](int32 X, int32 Y)
+	{
+		const float Box = RoundedBox(FVector2f((X + 0.5f) * Px - 1.f, (Y + 0.5f) * Px - 1.f), 0.98f, 0.6f);
+		return FLinearColor(1.f, 1.f, 1.f, bEdge ? Cover(FMath::Abs(Box + 0.04f) - 0.035f, Px) : Cover(Box, Px));
+	});
+}
+
+UTexture2D* PWHUDArt::MakeDisc(bool bRing)
+{
+	const int32 Pixels = 256;
+	const float Px = 2.f / Pixels;
+	return MakeTexture(Pixels, Pixels, [&](int32 X, int32 Y)
+	{
+		const float D = FVector2f((X + 0.5f) * Px - 1.f, (Y + 0.5f) * Px - 1.f).Size() - 0.98f;
+		return FLinearColor(1.f, 1.f, 1.f, bRing ? Cover(FMath::Abs(D + 0.016f) - 0.012f, Px) : Cover(D, Px));
+	});
+}

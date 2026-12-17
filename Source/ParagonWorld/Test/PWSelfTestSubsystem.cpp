@@ -1004,6 +1004,115 @@ void UPWSelfTestSubsystem::BuildSteps()
 		return;
 	}
 
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWHudProbe")))
+	{
+		// A gallery, not a test: every state and every screen of the display, with a hero who has something to show on each.
+		static FVector Home;
+		static float Yaw = 0.f;
+		static auto Villain = [](UPWSelfTestSubsystem* Test, EPWEnemyRank Rank, int32 Level, float Ahead, float Aside)
+		{
+			const FRotator R(0.f, Yaw, 0.f);
+			const FTransform T(FRotator(0.f, Yaw + 180.f, 0.f), Home + R.Vector() * Ahead + FRotationMatrix(R).GetUnitAxis(EAxis::Y) * Aside + FVector(0.f, 0.f, 20.f));
+			APWEnemyCharacter* V = Test->GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+			if (V)
+			{
+				V->SetupEnemy(Rank, Level, nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+				V->AutoPossessAI = EAutoPossessAI::Disabled;
+				V->FinishSpawning(T);
+			}
+			return V;
+		};
+		Add(TEXT("Hud probe: first minute"), 20.f, [this]()
+		{
+			if (!Hero() || !GM()) { return; }
+			GM()->CancelEvents();
+			Home = Hero()->GetActorLocation();
+			Yaw = Hero()->GetControlRotation().Yaw;
+			Shot(TEXT("E_hud01_start"));
+		});
+		Add(TEXT("Hud probe: create"), 0.5f, [this]() { Hero()->SetCreateScreenOpen(true); });
+		Add(TEXT("Hud probe: picture"), 1.f, [this]() { Shot(TEXT("E_hud02_create")); });
+		Add(TEXT("Hud probe: talk"), 0.5f, [this]()
+		{
+			Hero()->SetCreateScreenOpen(false);
+			for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It)
+			{
+				if (It->bRiftContact) { continue; }
+				TeleportHero(It->GetActorLocation() + It->GetActorForwardVector() * 190.f + It->GetActorRightVector() * 60.f);
+				if (AController* C = Hero()->GetController()) { C->SetControlRotation((It->GetActorLocation() - Hero()->GetActorLocation()).Rotation()); }
+			}
+		});
+		Add(TEXT("Hud probe: picture"), 1.f, [this]() { Shot(TEXT("E_hud03_prompt")); });
+		Add(TEXT("Hud probe: talk"), 0.3f, [this]()
+		{
+			for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != Hero()->GetTeamId()) { It->Destroy(); } }
+			GM()->TryInteract(Hero());
+		});
+		Add(TEXT("Hud probe: picture"), 2.6f, [this]() { Shot(TEXT("E_hud04_talk")); });
+		Add(TEXT("Hud probe: level up"), 0.5f, [this]()
+		{
+			APWPlayerCharacter* H = Hero();
+			APWPlayerState* PS = HeroState();
+			H->EndTalk();
+			TeleportHero(Home);
+			H->AddDamageResistance(0.5f, 900.f);
+			if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-8.f, Yaw, 0.f)); }
+			int32 Guard = 0;
+			while (PS->GetHeroLevel() < 8 && Guard++ < 40) { PS->AddXP(PS->GetXPForNextLevel()); }
+			while (PS->GetPendingChoices().Num() > 0 && PS->GetPowers().Num() < 7) { PS->ChoosePower(0); }
+			PS->AddXP(PS->GetXPForNextLevel() / 3);
+			PS->AddInfluence(5625);
+			PS->AddInspiration(EPWInspiration::SecondWind); PS->AddInspiration(EPWInspiration::Surge); PS->AddInspiration(EPWInspiration::LuckyBreak);
+			Villain(this, EPWEnemyRank::MeleeMinion, 7, 700.f, -280.f);
+			Villain(this, EPWEnemyRank::RangedMinion, 8, 900.f, 320.f);
+			Victim = Villain(this, EPWEnemyRank::Lieutenant, 9, 560.f, 60.f);
+		});
+		Add(TEXT("Hud probe: picture"), 1.2f, [this]() { Shot(TEXT("E_hud05_choice")); });
+		Add(TEXT("Hud probe: fight"), 0.3f, [this]()
+		{
+			APWPlayerCharacter* H = Hero();
+			APWPlayerState* PS = HeroState();
+			while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); }
+			H->AddDamageBoost(0.25f, 60.f);
+			PressKey(EKeys::Tab);
+		});
+		Add(TEXT("Hud probe: fight"), 0.4f, [this]()
+		{
+			Hero()->TryActivatePower(UPWAbility_MindBolt::StaticClass());
+			if (Victim.IsValid()) { UPWCombatLibrary::ApplyDamage(Hero(), Victim.Get(), Victim->GetMaxHealth() * 0.35f); }
+			if (Victim.IsValid()) { UPWCombatLibrary::ApplyDamage(Victim.Get(), Hero(), Hero()->GetMaxHealth() * 0.7f); }
+		});
+		Add(TEXT("Hud probe: picture"), 0.35f, [this]() { Shot(TEXT("E_hud06_fight")); });
+		Add(TEXT("Hud probe: info"), 0.5f, [this]() { HeroState()->AddInfluence(20000); for (int32 i = 0; i < APWPlayerState::NumArchetypes; ++i) { if (APWPlayerState::GetArchetypeSummary(i).Contains(TEXT("taunt"))) { HeroState()->SetArchetype(i); } } HeroState()->SetPowerSet(2); HeroState()->AddPatrolXP(1700); Hero()->SetInfoScreenOpen(true); });
+		Add(TEXT("Hud probe: picture"), 0.5f, [this]() { Shot(TEXT("E_hud07_info")); });
+		Add(TEXT("Hud probe: enhance"), 0.3f, [this]() { Hero()->SetEnhanceScreenOpen(true); });
+		Add(TEXT("Hud probe: picture"), 0.5f, [this]() { Shot(TEXT("E_hud08_enhance")); });
+		Add(TEXT("Hud probe: map"), 0.3f, [this]() { Hero()->SetMapOpen(true); });
+		Add(TEXT("Hud probe: picture"), 0.5f, [this]() { Shot(TEXT("E_hud09_map")); });
+		Add(TEXT("Hud probe: journal"), 0.3f, [this]() { Hero()->SetJournalOpen(true); });
+		Add(TEXT("Hud probe: picture"), 0.5f, [this]() { Shot(TEXT("E_hud10_journal")); });
+		Add(TEXT("Hud probe: help"), 0.3f, [this]()
+		{
+			Hero()->SetJournalOpen(false);
+			APlayerController* PC = Cast<APlayerController>(Hero()->GetController());
+			if (APWHUD* HUD = PC ? Cast<APWHUD>(PC->GetHUD()) : nullptr) { HUD->ToggleHelp(); }
+		});
+		Add(TEXT("Hud probe: picture"), 0.5f, [this]() { Shot(TEXT("E_hud11_help")); });
+		Add(TEXT("Hud probe: full trays"), 0.3f, [this]()
+		{
+			APlayerController* PC = Cast<APlayerController>(Hero()->GetController());
+			if (APWHUD* HUD = PC ? Cast<APWHUD>(PC->GetHUD()) : nullptr) { HUD->ToggleHelp(); }
+			APWPlayerState* PS = HeroState();
+			int32 Guard = 0;
+			while (PS->GetHeroLevel() < 20 && Guard++ < 60) { PS->AddXP(PS->GetXPForNextLevel()); }
+			while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); }
+			if (AController* C = Hero()->GetController()) { C->SetControlRotation(FRotator(-8.f, Yaw + 150.f, 0.f)); }
+		});
+		Add(TEXT("Hud probe: picture"), 1.f, [this]() { Shot(TEXT("E_hud12_trays")); });
+		Add(TEXT("Done"), 1.5f, [this]() {});
+		return;
+	}
+
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWIconProbe")))
 	{
 		// A gallery, not a test: every HUD picture on one sheet, then the HUD itself with a full tray.
@@ -6872,6 +6981,25 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (APWPlayerState* PS = HeroState()) { PS->AddInspiration(EPWInspiration::SecondWind); PS->AddInspiration(EPWInspiration::Surge); PS->AddInspiration(EPWInspiration::LuckyBreak); }
 	});
 	Add(TEXT("HUD art: the hotbar"), 0.8f, [this]() { Shot(TEXT("69_hud_art")); });
+
+	Add(TEXT("HUD art: lettering and size"), 0.5f, [this]()
+	{
+		const APlayerController* PC = Hero() ? Cast<APlayerController>(Hero()->GetController()) : nullptr;
+		const APWHUD* HUD = PC ? Cast<APWHUD>(PC->GetHUD()) : nullptr;
+		if (!HUD) { return; }
+		Check(HUD->HasLetters() && HUD->MeasureForTest(TEXT("MISSION"), 4) > HUD->MeasureForTest(TEXT("MISSION"), 3), TEXT("the display has its own lettering"));
+		const float Small = APWHUD::PickHudScale(960.f, 540.f, 1.f), Plain = APWHUD::PickHudScale(1280.f, 720.f, 1.f), Full = APWHUD::PickHudScale(1920.f, 1080.f, 1.f), Huge = APWHUD::PickHudScale(3840.f, 2160.f, 1.f);
+		Check(FMath::IsNearlyEqual(Small, 0.75f, 0.01f) && FMath::IsNearlyEqual(Plain, 1.f, 0.01f) && Full > 1.3f && Full <= 1.5f && Huge > 2.4f && Huge <= 3.f,
+			FString::Printf(TEXT("the display grows with the window (%.2f, %.2f, %.2f, %.2f)"), Small, Plain, Full, Huge));
+		Check(APWHUD::PickHudScale(1920.f, 1080.f, 2.f) <= 1.5f && APWHUD::PickHudScale(1920.f, 1080.f, 0.8f) < Full, TEXT("HudSize makes it smaller or larger, never larger than fits"));
+		// The longest texts of the hero screen against the room they have there.
+		FString Long;
+		auto Fits = [&](const FString& Text, int32 Face, float Room) { if (HUD->MeasureForTest(Text, Face) > Room) { Long += Text + TEXT("; "); } };
+		for (int32 i = 0; i < APWPlayerState::NumBadges; ++i) { Fits(APWPlayerState::GetBadgeName(i), 0, 112.f); Fits(APWPlayerState::GetBadgeRequirement(i), 0, 270.f); }
+		for (int32 i = 0; i < APWPlayerState::NumArchetypes; ++i) { Fits(APWPlayerState::GetArchetypeSummary(i), 0, 780.f); }
+		for (int32 i = 0; i < APWPlayerState::NumPowerSets; ++i) { Fits(APWPlayerState::GetPowerSetSummary(i), 0, 780.f); }
+		Check(Long.IsEmpty(), FString::Printf(TEXT("badges and choices fit their columns (too long: %s)"), Long.IsEmpty() ? TEXT("none") : *Long));
+	});
 
 	// --- Characters: one model dressed as several people ---
 	static TArray<TWeakObjectPtr<AActor>> CastMade;

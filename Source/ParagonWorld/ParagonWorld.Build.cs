@@ -21,7 +21,8 @@ public class ParagonWorld : ModuleRules
 			"DeveloperSettings",
 			"LevelSequence",
 			"AudioMixer",
-			"MovieScene"
+			"MovieScene",
+			"SlateCore"
 		});
 
 		PublicIncludePaths.Add(ModuleDirectory);

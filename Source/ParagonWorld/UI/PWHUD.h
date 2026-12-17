@@ -10,6 +10,16 @@ class APWGameMode;
 class UPWGameplayAbility;
 class UFont;
 
+/** The lettering of the HUD. Drawn from outlines at the exact size of the screen, so it is sharp at every resolution. */
+enum class EPWFace : uint8
+{
+	Small,  // details and lists
+	Medium, // names, messages
+	Large,  // what people say
+	Head,   // labels and names: bold and condensed
+	Title   // the name of a screen
+};
+
 /**
  * Canvas HUD (pure C++, no widget assets): vitals + XP, hotbar with
  * endurance cost and cooldown sweep, crosshair, enemy nameplates,
@@ -85,19 +95,19 @@ protected:
 	void DrawTalk(const APWPlayerCharacter* Hero);
 	void DrawTip(const class APWPlayerCharacter* Hero);
 	/** Splits Text into rows no wider than MaxW. */
-	void WrapText(const FString& Text, UFont* Font, float MaxW, TArray<FString>& OutRows);
+	void WrapText(const FString& Text, EPWFace Font, float MaxW, TArray<FString>& OutRows);
 	void DrawFloatingText(float DeltaSeconds);
 	void DrawDamageFlash();
 	void DrawImpactFrame();
 	void DrawPanel(float X, float Y, float W, float H);
 	void DrawCaption(float X, float Y, float W, float H);
-	void DrawInkText(const FString& Text, float X, float Y, const FLinearColor& Color, float Scale, UFont* Font, float Outline = 2.f);
+	void DrawInkText(const FString& Text, float X, float Y, const FLinearColor& Color, float Scale, EPWFace Font, float Outline = 2.f);
 	void DrawBurst(float CenterX, float CenterY, float Radius, float Alpha, int32 Seed);
 	void DrawTriangle(const FVector2D& A, const FVector2D& B, const FVector2D& C, const FLinearColor& Color);
 	void DrawInteractPrompt(const APWPlayerCharacter* Hero, const APWGameMode* GM);
 
-	void DrawBar(float X, float Y, float W, float H, float Fraction, const FLinearColor& Fill, const FString& Label);
-	void DrawTextCentered(const FString& Text, float CenterX, float Y, const FLinearColor& Color, float Scale = 1.f, UFont* Font = nullptr);
+	void DrawBar(float X, float Y, float W, float H, float Fraction, const FLinearColor& Fill, const FString& Label, const FString& Value = FString(), float Ghost = 0.f);
+	void DrawTextCentered(const FString& Text, float CenterX, float Y, const FLinearColor& Color, float Scale = 1.f, EPWFace Font = EPWFace::Medium);
 	void DrawFrame(float X, float Y, float W, float H, const FLinearColor& Color, float Thickness = 2.f);
 
 	struct FFloatingText
@@ -128,12 +138,45 @@ protected:
 	float LastHitTime = -100.f;
 	bool bShowHelp = false;
 
-	/** The HUD is laid out for 1280x720 and shrunk as a whole on smaller viewports. */
+	/** The HUD is laid out for at least 1280x720 and drawn larger or smaller as a whole. */
 	float HudScale = 1.f;
 
-	UFont* SmallFont() const;
-	UFont* MediumFont() const;
-	UFont* LargeFont() const;
+	static EPWFace SmallFont() { return EPWFace::Small; }
+	static EPWFace MediumFont() { return EPWFace::Medium; }
+	static EPWFace LargeFont() { return EPWFace::Large; }
+	static EPWFace HeadFont() { return EPWFace::Head; }
+
+	/** These take the place of AHUD's own, which draw a fixed-size picture font. */
+	void DrawText(const FString& Text, const FLinearColor& Color, float X, float Y, EPWFace Font = EPWFace::Medium, float Scale = 1.f);
+	void GetTextSize(const FString& Text, float& OutW, float& OutH, EPWFace Font = EPWFace::Medium, float Scale = 1.f) const;
+	struct FSlateFontInfo MakeFont(EPWFace Face, float Scale, float& OutDrawScale) const;
+	UPROPERTY(Transient)
+	mutable TObjectPtr<UFont> Letters;
+
+	/** Text in which "[E]" is drawn as a key cap. Returns its width; bDraw false only measures. */
+	float DrawKeyed(const FString& Text, float X, float Y, const FLinearColor& Color, EPWFace Font = EPWFace::Medium, bool bDraw = true);
+	void DrawKeyedCentered(const FString& Text, float CenterX, float Y, const FLinearColor& Color, EPWFace Font = EPWFace::Medium);
+	/** The same on a small panel of its own, for prompts over the street. */
+	void DrawPrompt(const FString& Text, float CenterX, float Y, const FLinearColor& Color);
+	/** A full screen's panel: rounded, with its title on top. */
+	void DrawScreen(float X, float Y, float W, float H, const FString& Title);
+	void DrawRounded(float X, float Y, float W, float H, const FLinearColor& Color, bool bEdge = false, float Corner = 7.f);
+	void DrawDisc(const FVector2D& Center, float Radius, const FLinearColor& Color, bool bRing = false);
+	void DrawDiamond(const FVector2D& Center, float Radius, const FLinearColor& Color);
+	class UTexture2D* GetShape(const TCHAR* Name);
+	/** A health bar's pale trail: what the last blows took drains away after them. */
+	float Trail(FName Bar, const UObject* Whose, float Fraction);
+	struct FTrail { TWeakObjectPtr<const UObject> Whose; float Value = 1.f; };
+	TMap<FName, FTrail> Trails;
+
+public:
+	/** For the self-test: the HUD's own lettering was found, and how large the display is drawn. */
+	bool HasLetters() const { return Letters != nullptr; }
+	float GetHudScale() const { return HudScale; }
+	static float PickHudScale(float ViewW, float ViewH, float Size);
+	float MeasureForTest(const FString& Text, int32 Face) const { float W = 0.f, H = 0.f; GetTextSize(Text, W, H, static_cast<EPWFace>(Face)); return W; }
+
+protected:
 
 	// --- Pictures (made in code on first use, see PWHUDArt) ---
 	UPROPERTY(Transient)
