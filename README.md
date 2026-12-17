@@ -198,7 +198,7 @@ The game can play itself and check that everything works (close the Unreal edito
 & "C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe" "C:\Users\ARYEZ\ParagonWorld\ParagonWorld.uproject" -game -windowed -ResX=1280 -ResY=720 -PWSelfTest -PWSelfTestWarmup=25 -nosound
 ```
 
-It runs for about a minute (flight, all three powers, enemy AI, level-up and power choice, the contact
+It runs for about ten minutes (flight, all three powers, enemy AI, level-up and power choice, the contact
 mission, boss, defeat and respawn), then quits. Results land in `Saved/SelfTest/`: `report.txt`
 (PASS/FAIL per check) and numbered screenshots. The code is in `Source/ParagonWorld/Test/` and only
 activates with the `-PWSelfTest` flag. It never reads or writes your saved hero.
