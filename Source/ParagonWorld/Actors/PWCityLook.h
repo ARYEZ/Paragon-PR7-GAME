@@ -43,6 +43,11 @@ public:
 	float GetSunHeight() const;
 	float GetSunBrightness() const;
 	bool IsGradeOn() const;
+	/** Cars should have their lights on. */
+	bool IsDark() const;
+	/** Pieces of building with rooms behind their windows, and how bright those rooms are now. */
+	int32 GetNumWindows() const { return NumWindows; }
+	float GetWindowLight() const;
 	const APostProcessVolume* GetGrade() const { return Grade; }
 
 	/** The comic-book ink (outlines and clean tones) over whichever look is showing. */
@@ -68,6 +73,13 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<USkyLightComponent> SkyLight;
 	UPROPERTY(Transient) TObjectPtr<UExponentialHeightFogComponent> Fog;
 	UPROPERTY(Transient) TArray<TObjectPtr<ULocalLightComponent>> Lamps;
+
+	/** The buildings' materials that have rooms behind their windows: one shared copy of each, so the level still draws in batches. */
+	struct FWindowLight { FName Parameter; FLinearColor Shipped; };
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> Windows;
+	TArray<TArray<FWindowLight>> WindowLights;
+	int32 NumWindows = 0;
+	void FindWindows();
 
 	// The level as shipped, to scale from and to go back to.
 	FRotator SunRotation0 = FRotator::ZeroRotator;

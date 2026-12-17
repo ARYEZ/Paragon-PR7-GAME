@@ -1,5 +1,8 @@
 #include "Game/PWGameMode.h"
+#include "Actors/PWCityLife.h"
 #include "Actors/PWCityLook.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Core/PWAssetSettings.h"
 #include "UObject/UnrealType.h"
 #include "UObject/SoftObjectPtr.h"
@@ -129,6 +132,7 @@ void APWGameMode::BeginPlay()
 	ExpandNavigation();
 	APWPowerVisual::PreloadEffects();
 	GetWorld()->SpawnActor<APWCityLook>(APWCityLook::StaticClass(), FTransform::Identity);
+	if (!FParse::Param(FCommandLine::Get(), TEXT("PWNoCityLife"))) { GetWorld()->SpawnActor<APWCityLife>(APWCityLife::StaticClass(), FTransform::Identity); }
 	// (A moment later: the saved hero has to be loaded first, to know which places are already found.)
 	FTimerHandle PlacesHandle;
 	GetWorldTimerManager().SetTimer(PlacesHandle, this, &APWGameMode::SpawnExplorationMarkers, 1.f, false);
@@ -238,6 +242,11 @@ void APWGameMode::OnEnemyKilled(APWEnemyCharacter* Enemy, AActor* Killer)
 
 	MaybeDropInspiration(Enemy);
 	MaybeDropEnhancement(Enemy);
+
+	if (Enemy->GetRank() == EPWEnemyRank::Boss || Enemy->GetRank() == EPWEnemyRank::Monster)
+	{
+		if (APWCityLife* City = APWCityLife::Get(this)) { City->SetNews(Enemy->GetCharacterName().ToString()); }
+	}
 
 	if (MissionState != EPWMissionState::Active)
 	{

@@ -1,6 +1,7 @@
 #include "Core/PWLook.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/Crc.h"
@@ -82,6 +83,26 @@ int32 PWLook::Wear(USkeletalMeshComponent* Mesh, const FPWCostume& Look, float B
 	Mesh->SetRelativeScale3D(FVector(BaseScale * FMath::Clamp(Look.Scale, 0.5f, 2.f)));
 	Hide(Mesh, Look.HideBones);
 	int32 Painted = Paint(Mesh, Look.Colors);
+
+	if (const USkeletalMesh* Model = Mesh->GetSkeletalMeshAsset())
+	{
+		const FSkeletalMeshRenderData* Render = Model->GetResourceForRendering();
+		const TArray<FName> Slots = Mesh->GetMaterialSlotNames();
+		for (int32 LOD = 0; Render && LOD < Render->LODRenderData.Num(); ++LOD)
+		{
+			Mesh->ShowAllMaterialSections(LOD);
+			const auto& Sections = Render->LODRenderData[LOD].RenderSections;
+			for (int32 i = 0; i < Sections.Num(); ++i)
+			{
+				const int32 Slot = Sections[i].MaterialIndex;
+				const FString Name = Slots.IsValidIndex(Slot) ? Slots[Slot].ToString() : FString();
+				if (Look.HideParts.ContainsByPredicate([&Name](const FString& Part) { return Name.Contains(Part); }))
+				{
+					Mesh->ShowMaterialSection(Slot, i, false, LOD);
+				}
+			}
+		}
+	}
 
 	// The pieces of the look before this one go, this one's come.
 	static const FName ExtraTag(TEXT("PWLookExtra"));

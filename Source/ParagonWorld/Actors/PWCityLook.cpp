@@ -17,6 +17,8 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/LocalLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/VolumetricCloudComponent.h"
@@ -72,6 +74,8 @@ void APWCityLook::BeginPlay()
 	if (SkyLight) { SkyIntensity0 = SkyLight->Intensity; SkyColor0 = SkyLight->LightColor; }
 	if (Fog) { FogDensity0 = Fog->FogDensity; HazeDensity0 = Fog->SecondFogData.FogDensity; HazeFalloff0 = Fog->SecondFogData.FogHeightFalloff; }
 	if (const IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Tonemapper.Sharpen"))) { Sharpen0 = V->GetFloat(); }
+
+	FindWindows();
 
 	// One picture grade for the whole city, on top of whatever the level has.
 	Grade = World->SpawnActor<APostProcessVolume>(APostProcessVolume::StaticClass(), FTransform::Identity);
@@ -149,6 +153,56 @@ float APWCityLook::GetLampBrightness() const
 	return Lamps.Num() > 0 && Lamps[0] ? Lamps[0]->Intensity : 0.f;
 }
 
+bool APWCityLook::IsDark() const
+{
+	return GetSettings(Look).bDark;
+}
+
+float APWCityLook::GetWindowLight() const
+{
+	return Windows.Num() && WindowLights[0].Num() ? Windows[0]->K2_GetVectorParameterValue(WindowLights[0][0].Parameter).GetLuminance() : 0.f;
+}
+
+void APWCityLook::FindWindows()
+{
+	TMap<UMaterialInterface*, int32> Known; // INDEX_NONE = no rooms in this one
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		TInlineComponentArray<UStaticMeshComponent*> Meshes(*It);
+		for (UStaticMeshComponent* Mesh : Meshes)
+		{
+			if (!Mesh->GetStaticMesh() || !Mesh->GetStaticMesh()->GetName().Contains(TEXT("Building"))) { continue; }
+			for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+			{
+				UMaterialInterface* Material = Mesh->GetMaterial(Slot);
+				if (!Material || Material->IsA<UMaterialInstanceDynamic>()) { continue; }
+				const int32* Found = Known.Find(Material);
+				int32 Index = Found ? *Found : INDEX_NONE;
+				if (!Found)
+				{
+					TArray<FWindowLight> Rooms;
+					for (const TCHAR* Name : { TEXT("Interior Emissive Warm"), TEXT("Interior Emissive Cool"), TEXT("Interior Emissive Tint") })
+					{
+						FLinearColor Value;
+						if (Material->GetVectorParameterValue(FMaterialParameterInfo(Name), Value)) { Rooms.Add({ Name, Value }); }
+					}
+					if (Rooms.Num())
+					{
+						Index = Windows.Add(UMaterialInstanceDynamic::Create(Material, this));
+						WindowLights.Add(Rooms);
+					}
+					Known.Add(Material, Index);
+				}
+				if (Index != INDEX_NONE)
+				{
+					Mesh->SetMaterial(Slot, Windows[Index]);
+					++NumWindows;
+				}
+			}
+		}
+	}
+}
+
 bool APWCityLook::IsGradeOn() const
 {
 	return Grade && Grade->bEnabled;
@@ -201,6 +255,10 @@ void APWCityLook::SetLook(int32 Index, bool bRemember)
 		Fog->SecondFogData.FogHeightFalloff = bOn ? 0.03f : HazeFalloff0;
 		Fog->SetFogDensity(bOn ? FogDensity0 * L.FogScale : FogDensity0);
 		Fog->MarkRenderStateDirty();
+	}
+	for (int32 i = 0; i < Windows.Num(); ++i)
+	{
+		for (const FWindowLight& Room : WindowLights[i]) { Windows[i]->SetVectorParameterValue(Room.Parameter, Room.Shipped * (bOn ? FMath::Max(0.f, L.WindowLight) : 1.f)); }
 	}
 	for (int32 i = 0; i < Lamps.Num(); ++i)
 	{

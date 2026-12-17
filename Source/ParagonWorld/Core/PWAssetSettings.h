@@ -106,6 +106,14 @@ struct FPWCityLookSettings
 	UPROPERTY(EditAnywhere, Category = "Look")
 	float Haze = 0.f;
 
+	/** How bright the rooms behind the windows are. 1 = as the pack made them (nearly dark). */
+	UPROPERTY(EditAnywhere, Category = "Look")
+	float WindowLight = 1.f;
+
+	/** Cars drive with their lights on. */
+	UPROPERTY(EditAnywhere, Category = "Look")
+	bool bDark = false;
+
 	/** Sharpening, 0 = none. */
 	UPROPERTY(EditAnywhere, Category = "Picture")
 	float Sharpen = 0.5f;
@@ -327,9 +335,86 @@ struct FPWCostume
 	UPROPERTY(EditAnywhere, Category = "Costume")
 	TSoftObjectPtr<class UAnimSequenceBase> MoveAnim;
 
+	/** For people on the sidewalk: how it walks. */
+	UPROPERTY(EditAnywhere, Category = "Costume")
+	TSoftObjectPtr<class UAnimSequenceBase> WalkAnim;
+
+	/** Parts of the model left out of the picture, by the name of their material slot (e.g. "LegBelt"). */
+	UPROPERTY(EditAnywhere, Category = "Costume")
+	TArray<FString> HideParts;
+
 	/** Size, on top of the character's own (used for the citizens, who are not all one height). */
 	UPROPERTY(EditAnywhere, Category = "Costume")
 	float Scale = 1.f;
+};
+
+/** One street: the line down its middle. Streets that end at the same place meet in a junction with traffic lights. */
+USTRUCT(BlueprintType)
+struct FPWCityStreet
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Street")
+	TArray<FVector2D> Points;
+
+	/** From the middle to the kerb, in cm. */
+	UPROPERTY(EditAnywhere, Category = "Street")
+	float HalfWidth = 1000.f;
+
+	/** How far from the middle each driving lane is, in cm; the same on both sides. */
+	UPROPERTY(EditAnywhere, Category = "Street")
+	TArray<float> Lanes;
+};
+
+USTRUCT(BlueprintType)
+struct FPWCityCarLook
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Car")
+	TSoftObjectPtr<USkeletalMesh> Mesh;
+
+	/** The paint, slot by slot (copies made by Tools/make_car_materials.py; the pack's own are not made for moving models). */
+	UPROPERTY(EditAnywhere, Category = "Car")
+	TArray<TSoftObjectPtr<class UMaterialInterface>> Materials;
+
+	/** How common it is, next to the others. */
+	UPROPERTY(EditAnywhere, Category = "Car")
+	float Share = 1.f;
+};
+
+/** Traffic, people on the sidewalks, traffic lights and steam. */
+USTRUCT(BlueprintType)
+struct FPWCityLifeSettings
+{
+	GENERATED_BODY()
+
+	/** How many moving cars and people there are around the hero at a time. 0 = none. */
+	UPROPERTY(EditAnywhere, Category = "City")
+	int32 MaxCars = 16;
+
+	UPROPERTY(EditAnywhere, Category = "City")
+	int32 MaxPeople = 22;
+
+	/** Rising from every so-many-th manhole. */
+	UPROPERTY(EditAnywhere, Category = "City", meta = (AllowedClasses = "/Script/Engine.ParticleSystem"))
+	FSoftObjectPath Steam;
+
+	UPROPERTY(EditAnywhere, Category = "City")
+	int32 SteamEvery = 3;
+
+	UPROPERTY(EditAnywhere, Category = "City")
+	float SteamScale = 1.f;
+
+	UPROPERTY(EditAnywhere, Category = "City")
+	TArray<FPWCityStreet> Streets;
+
+	UPROPERTY(EditAnywhere, Category = "City")
+	TArray<FPWCityCarLook> Cars;
+
+	/** Who walks about. Each needs an Idle Anim, a Walk Anim and a Move Anim (a run). */
+	UPROPERTY(EditAnywhere, Category = "City")
+	TArray<FPWCostume> People;
 };
 
 /**
@@ -429,6 +514,10 @@ public:
 	/** The comic-book ink drawn over every look (F7). */
 	UPROPERTY(Config, EditAnywhere, Category = "City")
 	FPWInkSettings Ink;
+
+	/** Traffic, people, traffic lights and steam. */
+	UPROPERTY(Config, EditAnywhere, Category = "City")
+	FPWCityLifeSettings CityLife;
 
 	/**
 	 * Montages played when powers fire. Keys used by code:

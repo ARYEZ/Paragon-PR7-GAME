@@ -69,6 +69,7 @@ void APWPlayerCharacter::BeginPlay()
 	Super::BeginPlay();
 	ApplyVisual(UPWAssetSettings::Get()->Player, FLinearColor(0.3f, 0.4f, 1.f));
 	ApplyCostume();
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_GameTraceChannel1, ECR_Block); // the city's moving cars are solid to the hero only
 }
 
 void APWPlayerCharacter::PossessedBy(AController* NewController)

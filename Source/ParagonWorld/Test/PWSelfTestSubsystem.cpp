@@ -2,6 +2,7 @@
 #include "Animation/SkeletalMeshActor.h"
 #include "Core/PWLook.h"
 #include "UI/PWHUDArt.h"
+#include "Actors/PWCityLife.h"
 #include "Actors/PWCityLook.h"
 #include "Engine/PostProcessVolume.h"
 #include "Animation/PWSimpleAnimInstance.h"
@@ -841,6 +842,85 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Add(TEXT("Icon probe: HUD picture"), 0.8f, [this]() { Shot(TEXT("i2_hud")); });
 		Add(TEXT("Icon probe: choose"), 0.3f, [this]() { if (APWPlayerState* PS = HeroState()) { while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); } } });
 		Add(TEXT("Icon probe: HUD picture later"), 1.5f, [this]() { Shot(TEXT("i3_hud")); });
+		Add(TEXT("Done"), 1.5f, [this]() {});
+		return;
+	}
+
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWCityLifeProbe")))
+	{
+		// A gallery, not a test: traffic, people, signals and lit windows, with what the city was doing at each picture.
+		Add(TEXT("City life probe: set up"), 20.f, [this]()
+		{
+			APWPlayerCharacter* H = Hero();
+			if (!H || !GM()) { return; }
+			GM()->CancelEvents();
+			for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+			H->AddDamageResistance(0.99f, 600.f);
+			if (APWPlayerState* PS = HeroState()) { while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); } }
+			const APWCityLook* Look = APWCityLook::Get(this);
+			const APWCityLife* City = APWCityLife::Get(this);
+			// One of everybody, for a close look; then a car that has to stop for the hero.
+			Note(FString::Printf(TEXT("LIFE windows %d, signals %d, vents %d, parked cars put away %d"), Look ? Look->GetNumWindows() : 0, City ? City->GetNumSignals() : 0, City ? City->GetNumVents() : 0, City ? City->GetNumHidden() : 0));
+		});
+		for (int32 k = 0; k < 7; ++k)
+		{
+			Add(TEXT("City life probe: a car comes"), k == 0 ? 1.f : 3.f, [this, k]()
+			{
+				APWPlayerCharacter* H = Hero();
+				APWCityLife* City = APWCityLife::Get(this);
+				FVector Point, Along;
+				if (!H || !City || !City->FindLane(FVector(4800.f, 7500.f, 0.f), Point, Along)) { return; }
+				if (k >= 5) { if (APWCityLook* Look = APWCityLook::Get(this)) { Look->SetLook(2); } }
+				TeleportHero(Point + FVector(0.f, 0.f, 120.f) - (k == 6 ? Along * 1150.f : FVector::ZeroVector));
+				if (k != 6) { City->PutCarBefore(Point, 1500.f); }
+				const FRotator View[] = {  FRotator(-8.f, 145.f, 0.f), FRotator(-8.f, 215.f, 0.f), FRotator(-20.f, 180.f, 0.f), FRotator(-6.f, 150.f, 0.f), FRotator(-12.f, 200.f, 0.f), FRotator(-8.f, 150.f, 0.f), FRotator(-8.f, 20.f, 0.f) };
+				if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(View[k].Pitch, Along.Rotation().Yaw + View[k].Yaw, 0.f)); }
+			});
+			Add(TEXT("City life probe: car picture"), k == 6 ? 1.5f : 4.f, [this, k]() { Shot(FString::Printf(TEXT("V_car_%d"), k + 1)); });
+		}
+		for (int32 k = 0; k < 3; ++k)
+		{
+			Add(TEXT("City life probe: people come"), 1.5f, [this, k]()
+			{
+				APWCityLife* City = APWCityLife::Get(this);
+				const FVector Where(6250.f, 8000.f + k * 300.f, 120.f);
+				TeleportHero(Where);
+				if (APWPlayerCharacter* H = Hero()) { if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-6.f, 90.f, 0.f)); } }
+				for (int32 p = 0; City && p < 6; ++p) { City->PutPersonNear(Where + FVector(0.f, 350.f + p * 160.f, 0.f)); }
+			});
+			Add(TEXT("City life probe: people picture"), 1.5f, [this, k]() { Shot(FString::Printf(TEXT("V_people_%d"), k + 1)); });
+		}
+		struct FView { const TCHAR* Name; FVector Where; float Yaw; float Pitch; int32 Look; int32 Shots; };
+		static const FView Views[] = {
+			{ TEXT("junction"), FVector(3300.f, 11300.f, 120.f), 42.f, -6.f, 0, 4 }, { TEXT("avenue"), FVector(6100.f, 9000.f, 120.f), 110.f, -5.f, 0, 3 },
+			{ TEXT("sidewalk"), FVector(0.f, 14150.f, 120.f), 5.f, -5.f, 0, 2 }, { TEXT("crossing"), FVector(3400.f, 4150.f, 120.f), -45.f, -5.f, 0, 3 },
+			{ TEXT("signal"), FVector(4400.f, 11800.f, 120.f), 90.f, 4.f, 0, 1 }, { TEXT("roofs"), FVector(4800.f, 9500.f, 3200.f), 90.f, -30.f, 0, 2 },
+			{ TEXT("sunset"), FVector(3300.f, 11300.f, 120.f), 42.f, -4.f, 1, 2 }, { TEXT("night_junction"), FVector(3300.f, 11300.f, 120.f), 42.f, 4.f, 2, 3 },
+			{ TEXT("night_avenue"), FVector(6100.f, 9000.f, 120.f), 110.f, 3.f, 2, 2 }, { TEXT("night_roofs"), FVector(4800.f, 9500.f, 3200.f), 90.f, -15.f, 2, 1 } };
+		for (const FView& View : Views)
+		{
+			Add(TEXT("City life probe: go there"), 1.f, [this, View]()
+			{
+				APWPlayerCharacter* H = Hero();
+				if (!H) { return; }
+				if (APWCityLook* Look = APWCityLook::Get(this)) { if (Look->GetLook() != View.Look) { Look->SetLook(View.Look); } }
+				const bool bUp = View.Where.Z > 1000.f;
+				if (H->IsFlying() != bUp) { H->TryActivatePower(H->GetTravelPower()); }
+				TeleportHero(View.Where);
+				if (bUp) { H->SetActorLocation(View.Where, false, nullptr, ETeleportType::TeleportPhysics); }
+				if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(View.Pitch, View.Yaw, 0.f)); }
+			});
+			for (int32 k = 0; k < View.Shots; ++k)
+			{
+				Add(TEXT("City life probe: picture"), k == 0 ? 7.f : 3.f, [this, View, k]()
+				{
+					extern ENGINE_API float GAverageFPS;
+					Note(FString::Printf(TEXT("LIFE %s %d: %.0f frames a second"), View.Name, k + 1, GAverageFPS));
+					if (const APWCityLife* City = APWCityLife::Get(this)) { for (const FString& Line : City->Describe()) { Note(TEXT("LIFE   ") + Line); } }
+					Shot(FString::Printf(TEXT("V_%s_%d"), View.Name, k + 1));
+				});
+			}
+		}
 		Add(TEXT("Done"), 1.5f, [this]() {});
 		return;
 	}
@@ -5709,6 +5789,13 @@ void UPWSelfTestSubsystem::BuildSteps()
 			Check(Look->GetLampBrightness() > 100.f * Looks[2].LampScale * 0.5f, FString::Printf(TEXT("The street lamps are turned up (%d lamps at %.0f)"), Look->GetNumLamps(), Look->GetLampBrightness()));
 		}
 		Shot(TEXT("67_look_three"));
+		if (Looks.IsValidIndex(2) && Looks[2].WindowLight > 1.f && Look->GetNumWindows() > 0)
+		{
+			const float Night = Look->GetWindowLight();
+			Look->SetLook(0);
+			const float Day = Look->GetWindowLight();
+			Check(Night > Day * 3.f && !Look->IsDark(), FString::Printf(TEXT("The rooms behind the windows are lit at night (%d pieces of building, %.2f against %.2f by day)"), Look->GetNumWindows(), Night, Day));
+		}
 		// On to the last look, which leaves the level as its asset pack made it.
 		int32 Shipped = INDEX_NONE;
 		for (int32 i = 0; i < Looks.Num(); ++i) { if (Looks[i].bAsShipped) { Shipped = i; } }
@@ -5737,6 +5824,90 @@ void UPWSelfTestSubsystem::BuildSteps()
 			TEXT("Bounced light, whole-scene reflections and virtual shadows are on"));
 		Check(Look->GetLook() == 0 && Look->IsGradeOn() && FMath::IsNearlyEqual(Look->GetSunHeight(), SavedA, 1.f) && FMath::IsNearlyEqual(Look->GetSunBrightness(), SavedB, 0.01f),
 			FString::Printf(TEXT("F8 from the last look comes round to the first (%s, sun %.0f degrees up)"), *Look->GetLookName(Look->GetLook()), Look->GetSunHeight()));
+	});
+
+	// ---- The living city: traffic, people on the sidewalks, working lights ----
+	static TWeakObjectPtr<AActor> TestCar;
+	static TWeakObjectPtr<APWEnemyCharacter> TestBully;
+	static FVector LanePoint, LaneAlong;
+	static bool bCity = false;
+	Add(TEXT("Living city: cars and people are about"), 0.5f, [this]()
+	{
+		APWCityLife* City = APWCityLife::Get(this);
+		const FPWCityLifeSettings& Life = GetDefault<UPWAssetSettings>()->CityLife;
+		Check(City != nullptr, TEXT("The city has its traffic and people"));
+		bCity = City && Life.Streets.Num() > 0 && City->GetNumCars() > 0;
+		if (!City) { return; }
+		for (const FString& Line : City->Describe()) { Note(TEXT("City: ") + Line); }
+		Check(City->GetNumCars() >= Life.MaxCars / 2, FString::Printf(TEXT("Cars are driving (%d of %d)"), City->GetNumCars(), Life.MaxCars));
+		Check(City->GetNumPeople() >= Life.MaxPeople / 2, FString::Printf(TEXT("People are on the sidewalks (%d of %d)"), City->GetNumPeople(), Life.MaxPeople));
+		Check(City->GetNumSignals() > 0 && City->GetNumVents() > 0, FString::Printf(TEXT("%d traffic lights work and %d manholes steam"), City->GetNumSignals(), City->GetNumVents()));
+		SavedA = City->GetDistanceDriven();
+		SavedB = City->GetDistanceWalked();
+		if (!bCity || !Hero() || !City->FindLane(FVector(4800.f, 7500.f, 0.f), LanePoint, LaneAlong)) { bCity = false; return; }
+		TeleportHero(LanePoint);
+		if (AController* C = Hero()->GetController()) { C->SetControlRotation(FRotator(-8.f, LaneAlong.Rotation().Yaw + 150.f, 0.f)); }
+		TestCar = City->PutCarBefore(LanePoint, 2500.f);
+	});
+	Add(TEXT("Living city: a car comes along"), 0.8f, [this]()
+	{
+		const APWCityLife* City = APWCityLife::Get(this);
+		if (!bCity || !City) { return; }
+		SavedC = FMath::RoundToInt(City->GetCarSpeed(TestCar.Get()));
+		Check(SavedC > 400, FString::Printf(TEXT("A car comes down the street at %d cm/s"), SavedC));
+		if (Hero()) { SavedLoc = Hero()->GetActorLocation(); }
+	});
+	Add(TEXT("Living city: it stops for the hero"), 4.0f, [this]()
+	{
+		const APWCityLife* City = APWCityLife::Get(this);
+		if (!bCity || !City || !Hero()) { return; }
+		const AActor* Car = TestCar.Get();
+		const float Gap = Car ? FVector::Dist2D(Car->GetActorLocation(), Hero()->GetActorLocation()) : -1.f;
+		Check(Car && City->GetCarSpeed(Car) < 5.f && Gap > 300.f && Gap < 900.f, FString::Printf(TEXT("It stops for the hero standing in the road (%.0f cm away, %.0f cm/s)"), Gap, City->GetCarSpeed(Car)));
+		Check(FVector::Dist2D(SavedLoc, Hero()->GetActorLocation()) < 60.f, TEXT("and does not push the hero"));
+		Shot(TEXT("68_city_car"));
+		if (Car) { Hero()->SetActorLocation(Car->GetActorLocation() + FVector(0.f, 0.f, 290.f), false, nullptr, ETeleportType::TeleportPhysics); Hero()->GetCharacterMovement()->StopMovementImmediately(); }
+	});
+	Add(TEXT("Living city: on its roof"), 0.9f, [this]()
+	{
+		if (!bCity || !Hero() || !TestCar.IsValid()) { return; }
+		const float Up = Hero()->GetActorLocation().Z - Hero()->GetSimpleCollisionHalfHeight() - TestCar->GetActorLocation().Z;
+		Check(Up > 110.f && Up < 190.f && FVector::Dist2D(Hero()->GetActorLocation(), TestCar->GetActorLocation()) < 300.f, FString::Printf(TEXT("The hero can ride on its roof (feet %.0f cm above the road)"), Up));
+		// Off to the side, out of its way.
+		const FVector Right(-LaneAlong.Y, LaneAlong.X, 0.f);
+		TeleportHero(LanePoint + Right * 1000.f);
+	});
+	Add(TEXT("Living city: it drives on"), 4.0f, [this]()
+	{
+		APWCityLife* City = APWCityLife::Get(this);
+		if (!bCity || !City || !Hero()) { return; }
+		const float Gone = TestCar.IsValid() ? FVector::Dist2D(TestCar->GetActorLocation(), LanePoint) : 9999.f;
+		Check(Gone > 800.f, FString::Printf(TEXT("It drives on when the road is clear (%.0f cm further)"), Gone));
+		Check(City->GetDistanceDriven() > SavedA + 2000.f && City->GetDistanceWalked() > SavedB + 500.f, FString::Printf(TEXT("The city keeps moving (%.0f m driven and %.0f m walked meanwhile)"), (City->GetDistanceDriven() - SavedA) / 100.f, (City->GetDistanceWalked() - SavedB) / 100.f));
+		// Trouble on the sidewalk.
+		SavedInt = City->GetNumFleeing();
+		for (int32 i = 0; i < 3; ++i) { City->PutPersonNear(Hero()->GetActorLocation() + LaneAlong * (500.f + i * 150.f)); }
+		const FTransform At(FRotator(0.f, LaneAlong.Rotation().Yaw + 180.f, 0.f), Hero()->GetActorLocation() + LaneAlong * 450.f + FVector(0.f, 0.f, 40.f));
+		APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		if (V)
+		{
+			V->SetupEnemy(EPWEnemyRank::MeleeMinion, 1, nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+			V->FinishSpawning(At);
+		}
+		TestBully = V;
+	});
+	Add(TEXT("Living city: people run from a fight"), 2.0f, [this]()
+	{
+		const APWCityLife* City = APWCityLife::Get(this);
+		if (!bCity || !City) { return; }
+		const APWEnemyAIController* AI = TestBully.IsValid() ? Cast<APWEnemyAIController>(TestBully->GetController()) : nullptr;
+		Check(City->GetNumFleeing() >= 3, FString::Printf(TEXT("People run when a fight starts (%d running, the villain is %s)"), City->GetNumFleeing(), AI && AI->GetCombatTarget() ? TEXT("fighting") : TEXT("idle")));
+		Shot(TEXT("69_city_fight"));
+		if (TestBully.IsValid()) { TestBully->Destroy(); }
+		RefillHero();
+		for (const FString& Line : City->Describe()) { Note(TEXT("City: ") + Line); }
+		Check(City->GetJunctionsCrossed() > 0 && City->GetRedRuns() == 0, FString::Printf(TEXT("Traffic obeys the lights (%d junctions crossed, %d against the other street's green)"), City->GetJunctionsCrossed(), City->GetRedRuns()));
+		Check(City->GetClosestCars() > 216.f, FString::Printf(TEXT("No two cars are inside each other (closest %.0f cm between middles)"), City->GetClosestCars()));
 	});
 
 	// ---- HUD art: every power, inspiration and temporary power has a picture of its own ----
