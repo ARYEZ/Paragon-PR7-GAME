@@ -4,6 +4,7 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraActor.h"
 #include "Actors/PWEnergyFX.h"
+#include "Actors/PWPsychicFX.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Core/PWLook.h"
 #include "UI/PWHUDArt.h"
@@ -124,6 +125,15 @@ TArray<APWEnemyCharacter*> UPWSelfTestSubsystem::AliveMembers(const APWEnemySpaw
 		}
 	}
 	return Result;
+}
+
+static bool PWHasPsiStrokes(UWorld* World, EPWPsi Style)
+{
+	for (TActorIterator<APWPsychicFX> It(World); It; ++It)
+	{
+		if (It->GetStyle() == Style && It->HasStrokes() && !It->GetActorEnableCollision()) { return true; }
+	}
+	return false;
 }
 
 void UPWSelfTestSubsystem::TeleportHero(const FVector& Location)
@@ -2050,6 +2060,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		const float Before = H->GetEndurance();
 		Note(FString::Printf(TEXT("aim=%s muzzle=%s victim=%s"), *H->GetAimPoint().ToCompactString(), *H->GetMuzzleLocation().ToCompactString(), Victim.IsValid() ? *Victim->GetActorLocation().ToCompactString() : TEXT("-")));
 		Check(H->TryActivatePower(Bolt), TEXT("Mind Bolt activates"));
+		Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Bolt), TEXT("Psychic FX: Bolt draws without collision"));
 		Check(FMath::IsNearlyEqual(Before - H->GetEndurance(), 5.f, 0.6f), FString::Printf(TEXT("Mind Bolt costs 5 endurance (spent %.1f)"), Before - H->GetEndurance()));
 		Check(H->GetCooldownRemaining(Bolt) > 0.f, TEXT("Mind Bolt goes on cooldown"));
 		Check(!H->TryActivatePower(Bolt), TEXT("Mind Bolt cannot fire again while recharging"));
@@ -2082,6 +2093,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		SavedA = GroupHP;
 		SavedInt = AliveMembers(StreetGroup.Get()).Num();
 		Check(H->TryActivatePower(Lance), TEXT("Psionic Lance activates"));
+		Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Lance), TEXT("Psychic FX: Lance draws without collision"));
 		Shot(TEXT("05_psionic_lance"));
 	});
 
@@ -2099,6 +2111,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get())) { Total += E->GetHealth(); }
 		SavedB = Total;
 		Check(H->TryActivatePower(Burst), TEXT("Kinetic Burst activates"));
+		Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Burst), TEXT("Psychic FX: Burst draws without collision"));
 		float After = 0.f;
 		for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get())) { After += E->GetHealth(); }
 		Check(After < Total, FString::Printf(TEXT("Kinetic Burst damaged nearby enemies (group HP %.0f -> %.0f)"), Total, After));
@@ -2156,6 +2169,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Victim = Alive[0];
 		AimTarget = Victim;
 		Check(H->TryActivatePower(UPWAbility_PsiBarrier::StaticClass()), TEXT("Psi Barrier activates"));
+		Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Barrier), TEXT("Psychic FX: Barrier draws without collision"));
 		Check(FMath::IsNearlyEqual(H->GetDamageResistance(), 0.5f, 0.01f), TEXT("Psi Barrier gives 50% damage resistance"));
 		const float Before = H->GetHealth();
 		UPWCombatLibrary::ApplyDamage(Alive[0], H, 20.f);
@@ -2166,6 +2180,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWPlayerCharacter* H = Hero();
 		if (!H || AliveMembers(StreetGroup.Get()).Num() == 0) { return; }
 		Check(H->TryActivatePower(UPWAbility_MindLock::StaticClass()), TEXT("Mind Lock activates on the enemy under the crosshair"));
+		Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Lock), TEXT("Psychic FX: Lock draws without collision"));
 		Victim = nullptr;
 		for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get()))
 		{
@@ -2193,6 +2208,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get())) { Before += E->GetHealth(); }
 		if (CountBefore == 0) { return; }
 		Check(H->TryActivatePower(UPWAbility_MindStorm::StaticClass()), TEXT("Mind Storm activates"));
+		Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Storm), TEXT("Psychic FX: Storm draws without collision"));
 		float After = 0.f;
 		for (APWEnemyCharacter* E : AliveMembers(StreetGroup.Get())) { After += E->GetHealth(); }
 		Check(After < Before || AliveMembers(StreetGroup.Get()).Num() < CountBefore, FString::Printf(TEXT("Mind Storm damaged enemies at the crosshair (group HP %.0f -> %.0f)"), Before, After));
@@ -2876,13 +2892,16 @@ void UPWSelfTestSubsystem::BuildSteps()
 		RefillHero();
 		TeleportHero(Prey->GetActorLocation() + FVector(0.f, 0.f, 250.f));
 		Check(H->TryActivatePower(UPWAbility_DreadWave::StaticClass()) && Prey->IsStunned(), TEXT("Dread Wave holds the villains around the hero"));
+		Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Dread), TEXT("Psychic FX: Dread draws without collision"));
 		H->AddEndurance(-60.f);
 		const float End = H->GetEndurance();
 		const float PreyHP = Prey->GetHealth();
 		H->SetCurrentTarget(Prey);
 		Check(H->TryActivatePower(UPWAbility_DrainPsyche::StaticClass()) && H->GetEndurance() > End + 10.f && Prey->GetHealth() < PreyHP,
 			FString::Printf(TEXT("Drain Psyche hurts the target and restores endurance (%.0f -> %.0f)"), End, H->GetEndurance()));
+		Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Drain), TEXT("Psychic FX: Drain draws without collision"));
 		Check(H->TryActivatePower(UPWAbility_Focus::StaticClass()) && H->GetDamageMultiplier() >= 1.39f, FString::Printf(TEXT("Focus boosts damage (x%.2f)"), H->GetDamageMultiplier()));
+		Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Focus), TEXT("Psychic FX: Focus draws without collision"));
 		Shot(TEXT("17_new_powers"));
 
 		// Levels beyond a full hotbar pay out free enhancements.
@@ -3008,6 +3027,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		RefillHero();
 		const bool bCast = H->TryActivatePower(UPWAbility_PsionicEcho::StaticClass());
 		Check(bCast, FString::Printf(TEXT("Psionic Echo can be cast (held=%d, endurance %.0f, recharge left %.1f)"), H->IsStunned() ? 1 : 0, H->GetEndurance(), H->GetCooldownRemaining(UPWAbility_PsionicEcho::StaticClass())));
+		Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Echo), TEXT("Psychic FX: Echo draws without collision"));
 	});
 	Add(TEXT("Psionic Echo fights"), 4.0f, [this]()
 	{
@@ -3086,6 +3106,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		SavedA = Crew[0]->GetHealth();
 		SavedB = H->GetEndurance();
 		Check(H->TryActivatePower(UPWAbility_MindfireAura::StaticClass()) && H->IsPowerActive(UPWAbility_MindfireAura::StaticClass()), TEXT("Mindfire Aura toggles on and stays on"));
+		Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Aura), TEXT("Psychic FX: Aura draws without collision"));
 	});
 	Add(TEXT("Mindfire Aura burns"), 2.6f, [this]()
 	{
@@ -3198,6 +3219,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(bUsed, FString::Printf(TEXT("Turncoat can be used on a lieutenant (it was %.0f m away%s, recharge %.1f s, endurance %.0f)"), Dist / 100.f, bWasHeld ? TEXT(", hero held") : TEXT(""),
 			H->GetCooldownRemaining(UPWAbility_Turncoat::StaticClass()), H->GetEndurance()));
 		Check(Enforcer->IsConfused() && !UPWCombatLibrary::AreHostile(H, Enforcer), FString::Printf(TEXT("the Enforcer is confused and no longer the hero's enemy (%.0f s)"), Enforcer->GetConfuseRemaining()));
+		Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Turn), TEXT("Psychic FX: Turn draws without collision"));
 		const APWEnemyAIController* AI = Cast<APWEnemyAIController>(Enforcer->GetController());
 		const APWEnemyCharacter* Prey = AI ? Cast<APWEnemyCharacter>(AI->GetCombatTarget()) : nullptr;
 		Check(Prey && Prey != Enforcer && !Prey->IsConfused(), FString::Printf(TEXT("it picks one of its own gang as a target (%s)"), Prey ? *Prey->GetCharacterName().ToString() : TEXT("nobody")));
@@ -3283,6 +3305,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		H->SetCurrentTarget(Centre);
 		AimTarget = Centre;
 		Check(H->TryActivatePower(UPWAbility_Hush::StaticClass()), TEXT("Hush can be used on a villain"));
+		Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Dream), TEXT("Psychic FX: Dream draws without collision"));
 		int32 Asleep = 0;
 		for (APWEnemyCharacter* E : Gang) { Asleep += E->IsAsleep() ? 1 : 0; }
 		Check(Centre->IsAsleep() && Asleep >= 2, FString::Printf(TEXT("the target and its neighbours fall asleep (%d of %d)"), Asleep, Gang.Num()));
@@ -4042,6 +4065,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		PS->LearnPower(UPWAbility_SummonFamiliar::StaticClass());
 		SavedA = PS->GetXP() + 100000.f * PS->GetHeroLevel();
 		Check(H->TryActivatePower(UPWAbility_SummonFamiliar::StaticClass()), TEXT("Summon Familiar can be used"));
+		Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Familiar), TEXT("Psychic FX: Familiar draws without collision"));
 		APWEnemyCharacter* Pet = UPWAbility_SummonFamiliar::FindFamiliar(this);
 		Check(Pet && Pet->IsSummoned() && !UPWCombatLibrary::AreHostile(H, Pet) && Pet->GetCharacterName().ToString() == TEXT("Psi Familiar"), TEXT("a Psi Familiar appears on the hero's side"));
 		if (!Pet) { return; }
@@ -5336,6 +5360,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Victim = V;
 		const bool bOn = H->TryActivatePower(UPWAbility_MindVeil::StaticClass()) && H->IsVeiled();
 		Check(bOn, TEXT("Mind Veil toggles on"));
+		Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Veil), TEXT("Psychic FX: Veil draws without collision"));
 		Shot(TEXT("54_mind_veil"));
 	});
 	Add(TEXT("Mind Veil: unnoticed"), 2.5f, [this]()
@@ -5384,6 +5409,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		{
 			const bool bOff = !H->IsPowerActive(UPWAbility_MindVeil::StaticClass());
 			Check(bOff, TEXT("the toggle switches itself off after the ambush"));
+			Check(!PWHasPsiStrokes(GetWorld(), EPWPsi::Veil), TEXT("The veil effect clears after the ambush"));
 			Victim->Destroy();
 		}
 		H->BreakFree(10.f);

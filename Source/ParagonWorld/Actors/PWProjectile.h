@@ -20,6 +20,7 @@ public:
 	/** With a HomingTarget the bolt steers to that character and only affects it (City of Heroes style: attacks go to the target). */
 	/** Optional particle effects (see APWPowerVisual::SpawnEffect): a trail that follows the bolt and bursts where it lands. */
 	void SetEffects(FName Trail, FName Impact, FName WorldHit, float Scale = 1.f);
+	bool bPsychicTrail = false;
 	FName ImpactEffect;
 	FName WorldHitEffect;
 	float EffectScale = 1.f;

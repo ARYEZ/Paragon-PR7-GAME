@@ -1,5 +1,6 @@
 #include "Actors/PWProjectile.h"
 #include "Actors/PWEnergyFX.h"
+#include "Actors/PWPsychicFX.h"
 #include "Core/PWFeel.h"
 #include "Core/PWSound.h"
 #include "Actors/PWPowerVisual.h"
@@ -148,7 +149,14 @@ void APWProjectile::OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Other
 			Struck->AddSlow(SlowFraction, SlowDuration);
 		}
 	}
-	APWPowerVisual::SpawnEffectOrPulse(this, ImpactEffect, GetActorLocation(), 60.f, FLinearColor(1.f, 1.f, 1.f), 0.15f, (-GetVelocity()).Rotation(), EffectScale);
+	if (bPsychicTrail)
+	{
+		APWPsychicFX::Play(this, bLanded ? EPWPsi::Hit : EPWPsi::Glance, GetActorLocation(), 0.28f, bLanded ? 76.f : 38.f);
+	}
+	if (!bPsychicTrail || bLanded)
+	{
+		APWPowerVisual::SpawnEffectOrPulse(this, ImpactEffect, GetActorLocation(), 60.f, FLinearColor(1.f, 1.f, 1.f), 0.15f, (-GetVelocity()).Rotation(), EffectScale);
+	}
 	Destroy();
 }
 
@@ -194,6 +202,7 @@ void APWProjectile::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPri
 			return;
 		}
 		APWPowerVisual::SpawnEffectOrPulse(this, WorldHitEffect, GetActorLocation(), 40.f, FLinearColor(0.8f, 0.8f, 0.8f), 0.12f, Hit.ImpactNormal.Rotation(), EffectScale);
+		if (bPsychicTrail) { APWPsychicFX::Play(this, EPWPsi::Glance, Hit.ImpactPoint, 0.23f, 63.f); }
 		Destroy();
 	}
 }
