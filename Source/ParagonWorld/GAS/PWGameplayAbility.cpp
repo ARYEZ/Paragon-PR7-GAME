@@ -4,6 +4,7 @@
 #include "Actors/PWPowerVisual.h"
 #include "Engine/World.h"
 #include "Game/PWGameMode.h"
+#include "Game/PWPlayerState.h"
 #include "ParagonWorld.h"
 #include "Characters/PWCharacterBase.h"
 
@@ -63,8 +64,21 @@ void UPWGameplayAbility::GetCooldownTimeRemainingAndDuration(FGameplayAbilitySpe
 void UPWGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
 {
 	APWCharacterBase* Character = GetPWCharacter(ActorInfo);
-	if (!Character || !CheckTargeting(Character) || !CanExecutePower(Character) || !CommitAbility(Handle, ActorInfo, ActivationInfo))
+	const auto ReportPreview = [this, Character](const TCHAR* Status)
 	{
+		if (!Character || !Character->IsPlayerHero() || !APWPlayerState::IsPsychicPreview()) { return; }
+		const FString Line = FString::Printf(TEXT("%s - %s"), *PowerName.ToString(), Status);
+		UE_LOG(LogParagonWorld, Display, TEXT("PWCAST %s"), *Line);
+		if (APWGameMode* GM = Character->GetWorld()->GetAuthGameMode<APWGameMode>())
+		{
+			GM->ShowMessage(Line, PowerColor, 1.5f);
+		}
+	};
+	const bool bTargetOK = Character && CheckTargeting(Character);
+	const bool bReady = bTargetOK && CanExecutePower(Character);
+	if (!bReady || !CommitAbility(Handle, ActorInfo, ActivationInfo))
+	{
+		if (bTargetOK) { ReportPreview(bReady ? TEXT("Commit refused") : TEXT("Power conditions unmet")); }
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, true);
 		return;
 	}
@@ -92,6 +106,7 @@ void UPWGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle
 
 	const int32 SoundsBefore = PWSound::GetNumPlayed();
 	const bool bStays = ExecutePower(Character);
+	ReportPreview(TEXT("Cast executed"));
 	if (Character->IsPlayerHero() && PWSound::GetNumPlayed() == SoundsBefore)
 	{
 		// Powers with no effect of their own still answer the key.
