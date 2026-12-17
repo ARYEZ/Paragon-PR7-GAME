@@ -92,6 +92,18 @@ void APWHUD::DrawHUD()
 	const APWPlayerCharacter* Hero = Cast<APWPlayerCharacter>(GetOwningPawn());
 	const APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>();
 
+	if (Hero && Hero->IsTalking())
+	{
+		// A conversation has the screen to itself.
+		DrawTalk(Hero);
+		if (bScaled)
+		{
+			Canvas->Canvas->PopTransform();
+			Canvas->ClipX = RealClipX;
+			Canvas->ClipY = RealClipY;
+		}
+		return;
+	}
 	if (Hero)
 	{
 		DrawImpactFrame();
@@ -792,6 +804,40 @@ void APWHUD::DrawMessages(const APWGameMode* GM, bool bScreenOpen)
 		}
 		Y += 4.f;
 	}
+}
+
+void APWHUD::DrawTalk(const APWPlayerCharacter* Hero)
+{
+	const float Time = Hero->GetTalkTime();
+	const float In = FMath::SmoothStep(0.f, 0.45f, Time);
+	// Picture bars slide in, and the words go along the bottom.
+	const float Bar = 58.f * In;
+	DrawRect(FLinearColor::Black, 0.f, 0.f, Canvas->ClipX, Bar);
+	DrawRect(FLinearColor::Black, 0.f, Canvas->ClipY - Bar, Canvas->ClipX, Bar + 1.f);
+	if (In < 0.6f)
+	{
+		return;
+	}
+	UFont* Words = LargeFont();
+	const float Big = Canvas->ClipY >= 1000.f ? 1.5f : 1.1f; // (the HUD is not enlarged at 1080p)
+	float CharW = 0.f, CharH = 0.f;
+	GetTextSize(TEXT("Wg"), CharW, CharH, Words, Big);
+	const float Step = CharH + 8.f;
+	const float W = FMath::Min(CharH * 46.f, Canvas->ClipX - 80.f), X = (Canvas->ClipX - W) * 0.5f;
+	TArray<FString> Rows;
+	WrapText(Hero->GetTalkLine(), Words, (W - 48.f) / Big, Rows);
+	const float H = 22.f + (Rows.Num() + 1) * Step, Y = Canvas->ClipY - 58.f - 18.f - H;
+	DrawRect(PR7Screen(0.86f), X, Y, W, H);
+	DrawRect(PR7Orange, X, Y, 4.f, H);
+	DrawText(Hero->GetTalkName(), PR7Orange, X + 24.f, Y + 12.f, Words, Big);
+	// The words come at the pace of speech.
+	int32 Show = FMath::FloorToInt((Time - 0.3f) * 60.f);
+	for (int32 i = 0; i < Rows.Num() && Show > 0; ++i)
+	{
+		DrawText(Rows[i].Left(Show), PR7Pearl, X + 24.f, Y + 12.f + (i + 1) * Step, Words, Big);
+		Show -= Rows[i].Len();
+	}
+	DrawTextCentered(TEXT("[E] Carry on"), Canvas->ClipX * 0.5f, Canvas->ClipY - 38.f, PR7Hex(0xE8E8EA, 0.8f), 1.f, SmallFont());
 }
 
 void APWHUD::WrapText(const FString& Text, UFont* Font, float MaxW, TArray<FString>& OutRows)

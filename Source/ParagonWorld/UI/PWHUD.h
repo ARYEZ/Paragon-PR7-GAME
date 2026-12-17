@@ -82,6 +82,7 @@ protected:
 	void DrawMission(const APWPlayerCharacter* Hero, const APWGameMode* GM);
 	void DrawMessages(const APWGameMode* GM, bool bScreenOpen);
 	void DrawPowerChoice(const APWPlayerState* PS);
+	void DrawTalk(const APWPlayerCharacter* Hero);
 	void DrawTip(const class APWPlayerCharacter* Hero);
 	/** Splits Text into rows no wider than MaxW. */
 	void WrapText(const FString& Text, UFont* Font, float MaxW, TArray<FString>& OutRows);

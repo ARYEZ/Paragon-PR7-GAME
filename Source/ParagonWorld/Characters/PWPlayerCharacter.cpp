@@ -1,4 +1,10 @@
 #include "Characters/PWPlayerCharacter.h"
+#include "Camera/CameraActor.h"
+#include "Components/SpotLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Game/PWContactNPC.h"
+#include "AI/PWEnemyAIController.h"
+#include "Characters/PWEnemyCharacter.h"
 #include "Core/PWSound.h"
 #include "Components/AudioComponent.h"
 #include "Core/PWLook.h"
@@ -407,8 +413,135 @@ void APWPlayerCharacter::Tick(float DeltaSeconds)
 			CurrentTarget = nullptr;
 		}
 	}
+	UpdateTalk(DeltaSeconds);
 	UpdateCameraFeel(DeltaSeconds);
 	UpdateWind(DeltaSeconds);
+}
+
+// ---------------------------------------------------------------------------
+// Talking
+// ---------------------------------------------------------------------------
+
+bool APWPlayerCharacter::IsFightNear() const
+{
+	for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It)
+	{
+		if (It->IsDead() || It->GetTeamId() == GetTeamId()) { continue; }
+		const float Distance = FVector::Dist(It->GetActorLocation(), GetActorLocation());
+		const APWEnemyAIController* Mind = Cast<APWEnemyAIController>(It->GetController());
+		if (Distance < 500.f || (Distance < 2500.f && Mind && Mind->GetCombatTarget())) { return true; }
+	}
+	return false;
+}
+
+void APWPlayerCharacter::StartTalk(APWContactNPC* Who, const FString& Name, const FString& Line)
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!Who || !PC || bDead || !PWFeel::Get().bTalkCloseUp || IsFightNear())
+	{
+		return;
+	}
+	const USkeletalMeshComponent* Body = Who->GetBodyMesh();
+	const FVector Head = Body && Body->GetBoneIndex(TEXT("head")) != INDEX_NONE ? Body->GetBoneLocation(TEXT("head")) + FVector(0.f, 0.f, 6.f) : Who->GetActorLocation() + FVector(0.f, 0.f, 70.f);
+	const FVector Here = Who->GetActorLocation();
+	const FVector Middle(Here.X, Here.Y, Head.Z); // (the head is wherever the idle has it; they are about to turn round)
+	const FVector ToHero = (GetActorLocation() - Here).GetSafeNormal2D();
+	// From beside the hero, on whichever side is clear.
+	FVector From = FVector::ZeroVector;
+	float Side = 0.f;
+	for (const float Angle : { 30.f, -30.f, 50.f, -50.f })
+	{
+		const FVector Try = Middle + ToHero.RotateAngleAxis(Angle, FVector::UpVector) * 175.f + FVector(0.f, 0.f, 4.f);
+		FHitResult Hit;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(PWTalk), false, this);
+		Params.AddIgnoredActor(Who);
+		if (!GetWorld()->SweepSingleByChannel(Hit, Middle, Try, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(14.f), Params))
+		{
+			From = Try;
+			Side = Angle > 0.f ? 1.f : -1.f;
+			break;
+		}
+	}
+	if (Side == 0.f)
+	{
+		return; // boxed in: the words still show at the top as they always did
+	}
+	if (!TalkCamera)
+	{
+		TalkCamera = GetWorld()->SpawnActor<ACameraActor>();
+		if (!TalkCamera) { return; }
+		UCameraComponent* Lens = TalkCamera->GetCameraComponent();
+		Lens->bConstrainAspectRatio = false;
+		Lens->SetFieldOfView(34.f);
+		// The street behind goes soft, as with a portrait lens.
+		FPostProcessSettings& Post = Lens->PostProcessSettings;
+		Post.bOverride_DepthOfFieldFstop = true;
+		Post.DepthOfFieldFstop = 1.8f;
+		Post.bOverride_DepthOfFieldFocalDistance = true;
+		Post.DepthOfFieldFocalDistance = 170.f;
+		Post.bOverride_MotionBlurAmount = true;
+		Post.MotionBlurAmount = 0.f;
+		TalkLamp = NewObject<USpotLightComponent>(TalkCamera);
+		TalkLamp->SetupAttachment(Lens);
+		TalkLamp->SetMobility(EComponentMobility::Movable);
+		TalkLamp->SetIntensityUnits(ELightUnits::Candelas);
+		TalkLamp->SetInnerConeAngle(8.f);
+		TalkLamp->SetOuterConeAngle(26.f);
+		TalkLamp->SetAttenuationRadius(420.f);
+		TalkLamp->SetSourceRadius(22.f);
+		TalkLamp->SetLightColor(FLinearColor(1.f, 0.93f, 0.85f));
+		TalkLamp->RegisterComponent();
+	}
+	const FVector Right = FVector::CrossProduct(FVector::UpVector, (Middle - From).GetSafeNormal2D());
+	// The face sits a little to one side, looking into the picture.
+	const FVector Look = Middle - Right * (Side * 11.f) + FVector(0.f, 0.f, -9.f);
+	TalkCamera->SetActorLocationAndRotation(From, (Look - From).Rotation());
+	TalkLamp->SetRelativeLocation(FVector(-20.f, -Side * 95.f, 60.f));
+	TalkLamp->SetWorldRotation((Middle - TalkLamp->GetComponentLocation()).Rotation());
+	TalkLamp->SetIntensity(6.f * FMath::Max(0.f, PWFeel::Get().TalkLight));
+	TalkLamp->SetVisibility(true);
+
+	TalkWith = Who;
+	TalkName = Name;
+	TalkLine = Line;
+	TalkTime = 0.f;
+	TalkLength = FMath::Clamp(2.2f + 0.05f * Line.Len(), 3.5f, 10.f);
+	bTalking = true;
+	SetResting(false);
+	PC->SetViewTarget(TalkCamera); // a cut, as in a film: flying there would go through the hero
+}
+
+void APWPlayerCharacter::EndTalk()
+{
+	if (!bTalking)
+	{
+		return;
+	}
+	bTalking = false;
+	if (TalkLamp) { TalkLamp->SetVisibility(false); }
+	APlayerController* PC = Cast<APlayerController>(GetController());
+	if (PC && PC->GetViewTarget() == TalkCamera)
+	{
+		PC->SetViewTargetWithBlend(this, 0.35f, VTBlend_EaseInOut, 2.f);
+	}
+	if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+	{
+		GM->HoldMessages(TalkTime, TalkName + TEXT(":")); // what came up meanwhile was not on screen
+	}
+}
+
+void APWPlayerCharacter::UpdateTalk(float DeltaSeconds)
+{
+	if (!bTalking)
+	{
+		return;
+	}
+	TalkTime += DeltaSeconds;
+	const bool bScreen = bEnhanceScreen || bInfoScreen || bCreateScreen || IsMapOpen() || IsJournalOpen();
+	if (TalkTime >= TalkLength || bDead || bScreen || IsFightNear() || IsStunned() || !TalkWith.IsValid() || !TalkWith->IsInRange(this) || (TalkTime > 0.25f && GetVelocity().SizeSquared() > FMath::Square(60.f)))
+	{
+		EndTalk();
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -574,6 +707,7 @@ void APWPlayerCharacter::OnDamaged(float Amount, AActor* DamageInstigator)
 	Super::OnDamaged(Amount, DamageInstigator);
 	if (Amount >= 0.5f)
 	{
+		EndTalk();
 		SetResting(false);
 	}
 	if (!bDead && Amount >= GetMaxHealth() * 0.1f)
@@ -1640,6 +1774,7 @@ void APWPlayerCharacter::OnMove(const FInputActionValue& Value)
 	}
 	if (!Axis.IsNearlyZero(0.2f))
 	{
+		EndTalk();
 		SetResting(false);
 	}
 	const FRotator YawRotation(0.f, Controller->GetControlRotation().Yaw, 0.f);
@@ -1650,6 +1785,7 @@ void APWPlayerCharacter::OnMove(const FInputActionValue& Value)
 
 void APWPlayerCharacter::OnLook(const FInputActionValue& Value)
 {
+	if (bTalking) { return; } // or the view would come back pointing somewhere else
 	const FVector2D Axis = Value.Get<FVector2D>();
 	AddControllerYawInput(Axis.X);
 	AddControllerPitchInput(Axis.Y);
@@ -1657,6 +1793,7 @@ void APWPlayerCharacter::OnLook(const FInputActionValue& Value)
 
 void APWPlayerCharacter::OnAscendStarted()
 {
+	EndTalk();
 	if (!IsFlying() && !bDead)
 	{
 		Jump();
@@ -1686,6 +1823,7 @@ void APWPlayerCharacter::OnDescendHeld()
 
 void APWPlayerCharacter::OnPowerSlot(int32 SlotIndex)
 {
+	EndTalk();
 	UsePowerSlot(SlotIndex + ActiveTray * TraySize);
 }
 
@@ -1713,6 +1851,11 @@ void APWPlayerCharacter::OnToggleFlight()
 
 void APWPlayerCharacter::OnInteract()
 {
+	if (bTalking && TalkTime > 0.3f)
+	{
+		EndTalk(); // heard enough
+		return;
+	}
 	if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
 	{
 		GM->TryInteract(this);

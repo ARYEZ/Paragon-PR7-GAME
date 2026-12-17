@@ -15,7 +15,8 @@
 
 APWContactNPC::APWContactNPC()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	Capsule = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Capsule"));
 	Capsule->InitCapsuleSize(40.f, 92.f);
@@ -48,6 +49,7 @@ APWContactNPC::APWContactNPC()
 void APWContactNPC::BeginPlay()
 {
 	Super::BeginPlay();
+	HomeYaw = GetActorRotation().Yaw;
 
 	const UPWAssetSettings* Settings = UPWAssetSettings::Get();
 	const FPWCharacterVisual& Visual = (bRiftContact && !Settings->RiftContact.Mesh.IsNull()) ? Settings->RiftContact : Settings->Contact;
@@ -72,6 +74,24 @@ void APWContactNPC::BeginPlay()
 	else if (UMaterialInstanceDynamic* MID = PlaceholderBody->CreateDynamicMaterialInstance(0, LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"))))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), PlaceholderColor);
+	}
+}
+
+void APWContactNPC::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	const AActor* Who = Facing.Get();
+	if (Who && FVector::Dist2D(Who->GetActorLocation(), GetActorLocation()) > InteractRange * 2.f)
+	{
+		Facing = nullptr;
+		Who = nullptr;
+	}
+	const float Want = Who ? (Who->GetActorLocation() - GetActorLocation()).Rotation().Yaw : HomeYaw;
+	const float Left = FMath::FindDeltaAngleDegrees(GetActorRotation().Yaw, Want);
+	SetActorRotation(FRotator(0.f, GetActorRotation().Yaw + Left * FMath::Min(1.f, DeltaSeconds * 6.f), 0.f));
+	if (!Who && FMath::Abs(Left) < 0.5f)
+	{
+		SetActorTickEnabled(false);
 	}
 }
 

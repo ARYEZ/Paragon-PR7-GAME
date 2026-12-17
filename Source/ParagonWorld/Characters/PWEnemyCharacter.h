@@ -45,6 +45,11 @@ public:
 	void SetupEnemy(EPWEnemyRank InRank, int32 InLevel, APWEnemySpawnGroup* InGroup, const FText& InNameOverride, EPWFaction InFaction = EPWFaction::Scrap);
 	/** Which of the faction's boss looks a named boss wears; -1 for the standard model. */
 	int32 GetBossLook() const { return BossLook; }
+	/** Which of the Villain Looks this one drew; -1 = the usual body. */
+	int32 GetVillainLook() const { return VillainLook; }
+	int32 VillainLook = -1;
+	/** For the self-test and its galleries: -2 deals looks at random, -1 gives everyone the usual body, others that look. */
+	static int32 VillainLookOverride;
 	int32 BossLook = -1;
 
 	/**

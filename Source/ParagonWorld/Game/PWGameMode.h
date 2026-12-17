@@ -73,6 +73,8 @@ public:
 
 	void ShowMessage(const FString& Text, const FLinearColor& Color = FLinearColor::White, float Duration = 4.f);
 	const TArray<FPWHudMessage>& GetMessages() const { return Messages; }
+	/** Messages that came up while the screen was busy with something else stay as much longer. (Not the ones that start with Except.) */
+	void HoldMessages(float Seconds, const FString& Except);
 
 	EPWMissionState GetMissionState() const { return MissionState; }
 	EPWMissionType GetMissionType() const { return MissionType; }

@@ -1,4 +1,8 @@
 #include "Test/PWSelfTestSubsystem.h"
+#include "Engine/SkeletalMeshSocket.h"
+#include "GameFramework/HUD.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/CameraActor.h"
 #include "Actors/PWEnergyFX.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Core/PWLook.h"
@@ -664,6 +668,171 @@ void UPWSelfTestSubsystem::BuildSteps()
 		return;
 	}
 
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWPeopleProbe")))
+	{
+		// A gallery, not a test: talking to both contacts in every light, then each of the extra villain bodies beside the usual one.
+		static float Yaw = 0.f;
+		static FVector Home;
+		static TArray<TWeakObjectPtr<APWEnemyCharacter>> Pair;
+		Add(TEXT("People probe: set up"), 20.f, [this]()
+		{
+			APWPlayerCharacter* H = Hero();
+			if (!H || !GM()) { return; }
+			GM()->CancelEvents();
+			H->AddDamageResistance(1.f, 900.f);
+			Yaw = H->GetControlRotation().Yaw;
+			Home = H->GetActorLocation();
+			if (APWPlayerState* PS = HeroState()) { while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); } }
+		});
+		for (int32 i = 0; i < 4; ++i)
+		{
+			Add(TEXT("People probe: walk up"), 0.5f, [this, i]()
+			{
+				if (APWCityLook* Look = APWCityLook::Get(this)) { Look->SetLook(i % 3); }
+				for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != Hero()->GetTeamId()) { It->Destroy(); } }
+				for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It)
+				{
+					if (It->bRiftContact != (i == 3)) { continue; }
+					TeleportHero(It->GetActorLocation() + It->GetActorForwardVector() * 190.f + It->GetActorRightVector() * 60.f);
+					if (AController* C = Hero()->GetController()) { C->SetControlRotation((It->GetActorLocation() - Hero()->GetActorLocation()).Rotation()); }
+				}
+			});
+			Add(TEXT("People probe: talk"), 2.f, [this]() { GM()->TryInteract(Hero()); Note(FString::Printf(TEXT("PEOPLE talking %d to %s: %s"), Hero()->IsTalking(), *Hero()->GetTalkName(), *Hero()->GetTalkLine())); });
+			Add(TEXT("People probe: picture"), 0.25f, [this, i]() { Shot(FString::Printf(TEXT("E_talk%d_a"), i + 1)); });
+			Add(TEXT("People probe: picture"), 2.6f, [this, i]() { Shot(FString::Printf(TEXT("E_talk%d_b"), i + 1)); });
+			Add(TEXT("People probe: over"), 0.4f, [this]() { Hero()->EndTalk(); });
+			Add(TEXT("People probe: picture"), 0.8f, [this, i]() { Shot(FString::Printf(TEXT("E_talk%d_c"), i + 1)); });
+		}
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWTalkOnly"))) { Add(TEXT("Done"), 1.f, [this]() {}); return; }
+		for (int32 i = 0; i < UPWAssetSettings::Get()->VillainLooks.Num(); ++i)
+		{
+			Add(TEXT("People probe: villains"), 0.5f, [this, i]()
+			{
+				APWPlayerCharacter* H = Hero();
+				if (i == 0) { if (APWCityLook* Look = APWCityLook::Get(this)) { Look->SetLook(0); } TeleportHero(Home); }
+				for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+				if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-6.f, Yaw, 0.f)); }
+				H->SetActorHiddenInGame(true);
+				const FString Kind = UPWAssetSettings::Get()->VillainLooks[i].Kind.ToString();
+				const EPWFaction Side = Kind.StartsWith(TEXT("Gilt")) ? EPWFaction::Gilt : Kind.StartsWith(TEXT("Hollow")) ? EPWFaction::Hollow : EPWFaction::Scrap;
+				const EPWEnemyRank Rank = Kind.EndsWith(TEXT("Ranged")) ? EPWEnemyRank::RangedMinion : Kind.EndsWith(TEXT("Lieutenant")) ? EPWEnemyRank::Lieutenant : EPWEnemyRank::MeleeMinion;
+				Pair.Reset();
+				for (int32 k = 0; k < 2; ++k)
+				{
+					APWEnemyCharacter::VillainLookOverride = k ? i : -1;
+					const FRotator R(0.f, Yaw, 0.f);
+					const FTransform T(FRotator(0.f, Yaw + (k ? 160.f : 200.f), 0.f), Home + R.Vector() * 60.f + FRotationMatrix(R).GetUnitAxis(EAxis::Y) * (k ? 170.f : -60.f) + FVector(0.f, 0.f, 20.f));
+					APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+					if (!V) { continue; }
+					V->SetupEnemy(Rank, 1, nullptr, FText::GetEmpty(), Side);
+					V->AutoPossessAI = EAutoPossessAI::Disabled;
+					V->FinishSpawning(T);
+					Pair.Add(V);
+					Note(FString::Printf(TEXT("PEOPLE villain %s: look %d, model %s, %d attacks, %d flinches"), *V->GetCharacterName().ToString(), V->GetVillainLook(), *GetNameSafe(V->GetMesh()->GetSkeletalMeshAsset()), V->GetNumSimpleAttacks(), V->GetNumSimpleHits()));
+				}
+				APWEnemyCharacter::VillainLookOverride = -2;
+			});
+			Add(TEXT("People probe: picture"), 2.f, [this, i]() { Shot(FString::Printf(TEXT("E_gang%d_a_idle"), i + 1)); });
+			Add(TEXT("People probe: attack"), 0.2f, [this]() { for (auto& V : Pair) { if (V.IsValid()) { V->PlayMontageByKey(TEXT("MinionShot")); } } });
+			Add(TEXT("People probe: picture"), 0.15f, [this, i]() { Shot(FString::Printf(TEXT("E_gang%d_b_attack"), i + 1)); });
+			Add(TEXT("People probe: run"), 0.8f, [this]() { for (auto& V : Pair) { if (V.IsValid()) { V->GetCharacterMovement()->Velocity = V->GetActorForwardVector() * 400.f; V->LaunchCharacter(V->GetActorForwardVector() * 450.f + FVector(0.f, 0.f, 60.f), true, true); } } });
+			Add(TEXT("People probe: stun"), 1.f, [this]() { for (auto& V : Pair) { if (V.IsValid()) { V->Stun(3.f); } } });
+			Add(TEXT("People probe: picture"), 1.f, [this, i]() { Shot(FString::Printf(TEXT("E_gang%d_c_stun"), i + 1)); });
+			Add(TEXT("People probe: fall"), 0.2f, [this]() { for (auto& V : Pair) { if (V.IsValid()) { UPWCombatLibrary::ApplyDamage(Hero(), V.Get(), 99999.f); } } });
+			Add(TEXT("People probe: picture"), 0.9f, [this, i]() { Shot(FString::Printf(TEXT("E_gang%d_d_fall"), i + 1)); });
+		}
+		Add(TEXT("Done"), 1.f, [this]() {});
+		return;
+	}
+
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWPortraitProbe")))
+	{
+		// A photo studio, not a test: close-ups of whoever is listed in Saved/Portraits.txt, one per line:
+		//   picture;model;animation;extra pieces;hidden parts;hidden bones;face or body
+		// ("person N", "citizen N" or "hero N" as the model takes that look from the asset settings.)
+		struct FSitter { FString Name, Model, Anim; TArray<FString> Extras, Parts, Bones; bool bFace = false; };
+		static TArray<FSitter> Sitters;
+		static TWeakObjectPtr<ACameraActor> Camera;
+		static TWeakObjectPtr<ASkeletalMeshActor> Sitter;
+		static float StudioYaw = 0.f;
+		static FVector StudioHome;
+		Sitters.Reset();
+		TArray<FString> Lines;
+		FFileHelper::LoadFileToStringArray(Lines, *(FPaths::ProjectSavedDir() / TEXT("Portraits.txt")));
+		for (const FString& Line : Lines)
+		{
+			TArray<FString> F;
+			if (Line.ParseIntoArray(F, TEXT(";"), false) < 7) { continue; }
+			FSitter& One = Sitters.AddDefaulted_GetRef();
+			One.Name = F[0]; One.Model = F[1]; One.Anim = F[2];
+			F[3].ParseIntoArray(One.Extras, TEXT(",")); F[4].ParseIntoArray(One.Parts, TEXT(",")); F[5].ParseIntoArray(One.Bones, TEXT(","));
+			One.bFace = F[6].TrimStartAndEnd() == TEXT("face");
+		}
+		Add(TEXT("Portraits: set up"), 20.f, [this]()
+		{
+			APWPlayerCharacter* H = Hero();
+			APlayerController* PC = H ? Cast<APlayerController>(H->GetController()) : nullptr;
+			if (!PC || !GM()) { return; }
+			GM()->CancelEvents();
+			for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+			H->AddDamageResistance(1.f, 900.f);
+			StudioYaw = H->GetControlRotation().Yaw;
+			StudioHome = H->GetActorLocation() - FVector(0.f, 0.f, H->GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+			H->SetActorHiddenInGame(true);
+			if (PC->MyHUD) { PC->MyHUD->bShowHUD = false; }
+			Camera = GetWorld()->SpawnActor<ACameraActor>(StudioHome, FRotator::ZeroRotator);
+			Camera->GetCameraComponent()->SetFieldOfView(30.f);
+			Camera->GetCameraComponent()->bConstrainAspectRatio = false;
+			PC->SetViewTarget(Camera.Get());
+		});
+		auto Load = [](const FString& Path) { return FString::Printf(TEXT("/Game/%s.%s"), *Path, *FPaths::GetBaseFilename(Path)); };
+		for (int32 i = 0; i < Sitters.Num(); ++i)
+		{
+			Add(TEXT("Portraits: next"), 0.3f, [this, i, Load]()
+			{
+				const FSitter& One = Sitters[i];
+				if (Sitter.IsValid()) { Sitter->Destroy(); }
+				Sitter = GetWorld()->SpawnActor<ASkeletalMeshActor>(StudioHome, FRotator(0.f, StudioYaw + 90.f + 18.f, 0.f));
+				if (!Sitter.IsValid()) { return; }
+				USkeletalMeshComponent* Body = Sitter->GetSkeletalMeshComponent();
+				Body->SetMobility(EComponentMobility::Movable);
+				Sitter->SetActorEnableCollision(false);
+				FPWCostume Look;
+				Look.Scale = 1.f;
+				const UPWAssetSettings* Settings = UPWAssetSettings::Get();
+				FString Kind, Number;
+				const TArray<FPWCostume>* From = nullptr;
+				if (One.Model.Split(TEXT(" "), &Kind, &Number)) { From = Kind == TEXT("person") ? &Settings->CityLife.People : Kind == TEXT("citizen") ? &Settings->Civilians : &Settings->Costumes; }
+				if (From && From->IsValidIndex(FCString::Atoi(*Number) - 1)) { Look = (*From)[FCString::Atoi(*Number) - 1]; }
+				else { Look.Mesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(Load(One.Model))); Look.ExtraSocket = TEXT("HAIR"); }
+				for (const FString& E : One.Extras) { Look.Extras.Add(TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(Load(E)))); }
+				Look.HideParts.Append(One.Parts);
+				for (const FString& B : One.Bones) { Look.HideBones.Add(*B); }
+				PWLook::Wear(Body, Look, 1.f);
+				UAnimSequenceBase* Anim = One.Anim.IsEmpty() ? Look.IdleAnim.LoadSynchronous() : LoadObject<UAnimSequenceBase>(nullptr, *Load(One.Anim));
+				if (Anim) { Body->PlayAnimation(Anim, true); Body->SetPosition(0.4f); }
+				const USkeletalMesh* Model = Body->GetSkeletalMeshAsset();
+				FString Slots;
+				if (Model) { for (const FSkeletalMaterial& SM : Model->GetMaterials()) { Slots += SM.MaterialSlotName.ToString() + TEXT("=") + GetNameSafe(SM.MaterialInterface) + TEXT(" "); } }
+				Note(FString::Printf(TEXT("PORTRAIT %s: model %s, animation %s, slots %s"), *One.Name, *GetNameSafe(Model), *GetNameSafe(Anim), *Slots));
+			});
+			Add(TEXT("Portraits: frame"), 0.4f, [this, i]()
+			{
+				if (!Sitter.IsValid() || !Camera.IsValid()) { return; }
+				const FSitter& One = Sitters[i];
+				const USkeletalMeshComponent* Body = Sitter->GetSkeletalMeshComponent();
+				FVector Head = StudioHome + FVector(0.f, 0.f, 165.f);
+				for (const TCHAR* Bone : { TEXT("head"), TEXT("Bip001-Head"), TEXT("Bip001 Head") }) { if (Body->GetBoneIndex(Bone) != INDEX_NONE) { Head = Body->GetBoneLocation(Bone) + FVector(0.f, 0.f, 7.f); break; } }
+				const FVector Look = One.bFace ? Head : FVector(StudioHome.X, StudioHome.Y, StudioHome.Z + 98.f);
+				const FVector From = Look - FRotator(0.f, StudioYaw, 0.f).Vector() * (One.bFace ? 115.f : 780.f) + FVector(0.f, 0.f, One.bFace ? 3.f : 20.f);
+				Camera->SetActorLocationAndRotation(From, (Look - From).Rotation());
+			});
+			Add(TEXT("Portraits: picture"), 2.6f, [this, i]() { Shot(FString::Printf(TEXT("E_%s"), *Sitters[i].Name)); });
+		}
+		Add(TEXT("Done"), 1.5f, [this]() {});
+		return;
+	}
+
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWCharProbe")))
 	{
 		// A list, not a test: what each character model is made of and which colours its materials let us change.
@@ -678,6 +847,14 @@ void UPWSelfTestSubsystem::BuildSteps()
 				TEXT("/Game/ArianaCharacter/Meshes/Characters/Seperates/Hairs/SK_Hair_3.SK_Hair_3"),
 				TEXT("/Game/ArianaCharacter/Meshes/Characters/Seperates/Hairs/SK_Hair_5.SK_Hair_5"),
 				TEXT("/Game/ParagonMurdock/Characters/Heroes/Murdock/Meshes/Murdock.Murdock"),
+				TEXT("/Game/ParagonMurdock/Characters/Heroes/Murdock/Skins/Tier2/Merc/Meshes/Murdock_Merc.Murdock_Merc"),
+				TEXT("/Game/ParagonMurdock/Characters/Heroes/Murdock/Skins/Tier2/Corrupt/Meshes/Murdock_Corrupt.Murdock_Corrupt"),
+				TEXT("/Game/ParagonMurdock/Characters/Heroes/Murdock/Skins/Tier_1_5/Shogun/Meshes/Murdock_Shogun_GDC.Murdock_Shogun_GDC"),
+				TEXT("/Game/ParagonLtBelica/Characters/Heroes/Belica/Meshes/Belica.Belica"),
+				TEXT("/Game/ParagonLtBelica/Characters/Heroes/Belica/Skins/HeavyArmor/Meshes/Belica_HeavyArmor.Belica_HeavyArmor"),
+				TEXT("/Game/ParagonLtBelica/Characters/Heroes/Belica/Skins/SpiderWitch/Meshes/Belica_SpiderWitch.Belica_SpiderWitch"),
+				TEXT("/Game/ParagonLtBelica/Characters/Heroes/Belica/Skins/Biohazard/Meshes/Belica_Biohazard.Belica_Biohazard"),
+				TEXT("/Game/ParagonLtBelica/Characters/Heroes/Belica/Skins/PolarStrike/Meshes/Belica_PolarStrike.Belica_PolarStrike"),
 				TEXT("/Game/ParagonPhase/Characters/Heroes/Phase/Meshes/Phase_GDC.Phase_GDC"),
 				TEXT("/Game/ParagonPhase/Characters/Heroes/Phase/Skins/Tier_1_5/Kitty/Meshes/Phase_Kitty_GDC.Phase_Kitty_GDC"),
 				TEXT("/Game/ParagonPhase/Characters/Heroes/Phase/Skins/Tier_1_5/Pandapack/Meshes/Phase_Pandapack_GDC.Phase_Pandapack_GDC"),
@@ -695,6 +872,9 @@ void UPWSelfTestSubsystem::BuildSteps()
 				USkeletalMesh* SkelMesh = LoadObject<USkeletalMesh>(nullptr, Path);
 				if (!SkelMesh) { Note(FString::Printf(TEXT("CHAR %s: MISSING"), Path)); continue; }
 				Note(FString::Printf(TEXT("CHAR %s: skeleton %s, %d slots, radius %.0f"), *SkelMesh->GetName(), *GetNameSafe(SkelMesh->GetSkeleton()), SkelMesh->GetMaterials().Num(), SkelMesh->GetBounds().SphereRadius));
+				FString Sockets;
+				for (int32 s = 0; s < SkelMesh->NumSockets(); ++s) { Sockets += SkelMesh->GetSocketByIndex(s)->SocketName.ToString() + TEXT(" "); }
+				Note(TEXT("CHAR   sockets: ") + Sockets);
 				int32 Slot = 0;
 				for (const FSkeletalMaterial& SM : SkelMesh->GetMaterials())
 				{
@@ -4750,6 +4930,97 @@ void UPWSelfTestSubsystem::BuildSteps()
 		H->ClearDamageResistance();
 		H->BreakFree(10.f);
 		RefillHero();
+	});
+	// --- Talking: the close-up comes, keeps villains off, and goes again for every good reason. ---
+	static auto MeetContact = [](UPWSelfTestSubsystem* Test) -> APWContactNPC*
+	{
+		APWPlayerCharacter* H = Test->Hero();
+		TActorIterator<APWContactNPC> Contact(Test->GetWorld());
+		if (!H || !Contact) { return nullptr; }
+		for (TActorIterator<APWEnemyCharacter> It(Test->GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+		Test->TeleportHero(Contact->GetActorLocation() - Contact->GetActorForwardVector() * 190.f); // behind them
+		H->GetCharacterMovement()->StopMovementImmediately();
+		Test->RefillHero();
+		return *Contact;
+	};
+	Add(TEXT("Talking: walk up"), 0.8f, [this]() { if (GM()) { GM()->CancelEvents(); } MeetContact(this); });
+	Add(TEXT("Talking: the close-up"), 1.2f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWContactNPC* Contact = MeetContact(this);
+		APlayerController* PC = H ? Cast<APlayerController>(H->GetController()) : nullptr;
+		if (!Contact || !PC) { return; }
+		Contact->Face(H);
+		H->StartTalk(Contact, TEXT("Tester"), TEXT("This is how a close-up looks when somebody has quite a lot to say about the state of the city."));
+		Check(H->IsTalking() && PC->GetViewTarget() == H->GetTalkCamera() && H->GetNoticeScale() == 0.f, TEXT("talking to a contact brings up a close-up, and villains leave the hero be meanwhile"));
+	});
+	Add(TEXT("Talking: picture"), 1.6f, [this]() { Shot(TEXT("56_talking")); });
+	Add(TEXT("Talking: the face"), 0.2f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		TActorIterator<APWContactNPC> Contact(GetWorld());
+		APlayerController* PC = H ? Cast<APlayerController>(H->GetController()) : nullptr;
+		if (!Contact || !PC || !H->GetTalkCamera()) { return; }
+		const float Turned = FVector::DotProduct(Contact->GetActorForwardVector(), (H->GetActorLocation() - Contact->GetActorLocation()).GetSafeNormal2D());
+		FVector2D OnScreen;
+		int32 W = 1, HH = 1;
+		PC->GetViewportSize(W, HH);
+		const bool bSeen = PC->ProjectWorldLocationToScreen(Contact->GetBodyMesh()->GetBoneLocation(TEXT("head")), OnScreen) && OnScreen.X > W * 0.25f && OnScreen.X < W * 0.75f && OnScreen.Y > HH * 0.1f && OnScreen.Y < HH * 0.75f;
+		Check(Turned > 0.95f && bSeen, FString::Printf(TEXT("the contact turns to the hero (%.2f) and their face is in the picture (%.0f%%, %.0f%%)"), Turned, OnScreen.X * 100.f / W, OnScreen.Y * 100.f / HH));
+		H->OnInteractForTest();
+		Check(!H->IsTalking() && PC->GetViewTarget() == H, TEXT("the talk key ends the close-up and gives the view back"));
+		H->StartTalk(*Contact, TEXT("Tester"), TEXT("Once more."));
+		const bool bAgain = H->IsTalking();
+		H->PressPowerKey(0);
+		Check(bAgain && !H->IsTalking(), TEXT("using a power ends it too"));
+		H->StartTalk(*Contact, TEXT("Tester"), TEXT("And again."));
+		if (APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), FTransform(H->GetActorLocation() + H->GetActorRightVector() * 350.f), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn))
+		{
+			V->SetupEnemy(EPWEnemyRank::MeleeMinion, 1, nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+			V->FinishSpawning(FTransform(H->GetActorLocation() + H->GetActorRightVector() * 350.f));
+			V->Stun(5.f);
+			Victim = V;
+		}
+	});
+	Add(TEXT("Talking: a villain comes"), 0.4f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		TActorIterator<APWContactNPC> Contact(GetWorld());
+		if (!H || !Contact) { return; }
+		const bool bEnded = !H->IsTalking();
+		H->StartTalk(*Contact, TEXT("Tester"), TEXT("Not now."));
+		Check(bEnded && !H->IsTalking(), TEXT("a villain close by ends it, and it does not start with one there"));
+		if (Victim.IsValid()) { Victim->Destroy(); }
+
+		// Gangs of more than one body, and a crowd in more than one outfit.
+		const UPWAssetSettings* Settings = UPWAssetSettings::Get();
+		FString Wrong;
+		for (int32 i = 0; i < Settings->VillainLooks.Num(); ++i)
+		{
+			const FString Kind = Settings->VillainLooks[i].Kind.ToString();
+			if (Settings->VillainLooks[i].Visual.Mesh.IsNull() || !Settings->VillainLooks[i].Visual.Mesh.LoadSynchronous()) { continue; } // the pack is not installed
+			const EPWFaction Side = Kind.StartsWith(TEXT("Gilt")) ? EPWFaction::Gilt : Kind.StartsWith(TEXT("Hollow")) ? EPWFaction::Hollow : EPWFaction::Scrap;
+			const EPWEnemyRank Rank = Kind.EndsWith(TEXT("Ranged")) ? EPWEnemyRank::RangedMinion : Kind.EndsWith(TEXT("Lieutenant")) ? EPWEnemyRank::Lieutenant : Kind.EndsWith(TEXT("Siege")) ? EPWEnemyRank::Siege : EPWEnemyRank::MeleeMinion;
+			float Health[2] = { 0.f, 0.f };
+			for (int32 k = 0; k < 2; ++k)
+			{
+				APWEnemyCharacter::VillainLookOverride = k ? i : -1;
+				const FTransform T(H->GetActorLocation() + FVector(0.f, 0.f, 3000.f));
+				APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+				if (!V) { continue; }
+				V->SetupEnemy(Rank, 5, nullptr, FText::GetEmpty(), Side);
+				V->FinishSpawning(T);
+				Health[k] = V->GetMaxHealth();
+				if (k && (V->GetVillainLook() != i || V->GetMesh()->GetSkeletalMeshAsset() != Settings->VillainLooks[i].Visual.Mesh.Get() || V->GetNumSimpleAttacks() == 0 || V->GetNumSimpleHits() < 4 || V->GetNumSimpleDeaths() < 2)) { Wrong += Settings->VillainLooks[i].Name + TEXT(" "); }
+				V->Destroy();
+			}
+			if (Health[0] != Health[1]) { Wrong += Settings->VillainLooks[i].Name + TEXT("(health) "); }
+		}
+		APWEnemyCharacter::VillainLookOverride = -2;
+		Check(Wrong.IsEmpty(), FString::Printf(TEXT("the %d extra villain bodies have their model, attacks, flinches and falls, and fight like the usual ones (wrong: %s)"), Settings->VillainLooks.Num(), Wrong.IsEmpty() ? TEXT("none") : *Wrong));
+		TSet<FString> Names;
+		for (const FPWCostume& Look : Settings->CityLife.People) { Names.Add(Look.Name); }
+		Check(Names.Num() == Settings->CityLife.People.Num() && Names.Num() >= 12, FString::Printf(TEXT("the people on the sidewalks have %d different outfits"), Names.Num()));
 	});
 	// --- The Arclight set: every power does what it says, and its own level-up powers come and go with it. ---
 	static FVector ArcWay(1.f, 0.f, 0.f);

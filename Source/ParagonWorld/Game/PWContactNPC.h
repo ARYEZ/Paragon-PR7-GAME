@@ -17,7 +17,10 @@ class APWContactNPC : public AActor
 public:
 	APWContactNPC();
 
+	virtual void Tick(float DeltaSeconds) override;
 	bool IsInRange(const AActor* Other) const;
+	/** Turns round to whoever is speaking to them, and back again once they have gone. */
+	void Face(const AActor* Who) { Facing = Who; SetActorTickEnabled(true); }
 	const FText& GetContactName() const { return ContactName; }
 	/** The model this contact wears and how many of its parts were recoloured (for the self-test). */
 	USkeletalMeshComponent* GetBodyMesh() const { return Mesh; }
@@ -55,6 +58,8 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	int32 PaintedParts = 0;
+	TWeakObjectPtr<const AActor> Facing;
+	float HomeYaw = 0.f;
 
 	UPROPERTY(VisibleAnywhere, Category = "Contact")
 	TObjectPtr<UCapsuleComponent> Capsule;

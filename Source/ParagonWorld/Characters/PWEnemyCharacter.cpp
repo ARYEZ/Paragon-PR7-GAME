@@ -92,6 +92,8 @@ void APWEnemyCharacter::BeginPlay()
 	ApplyRankDefaults();
 }
 
+int32 APWEnemyCharacter::VillainLookOverride = -2;
+
 void APWEnemyCharacter::ApplyRankDefaults()
 {
 	const UPWAssetSettings* Settings = UPWAssetSettings::Get();
@@ -293,6 +295,30 @@ void APWEnemyCharacter::ApplyRankDefaults()
 			}
 		}
 		break;
+	}
+
+	if (!bSummoned)
+	{
+		// Gangs are not all one body: the usual one, or one of the others set up for this kind of villain.
+		const TCHAR* Part = Rank == EPWEnemyRank::MeleeMinion ? TEXT("Melee") : Rank == EPWEnemyRank::RangedMinion ? TEXT("Ranged") : Rank == EPWEnemyRank::Lieutenant ? TEXT("Lieutenant") : Rank == EPWEnemyRank::Siege ? TEXT("Siege") : TEXT("-");
+		const FName Kind(*FString::Printf(TEXT("%s%s"), bHollow ? TEXT("Hollow") : bGilt ? TEXT("Gilt") : TEXT("Scrap"), Part));
+		TArray<int32> Choices;
+		for (int32 i = 0; i < Settings->VillainLooks.Num(); ++i)
+		{
+			if (Settings->VillainLooks[i].Kind == Kind) { Choices.Add(i); }
+		}
+		const int32 Roll = FMath::RandRange(0, Choices.Num()); // 0 = the usual body
+		VillainLook = VillainLookOverride == -2 ? (Roll > 0 ? Choices[Roll - 1] : -1) : Choices.Contains(VillainLookOverride) ? VillainLookOverride : -1;
+		if (VillainLook >= 0 && Settings->VillainLooks[VillainLook].Visual.Mesh.LoadSynchronous())
+		{
+			const FPWVillainLook& Look = Settings->VillainLooks[VillainLook];
+			ApplyVisual(Look.Visual, FLinearColor::Gray);
+			if (!Look.Name.IsEmpty()) { CharacterName = FText::FromString(Look.Name); }
+		}
+		else
+		{
+			VillainLook = -1;
+		}
 	}
 
 	// The capsule was resized in place: keep its feet where they were instead of in the floor.

@@ -104,7 +104,7 @@ public:
 	bool IsVeiled() const { return bVeiled; }
 	void SetVeiled(bool bInVeiled) { bVeiled = bInVeiled; }
 	/** Share of a villain's normal sight range at which it notices this character. */
-	float GetNoticeScale() const { return bVeiled ? 0.3f : 1.f; }
+	virtual float GetNoticeScale() const { return bVeiled ? 0.3f : 1.f; }
 	/** Deals (1 + Fraction) damage for Duration seconds. */
 	void AddDamageBoost(float Fraction, float Duration);
 	float GetDamageMultiplier() const;

@@ -106,6 +106,7 @@ public:
 	void ForgetPowers(const TArray<TSubclassOf<UPWGameplayAbility>>& Removed);
 	/** What number key KeyIndex + 1 does right now (also used by the self-test). */
 	void PressPowerKey(int32 KeyIndex) { OnPowerSlot(KeyIndex); }
+	void OnInteractForTest() { OnInteract(); }
 	void SetAutoAttack(bool bEnable) { bAutoAttack = bEnable; }
 
 	/** Hero info screen (P): record, badges and notoriety. */
@@ -134,6 +135,19 @@ public:
 	void CycleTarget();
 
 	virtual void Tick(float DeltaSeconds) override;
+
+	// --- Talking: the view goes to a close-up of the speaker, with their words along the bottom. ---
+	void StartTalk(class APWContactNPC* Who, const FString& Name, const FString& Line);
+	void EndTalk();
+	bool IsTalking() const { return bTalking; }
+	/** Nobody picks a fight with a hero in the middle of a conversation. */
+	virtual float GetNoticeScale() const override { return bTalking ? 0.f : Super::GetNoticeScale(); }
+	const FString& GetTalkName() const { return TalkName; }
+	const FString& GetTalkLine() const { return TalkLine; }
+	float GetTalkTime() const { return TalkTime; }
+	float GetTalkLength() const { return TalkLength; }
+	/** Where the close-up is taken from (for the self-test). */
+	const class ACameraActor* GetTalkCamera() const { return TalkCamera; }
 
 	/** Same as pressing a hotbar key. A power that is still recharging is queued and fires when ready. */
 	void UsePowerSlot(int32 SlotIndex);
@@ -284,6 +298,18 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<UCameraComponent> FollowCamera;
+
+	void UpdateTalk(float DeltaSeconds);
+	/** A villain close by is after somebody: no time for a close-up. */
+	bool IsFightNear() const;
+	bool bTalking = false;
+	float TalkTime = 0.f;
+	float TalkLength = 0.f;
+	FString TalkName;
+	FString TalkLine;
+	TWeakObjectPtr<class APWContactNPC> TalkWith;
+	UPROPERTY(Transient) TObjectPtr<class ACameraActor> TalkCamera;
+	UPROPERTY(Transient) TObjectPtr<class USpotLightComponent> TalkLamp;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Powers")
 	TSubclassOf<UPWGameplayAbility> TravelPower;

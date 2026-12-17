@@ -839,6 +839,15 @@ void APWGameMode::ExpireMissionTimer()
 		: FString(TEXT("MISSION FAILED - the bombs went off.")), FLinearColor(1.f, 0.3f, 0.2f), 8.f);
 }
 
+void APWGameMode::HoldMessages(float Seconds, const FString& Except)
+{
+	const double Began = GetWorld()->GetTimeSeconds() - Seconds;
+	for (FPWHudMessage& Message : Messages)
+	{
+		if (Message.ExpireTime > Began && !Message.Text.StartsWith(Except)) { Message.ExpireTime += Seconds; }
+	}
+}
+
 void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 {
 	if (MissionState == EPWMissionState::Active && IsObjectMission())
@@ -883,8 +892,10 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 	}
 
 	const FString Name = Contact->GetContactName().ToString();
-	auto Say = [this, &Name](const FString& Line)
+	auto Say = [this, &Name, Contact, Player](const FString& Line)
 	{
+		Contact->Face(Player);
+		Player->StartTalk(Contact, Name, Line);
 		ShowMessage(FString::Printf(TEXT("%s: \"%s\""), *Name, *Line), FLinearColor(0.6f, 1.f, 0.7f), 7.f);
 	};
 

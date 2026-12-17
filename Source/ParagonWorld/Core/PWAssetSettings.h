@@ -296,6 +296,24 @@ struct FPWCharacterVisual
 	TSoftObjectPtr<UAnimSequenceBase> KnockAnim;
 };
 
+/** Another body for an ordinary villain, so a gang is not all one model. Only looks: the fight is the same. */
+USTRUCT(BlueprintType)
+struct FPWVillainLook
+{
+	GENERATED_BODY()
+
+	/** Shown over its head; empty keeps the usual name. */
+	UPROPERTY(EditAnywhere, Category = "Villain")
+	FString Name;
+
+	/** Who may look like this: Scrap, Gilt or Hollow, then Melee, Ranged, Lieutenant or Siege (e.g. "GiltLieutenant"). */
+	UPROPERTY(EditAnywhere, Category = "Villain")
+	FName Kind;
+
+	UPROPERTY(EditAnywhere, Category = "Villain")
+	FPWCharacterVisual Visual;
+};
+
 /** One more look for the hero: the same skeleton as the Player mesh, so it keeps the Player's animation. */
 USTRUCT(BlueprintType)
 struct FPWCostume
@@ -408,6 +426,14 @@ struct FPWFeelSettings
 	/** How much faster than normal the hero drops after the top of an ordinary jump (Super Jump is not changed). */
 	UPROPERTY(EditAnywhere, Category = "Feel")
 	float FallGravity = 1.45f;
+
+	/** A close-up of the contact while they speak. Any key that does something ends it. */
+	UPROPERTY(EditAnywhere, Category = "Feel")
+	bool bTalkCloseUp = true;
+
+	/** Brightness of the soft light on the speaker's face in that close-up. 0 = none. */
+	UPROPERTY(EditAnywhere, Category = "Feel")
+	float TalkLight = 1.f;
 
 	/** Villains finished by a heavy blow are thrown as limp bodies. */
 	UPROPERTY(EditAnywhere, Category = "Feel")
@@ -524,6 +550,10 @@ public:
 	/** Looks for named bosses of the Gilt Circle. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	TArray<FPWCostume> GiltBossLooks;
+
+	/** More bodies for ordinary villains. Each villain draws one of those for its kind, or the usual one below. */
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	TArray<FPWVillainLook> VillainLooks;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual MeleeMinion;
