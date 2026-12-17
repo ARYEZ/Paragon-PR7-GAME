@@ -473,6 +473,40 @@ void UPWSelfTestSubsystem::BuildSteps()
 	const TSubclassOf<UPWGameplayAbility> Lance = UPWAbility_PsionicLance::StaticClass();
 	const TSubclassOf<UPWGameplayAbility> Burst = UPWAbility_KineticBurst::StaticClass();
 
+#if !UE_BUILD_SHIPPING
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWPsychicPreview")))
+	{
+		Add(TEXT("Psychic preview"), 1.f, [this]()
+		{
+			APWPlayerCharacter* H = Hero();
+			APWPlayerState* PS = HeroState();
+			Check(H && PS && H->GetAbilitySystemComponent(), TEXT("Preview hero is ready"));
+			if (!H || !PS || !H->GetAbilitySystemComponent()) { return; }
+			Check(!APWPlayerState::IsSavingEnabled() && !PS->WasLoadedFromSave(), TEXT("Preview ignores saved heroes"));
+			Check(PS->GetHeroLevel() == 1 && PS->GetPowerSet() == 0, TEXT("Preview starts at level one with psychic powers"));
+			Check(PS->GetPowers().Num() == 18 && H->GetTrayCount() == 2, TEXT("Both trays are full"));
+			TSet<UClass*> Seen;
+			for (const TSubclassOf<UPWGameplayAbility>& Power : PS->GetPowers())
+			{
+				if (Power && H->GetAbilitySystemComponent()->FindAbilitySpecFromClass(Power)) { Seen.Add(Power.Get()); }
+			}
+			Check(Seen.Num() == 18, TEXT("All eighteen distinct powers are granted"));
+			Shot(TEXT("Preview_first"));
+		});
+		Add(TEXT("Second tray"), 0.6f, [this]()
+		{
+			if (APWPlayerCharacter* H = Hero())
+			{
+				H->SwapTray();
+				Check(H->GetActiveTray() == 1, TEXT("Y selects tray two"));
+				Shot(TEXT("Preview_second"));
+			}
+		});
+		Add(TEXT("Done"), 1.f, []() {});
+		return;
+	}
+#endif
+
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWSaveProbe")))
 	{
 		// A different, short run, meant to be started twice with -PWSelfTestSave (the self-test's own save slot):
