@@ -86,6 +86,11 @@ void APWHostage::Dress()
 	PaintedParts = PWLook::Wear(Mesh, Looks[LookIndex], BaseScale);
 	if (Mesh->GetSkeletalMeshAsset() != Before)
 	{
+		const FPWCharacterVisual& Visual = UPWAssetSettings::Get()->Hostage.Mesh.IsNull() ? UPWAssetSettings::Get()->Contact : UPWAssetSettings::Get()->Hostage;
+		UAnimSequenceBase* OwnIdle = Looks[LookIndex].IdleAnim.LoadSynchronous();
+		UAnimSequenceBase* OwnMove = Looks[LookIndex].MoveAnim.LoadSynchronous();
+		IdleSequence = OwnIdle ? OwnIdle : Visual.IdleAnim.LoadSynchronous();
+		MoveSequence = OwnMove ? OwnMove : Visual.MoveAnim.LoadSynchronous();
 		// A new model drops the animation that was playing: start it again.
 		bMoveAnimPlaying = false;
 		if (IdleSequence)

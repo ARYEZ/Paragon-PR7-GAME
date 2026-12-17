@@ -6,6 +6,7 @@
 #include "GAS/PWCombatLibrary.h"
 #include "Actors/PWProjectile.h"
 #include "Actors/PWPowerVisual.h"
+#include "Particles/ParticleSystemComponent.h"
 #include "Characters/PWCharacterBase.h"
 #include "Characters/PWEnemyCharacter.h"
 #include "Engine/World.h"
@@ -120,12 +121,13 @@ bool UPWAbility_PsionicLance::ExecutePower(APWCharacterBase* Character)
 		if (Target && !Damaged.Contains(Target) && UPWCombatLibrary::ApplyDamage(Character, Target, Damage))
 		{
 			Damaged.Add(Target);
+			APWPowerVisual::SpawnEffect(Character, StruckEffect, Target->GetActorLocation());
 			if (APWCharacterBase* Struck = BurnSeconds > 0 ? Cast<APWCharacterBase>(Target) : nullptr) { Struck->AddPoison(BurnPerSecond, BurnSeconds, Character, true); }
 		}
 	}
 
 	APWPowerVisual::SpawnBeam(Character, Start, End, 30.f, PowerColor, 0.35f);
-	APWPowerVisual::SpawnEffect(Character, TEXT("BeamImpact"), End);
+	APWPowerVisual::SpawnEffect(Character, EndEffect, End);
 	return false;
 }
 
@@ -154,7 +156,7 @@ bool UPWAbility_KineticBurst::ExecutePower(APWCharacterBase* Character)
 		if (bLanded && BurnSeconds > 0) { Target->AddPoison(BurnPerSecond, BurnSeconds, Character, true); }
 	}
 	APWPowerVisual::SpawnPulse(Character, Center, Radius, PowerColor, 0.3f);
-	APWPowerVisual::SpawnEffect(Character, TEXT("Burst"), Center);
+	APWPowerVisual::SpawnEffect(Character, BurstEffect, Center - FVector(0.f, 0.f, bBurstOnGround ? Character->GetSimpleCollisionHalfHeight() : 0.f), FRotator::ZeroRotator, BurstEffectScale);
 	return false;
 }
 
@@ -204,7 +206,7 @@ bool UPWAbility_Teleport::ExecutePower(APWCharacterBase* Character)
 	if (bMoved)
 	{
 		Character->GetCharacterMovement()->StopMovementImmediately();
-		APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("Burst"), From, 160.f, PowerColor, 0.35f);
+		APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("TeleportOut"), From, 160.f, PowerColor, 0.35f);
 		APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("SpawnIn"), Character->GetActorLocation() - FVector(0.f, 0.f, Character->GetSimpleCollisionHalfHeight()), 160.f, PowerColor, 0.35f);
 	}
 	else
@@ -228,6 +230,10 @@ UPWAbility_EmberDart::UPWAbility_EmberDart()
 	BurnSeconds = 3;
 	PowerColor = FLinearColor(1.f, 0.5f, 0.15f);
 	MontageKey = TEXT("EmberDart");
+	CastEffect = TEXT("FireCast");
+	TrailEffect = TEXT("FireTrail");
+	ImpactEffect = TEXT("FireHit");
+	WorldHitEffect = TEXT("FireHitWorld");
 }
 
 UPWAbility_SearingLance::UPWAbility_SearingLance()
@@ -240,6 +246,8 @@ UPWAbility_SearingLance::UPWAbility_SearingLance()
 	BurnSeconds = 4;
 	PowerColor = FLinearColor(1.f, 0.35f, 0.1f);
 	MontageKey = TEXT("SearingLance");
+	EndEffect = TEXT("FireBeamHit");
+	StruckEffect = TEXT("FireBeamHit");
 }
 
 UPWAbility_Flashfire::UPWAbility_Flashfire()
@@ -253,6 +261,9 @@ UPWAbility_Flashfire::UPWAbility_Flashfire()
 	BurnSeconds = 4;
 	PowerColor = FLinearColor(1.f, 0.65f, 0.2f);
 	MontageKey = TEXT("Flashfire");
+	BurstEffect = TEXT("FireBurst");
+	BurstEffectScale = 1.6f;
+	bBurstOnGround = true;
 }
 
 // ---------------------------------------------------------------------------
@@ -545,7 +556,13 @@ UPWAbility_PsiBarrier::UPWAbility_PsiBarrier()
 bool UPWAbility_PsiBarrier::ExecutePower(APWCharacterBase* Character)
 {
 	Character->AddDamageResistance(Resistance, Duration);
-	APWPowerVisual::SpawnEffect(Character, TEXT("Shield"), Character->GetActorLocation());
+	if (UParticleSystemComponent* Dome = APWPowerVisual::SpawnEffect(Character, TEXT("PsiShield"), Character->GetActorLocation(), FRotator::ZeroRotator, 1.f, Character->GetRootComponent()))
+	{
+		// The dome is there for as long as the protection is.
+		TWeakObjectPtr<UParticleSystemComponent> Weak(Dome);
+		FTimerHandle Handle;
+		Character->GetWorldTimerManager().SetTimer(Handle, [Weak]() { if (Weak.IsValid()) { Weak->DestroyComponent(); } }, Duration, false);
+	}
 	APWPowerVisual::SpawnEffectOrPulse(Character, TEXT("SelfBuff"), Character->GetActorLocation(), 130.f, PowerColor, 0.5f);
 	return false;
 }

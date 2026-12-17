@@ -50,3 +50,9 @@ Thumbs.db
 Content/PolyPixel/
 Content/Maps/Lvl_City.umap
 Content/Maps/Lvl_City_BuiltData.uasset
+
+# Infinity Blade effects pack
+Content/InfinityBlade*/
+
+# Ariana character pack
+Content/ArianaCharacter/

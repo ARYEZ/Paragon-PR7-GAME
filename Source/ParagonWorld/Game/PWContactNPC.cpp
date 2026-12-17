@@ -65,6 +65,7 @@ void APWContactNPC::BeginPlay()
 		}
 		Mesh->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -Capsule->GetUnscaledCapsuleHalfHeight() + Visual.ZOffset), FRotator(0.f, Visual.YawOffset, 0.f));
 		Mesh->SetRelativeScale3D(FVector(Visual.Scale));
+		PWLook::Hide(Mesh, Visual.HideBones);
 		PlaceholderBody->SetVisibility(false);
 	}
 	// (The basic shape material is the one with a "Color" parameter; the cylinder's default has none.)

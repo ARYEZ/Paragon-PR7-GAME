@@ -246,6 +246,12 @@ protected:
 	double LastHitReaction = -100.0;
 	/** The "held" stars over a stunned character's head. */
 	UPROPERTY(Transient) TObjectPtr<class UParticleSystemComponent> StunEffect;
+	/** The flames on a burning character. */
+	UPROPERTY(Transient) TObjectPtr<class UParticleSystemComponent> BurnEffect;
+	void UpdateBurnEffect();
+
+public:
+	bool HasBurnEffect() const { return BurnEffect != nullptr; }
 
 private:
 	struct FCooldown

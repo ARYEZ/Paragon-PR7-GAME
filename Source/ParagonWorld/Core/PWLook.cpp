@@ -52,6 +52,20 @@ int32 PWLook::Paint(USkeletalMeshComponent* Mesh, const TArray<FPWColorChange>& 
 	return Painted;
 }
 
+int32 PWLook::Hide(USkeletalMeshComponent* Mesh, const TArray<FName>& Bones)
+{
+	int32 Hidden = 0;
+	for (const FName& Bone : Bones)
+	{
+		if (Mesh && Mesh->GetBoneIndex(Bone) != INDEX_NONE)
+		{
+			Mesh->HideBoneByName(Bone, PBO_None);
+			++Hidden;
+		}
+	}
+	return Hidden;
+}
+
 int32 PWLook::Wear(USkeletalMeshComponent* Mesh, const FPWCostume& Look, float BaseScale)
 {
 	if (!Mesh)
@@ -66,7 +80,40 @@ int32 PWLook::Wear(USkeletalMeshComponent* Mesh, const FPWCostume& Look, float B
 		}
 	}
 	Mesh->SetRelativeScale3D(FVector(BaseScale * FMath::Clamp(Look.Scale, 0.5f, 2.f)));
-	return Paint(Mesh, Look.Colors);
+	Hide(Mesh, Look.HideBones);
+	int32 Painted = Paint(Mesh, Look.Colors);
+
+	// The pieces of the look before this one go, this one's come.
+	static const FName ExtraTag(TEXT("PWLookExtra"));
+	const TArray<TObjectPtr<USceneComponent>> Attached = Mesh->GetAttachChildren(); // (a copy: destroying changes the list)
+	for (USceneComponent* Child : Attached)
+	{
+		if (Child && Child->ComponentHasTag(ExtraTag))
+		{
+			Child->DestroyComponent();
+		}
+	}
+	for (const TSoftObjectPtr<USkeletalMesh>& Extra : Look.Extras)
+	{
+		USkeletalMesh* Piece = Extra.LoadSynchronous();
+		if (!Piece || !Mesh->GetOwner())
+		{
+			continue;
+		}
+		USkeletalMeshComponent* Part = NewObject<USkeletalMeshComponent>(Mesh->GetOwner());
+		Part->ComponentTags.Add(ExtraTag);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		const bool bShared = Mesh->GetSkeletalMeshAsset() && Piece->GetSkeleton() == Mesh->GetSkeletalMeshAsset()->GetSkeleton();
+		Part->SetupAttachment(Mesh, bShared ? NAME_None : Look.ExtraSocket);
+		Part->RegisterComponent();
+		Part->SetSkeletalMeshAsset(Piece);
+		if (bShared)
+		{
+			Part->SetLeaderPoseComponent(Mesh);
+		}
+		Painted += Paint(Part, Look.Colors);
+	}
+	return Painted;
 }
 
 int32 PWLook::PickByName(const FString& Name, const TArray<FPWCostume>& Looks)

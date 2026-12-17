@@ -54,6 +54,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 75.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float Range = 3500.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float BeamRadius = 45.f;
+	/** Particle effects where the beam ends, and on everyone it goes through. */
+	FName EndEffect = TEXT("BeamImpact");
+	FName StruckEffect;
 	/** Optional burn left on whoever is hit (the Cinder set). */
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float BurnPerSecond = 0.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") int32 BurnSeconds = 0;
@@ -73,6 +76,10 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 28.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float Radius = 600.f;
+	/** Particle effect for the burst, how big, and whether it belongs on the ground. */
+	FName BurstEffect = TEXT("Burst");
+	float BurstEffectScale = 1.f;
+	bool bBurstOnGround = false;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float KnockbackStrength = 1400.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float KnockbackUp = 450.f;
 	/** Optional burn left on whoever is hit (the Cinder set). */

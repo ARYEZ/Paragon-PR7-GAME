@@ -128,9 +128,28 @@ namespace
 			{ TEXT("BossShockwave"), TEXT("/Game/ParagonGrux/FX/Particles/Abilities/Primary/FX/P_Grux_Melee_ShockwaveImpact.P_Grux_Melee_ShockwaveImpact") },
 			{ TEXT("BigBurst"), TEXT("/Game/ParagonPhase/FX/Particles/Abilities/Ultimate/FX/P_PhaseUlt.P_PhaseUlt") },
 			{ TEXT("Stunned"),         TEXT("/Game/ParagonMinions/FX/Particles/SharedGameplay/States/Stun/P_StunnedLoop.P_StunnedLoop") },
+			{ TEXT("FireCast"), TEXT("/Game/InfinityBladeEffects/Effects/FX_Mobile/Fire/combat/P_FireBall_Strong_MuzzFlash_01.P_FireBall_Strong_MuzzFlash_01") },
+			{ TEXT("FireTrail"), TEXT("/Game/InfinityBladeEffects/Effects/FX_Mobile/Fire/combat/P_FireBall_Strong.P_FireBall_Strong") },
+			{ TEXT("FireHit"), TEXT("/Game/InfinityBladeEffects/Effects/FX_Mobile/Fire/combat/P_Ranged_Firey_ImpactLg.P_Ranged_Firey_ImpactLg") },
+			{ TEXT("FireHitWorld"), TEXT("/Game/InfinityBladeEffects/Effects/FX_Mobile/Fire/combat/P_Ranged_Firey_Impact.P_Ranged_Firey_Impact") },
+			{ TEXT("FireBeamHit"), TEXT("/Game/InfinityBladeEffects/Effects/FX_Mobile/Fire/combat/P_FireBall_Strong_Death_01.P_FireBall_Strong_Death_01") },
+			{ TEXT("FireBurst"), TEXT("/Game/InfinityBladeEffects/Effects/FX_Mobile/Fire/combat/P_Fire_AOE_Blast_mobile.P_Fire_AOE_Blast_mobile") },
+			{ TEXT("OnFire"), TEXT("/Game/InfinityBladeEffects/Effects/FX_Ambient/Fire/P_Env_Fire_Grate_01.P_Env_Fire_Grate_01") },
+			{ TEXT("PsiShield"), TEXT("/Game/InfinityBladeEffects/Effects/FX_Ability/Defense/P_Shield_Sphere_Buff.P_Shield_Sphere_Buff") },
+			{ TEXT("TeleportOut"), TEXT("/Game/InfinityBladeEffects/Effects/FX_Archive/P_Teleport_Target.P_Teleport_Target") },
 			{ TEXT("MonsterSlam"),     TEXT("/Game/ParagonMinions/FX/Particles/Buffs/Buff_Red/FX/P_Buff_Red_BigSmash_Impact.P_Buff_Red_BigSmash_Impact") },
 		};
 		return Paths;
+	}
+
+	/** What to play instead when a pack is not installed. */
+	FName GetStandIn(FName Key)
+	{
+		static const TMap<FName, FName> StandIns = {
+			{ TEXT("FireCast"), TEXT("BoltCast") }, { TEXT("FireTrail"), TEXT("BoltTrail") }, { TEXT("FireHit"), TEXT("BoltImpact") }, { TEXT("FireHitWorld"), TEXT("BoltHitWorld") },
+			{ TEXT("FireBeamHit"), TEXT("BeamImpact") }, { TEXT("FireBurst"), TEXT("Burst") }, { TEXT("PsiShield"), TEXT("Shield") }, { TEXT("TeleportOut"), TEXT("Burst") } };
+		const FName* Found = StandIns.Find(Key);
+		return Found ? *Found : NAME_None;
 	}
 
 	UParticleSystem* FindEffect(FName Key)
@@ -146,6 +165,10 @@ namespace
 		if (Effect)
 		{
 			Effect->AddToRoot(); // never garbage collected, so no reload hitch mid-fight
+		}
+		else if (!GetStandIn(Key).IsNone())
+		{
+			Effect = FindEffect(GetStandIn(Key));
 		}
 		Loaded.Add(Key, Effect);
 		return Effect;

@@ -231,6 +231,10 @@ struct FPWCharacterVisual
 	UPROPERTY(EditAnywhere, Category = "Visual")
 	TArray<FPWColorChange> Colors;
 
+	/** Bones whose part of the model is not shown (e.g. "gun", so a citizen is not armed). */
+	UPROPERTY(EditAnywhere, Category = "Visual")
+	TArray<FName> HideBones;
+
 	// --- Simple animation: used only when Anim Class is empty (e.g. Paragon Minions, which ship no Anim BP) ---
 
 	UPROPERTY(EditAnywhere, Category = "Simple Animation")
@@ -284,6 +288,14 @@ struct FPWCostume
 	UPROPERTY(EditAnywhere, Category = "Costume")
 	TSoftObjectPtr<USkeletalMesh> Mesh;
 
+	/** Further pieces worn by the model (hair, a backpack). They take the Colors too, and move with it if they share its skeleton. */
+	UPROPERTY(EditAnywhere, Category = "Costume")
+	TArray<TSoftObjectPtr<USkeletalMesh>> Extras;
+
+	/** Where pieces with a skeleton of their own are fixed on: a socket or bone of the model. */
+	UPROPERTY(EditAnywhere, Category = "Costume")
+	FName ExtraSocket;
+
 	/** Recolours the model. */
 	UPROPERTY(EditAnywhere, Category = "Costume")
 	TArray<FPWColorChange> Colors;
@@ -291,6 +303,17 @@ struct FPWCostume
 	/** For citizens and bosses: the names that always get this look. Any other name is dealt one of the looks by its spelling. */
 	UPROPERTY(EditAnywhere, Category = "Costume")
 	TArray<FString> Names;
+
+	/** Bones whose part of the model is not shown (e.g. "gun", so a citizen is not armed). */
+	UPROPERTY(EditAnywhere, Category = "Costume")
+	TArray<FName> HideBones;
+
+	/** For citizens whose model has a skeleton of its own: how it stands and runs. Empty = the Hostage's animations. */
+	UPROPERTY(EditAnywhere, Category = "Costume")
+	TSoftObjectPtr<class UAnimSequenceBase> IdleAnim;
+
+	UPROPERTY(EditAnywhere, Category = "Costume")
+	TSoftObjectPtr<class UAnimSequenceBase> MoveAnim;
 
 	/** Size, on top of the character's own (used for the citizens, who are not all one height). */
 	UPROPERTY(EditAnywhere, Category = "Costume")
@@ -319,7 +342,7 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	TArray<FPWCostume> Costumes;
 
-	/** Looks for the citizens the hero rescues: the same name always gets the same look. Models must share the Hostage model's skeleton. */
+	/** Looks for the citizens the hero rescues: the same name always gets the same look. A model with another skeleton needs its own Idle Anim and Move Anim. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	TArray<FPWCostume> Civilians;
 

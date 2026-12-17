@@ -2,8 +2,8 @@
 
 A single-player superhero action RPG in Unreal Engine 5.8 with C++ and the Gameplay Ability System.
 All gameplay is in C++, with no Blueprint frameworks and no required `.uasset` files: input, abilities,
-effects, AI and the HUD are all built in code. Fab assets (Paragon Phase / Minions / Grux, DownTown)
-are attached through **Project Settings → Game → Paragon World Assets**, and they are git-ignored.
+effects, AI and the HUD are all built in code. Fab assets (Paragon Phase / Minions / Grux /
+Lt. Belica / Murdock, Ariana Character, Infinity Blade: Effects, DownTown) are attached through **Project Settings → Game → Paragon World Assets**, and they are git-ignored.
 
 ## Milestone 1 contents
 
@@ -65,7 +65,8 @@ are attached through **Project Settings → Game → Paragon World Assets**, and
 | Light gallery (`-PWSelfTest -PWLightProbe`): lists what lights the level (sun, sky, fog, lamps, post-process volumes), then takes four pictures in each look from the same spots (`Saved/SelfTest/L*.png`) and reports the frame rate. | `Test/PWSelfTestSubsystem.*` |
 | HUD art: every hero power, inspiration and temporary power has a picture of its own on a glossy button in the power's colour (35 glyphs: a lightning bolt for Mind Bolt, a shield for Psi Barrier, a paw for Summon Familiar, a heart for Second Wind...). The hotbar, the stacked trays, the inspiration tray, the temporary power and the level-up panel all use them. Buttons glow with a rounded frame when active (red), on auto (green) or queued, and turn dull red when there is not the endurance for them. Health, endurance, XP and target bars are glossy with a faint trace of their colour in the empty part. The pictures are drawn in code when the game starts (the asset packs ship no icon art), so there is nothing to import. | `UI/PWHUDArt.*`, `UI/PWHUD.*` |
 | Icon gallery (`-PWSelfTest -PWIconProbe`): every HUD picture on one sheet, then the HUD with a full tray (`Saved/SelfTest/i*.png`). | `Test/PWSelfTestSubsystem.*` |
-| Characters: the pack's character materials expose their colours (jacket, cloth, hair, lips), so one model is dressed as several people. Three more costumes on `F6` ("Ember", "Frostline", "Verdant": six in all), Agent Veyra Holt and Dr. Maren Okafor in colours of their own, five citizen looks for the people you rescue (each named citizen always looks the same), and a look per named boss: the scrap gangs' bosses wear the boss pack's five extra skins, the Gilt Circle's wear its sixth in four colourways. Every look is one line under `Costumes`, `Civilians`, `BossLooks`, `GiltBossLooks` or a `Colors=` list in `Config/DefaultGame.ini`. No new art: every person is still the hero pack's one model. | `Core/PWLook.*`, `Core/PWAssetSettings.h` |
+| Characters: the pack's character materials expose their colours (jacket, cloth, hair, lips), so one model is dressed as several people. Three more costumes on `F6` ("Ember", "Frostline", "Verdant": six in all), Agent Veyra Holt and Dr. Maren Okafor with the Lt. Belica pack's models, five citizen looks for the people you rescue (each named citizen always looks the same), and a look per named boss: the scrap gangs' bosses wear the boss pack's five extra skins, the Gilt Circle's wear its sixth in four colourways. Every look is one line under `Costumes`, `Civilians`, `BossLooks`, `GiltBossLooks` or a `Colors=` list in `Config/DefaultGame.ini`. Citizens can have a model of any pack: a look may name its own standing and running animations, extra pieces (`Extras`, e.g. hair) and parts to leave out (`HideBones`, e.g. a gun). Officer Tobias Reyne is the Murdock model without his gun; Mina Calder, Councilwoman Adaeze Roth and Isolde Marrow use the Ariana pack; the other citizens are still the hero pack's model. | `Core/PWLook.*`, `Core/PWAssetSettings.h`, `Actors/PWHostage` |
+| Infinity Blade effects: the Cinder set throws real fire (dart, beam and a ground blast), a burning villain is on fire for as long as it burns, Psi Barrier puts a dome round the hero that lasts as long as the protection, and Teleport leaves a column of light. Without the pack these fall back to the hero pack's effects. `-PWSelfTest -PWPackProbe` photographs the packs' models, a selection of effects and these powers. | `Actors/PWPowerVisual`, `GAS/PWPlayerPowers` |
 | Character gallery (`-PWSelfTest -PWCastProbe`): every costume on the hero, the contacts and citizens in a row, then every boss look (`Saved/SelfTest/c*.png`). `-PWCharProbe` lists each model's parts and the colours they let you change. | `Test/PWSelfTestSubsystem.*` |
 | Comic ink (`F7`): a 90s graphic-novel look over whichever city look is showing, on by default and remembered. **Picture:** light falls in a few clean tones instead of shading smoothly, worked out from the light itself so dirt and texture never turn into shadow, and shade keeps its colour instead of going black; black outlines round characters, vehicles and buildings (heavier on what is near, faint on leaves and faces); and a poster palette per city look (teal shadows and warm lights in the afternoon, purple and orange at sunset, deep blue at night). Glowing power effects are drawn on top of the ink. **HUD:** hit numbers and status words in outlined comic lettering that pops in; a big hit (at least 50 damage and 15% of the target's health) gets a sound-effect word in a burst ("WHAM!", "KRAK!") and a split-second of speed lines, at most once every 0.6 s; villain speech in balloons; panels with heavy black edges and hard shadows; the mission tracker as a pearl caption box. Every number is on the `Ink=` line (and `InkShadowTint`/`InkHighlightTint` on each `CityLooks` line) in `Config/DefaultGame.ini`. The two effect files, `Content/PW/Effects/M_PW_Ink` and `M_PW_Print`, are made by `Tools/make_ink_material.py` (the comment at its top says how to run it). Add `-PWInk` to any gallery or self-test run to take its pictures with the ink on. | `Actors/PWCityLook.*`, `UI/PWHUD.*`, `Tools/make_ink_material.py` |
 | Gilt Seers heal: Gilded Mend restores 30% health to the most wounded Gilt ally within 11 m every 9 s, so Seers are the priority target | `GAS/PWEnemyPowers`, `AI/PWEnemyAIController` |
@@ -274,8 +275,10 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
     number and endurance cost in the corners are easy to read.
 30. Look at the people (new, and only checked in still pictures): press `F6` through all six costumes; talk to Agent
     Veyra Holt and compare her with your hero; take a rescue mission and a few boss hunts and see whether each citizen
-    and each named boss looks like their own person. Say which colours look wrong. Every person is still the same
-    woman's model, so the citizens with men's names will not look right until we add more character models.
+    and each named boss looks like their own person. Say which colours look wrong. Dr. Imre Solace,
+    Professor Wen Halloran and Tomas Edevane still share the hero's model until there is a civilian man to use. Then
+    change to the Cinder set (`F5` on the hero info screen) and use all three fire powers, Psi Barrier and Teleport: say
+    whether any effect is too big, too bright or hides the fight.
 31. Look at the comic look (new, and only checked in still pictures): the game now starts looking like a graphic
     novel. Press `F7` to turn it off and on and compare, and try it in each `F8` look. Watch, while moving and turning
     the camera, for: outlines that flicker or crawl; hard edges between light and shade that jump about; dark villains that are
@@ -288,6 +291,6 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
 
 ## Git
 
-Purchased content folders (`Content/Paragon*`, `Content/PolyPixel`, `Content/Fab`, ...), the city level copied from the DownTown demo map (`Content/Maps/Lvl_City.umap`) and all build
+Purchased content folders (`Content/Paragon*`, `Content/ArianaCharacter`, `Content/InfinityBlade*`, `Content/PolyPixel`, `Content/Fab`, ...), the city level copied from the DownTown demo map (`Content/Maps/Lvl_City.umap`) and all build
 output are ignored in `.gitignore`. If you add maps or other binary assets of your own, consider Git LFS
 for `*.uasset` and `*.umap`.

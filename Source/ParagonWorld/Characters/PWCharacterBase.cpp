@@ -229,11 +229,32 @@ void APWCharacterBase::AddPoison(float DamagePerSecond, int32 Seconds, AActor* S
 		GetWorldTimerManager().SetTimer(PoisonTimer, this, &APWCharacterBase::PoisonTick, 1.f, true);
 		APWHUD::AddFloatingText(this, GetActorLocation() + FVector(0.f, 0.f, GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 50.f), TEXT("POISONED"), FLinearColor(0.5f, 1.f, 0.3f), 1.1f);
 	}
+	UpdateBurnEffect();
+}
+
+void APWCharacterBase::UpdateBurnEffect()
+{
+	const bool bWant = IsBurning() && !bDead;
+	if (bWant && !BurnEffect)
+	{
+		BurnEffect = APWPowerVisual::SpawnEffect(this, TEXT("OnFire"), FVector::ZeroVector, FRotator::ZeroRotator, 1.4f, GetCapsuleComponent());
+		if (BurnEffect)
+		{
+			// From the knees up, at the front: in the middle the body itself would hide them.
+			BurnEffect->SetRelativeLocation(FVector(1.2f * GetCapsuleComponent()->GetUnscaledCapsuleRadius(), 0.f, -0.6f * GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()));
+		}
+	}
+	else if (!bWant && BurnEffect)
+	{
+		BurnEffect->DestroyComponent();
+		BurnEffect = nullptr;
+	}
 }
 
 void APWCharacterBase::CurePoison(float ImmunitySeconds)
 {
 	PoisonTicksLeft = 0;
+	UpdateBurnEffect();
 	GetWorldTimerManager().ClearTimer(PoisonTimer);
 	PoisonImmuneUntil = FMath::Max(PoisonImmuneUntil, GetWorld()->GetTimeSeconds() + ImmunitySeconds);
 }
@@ -255,6 +276,7 @@ void APWCharacterBase::PoisonTick()
 	{
 		// (The venom dies with its maker's last trace: no source, no more damage.)
 		PoisonTicksLeft = 0;
+		UpdateBurnEffect();
 		GetWorldTimerManager().ClearTimer(PoisonTimer);
 		return;
 	}
@@ -268,6 +290,7 @@ void APWCharacterBase::PoisonTick()
 	}
 	if (PoisonTicksLeft <= 0)
 	{
+		UpdateBurnEffect();
 		GetWorldTimerManager().ClearTimer(PoisonTimer);
 	}
 }
@@ -408,6 +431,7 @@ void APWCharacterBase::HandleDeath(AActor* Killer)
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 	USkeletalMeshComponent* MeshComp = GetMesh();
+	UpdateBurnEffect(); // (the dead do not burn)
 	if (StunEffect)
 	{
 		StunEffect->DestroyComponent();

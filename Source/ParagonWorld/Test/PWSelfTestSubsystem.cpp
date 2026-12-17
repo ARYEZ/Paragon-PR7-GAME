@@ -1,4 +1,6 @@
 #include "Test/PWSelfTestSubsystem.h"
+#include "Animation/SkeletalMeshActor.h"
+#include "Core/PWLook.h"
 #include "UI/PWHUDArt.h"
 #include "Actors/PWCityLook.h"
 #include "Engine/PostProcessVolume.h"
@@ -515,12 +517,161 @@ void UPWSelfTestSubsystem::BuildSteps()
 		return;
 	}
 
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWPackProbe")))
+	{
+		// A gallery, not a test: the models and effects of the newer packs, for a person to choose from.
+		static FVector PackHome;
+		static float PackYaw = 0.f;
+		static TArray<TWeakObjectPtr<AActor>> PackRow;
+		auto PackSpot = [](float Forward, float Right) { const FRotator R(0.f, PackYaw, 0.f); return PackHome + R.Vector() * Forward + FRotationMatrix(R).GetUnitAxis(EAxis::Y) * Right; };
+		#define PWMU TEXT("/Game/ParagonMurdock/Characters/Heroes/Murdock/")
+		#define PWBE TEXT("/Game/ParagonLtBelica/Characters/Heroes/Belica/")
+		#define PWAR TEXT("/Game/ArianaCharacter/Meshes/Characters/Combines/")
+		static const TCHAR* const Models[] = {
+			PWMU TEXT("Meshes/Murdock.Murdock"), PWMU TEXT("Skins/Tier2/Merc/Meshes/Murdock_Merc.Murdock_Merc"), PWMU TEXT("Skins/CS_MatteBlack/Mesh/Murdock_SF.Murdock_SF"), PWMU TEXT("Skins/Tier_1_5/Wasteland/Mesh/Murdock_Wasteland_GDC.Murdock_Wasteland_GDC"),
+			PWMU TEXT("Skins/A_Executioner/Mesh/Murdock_Executioner.Murdock_Executioner"), PWMU TEXT("Skins/Tier_1_5/Shogun/Meshes/Murdock_Shogun_GDC.Murdock_Shogun_GDC"), PWMU TEXT("Skins/CS_Magma/Mesh/Murdock_Magma.Murdock_Magma"), PWMU TEXT("Skins/Tier2/Corrupt/Meshes/Murdock_Corrupt.Murdock_Corrupt"),
+			PWBE TEXT("Meshes/Belica.Belica"), PWBE TEXT("Skins/PolarStrike/Meshes/Belica_PolarStrike.Belica_PolarStrike"), PWBE TEXT("Skins/HeavyArmor/Meshes/Belica_HeavyArmor.Belica_HeavyArmor"), PWBE TEXT("Skins/Everfrost/Meshes/Belica_Everfrost.Belica_Everfrost"),
+			PWAR TEXT("SK_Ariana_B.SK_Ariana_B"), PWAR TEXT("SK_Ariana_C.SK_Ariana_C"), PWAR TEXT("SK_Ariana_D.SK_Ariana_D"), PWAR TEXT("SK_Ariana_C.SK_Ariana_C") };
+		Add(TEXT("Pack probe: set up"), 20.f, [this]()
+		{
+			APWPlayerCharacter* H = Hero();
+			if (!H || !GM()) { return; }
+			GM()->CancelEvents();
+			for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+			RefillHero();
+			H->AddDamageResistance(0.99f, 600.f);
+			if (APWEnemyCharacter* Probe = SpawnKeyTarget()) { Probe->Destroy(); }
+			if (APWPlayerState* PS = HeroState()) { while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); } }
+			PackYaw = H->GetControlRotation().Yaw;
+			PackHome = H->GetActorLocation();
+			H->SetActorHiddenInGame(true);
+			if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-4.f, PackYaw, 0.f)); }
+		});
+		for (int32 Row = 0; Row < 4; ++Row)
+		{
+			Add(TEXT("Pack probe: models"), 0.5f, [this, Row, PackSpot]()
+			{
+				for (const TWeakObjectPtr<AActor>& A : PackRow) { if (A.IsValid()) { A->Destroy(); } }
+				PackRow.Reset();
+				for (int32 i = 0; i < 4; ++i)
+				{
+					const TCHAR* Path = Models[Row * 4 + i];
+					USkeletalMesh* Model = LoadObject<USkeletalMesh>(nullptr, Path);
+					if (!Model) { Note(FString::Printf(TEXT("PACK model MISSING %s"), Path)); continue; }
+					ASkeletalMeshActor* A = GetWorld()->SpawnActor<ASkeletalMeshActor>(PackSpot(-100.f, (i - 1.5f) * 120.f) - FVector(0.f, 0.f, 92.f), FRotator(0.f, PackYaw + 90.f + 20.f, 0.f));
+					if (!A) { continue; }
+					A->GetSkeletalMeshComponent()->SetMobility(EComponentMobility::Movable);
+					A->SetActorEnableCollision(false); // or the camera is pushed forward past the row
+					A->GetSkeletalMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					A->GetSkeletalMeshComponent()->SetSkeletalMeshAsset(Model);
+					if (Row == 3)
+					{
+						// (This pack's hair is a piece of its own.)
+						const int32 Hair[] = { 1, 2, 3, 5 };
+						FPWCostume Look;
+						Look.ExtraSocket = TEXT("HAIR");
+						Look.Extras.Add(TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(FString::Printf(TEXT("/Game/ArianaCharacter/Meshes/Characters/Seperates/Hairs/SK_Hair_%d.SK_Hair_%d"), Hair[i], Hair[i]))));
+						PWLook::Wear(A->GetSkeletalMeshComponent(), Look, 1.f);
+					}
+					const bool bMurdock = Row < 2;
+					if (UAnimSequenceBase* Idle = LoadObject<UAnimSequenceBase>(nullptr, Row == 3 ? TEXT("/Game/ArianaCharacter/Animations/InPlace/Locomotions/Basic/Anim_Idle1.Anim_Idle1") : bMurdock ? PWMU TEXT("Animations/Idle.Idle") : i % 2 ? PWBE TEXT("Animations/Idle.Idle") : PWBE TEXT("Animations/Idle_Relaxed.Idle_Relaxed"))) { A->GetSkeletalMeshComponent()->PlayAnimation(Idle, true); }
+					PackRow.Add(A);
+					FString Bones;
+					for (int32 b = 0; b < Model->GetRefSkeleton().GetNum(); ++b)
+					{
+						const FString Bone = Model->GetRefSkeleton().GetBoneName(b).ToString();
+						if (Bone.Contains(TEXT("gun")) || Bone.Contains(TEXT("weapon")) || Bone.Contains(TEXT("pistol")) || Bone.Contains(TEXT("drone")) || Bone.Contains(TEXT("muzzle")) || Bone.Contains(TEXT("holster"))) { Bones += Bone + TEXT(" "); }
+					}
+					FString Slots;
+					for (const FSkeletalMaterial& SM : Model->GetMaterials()) { Slots += SM.MaterialSlotName.ToString() + TEXT(" "); }
+					Note(FString::Printf(TEXT("PACK model %s, skeleton %s, bones: %s, slots: %s"), *Model->GetName(), *GetNameSafe(Model->GetSkeleton()), *Bones, *Slots));
+				}
+			});
+			Add(TEXT("Pack probe: models picture"), 4.f, [this, Row]() { Shot(FString::Printf(TEXT("p1_models_%d"), Row + 1)); });
+		}
+		#undef PWMU
+		#undef PWAR
+		#undef PWBE
+		#define PWIB TEXT("/Game/InfinityBladeEffects/Effects/")
+		static const TCHAR* const Effects[] = {
+			TEXT("FX_Mobile/Fire/combat/P_FireBall_Base"), TEXT("FX_Mobile/Fire/combat/P_FireBall_Weaker"), TEXT("FX_Mobile/Fire/combat/P_FireBall_Strong"), TEXT("FX_Mobile/Fire/combat/P_FireBall_Strong_MuzzFlash_01"),
+			TEXT("FX_Mobile/Fire/combat/P_Ranged_Firey_Impact"), TEXT("FX_Mobile/Fire/combat/P_Ranged_Firey_ImpactLg"), TEXT("FX_Combat_Base/Impact/P_Impact_Enemy_Fire_Strong"), TEXT("FX_Mobile/Fire/combat/P_FireBall_Strong_Death_01"),
+			TEXT("FX_Mobile/Fire/combat/P_Fire_AOE_Blast_mobile"), TEXT("FX_Mobile/Fire/combat/P_Charged_AOE_Fire_02"), TEXT("FX_Mobile/Fire/combat/P_AOE_Fire_CircleAttack"), TEXT("FX_Combat_Base/WeaponCombo/P_IB_OneShotAOE"),
+			TEXT("FX_Mobile/Fire/combat/P_EnemyOnFire"), TEXT("FX_Mobile/Fire/combat/P_LineToPoint_Blast_Fire_02"), TEXT("FX_Mobile/Fire/combat/P_JumpAndDive_Fire_02"), TEXT("FX_Mobile/Fire/combat/P_Shout_Fire_02"),
+			TEXT("FX_Mobile/combat/P_Shout_00"), TEXT("FX_Combat_Lightning/P_DOT_Lightning_01"), TEXT("FX_Mobile/combat/P_Charged_AOE_Untyped_00"), TEXT("FX_Mobile/combat/P_TapVortex_Activate"),
+			TEXT("FX_Ability/Heal/P_Heal_Target"), TEXT("FX_Ability/Heal/P_Health_Player_Buff_Ping_01"), TEXT("FX_Ability/Defense/P_Shield_Spawn"), TEXT("FX_Ability/Defense/P_Shield_Sphere_Buff"),
+			TEXT("FX_Archive/P_Teleport_Target"), TEXT("FX_Ability/Summon/P_Summon_Portal"), TEXT("FX_Archive/P_Enrage_Base"), TEXT("FX_Combat_Base/Impact/P_Impact_Enemy_Strong"),
+			TEXT("FX_Combat_Base/WeaponCombo/P_Combo_Finish_Untyped_01"), TEXT("FX_Combat_Base/WeaponCombo/P_Combo_Finish_Fire_01"), TEXT("FX_Combat_Base/Resurrection/P_Resurrection_02"), TEXT("FX_Cines/cinema03/P_CIN_IB_Explosion"),
+			TEXT("FX_Ambient/Fire/P_Fire_Torch_01"), TEXT("FX_Ambient/Fire/P_small_Fire_Trunks"), TEXT("FX_Ambient/Fire/P_Env_Fire_Grate_01"), TEXT("FX_Ambient/Fire/P_Fire_wallTorch_noSmoke_mobile"), TEXT("FX_Monsters/FX_Monster_Elemental/Fire/P_ElementalFire_Med"), TEXT("FX_Monsters/FX_Monster_Elemental/Fire/P_ElementalFire_Lg"), TEXT("FX_Monsters/FX_Monster_Gruntling/Bomber/P_TorchFire"), TEXT("FX_Monsters/FX_Monster_Gruntling/Master/P_StackFire") };
+		for (int32 Batch = 0; Batch < UE_ARRAY_COUNT(Effects) / 4; ++Batch)
+		{
+			Add(TEXT("Pack probe: effects"), Batch == 0 ? 1.f : 4.2f, [this, Batch, PackSpot]()
+			{
+				for (const TWeakObjectPtr<AActor>& A : PackRow) { if (A.IsValid()) { A->Destroy(); } }
+				PackRow.Reset();
+				FString Names;
+				for (int32 i = 0; i < 4; ++i)
+				{
+					const FString Rel = Effects[Batch * 4 + i];
+					const FString Name = FPaths::GetBaseFilename(Rel);
+					const bool bMade = APWPowerVisual::SpawnEffectAsset(this, *FString::Printf(TEXT("%s%s.%s"), PWIB, *Rel, *Name), PackSpot(500.f, (i - 1.5f) * 280.f), FRotator::ZeroRotator) != nullptr;
+					Names += Name + (bMade ? TEXT("  ") : TEXT(" (MISSING)  "));
+				}
+				Note(FString::Printf(TEXT("PACK effects %d, left to right: %s"), Batch + 1, *Names));
+			});
+			Add(TEXT("Pack probe: early"), 0.25f, [this, Batch]() { Shot(FString::Printf(TEXT("p2_fx%d_a"), Batch + 1)); });
+			Add(TEXT("Pack probe: later"), 0.5f, [this, Batch]() { Shot(FString::Printf(TEXT("p2_fx%d_b"), Batch + 1)); });
+		}
+		#undef PWIB
+		// The powers that use them, on a boss that can take it.
+		struct FUse { const TCHAR* Name; UClass* Power; float Early; };
+		static const FUse Uses[] = { { TEXT("dart"), UPWAbility_EmberDart::StaticClass(), 0.1f }, { TEXT("lance"), UPWAbility_SearingLance::StaticClass(), 0.15f }, { TEXT("flashfire"), UPWAbility_Flashfire::StaticClass(), 0.2f },
+			{ TEXT("barrier"), UPWAbility_PsiBarrier::StaticClass(), 0.4f }, { TEXT("teleport"), UPWAbility_Teleport::StaticClass(), 0.15f } };
+		for (int32 i = 0; i < UE_ARRAY_COUNT(Uses); ++i)
+		{
+			Add(TEXT("Pack probe: ready"), i == 0 ? 4.f : 2.f, [this, i, PackSpot]()
+			{
+				APWPlayerCharacter* H = Hero();
+				if (!H) { return; }
+				H->SetActorHiddenInGame(false);
+				for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+				RefillHero();
+				H->GetAbilitySystemComponent()->GiveAbility(FGameplayAbilitySpec(Uses[i].Power, 1, INDEX_NONE, H));
+				if (i >= 3) { return; }
+				const FTransform T(FRotator(0.f, PackYaw + 180.f, 0.f), PackSpot(i == 2 ? 380.f : 600.f, 120.f) + FVector(0.f, 0.f, 40.f));
+				APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+				if (!V) { return; }
+				V->SetupEnemy(EPWEnemyRank::Boss, 8, nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+				V->FinishSpawning(T);
+				V->Stun(8.f);
+				H->SetCurrentTarget(V);
+			});
+			Add(TEXT("Pack probe: use"), 1.f, [this, i]()
+			{
+				TGuardValue<bool> Sure(UPWCombatLibrary::bAlwaysHit, true);
+				if (APWPlayerCharacter* H = Hero()) { Note(FString::Printf(TEXT("PACK power %s used=%d"), Uses[i].Name, H->TryActivatePower(Uses[i].Power))); }
+			});
+			Add(TEXT("Pack probe: power early"), Uses[i].Early, [this, i]() { Shot(FString::Printf(TEXT("p3_%s_a"), Uses[i].Name)); });
+			Add(TEXT("Pack probe: power later"), 0.5f, [this, i]() { Shot(FString::Printf(TEXT("p3_%s_b"), Uses[i].Name)); });
+		}
+		Add(TEXT("Done"), 1.5f, [this]() {});
+		return;
+	}
+
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWCharProbe")))
 	{
 		// A list, not a test: what each character model is made of and which colours its materials let us change.
 		Add(TEXT("Character probe: materials"), 20.f, [this]()
 		{
 			const TCHAR* Paths[] = {
+				TEXT("/Game/ArianaCharacter/Meshes/Characters/Combines/SK_Ariana_B.SK_Ariana_B"),
+				TEXT("/Game/ArianaCharacter/Meshes/Characters/Combines/SK_Ariana_C.SK_Ariana_C"),
+				TEXT("/Game/ArianaCharacter/Meshes/Characters/Combines/SK_Ariana_D.SK_Ariana_D"),
+				TEXT("/Game/ArianaCharacter/Meshes/Characters/Seperates/Hairs/SK_Hair_1.SK_Hair_1"),
+				TEXT("/Game/ArianaCharacter/Meshes/Characters/Seperates/Hairs/SK_Hair_2.SK_Hair_2"),
+				TEXT("/Game/ArianaCharacter/Meshes/Characters/Seperates/Hairs/SK_Hair_3.SK_Hair_3"),
+				TEXT("/Game/ArianaCharacter/Meshes/Characters/Seperates/Hairs/SK_Hair_5.SK_Hair_5"),
+				TEXT("/Game/ParagonMurdock/Characters/Heroes/Murdock/Meshes/Murdock.Murdock"),
 				TEXT("/Game/ParagonPhase/Characters/Heroes/Phase/Meshes/Phase_GDC.Phase_GDC"),
 				TEXT("/Game/ParagonPhase/Characters/Heroes/Phase/Skins/Tier_1_5/Kitty/Meshes/Phase_Kitty_GDC.Phase_Kitty_GDC"),
 				TEXT("/Game/ParagonPhase/Characters/Heroes/Phase/Skins/Tier_1_5/Pandapack/Meshes/Phase_Pandapack_GDC.Phase_Pandapack_GDC"),
@@ -4163,6 +4314,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!H || !V) { return; }
 		H->SetInfoScreenOpen(false);
 		const bool bBurning = V->IsBurning() && V->GetHealth() < SavedA;
+		if (bBurning && APWPowerVisual::HasEffect(TEXT("OnFire"))) { Check(V->HasBurnEffect(), TEXT("A burning villain is visibly on fire")); }
 		Check(bBurning, FString::Printf(TEXT("Flashfire hurts a villain next to the hero and sets it alight (%.0f -> %.0f)"), SavedA, V->GetHealth()));
 		const bool bStayed = FVector::Dist2D(V->GetActorLocation(), H->GetActorLocation()) < 900.f;
 		Check(bStayed, TEXT("Flashfire does not knock villains back"));
@@ -5690,6 +5842,17 @@ void UPWSelfTestSubsystem::BuildSteps()
 			CastMade.Add(A); CastMade.Add(B); CastMade.Add(C);
 		}
 		else { Note(TEXT("no citizen looks set up: not checked")); }
+		for (int32 i = 0; i < Settings->Civilians.Num(); ++i)
+		{
+			// Looks on another skeleton must bring their own animations, or the citizen stands in the T-pose.
+			const FPWCostume& Look = Settings->Civilians[i];
+			const USkeletalMesh* Own = Look.Mesh.LoadSynchronous();
+			const USkeletalMesh* Common = Settings->Hostage.Mesh.LoadSynchronous();
+			if (!Own || !Common || Own->GetSkeleton() == Common->GetSkeleton()) { continue; }
+			const UAnimSequenceBase* Idle = Look.IdleAnim.LoadSynchronous();
+			const UAnimSequenceBase* Move = Look.MoveAnim.LoadSynchronous();
+			Check(Idle && Move && Idle->GetSkeleton() == Own->GetSkeleton() && Move->GetSkeleton() == Own->GetSkeleton(), FString::Printf(TEXT("Citizen look '%s' has its own way of standing and running"), *Look.Name));
+		}
 		if (Settings->BossLooks.Num() > 0 && !Settings->Boss.Mesh.IsNull())
 		{
 			USkeletalMesh* Standard = Settings->Boss.Mesh.LoadSynchronous();
