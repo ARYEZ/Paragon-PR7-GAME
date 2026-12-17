@@ -366,7 +366,15 @@ void APWPlayerCharacter::Tick(float DeltaSeconds)
 			// Checked here so a target that is too far or too costly does not spam "out of range" messages.
 			if (bInRange && GetCooldownRemaining(Power) <= 0.f && GetEndurance() >= CDO->EnduranceCost * GetPowerCostScale(Power))
 			{
-				TryActivatePower(Power);
+				// Manual preview casts are instant. Pace only automatic repeats to avoid firing every frame.
+				const bool bPreview = APWPlayerState::IsPsychicPreview();
+				if (!bPreview || GetWorld()->GetTimeSeconds() >= NextPreviewAutoShot)
+				{
+					if (TryActivatePower(Power) && bPreview)
+					{
+						NextPreviewAutoShot = GetWorld()->GetTimeSeconds() + FMath::Max(0.1f, CDO->CooldownDuration * GetPowerRechargeScale(Power));
+					}
+				}
 			}
 		}
 	}

@@ -194,7 +194,9 @@ nothing selected they go to the enemy under the crosshair, which then becomes yo
 ## Psychic preview
 
 Launch a development build with `-game -PWPsychicPreview` for a fresh level 1 hero with all 18 psychic powers.
-Use 1 through 9 and press Y to change trays. Hero saves are disabled for this session. Omit the flag for normal play.
+Use 1 through 9 and press Y to change trays. The preview hero has unlimited endurance and no power cooldowns.
+Auto-attack keeps its usual rhythm. Targets, range, status effects and enemy cooldowns still apply.
+Hero saves are disabled for this session. Omit the flag for normal play.
 Combine the flag with `-PWSelfTest` to check the initial grants and take pictures of both trays instead of running the full suite.
 
 ## Automated self-test

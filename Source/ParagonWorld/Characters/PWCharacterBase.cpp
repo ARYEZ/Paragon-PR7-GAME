@@ -1,4 +1,5 @@
 #include "Characters/PWCharacterBase.h"
+#include "Game/PWPlayerState.h"
 #include "Core/PWSound.h"
 #include "Kismet/GameplayStatics.h"
 #include "Core/PWLook.h"
@@ -132,6 +133,8 @@ void APWCharacterBase::SetMaxVitals(float NewMaxHealth, float NewMaxEndurance, b
 
 void APWCharacterBase::AddEndurance(float Delta)
 {
+	// Includes activation costs, sustained powers, movement and enemy drains.
+	if (Delta < 0.f && IsPlayerHero() && APWPlayerState::IsPsychicPreview()) { return; }
 	const float NewValue = FMath::Clamp(GetEndurance() + Delta, 0.f, GetMaxEndurance());
 	AbilitySystem->SetNumericAttributeBase(UPWAttributeSet::GetEnduranceAttribute(), NewValue);
 }
@@ -839,6 +842,7 @@ bool APWCharacterBase::IsPowerActive(TSubclassOf<UGameplayAbility> AbilityClass)
 
 void APWCharacterBase::StartCooldown(const UClass* AbilityClass, float Duration)
 {
+	if (IsPlayerHero() && APWPlayerState::IsPsychicPreview()) { return; }
 	if (!AbilityClass || !GetWorld())
 	{
 		return;
