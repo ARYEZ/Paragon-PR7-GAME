@@ -461,6 +461,16 @@ bool APWPlayerState::Respec()
 // Saved progress
 // ---------------------------------------------------------------------------
 
+bool APWPlayerState::IsPsychicPreview()
+{
+#if UE_BUILD_SHIPPING
+	return false;
+#else
+	static const bool bPreview = FParse::Param(FCommandLine::Get(), TEXT("PWPsychicPreview"));
+	return bPreview;
+#endif
+}
+
 namespace
 {
 	// -PWSelfTestSave lets the automated playthrough exercise saving in its own throwaway slot.
@@ -473,7 +483,7 @@ bool APWPlayerState::IsSavingEnabled()
 	// The automated playthrough must always start from a fresh level 1 hero and must not
 	// overwrite the player's real progress.
 	static const bool bSelfTest = FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest"));
-	return !bSelfTest || bPWTestSlot;
+	return !IsPsychicPreview() && (!bSelfTest || bPWTestSlot);
 }
 
 int32 APWPlayerState::PatrolXPForHoursAway(double Hours, int32 XPForLevel)
@@ -723,6 +733,7 @@ bool APWPlayerState::LoadProgress()
 
 void APWPlayerState::EraseSavedProgress()
 {
+	if (IsPsychicPreview()) { return; }
 	UGameplayStatics::DeleteGameInSlot(PWSaveSlot, 0);
 }
 
@@ -768,6 +779,16 @@ void APWPlayerState::PostInitializeComponents()
 	// Loaded this early so the hero pawn sees the right level and powers when it is possessed.
 	if (GetWorld() && GetWorld()->IsGameWorld())
 	{
+		if (IsPsychicPreview())
+		{
+			// PossessedBy grants the completed trays. Leave level, stats and cooldowns alone.
+			Powers = GetStarterPowers(0);
+			for (const TSubclassOf<UPWGameplayAbility>& Power : PowerPool)
+			{
+				if (Power && Powers.Num() < MaxPowers) { Powers.AddUnique(Power); }
+			}
+			return;
+		}
 		bLoadedFromSave = LoadProgress();
 	}
 }

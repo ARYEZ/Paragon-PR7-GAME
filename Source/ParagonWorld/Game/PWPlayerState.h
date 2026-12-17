@@ -265,6 +265,7 @@ public:
 	bool LoadProgress();
 	void EraseSavedProgress();
 	static bool IsSavingEnabled();
+	static bool IsPsychicPreview();
 
 	virtual void PostInitializeComponents() override;
 	virtual void BeginPlay() override;

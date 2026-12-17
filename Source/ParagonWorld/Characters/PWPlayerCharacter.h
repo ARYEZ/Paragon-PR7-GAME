@@ -342,6 +342,7 @@ protected:
 	bool bInfoScreen = false;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> AutoAttackAction;
 	bool bAutoAttack = false;
+	double NextPreviewAutoShot = 0.0;
 	int32 EnhanceSelection = 0;
 	/** Fraction of maximum health / endurance recovered per second while resting. */
 	UPROPERTY(EditDefaultsOnly, Category = "Rest") float RestHealthPerSecond = 0.06f;

@@ -191,6 +191,14 @@ F7 turns the comic-book ink on and off · F8 changes the city's look (afternoon,
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With
 nothing selected they go to the enemy under the crosshair, which then becomes your target.
 
+## Psychic preview
+
+Launch a development build with `-game -PWPsychicPreview` for a fresh level 1 hero with all 18 psychic powers.
+Use 1 through 9 and press Y to change trays. The preview hero has unlimited endurance and no power cooldowns.
+Auto-attack keeps its usual rhythm. Targets, range, status effects and enemy cooldowns still apply.
+Hero saves are disabled for this session. Omit the flag for normal play.
+Combine the flag with `-PWSelfTest` to check the initial grants and take pictures of both trays instead of running the full suite.
+
 ## Automated self-test
 
 The game can play itself and check that everything works (close the Unreal editor first):
