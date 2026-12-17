@@ -5732,6 +5732,9 @@ void UPWSelfTestSubsystem::BuildSteps()
 	{
 		const APWCityLook* Look = APWCityLook::Get(this);
 		if (!bLooks || !Look) { return; }
+		auto Setting = [](const TCHAR* Name) { const IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(Name); return V ? V->GetInt() : -1; };
+		Check(Setting(TEXT("r.DynamicGlobalIlluminationMethod")) == 1 && Setting(TEXT("r.ReflectionMethod")) == 1 && Setting(TEXT("r.Shadow.Virtual.Enable")) == 1,
+			TEXT("Bounced light, whole-scene reflections and virtual shadows are on"));
 		Check(Look->GetLook() == 0 && Look->IsGradeOn() && FMath::IsNearlyEqual(Look->GetSunHeight(), SavedA, 1.f) && FMath::IsNearlyEqual(Look->GetSunBrightness(), SavedB, 0.01f),
 			FString::Printf(TEXT("F8 from the last look comes round to the first (%s, sun %.0f degrees up)"), *Look->GetLookName(Look->GetLook()), Look->GetSunHeight()));
 	});

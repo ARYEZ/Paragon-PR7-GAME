@@ -76,6 +76,8 @@ protected:
 	float SkyIntensity0 = 1.f;
 	FColor SkyColor0 = FColor::White;
 	float FogDensity0 = 0.02f;
+	float HazeDensity0 = 0.f;
+	float HazeFalloff0 = 0.2f;
 	TArray<float> LampIntensity0;
 	TArray<FColor> LampColor0;
 	float SunContact0 = 0.f;

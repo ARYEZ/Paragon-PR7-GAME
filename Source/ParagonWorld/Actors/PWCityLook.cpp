@@ -70,7 +70,7 @@ void APWCityLook::BeginPlay()
 	}
 	if (Sun) { SunRotation0 = Sun->GetComponentRotation(); SunIntensity0 = Sun->Intensity; SunColor0 = Sun->LightColor; SunContact0 = Sun->ContactShadowLength; }
 	if (SkyLight) { SkyIntensity0 = SkyLight->Intensity; SkyColor0 = SkyLight->LightColor; }
-	if (Fog) { FogDensity0 = Fog->FogDensity; }
+	if (Fog) { FogDensity0 = Fog->FogDensity; HazeDensity0 = Fog->SecondFogData.FogDensity; HazeFalloff0 = Fog->SecondFogData.FogHeightFalloff; }
 	if (const IConsoleVariable* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Tonemapper.Sharpen"))) { Sharpen0 = V->GetFloat(); }
 
 	// One picture grade for the whole city, on top of whatever the level has.
@@ -194,7 +194,14 @@ void APWCityLook::SetLook(int32 Index, bool bRemember)
 		SkyLight->SetLightColor(bOn ? (FLinearColor(SkyColor0) * L.SkyLightColor) : FLinearColor(SkyColor0));
 		if (!SkyLight->bRealTimeCapture) { SkyLight->RecaptureSky(); }
 	}
-	if (Fog) { Fog->SetFogDensity(bOn ? FogDensity0 * L.FogScale : FogDensity0); }
+	if (Fog)
+	{
+		// The level's own fog lies on the ground; the second layer is the haze, which reaches above the roofs.
+		Fog->SecondFogData.FogDensity = bOn ? FMath::Max(0.f, L.Haze) : HazeDensity0;
+		Fog->SecondFogData.FogHeightFalloff = bOn ? 0.03f : HazeFalloff0;
+		Fog->SetFogDensity(bOn ? FogDensity0 * L.FogScale : FogDensity0);
+		Fog->MarkRenderStateDirty();
+	}
 	for (int32 i = 0; i < Lamps.Num(); ++i)
 	{
 		if (!Lamps[i]) { continue; }
@@ -233,6 +240,10 @@ void APWCityLook::SetLook(int32 Index, bool bRemember)
 			S.AmbientOcclusionIntensity = L.AmbientOcclusion;
 			S.bOverride_AmbientOcclusionRadius = true;
 			S.AmbientOcclusionRadius = 120.f;
+			S.bOverride_LocalExposureShadowContrastScale = true;
+			S.LocalExposureShadowContrastScale = 1.f - FMath::Clamp(L.ShadowLift, 0.f, 1.f);
+			S.bOverride_IndirectLightingIntensity = true;
+			S.IndirectLightingIntensity = FMath::Max(0.f, L.BounceScale);
 			// The hero is always in the middle of the picture: no lens tricks that smear or speckle her.
 			S.bOverride_SceneFringeIntensity = true;
 			S.SceneFringeIntensity = 0.f;

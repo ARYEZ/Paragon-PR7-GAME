@@ -94,6 +94,18 @@ struct FPWCityLookSettings
 	UPROPERTY(EditAnywhere, Category = "Picture")
 	float AmbientOcclusion = 0.6f;
 
+	/** Brightens the shade without touching what is already bright, so people can be read in it. 0 = off, 1 = no contrast left. */
+	UPROPERTY(EditAnywhere, Category = "Look")
+	float ShadowLift = 0.f;
+
+	/** Strength of the light that bounces off streets and walls. 1 = as in nature. */
+	UPROPERTY(EditAnywhere, Category = "Look")
+	float BounceScale = 1.f;
+
+	/** Thin haze over distance, which also hides where the city ends. 0.004 takes about a fifth of the contrast at 500 m. */
+	UPROPERTY(EditAnywhere, Category = "Look")
+	float Haze = 0.f;
+
 	/** Sharpening, 0 = none. */
 	UPROPERTY(EditAnywhere, Category = "Picture")
 	float Sharpen = 0.5f;
