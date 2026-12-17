@@ -100,7 +100,7 @@ struct FPWCityLookSettings
 };
 
 /**
- * The comic-book ink: black outlines round characters and buildings and deep shadow filled with black,
+ * The comic-book ink: black outlines round characters and buildings and light in a few clean tones,
  * drawn over whichever city look is showing. F7 turns it on and off.
  */
 USTRUCT(BlueprintType)
@@ -136,16 +136,9 @@ struct FPWInkSettings
 	UPROPERTY(EditAnywhere, Category = "Ink")
 	float Ink = 1.f;
 
-	/** Anything darker than this (0.18 is mid grey) is filled with black; ShadowSoft is the width of the edge. */
+	/** The same for leaves: full-strength lines turn trees into black scribble. */
 	UPROPERTY(EditAnywhere, Category = "Ink")
-	float ShadowLevel = 0.02f;
-
-	UPROPERTY(EditAnywhere, Category = "Ink")
-	float ShadowSoft = 0.015f;
-
-	/** How black the filled shadow is, 0 to 1. */
-	UPROPERTY(EditAnywhere, Category = "Ink")
-	float ShadowInk = 0.8f;
+	float LeafInk = 0.2f;
 
 	/** Lines on near things are this many times as thick, fading to FarWeight by WeightDistance (cm). */
 	UPROPERTY(EditAnywhere, Category = "Ink")
@@ -157,44 +150,28 @@ struct FPWInkSettings
 	UPROPERTY(EditAnywhere, Category = "Ink")
 	float WeightDistance = 4000.f;
 
-	/** Flat colour: 0 = surfaces as they are, 1 = texture detail wiped into flat patches FlatRadius pixels across (at 1080p). */
-	UPROPERTY(EditAnywhere, Category = "Colour")
-	float Flat = 1.f;
+	/** Shading: 0 = smooth, 1 = light snaps to clean tones BandStops apart (1 = each tone twice as bright as the last). */
+	UPROPERTY(EditAnywhere, Category = "Shading")
+	float Bands = 0.9f;
 
-	UPROPERTY(EditAnywhere, Category = "Colour")
-	float FlatRadius = 4.f;
+	UPROPERTY(EditAnywhere, Category = "Shading")
+	float BandStops = 1.3f;
 
-	/** Bands: 0 = smooth shading, 1 = brightness snaps to steps BandStops apart (1 = each step twice as bright as the last). */
-	UPROPERTY(EditAnywhere, Category = "Colour")
-	float Bands = 0.55f;
+	/** How soft the edge between two tones is (0 = razor sharp, 0.5 = no visible edge). */
+	UPROPERTY(EditAnywhere, Category = "Shading")
+	float BandSoft = 0.1f;
 
-	UPROPERTY(EditAnywhere, Category = "Colour")
-	float BandStops = 1.f;
+	/** Moves the tone edges: raise it if open ground in the sun falls on an edge and looks patchy. */
+	UPROPERTY(EditAnywhere, Category = "Shading")
+	float BandOffset = 0.f;
 
-	/** The print on the finished picture, made by the same script: hatching, paper grain, rough edges. Empty = none. */
-	UPROPERTY(EditAnywhere, Category = "Print", meta = (AllowedClasses = "/Script/Engine.MaterialInterface"))
-	FSoftObjectPath PrintMaterial;
+	/** The darkest shade, in halvings below open ground in the sun (2 = a quarter as bright). Smaller = lighter shade. */
+	UPROPERTY(EditAnywhere, Category = "Shading")
+	float ShadeStops = 2.6f;
 
-	/** Hatching is drawn where the finished picture is darker than HatchLevel (0 black to 1 white); below BlackLevel it is solid. */
-	UPROPERTY(EditAnywhere, Category = "Print")
-	float HatchLevel = 0.15f;
-
-	UPROPERTY(EditAnywhere, Category = "Print")
-	float BlackLevel = 0.02f;
-
-	/** How black the hatch lines are, and how far apart (pixels at 1080p). */
-	UPROPERTY(EditAnywhere, Category = "Print")
-	float HatchInk = 0.6f;
-
-	UPROPERTY(EditAnywhere, Category = "Print")
-	float HatchSpacing = 6.f;
-
-	/** Paper grain (0.04 = 4% light and dark speckle) and how uneven edges are (pixels). */
-	UPROPERTY(EditAnywhere, Category = "Print")
-	float Grain = 0.04f;
-
-	UPROPERTY(EditAnywhere, Category = "Print")
-	float Rough = 0.6f;
+	/** How many pixels (at 1080p) the light is averaged over, so bumps and glints do not speckle the tones. */
+	UPROPERTY(EditAnywhere, Category = "Shading")
+	float Smooth = 2.f;
 
 	/** Times the look's own colour strength and contrast while the ink is on. */
 	UPROPERTY(EditAnywhere, Category = "Ink")

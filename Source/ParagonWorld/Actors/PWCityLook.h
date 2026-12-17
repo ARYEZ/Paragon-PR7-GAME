@@ -45,14 +45,13 @@ public:
 	bool IsGradeOn() const;
 	const APostProcessVolume* GetGrade() const { return Grade; }
 
-	/** The comic-book ink (outlines and black-filled shadow) over whichever look is showing. */
+	/** The comic-book ink (outlines and clean tones) over whichever look is showing. */
 	bool HasInk() const { return InkMaterial != nullptr; }
 	bool IsInkOn() const { return bInk; }
 	void SetInk(bool bOn, bool bRemember = false);
 	void ToggleInk() { SetInk(!bInk, true); }
 	const APostProcessVolume* GetInkVolume() const { return InkVolume; }
 	const UMaterialInstanceDynamic* GetInkMaterial() const { return InkMaterial; }
-	const UMaterialInstanceDynamic* GetPrintMaterial() const { return PrintMaterial; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -65,7 +64,6 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<APostProcessVolume> Grade;
 	UPROPERTY(Transient) TObjectPtr<APostProcessVolume> InkVolume;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> InkMaterial;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> PrintMaterial;
 	UPROPERTY(Transient) TObjectPtr<UDirectionalLightComponent> Sun;
 	UPROPERTY(Transient) TObjectPtr<USkyLightComponent> SkyLight;
 	UPROPERTY(Transient) TObjectPtr<UExponentialHeightFogComponent> Fog;

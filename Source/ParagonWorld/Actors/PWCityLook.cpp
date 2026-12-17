@@ -91,16 +91,9 @@ void APWCityLook::BeginPlay()
 		const TPair<const TCHAR*, float> Values[] = {
 			{ TEXT("LineWidth"), Ink.LineWidth }, { TEXT("NearWeight"), Ink.NearWeight }, { TEXT("FarWeight"), Ink.FarWeight }, { TEXT("WeightDistance"), Ink.WeightDistance },
 			{ TEXT("DepthEdge"), Ink.DepthEdge }, { TEXT("NormalEdge"), Ink.NormalEdge }, { TEXT("FadeDistance"), Ink.FadeDistance }, { TEXT("Ink"), Ink.Ink },
-			{ TEXT("ShadowLevel"), Ink.ShadowLevel }, { TEXT("ShadowSoft"), Ink.ShadowSoft }, { TEXT("ShadowInk"), Ink.ShadowInk },
-			{ TEXT("Flat"), Ink.Flat }, { TEXT("FlatRadius"), Ink.FlatRadius }, { TEXT("Bands"), Ink.Bands }, { TEXT("BandStops"), Ink.BandStops },
-			{ TEXT("HatchLevel"), Ink.HatchLevel }, { TEXT("BlackLevel"), Ink.BlackLevel }, { TEXT("HatchInk"), Ink.HatchInk }, { TEXT("HatchSpacing"), Ink.HatchSpacing },
-			{ TEXT("Grain"), Ink.Grain }, { TEXT("Rough"), Ink.Rough } };
-		if (UMaterialInterface* PrintBase = Cast<UMaterialInterface>(Ink.PrintMaterial.TryLoad())) { PrintMaterial = UMaterialInstanceDynamic::Create(PrintBase, this); }
-		for (const TPair<const TCHAR*, float>& V : Values)
-		{
-			InkMaterial->SetScalarParameterValue(V.Key, V.Value);
-			if (PrintMaterial) { PrintMaterial->SetScalarParameterValue(V.Key, V.Value); }
-		}
+			{ TEXT("LeafInk"), Ink.LeafInk }, { TEXT("Bands"), Ink.Bands }, { TEXT("BandStops"), Ink.BandStops }, { TEXT("BandSoft"), Ink.BandSoft },
+			{ TEXT("BandOffset"), Ink.BandOffset }, { TEXT("ShadeStops"), Ink.ShadeStops }, { TEXT("Smooth"), Ink.Smooth } };
+		for (const TPair<const TCHAR*, float>& V : Values) { InkMaterial->SetScalarParameterValue(V.Key, V.Value); }
 		InkVolume = World->SpawnActor<APostProcessVolume>(APostProcessVolume::StaticClass(), FTransform::Identity);
 		if (InkVolume)
 		{
@@ -109,7 +102,6 @@ void APWCityLook::BeginPlay()
 			InkVolume->BlendWeight = 1.f;
 			InkVolume->bEnabled = false;
 			InkVolume->Settings.AddBlendable(InkMaterial, 1.f);
-			if (PrintMaterial) { InkVolume->Settings.AddBlendable(PrintMaterial, 1.f); }
 		}
 	}
 	else if (!Ink.Material.IsNull()) { UE_LOG(LogParagonWorld, Warning, TEXT("Comic ink effect not found: %s"), *Ink.Material.ToString()); }
@@ -189,6 +181,12 @@ void APWCityLook::SetLook(int32 Index, bool bRemember)
 		// Short screen-space shadows where feet and wheels touch the ground: the far-reaching sun shadows are too soft for that.
 		Sun->ContactShadowLength = bOn ? FMath::Max(SunContact0, 0.06f) : SunContact0;
 		Sun->MarkRenderStateDirty();
+		// The ink counts its tones from open ground in this sun, so they sit in the same place in every look.
+		if (InkMaterial)
+		{
+			const float Height = FMath::Sin(FMath::DegreesToRadians(FMath::Clamp(GetSunHeight(), 5.f, 90.f)));
+			InkMaterial->SetScalarParameterValue(TEXT("LightLevel"), FMath::Max(0.001f, Sun->Intensity * FLinearColor(Sun->LightColor).GetLuminance() * Height / PI));
+		}
 	}
 	if (SkyLight)
 	{

@@ -5720,7 +5720,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		RefillHero();
 	});
 
-	// ---- Comic ink: outlines and black-filled shadow over the picture, on F7 ----
+	// ---- Comic ink: outlines and clean tones over the picture, on F7 ----
 	Add(TEXT("Comic ink: off to start with"), 1.0f, [this]()
 	{
 		APWCityLook* Look = APWCityLook::Get(this);
@@ -5739,8 +5739,9 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(Look->IsInkOn() && V && V->bEnabled && V->bUnbound, TEXT("F7 turns the comic ink on for the whole city"));
 		Check(V && V->Settings.WeightedBlendables.Array.Num() >= 1 && V->Settings.WeightedBlendables.Array[0].Weight >= 1.f && V->Settings.WeightedBlendables.Array[0].Object == Look->GetInkMaterial(),
 			TEXT("The ink is drawn by its full-screen effect at full strength"));
-		Check(V && Look->GetPrintMaterial() && V->Settings.WeightedBlendables.Array.Num() == 2 && V->Settings.WeightedBlendables.Array[1].Object == Look->GetPrintMaterial(),
-			TEXT("The print (hatching, paper grain) is drawn on the finished picture"));
+		float LightLevel = 0.f;
+		Check(Look->GetInkMaterial()->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("LightLevel")), LightLevel) && LightLevel > 0.001f && LightLevel != 1.f,
+			FString::Printf(TEXT("The comic tones are measured from this look's sun (%.3f)"), LightLevel));
 		Check(Look->IsGradeOn(), TEXT("The city's look stays on under the ink"));
 		Shot(TEXT("71_comic_ink"));
 		// Comic lettering: a big hit gets a sound-effect word and speed lines, and speech goes in a balloon.
