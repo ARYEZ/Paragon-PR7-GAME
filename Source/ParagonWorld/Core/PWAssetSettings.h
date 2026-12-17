@@ -134,7 +134,7 @@ struct FPWInkSettings
 
 	/** On the first time the game starts (after that the F7 choice is remembered). */
 	UPROPERTY(EditAnywhere, Category = "Ink")
-	bool bOnAtStart = true;
+	bool bOnAtStart = false;
 
 	/** Outline thickness in pixels on a 1080p screen (thicker on bigger screens). */
 	UPROPERTY(EditAnywhere, Category = "Ink")

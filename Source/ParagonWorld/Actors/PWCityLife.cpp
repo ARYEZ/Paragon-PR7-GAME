@@ -34,20 +34,20 @@ namespace
 	// The "CityCar" object channel (Config/DefaultEngine.ini): everything ignores it except the hero.
 	constexpr ECollisionChannel CityCarChannel = ECC_GameTraceChannel1;
 
-	constexpr float SampleStep = 300.f;
+	constexpr float CitySampleStep = 300.f;
 	constexpr float CarHalfLength = 272.f;
 	constexpr float CarHalfWidth = 108.f;
 
 	// The lights: one direction, a moment with everything red, the other direction, all red again.
-	constexpr float GreenTime = 20.f;
-	constexpr float ClearTime = 4.f;
-	constexpr float AmberTime = 3.f;
-	constexpr float CycleTime = 2.f * (GreenTime + ClearTime);
+	constexpr float CityGreenTime = 20.f;
+	constexpr float CityClearTime = 4.f;
+	constexpr float CityAmberTime = 3.f;
+	constexpr float CityCycleTime = 2.f * (CityGreenTime + CityClearTime);
 
 	constexpr float CarRange = 15000.f;
 	constexpr float PeopleRange = 8500.f;
-	constexpr float RunSpeed = 430.f;
-	constexpr float CrossSpeed = 190.f;
+	constexpr float CityRunSpeed = 430.f;
+	constexpr float CityCrossSpeed = 190.f;
 
 	FVector2D Flat(const FVector& V) { return FVector2D(V.X, V.Y); }
 
@@ -314,7 +314,7 @@ void APWCityLife::BuildStreets()
 		// Even steps along the line, then the corners rounded off.
 		for (int32 i = 0; i + 1 < Given.Points.Num(); ++i)
 		{
-			const int32 Steps = FMath::Max(1, FMath::RoundToInt(FVector2D::Distance(Given.Points[i], Given.Points[i + 1]) / SampleStep));
+			const int32 Steps = FMath::Max(1, FMath::RoundToInt(FVector2D::Distance(Given.Points[i], Given.Points[i + 1]) / CitySampleStep));
 			for (int32 k = 0; k < Steps; ++k) { Street.Line.Add(FMath::Lerp(Given.Points[i], Given.Points[i + 1], double(k) / Steps)); }
 		}
 		if (Given.Points.Num()) { Street.Line.Add(Given.Points.Last()); }
@@ -568,15 +568,15 @@ void APWCityLife::BuildVents()
 
 bool APWCityLife::IsGreen(int32 Node, int32 Axis, float* OutLeft) const
 {
-	const float T = FMath::Fmod(Clock + Nodes[Node].Clock, CycleTime) - Axis * (GreenTime + ClearTime);
-	if (OutLeft) { *OutLeft = FMath::Max(0.f, GreenTime - T); }
-	return T >= 0.f && T < GreenTime;
+	const float T = FMath::Fmod(Clock + Nodes[Node].Clock, CityCycleTime) - Axis * (CityGreenTime + CityClearTime);
+	if (OutLeft) { *OutLeft = FMath::Max(0.f, CityGreenTime - T); }
+	return T >= 0.f && T < CityGreenTime;
 }
 
 bool APWCityLife::IsAmber(int32 Node, int32 Axis) const
 {
 	float Left = 0.f;
-	return IsGreen(Node, Axis, &Left) && Left < AmberTime;
+	return IsGreen(Node, Axis, &Left) && Left < CityAmberTime;
 }
 
 FVector APWCityLife::GetViewer() const
@@ -1120,10 +1120,10 @@ void APWCityLife::TickPeople(float DeltaSeconds)
 		{
 			// They may go once the cars on this street are held, with time enough to reach the other side.
 			float Left = 0.f;
-			if (IsGreen(P.CrossNode, 1 - P.CrossAxis, &Left) && Left + ClearTime > P.Link.Length / CrossSpeed) { P.State = EWalk::Walk; }
+			if (IsGreen(P.CrossNode, 1 - P.CrossAxis, &Left) && Left + CityClearTime > P.Link.Length / CityCrossSpeed) { P.State = EWalk::Walk; }
 		}
 
-		const float Pace = P.State != EWalk::Walk ? 0.f : P.Fear > 0.f ? RunSpeed : P.bCrossing ? FMath::Max(P.Pace, CrossSpeed) : P.Pace;
+		const float Pace = P.State != EWalk::Walk ? 0.f : P.Fear > 0.f ? CityRunSpeed : P.bCrossing ? FMath::Max(P.Pace, CityCrossSpeed) : P.Pace;
 		const float Step = Pace * DeltaSeconds;
 		FVector Spot = Where - FVector(0.f, 0.f, 88.f);
 		FVector Face = Going;
