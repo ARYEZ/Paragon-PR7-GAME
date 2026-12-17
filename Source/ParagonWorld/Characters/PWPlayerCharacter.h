@@ -201,6 +201,8 @@ protected:
 	void OnDescendHeld();
 	void OnPowerSlot(int32 SlotIndex);
 	int32 ActiveTray = 0;
+	uint64 PreviewKeyFrame = 0;
+	uint32 PreviewKeyMask = 0;
 	void UpdateTips();
 	int32 CurrentTip = -1;
 	double TipUntil = 0.0;

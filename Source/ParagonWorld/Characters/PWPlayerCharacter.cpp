@@ -1,5 +1,8 @@
 #include "Characters/PWPlayerCharacter.h"
 #include "Camera/CameraActor.h"
+#include "CoreGlobals.h"
+#include "InputCoreTypes.h"
+#include "AbilitySystemComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Game/PWContactNPC.h"
@@ -338,6 +341,19 @@ void APWPlayerCharacter::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	UpdateHeroAnimation();
 	UpdateTips();
+	// Some keyboard layouts or higher-priority mappings can swallow the numbered actions.
+	if (APWPlayerState::IsPsychicPreview() && IsLocallyControlled() && !bDead)
+	{
+		if (APlayerController* PC = Cast<APlayerController>(GetController()))
+		{
+			static const FKey Top[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
+			static const FKey Pad[] = { EKeys::NumPadOne, EKeys::NumPadTwo, EKeys::NumPadThree, EKeys::NumPadFour, EKeys::NumPadFive, EKeys::NumPadSix, EKeys::NumPadSeven, EKeys::NumPadEight, EKeys::NumPadNine };
+			for (int32 Key = 0; Key < TraySize; ++Key)
+			{
+				if (PC->WasInputKeyJustPressed(Top[Key]) || PC->WasInputKeyJustPressed(Pad[Key])) { OnPowerSlot(Key); }
+			}
+		}
+	}
 	SafeGroundTimer -= DeltaSeconds;
 	if (SafeGroundTimer <= 0.f)
 	{
@@ -1447,18 +1463,44 @@ void APWPlayerCharacter::UseChoiceKey(int32 ChoiceIndex)
 
 void APWPlayerCharacter::UsePowerSlot(int32 SlotIndex)
 {
+	const bool bPreview = APWPlayerState::IsPsychicPreview();
+	const auto PreviewNote = [this, bPreview, SlotIndex](const TCHAR* Reason)
+	{
+		if (!bPreview) { return; }
+		const FString Line = FString::Printf(TEXT("Tray %d key %d - %s"), ActiveTray + 1, SlotIndex % TraySize + 1, Reason);
+		UE_LOG(LogParagonWorld, Display, TEXT("PWCAST %s"), *Line);
+		if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
+		{
+			GM->ShowMessage(Line, FLinearColor(1.f, 0.76f, 0.2f), 2.f);
+		}
+	};
 	const APWPlayerState* PS = GetPWPlayerState();
 	if (!PS || !PS->GetPowers().IsValidIndex(SlotIndex) || bDead)
 	{
+		PreviewNote(bDead ? TEXT("Hero defeated") : TEXT("Power slot unavailable"));
 		return;
 	}
 	if (bEnhanceScreen)
 	{
+		PreviewNote(TEXT("Press N to close enhancements"));
 		EnhanceSelection = SlotIndex; // the screen borrows the number keys
 		return;
 	}
 	SetResting(false);
 	const TSubclassOf<UPWGameplayAbility> Power = PS->GetPowers()[SlotIndex];
+
+	if (bPreview)
+	{
+		if (!Power || !GetAbilitySystemComponent()) { PreviewNote(TEXT("Ability system unavailable")); return; }
+		if (IsStunned()) { PreviewNote(TEXT("Held or stunned")); return; }
+		if (!GetAbilitySystemComponent()->FindAbilitySpecFromClass(Power))
+		{
+			GrantAbility(Power);
+			PreviewNote(TEXT("Restoring missing grant"));
+		}
+		if (IsPowerActive(Power)) { PreviewNote(TEXT("Power already active or toggling off")); }
+		else { PreviewNote(TEXT("Key received")); }
+	}
 
 	// Attacking the enemy under the crosshair makes it your target, so follow-up powers stay on it.
 	if (!GetCurrentTarget())
@@ -1469,11 +1511,12 @@ void APWPlayerCharacter::UsePowerSlot(int32 SlotIndex)
 	// Still recharging, or another power is charging up: queue it (press again to cancel).
 	if (GetCooldownRemaining(Power) > 0.f || IsCharging())
 	{
+		PreviewNote(TEXT("Charging or queued"));
 		QueuedPower = (QueuedPower == Power) ? nullptr : Power;
 		return;
 	}
 	QueuedPower = nullptr;
-	TryActivatePower(Power);
+	if (!TryActivatePower(Power)) { PreviewNote(TEXT("Activation refused")); }
 }
 
 void APWPlayerCharacter::OnToggleSprint()
@@ -1831,6 +1874,18 @@ void APWPlayerCharacter::OnDescendHeld()
 
 void APWPlayerCharacter::OnPowerSlot(int32 SlotIndex)
 {
+	if (APWPlayerState::IsPsychicPreview())
+	{
+		if (SlotIndex < 0 || SlotIndex >= TraySize) { return; }
+		if (PreviewKeyFrame != GFrameCounter)
+		{
+			PreviewKeyFrame = GFrameCounter;
+			PreviewKeyMask = 0;
+		}
+		const uint32 Bit = 1u << SlotIndex;
+		if ((PreviewKeyMask & Bit) != 0) { return; } // Enhanced Input already delivered this press.
+		PreviewKeyMask |= Bit;
+	}
 	EndTalk();
 	UsePowerSlot(SlotIndex + ActiveTray * TraySize);
 }

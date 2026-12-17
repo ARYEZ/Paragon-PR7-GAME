@@ -501,7 +501,11 @@ void UPWSelfTestSubsystem::BuildSteps()
 			Check(Panel && Panel->IsRendering(), TEXT("Print passes restored"));
 			Shot(TEXT("02_graphic_novel"));
 		});
-		Add(TEXT("Cast"), 0.6f, [this]() { if (APWPlayerCharacter* H = Hero()) { H->TryActivatePower(UPWAbility_PsionicLance::StaticClass()); } });
+		Add(TEXT("Cast"), 0.6f, [this]()
+		{
+			if (APWPlayerCharacter* H = Hero()) { H->PressPowerKey(1); }
+			Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Lance), TEXT("Tray key 2 produced lance geometry"));
+		});
 		Add(TEXT("Power"), 0.08f, [this]() { Shot(TEXT("03_psionic_lance")); });
 		Add(TEXT("Done"), 1.f, []() {});
 		return;
@@ -525,6 +529,12 @@ void UPWSelfTestSubsystem::BuildSteps()
 			Check(Seen.Num() == 18, TEXT("All eighteen distinct powers are granted"));
 			Shot(TEXT("Preview_first"));
 		});
+		Add(TEXT("First tray burst"), 0.6f, [this]()
+		{
+			if (APWPlayerCharacter* H = Hero()) { H->PressPowerKey(2); }
+			Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Burst), TEXT("Tray key 3 created Kinetic Burst geometry"));
+		});
+		Add(TEXT("Burst picture"), 0.12f, [this]() { Shot(TEXT("KineticBurst")); });
 		Add(TEXT("Second tray"), 0.6f, [this]()
 		{
 			if (APWPlayerCharacter* H = Hero())
