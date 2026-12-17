@@ -97,7 +97,7 @@ void APWPlayerState::LevelUp()
 
 	// Only offer a pick if there is something left to learn and a free slot on the power trays.
 	const bool bPoolHasPowers = PowerPool.ContainsByPredicate([this](const TSubclassOf<UPWGameplayAbility>& P) { return !Powers.Contains(P); });
-	if (bPoolHasPowers && Powers.Num() + UnspentPicks < MaxPowers)
+	if ((bPoolHasPowers || GetNextSetPick()) && Powers.Num() + UnspentPicks < MaxPowers)
 	{
 		++UnspentPicks;
 		if (PendingChoices.Num() == 0)
@@ -136,7 +136,12 @@ void APWPlayerState::BuildChoices()
 	{
 		Available.Swap(i, FMath::RandRange(0, i));
 	}
-	for (int32 i = 0; i < FMath::Min(ChoicesOffered, Available.Num()); ++i)
+	// A set with more powers of its own always has the next of them on offer, first in the list.
+	if (const TSubclassOf<UPWGameplayAbility> Next = GetNextSetPick())
+	{
+		PendingChoices.Add(Next);
+	}
+	for (int32 i = 0; i < Available.Num() && PendingChoices.Num() < ChoicesOffered; ++i)
 	{
 		PendingChoices.Add(Available[i]);
 	}
@@ -258,22 +263,56 @@ TArray<TSubclassOf<UPWGameplayAbility>> APWPlayerState::GetStarterPowers(int32 S
 	{
 		return { UPWAbility_EmberDart::StaticClass(), UPWAbility_SearingLance::StaticClass(), UPWAbility_Flashfire::StaticClass() };
 	}
+	if (Set == 2)
+	{
+		return { UPWAbility_ArcBolt::StaticClass(), UPWAbility_ArcCannon::StaticClass(), UPWAbility_Starburst::StaticClass() };
+	}
 	return { UPWAbility_MindBolt::StaticClass(), UPWAbility_PsionicLance::StaticClass(), UPWAbility_KineticBurst::StaticClass() };
+}
+
+TArray<TSubclassOf<UPWGameplayAbility>> APWPlayerState::GetSetPicks(int32 Set)
+{
+	if (Set == 2)
+	{
+		return { UPWAbility_ArcWave::StaticClass(), UPWAbility_Longshot::StaticClass(), UPWAbility_Daybreak::StaticClass() };
+	}
+	return {};
+}
+
+int32 APWPlayerState::GetNumSetPicks() const
+{
+	int32 Known = 0;
+	for (const TSubclassOf<UPWGameplayAbility>& Pick : GetSetPicks(GetPowerSet())) { Known += Powers.Contains(Pick) ? 1 : 0; }
+	return Known;
+}
+
+TSubclassOf<UPWGameplayAbility> APWPlayerState::GetNextSetPick() const
+{
+	const TArray<TSubclassOf<UPWGameplayAbility>> Picks = GetSetPicks(GetPowerSet());
+	for (int32 i = 0; i < Picks.Num(); ++i)
+	{
+		if (!Powers.Contains(Picks[i])) { return (i == Picks.Num() - 1 && HeroLevel < 8) ? nullptr : Picks[i]; }
+	}
+	return nullptr;
 }
 
 int32 APWPlayerState::GetPowerSet() const
 {
-	return (Powers.Num() > 0 && Powers[0] == UPWAbility_EmberDart::StaticClass()) ? 1 : 0;
+	for (int32 Set = 1; Set < NumPowerSets; ++Set)
+	{
+		if (Powers.Num() > 0 && Powers[0] == GetStarterPowers(Set)[0]) { return Set; }
+	}
+	return 0;
 }
 
 FString APWPlayerState::GetPowerSetName(int32 Set)
 {
-	return Set == 1 ? TEXT("Cinder") : TEXT("Psionics");
+	return Set == 2 ? TEXT("Arclight") : Set == 1 ? TEXT("Cinder") : TEXT("Psionics");
 }
 
 FString APWPlayerState::GetPowerSetSummary(int32 Set)
 {
-	return Set == 1 ? TEXT("Ember Dart, Searing Lance, Flashfire: less damage at first, villains keep burning") : TEXT("Mind Bolt, Psionic Lance, Kinetic Burst: damage up front and a knockback");
+	return Set == 2 ? TEXT("Arc Bolt, Arc Cannon, Starburst: blasts that send villains flying, and three more to learn") : Set == 1 ? TEXT("Ember Dart, Searing Lance, Flashfire: less damage at first, villains keep burning") : TEXT("Mind Bolt, Psionic Lance, Kinetic Burst: damage up front and a knockback");
 }
 
 bool APWPlayerState::SetPowerSet(int32 NewSet)
@@ -297,6 +336,7 @@ bool APWPlayerState::SetPowerSet(int32 NewSet)
 
 	// The three starting powers are swapped one for one; enhancements in the old ones come back as free ones.
 	const TArray<TSubclassOf<UPWGameplayAbility>> NewPowers = GetStarterPowers(NewSet);
+	const TArray<TSubclassOf<UPWGameplayAbility>> OldPicks = GetSetPicks(GetPowerSet());
 	TArray<TSubclassOf<UPWGameplayAbility>> Removed;
 	int32 Refunded = 0;
 	for (int32 i = 0; i < NumStarterPowers; ++i)
@@ -311,6 +351,22 @@ bool APWPlayerState::SetPowerSet(int32 NewSet)
 			Enhancements.Remove(Powers[i]->GetFName());
 		}
 		Powers[i] = NewPowers[i];
+	}
+	// Level-up powers that belong to the old set go with it, and can be picked again.
+	int32 HandedBack = 0;
+	for (int32 i = Powers.Num() - 1; i >= NumStarterPowers; --i)
+	{
+		if (!OldPicks.Contains(Powers[i])) { continue; }
+		Removed.Add(Powers[i]);
+		Refunded += GetEnhancements(Powers[i]).Num();
+		Enhancements.Remove(Powers[i]->GetFName());
+		Powers.RemoveAt(i);
+		++HandedBack;
+	}
+	UnspentPicks += HandedBack;
+	if (UnspentPicks > 0)
+	{
+		BuildChoices(); // what is on offer depends on the set
 	}
 	FreeEnhancements += Refunded;
 	if (APWPlayerCharacter* Hero = GetPawn<APWPlayerCharacter>())

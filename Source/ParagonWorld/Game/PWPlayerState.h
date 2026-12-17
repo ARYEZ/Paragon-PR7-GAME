@@ -193,12 +193,18 @@ public:
 	bool SetArchetype(int32 NewArchetype);
 	static FString GetArchetypeName(int32 Type);
 
-	/** Primary power set: which three starting powers the hero has. Psionics (0) or Cinder (1). Changing costs the same as an archetype change. */
-	static const int32 NumPowerSets = 2;
+	/** Primary power set: which three starting powers the hero has. Psionics (0), Cinder (1) or Arclight (2). Changing costs the same as an archetype change. */
+	static const int32 NumPowerSets = 3;
 	int32 GetPowerSet() const;
 	static FString GetPowerSetName(int32 Set);
 	static FString GetPowerSetSummary(int32 Set);
 	static TArray<TSubclassOf<UPWGameplayAbility>> GetStarterPowers(int32 Set);
+	/** More powers of the same set, offered one after the other at level-ups and only to a hero who has the set. */
+	static TArray<TSubclassOf<UPWGameplayAbility>> GetSetPicks(int32 Set);
+	/** How many of those the hero knows. They are handed back as new picks when the set is changed. */
+	int32 GetNumSetPicks() const;
+	/** The next one to offer, or null. The last and strongest waits until level 8. */
+	TSubclassOf<UPWGameplayAbility> GetNextSetPick() const;
 	bool SetPowerSet(int32 NewSet);
 	static FString GetArchetypeSummary(int32 Type);
 	static float GetArchetypeDamageScale(int32 Type);

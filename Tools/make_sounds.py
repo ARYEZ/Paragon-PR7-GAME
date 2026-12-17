@@ -251,6 +251,28 @@ def make():
         edge = np.clip(x / 0.012, 0, 1) * np.clip((sec - x) / 0.05, 0, 1)
         save('Horn_%d' % (i + 1), street(band(np.tanh(tone) * edge, 300, 4200), 0.2, 0.9))
 
+    # ---- the energy powers (last, so that the sounds above come out exactly as before) ----
+    def zap(sec, a, b, tau, buzz=55):
+        """An electric tone: a falling pitch with a fast rattle in it."""
+        x = t(sec)
+        ph = 2 * np.pi * np.cumsum(b + (a - b) * np.exp(-x / tau)) / RATE
+        return np.tanh(1.8 * np.sin(ph + 0.9 * np.sin(2 * np.pi * buzz * x))) * (0.7 + 0.3 * np.sign(np.sin(2 * np.pi * buzz * 1.5 * x))) + 0.3 * np.sin(2.01 * ph)
+    for i in range(2):
+        p = 1 + 0.09 * i
+        save('ArcCast_%d' % (i + 1), street(mix((band(zap(0.34, 2300 * p, 420 * p, 0.05), 250, 7000) * decay(0.34, 0.06), 0, 0.7), (punch(sweep(0.25, 210, 70, 0.025) * decay(0.25, 0.05)), 0, 0.9), (noise(0.2, 2500, 10000) * decay(0.2, 0.014), 0, 0.8)), 0.15, 0.6, 5500))
+        save('ArcHit_%d' % (i + 1), street(mix((punch(sweep(0.4, 200 * p, 52, 0.035) * decay(0.4, 0.08), 3), 0, 1.1), (band(zap(0.4, 1500 * p, 160, 0.05, 83), 200, 6000) * decay(0.4, 0.07), 0, 0.5), (noise(0.25, 1200, 9000) * decay(0.25, 0.02), 0, 1.0), (grains(0.5, 26, 0.1, 2500, 9000, 0.003), 0.02, 0.7)), 0.2, 0.7, 4500))
+    save('ArcCannon', street(mix((punch(sweep(0.7, 190, 36, 0.06) * decay(0.7, 0.15), 3.2), 0.03, 1.2), (band(zap(0.7, 1700, 130, 0.09, 47), 150, 6000) * decay(0.7, 0.14), 0.02, 0.7), (noise(0.4, 1500, 9000) * decay(0.4, 0.03), 0.03, 0.9), (moving_noise(0.6, lambda a: 2400 - 2000 * a ** 0.6, 0.9) * decay(0.6, 0.12), 0.03, 1.0)), 0.25, 0.9, 4000))
+    save('ArcBlast', street(mix((punch(sweep(1.3, 140, 28, 0.09) * decay(1.3, 0.3), 3.5), 0, 1.2), (moving_noise(1.2, lambda a: 3200 - 2900 * a ** 0.4, 1.2) * decay(1.2, 0.22), 0, 1.6), (band(zap(0.9, 1300, 70, 0.12, 38), 120, 5000) * decay(0.9, 0.16), 0, 0.5), (grains(1.3, 80, 0.3, 2500, 9000, 0.003), 0.04, 0.8)), 0.35, 1.5, 3200))
+    save('ArcWave', street(mix((moving_noise(0.9, lambda a: 500 + 3500 * np.sin(np.pi * min(1, a * 1.3)) ** 2, 0.9) * hump(0.9, 0.2, 0.17), 0, 2.0), (band(zap(0.8, 420, 1500, 0.2, 61), 250, 6000) * hump(0.8, 0.16, 0.14), 0, 0.45), (punch(sweep(0.7, 130, 40, 0.07) * decay(0.7, 0.15), 2.5), 0.04, 0.9)), 0.3, 1.0, 4500))
+    x = t(1.5)
+    part = x / 1.5
+    rise = np.sin(2 * np.pi * np.cumsum(130 * 2 ** (part * 3.2)) / RATE + 1.2 * np.sin(2 * np.pi * np.cumsum(9 + 40 * part ** 2) / RATE))
+    save('ArcCharge', mix(rise * part ** 1.5 * np.clip((1.5 - x) / 0.04, 0, 1) * 0.6, (moving_noise(1.5, lambda a: 400 * 2 ** (a * 4), 0.6) * part ** 2 * np.clip((1.5 - x) / 0.04, 0, 1), 0, 1.0), (grains(1.5, 40, 0.8, 3000, 9000, 0.003), 0, 0.35)))
+    x = t(0.9)
+    hum = sum(np.sign(np.sin(2 * np.pi * f * x + 1.5 * np.sin(2 * np.pi * 43 * x))) for f in (110, 111.7, 220.5, 331))
+    save('ArcBeam', street(mix((punch(sweep(0.8, 220, 34, 0.05) * decay(0.8, 0.16), 3.5), 0, 1.2), (band(hum, 200, 5000) * decay(0.9, 0.2, 0.004), 0, 0.28), (noise(0.5, 2000, 11000) * decay(0.5, 0.035), 0, 1.1), (band(zap(0.9, 3200, 240, 0.12, 71), 250, 8000) * decay(0.9, 0.18), 0, 0.45)), 0.4, 1.6, 4500))
+    save('ArcNova', street(mix((punch(sweep(2.4, 120, 22, 0.16) * decay(2.4, 0.65), 4), 0, 1.3), (moving_noise(2.2, lambda a: 4500 - 4200 * a ** 0.35, 1.3) * decay(2.2, 0.45), 0, 1.8), (band(zap(1.6, 2600, 50, 0.2, 33), 100, 6000) * decay(1.6, 0.3), 0, 0.5), (sum(bell(2.2, f, 0.9) for f in (392, 587, 784, 1175)), 0.06, 0.12), (grains(2.4, 160, 0.6, 2000, 9000, 0.003), 0.05, 0.8)), 0.45, 2.2, 3500))
+
 
 os.makedirs(OUT, exist_ok=True)
 for old in os.listdir(OUT):

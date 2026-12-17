@@ -46,4 +46,7 @@ public:
 	static bool bResonance;
 	/** -1 rolls the dice for critical hits; the tests set 0 (always, if there is any chance) or 1 (never). */
 	static float CritRollOverride;
+	/** The same for powers that only sometimes knock a villain back: 0 always, 1 never. */
+	static float KnockRollOverride;
+	static bool RollKnockback(float Chance) { return Chance > 0.f && (KnockRollOverride >= 0.f ? KnockRollOverride : FMath::FRand()) < Chance; }
 };

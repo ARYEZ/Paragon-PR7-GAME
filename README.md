@@ -119,7 +119,10 @@ Lt. Belica / Murdock, Ariana Character, Infinity Blade: Effects, DownTown) are a
 | The self-test presses every game key for real (42 checks: W A S D, jump, sprint, travel power, fly down on C and Ctrl, help, emote, inspirations, rest, Tab, left click, powers, talk, the screen keys and F1-F4 on the enhancement screen) so broken bindings are caught | `Test/PWSelfTestSubsystem` |
 | Fight probe in the self-test: a bot plays the hero with only the three starting powers and real dice against a street gang at its level, and the report gets a `BALANCE:` line (time to win, health left) | `Test/PWSelfTestSubsystem` |
 | Mind Veil (level-up pool toggle): villains notice a veiled hero only from 30% of their normal range; the first hit from the veil is an "AMBUSH!" for 1.5x damage and ends it | `GAS/PWPlayerPowers`, `GAS/PWCombatLibrary`, `AI/PWEnemyAIController` |
-| Primary power sets (`F5` on the hero info screen): Psionics (Mind Bolt, Psionic Lance, Kinetic Burst) or Cinder (Ember Dart, Searing Lance, Flashfire: less damage up front, villains burn for 3-4 s, no knockback). Free at level 1, then the respec price; enhancements in the swapped powers are refunded | `Game/PWPlayerState`, `GAS/PWPlayerPowers` |
+| Primary power sets (`F5` on the hero info screen): Psionics (Mind Bolt, Psionic Lance, Kinetic Burst), Cinder (Ember Dart, Searing Lance, Flashfire: less damage up front, villains burn for 3-4 s, no knockback) or Arclight (below). Free at level 1, then the respec price; enhancements in the swapped powers are refunded | `Game/PWPlayerState`, `GAS/PWPlayerPowers` |
+| Arclight, the energy blast set: Arc Bolt (quick, sometimes knocks its target over), Arc Cannon (heavy, usually sends it flying) and Starburst (explodes where it lands). Three more are offered at level-ups only to heroes with the set, always first in the list: Arc Wave (a wide cone), Longshot (1.5 s to charge, one very strong beam, 80 m; a stun breaks it off) and, from level 8, Daybreak (everything within 9 m is hit hard and thrown back). Changing to another set hands those three back as new picks | `GAS/PWPlayerPowers`, `Actors/PWProjectile`, `Game/PWPlayerState` |
+| The look of the energy powers is our own: eight shapes (comet, ball, ring, cone, tube, winding ribbon, splinter, burst) written by `Tools/make_energy_shapes.py` as ordinary `.obj` models in `Art/Energy`, and two glowing materials. `Tools/import_energy.py` brings them in. **To reshape one in Blender**: File > Import > Wavefront (.obj), change it, export over the same file with the same name, then run the import script (how is at its top). Keep it lying along X and about the same size | `Actors/PWEnergyFX`, `Art/Energy`, `Content/PW/Energy` |
+| Energy picture gallery (`-PWSelfTest -PWEnergyProbe -UseFixedTimeStep -FPS=60`): every Arclight power, frame by frame | `Test/PWSelfTestSubsystem.*` |
 | Ranged villains need a clear line of fire, not just sight: a gunner whose shot is blocked by a car or a corner walks round it instead of standing behind it shooting the car | `AI/PWEnemyAIController` |
 | A new hero's first bosses (hero level 4 or lower, lowest notoriety) keep a small crew: two brawlers, no gunners | `AI/PWEnemySpawnGroup` |
 | New-player probe (`-PWSelfTest -PWNewPlayerProbe`): a short separate run in which a bot plays a brand-new hero through two street gangs and the first mission's boss gang, and reports a `BALANCE:` line for each | `Test/PWSelfTestSubsystem` |
@@ -305,6 +308,10 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
 34. Listen (new; measured and recorded by script, never heard by a person): run, jump, drop off a roof, fly fast, fight,
     use every power, stand in front of a car, and open the menus. Say which sounds are too loud, too quiet, too frequent
     or just wrong, the hero's and the boss's voices included. Whole groups are turned up and down on the `Sound=` line.
+35. Play the energy blasts (new; checked by script and in still pictures, never seen moving or heard by a person): on
+    the hero info screen (`P`) press `F5` until it says Arclight, then fight a gang with 1, 2 and 3. At each level-up the
+    next Arclight power is the first choice (`F1`). Say whether the knockback is fun or makes villains hard to reach,
+    whether Longshot takes too long to charge, and whether any flash, Daybreak's above all, is too bright.
 
 ## Git
 

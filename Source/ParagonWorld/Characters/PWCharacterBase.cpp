@@ -824,6 +824,10 @@ bool APWCharacterBase::TryActivatePower(TSubclassOf<UGameplayAbility> AbilityCla
 		AbilitySystem->CancelAbilityHandle(Spec->Handle);
 		return true;
 	}
+	if (bCharging)
+	{
+		return false;
+	}
 	return AbilitySystem->TryActivateAbility(Spec->Handle);
 }
 

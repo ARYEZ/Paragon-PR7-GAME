@@ -1,4 +1,6 @@
 #include "GAS/PWPlayerPowers.h"
+#include "Actors/PWEnergyFX.h"
+#include "Core/PWSound.h"
 #include "Core/PWFeel.h"
 #include "UI/PWHUD.h"
 #include "EngineUtils.h"
@@ -72,7 +74,11 @@ bool UPWAbility_MindBolt::ExecutePower(APWCharacterBase* Character)
 		Projectile->SlowDuration = SlowDuration;
 		Projectile->BurnPerSecond = BurnPerSecond;
 		Projectile->BurnSeconds = BurnSeconds;
-		Projectile->SetEffects(TrailEffect, ImpactEffect, WorldHitEffect);
+		Projectile->KnockbackChance = KnockbackChance;
+		Projectile->KnockbackStrength = KnockbackStrength;
+		Projectile->KnockbackUp = KnockbackUp;
+		Projectile->BlastRadius = BlastRadius;
+		Projectile->SetEffects(TrailEffect, ImpactEffect, WorldHitEffect, EffectScale);
 		APWPowerVisual::SpawnEffect(Character, CastEffect, Start, Dir.Rotation());
 	}
 	return false;
@@ -266,6 +272,220 @@ UPWAbility_Flashfire::UPWAbility_Flashfire()
 	BurstEffect = TEXT("FireBurst");
 	BurstEffectScale = 1.6f;
 	bBurstOnGround = true;
+}
+
+// ---------------------------------------------------------------------------
+// The Arclight set: blasts of light that hit hard, reach far and throw villains about.
+// ---------------------------------------------------------------------------
+
+UPWAbility_ArcBolt::UPWAbility_ArcBolt()
+{
+	PowerName = LOCTEXT("ArcBoltName", "Arc Bolt");
+	ShortName = TEXT("Arc");
+	Description = LOCTEXT("ArcBoltDesc", "A quick bolt of light. Sometimes it knocks the target off its feet.");
+	Damage = 18.f;
+	ProjectileSpeed = 5000.f;
+	KnockbackChance = 0.15f;
+	KnockbackStrength = 500.f;
+	KnockbackUp = 320.f;
+	PowerColor = FLinearColor(0.25f, 0.62f, 1.f);
+	MontageKey = TEXT("ArcBolt");
+	CastEffect = TEXT("ArcCast");
+	TrailEffect = TEXT("ArcBolt");
+	ImpactEffect = TEXT("ArcHit");
+	WorldHitEffect = TEXT("ArcHitWorld");
+}
+
+UPWAbility_ArcCannon::UPWAbility_ArcCannon()
+{
+	PowerName = LOCTEXT("ArcCannonName", "Arc Cannon");
+	ShortName = TEXT("Cannon");
+	Description = LOCTEXT("ArcCannonDesc", "One heavy blast at your target. It usually sends them flying.");
+	EnduranceCost = 16.f;
+	CooldownDuration = 9.f;
+	Damage = 62.f;
+	ProjectileSpeed = 4200.f;
+	KnockbackChance = 0.8f;
+	KnockbackStrength = 1500.f;
+	KnockbackUp = 480.f;
+	PowerColor = FLinearColor(0.12f, 0.4f, 1.f);
+	MontageKey = TEXT("ArcCannon");
+	CastEffect = TEXT("ArcHeavyCast");
+	TrailEffect = TEXT("ArcBolt");
+	ImpactEffect = TEXT("ArcHeavyHit");
+	WorldHitEffect = TEXT("ArcHeavyHit");
+	EffectScale = 1.8f;
+}
+
+UPWAbility_Starburst::UPWAbility_Starburst()
+{
+	PowerName = LOCTEXT("StarburstName", "Starburst");
+	ShortName = TEXT("Star");
+	Description = LOCTEXT("StarburstDesc", "A ball of light that explodes where it lands. Hurts everyone nearby and may knock them down.");
+	EnduranceCost = 19.f;
+	CooldownDuration = 12.f;
+	Damage = 32.f;
+	ProjectileSpeed = 3200.f;
+	BlastRadius = 450.f;
+	KnockbackChance = 0.5f;
+	KnockbackStrength = 700.f;
+	KnockbackUp = 420.f;
+	PowerColor = FLinearColor(0.35f, 0.8f, 1.f);
+	MontageKey = TEXT("Starburst");
+	CastEffect = TEXT("ArcHeavyCast");
+	TrailEffect = TEXT("ArcBolt");
+	ImpactEffect = TEXT("ArcHit");
+	WorldHitEffect = TEXT("ArcHit");
+	EffectScale = 1.3f;
+}
+
+UPWAbility_ArcWave::UPWAbility_ArcWave()
+{
+	PowerName = LOCTEXT("ArcWaveName", "Arc Wave");
+	ShortName = TEXT("Wave");
+	Description = LOCTEXT("ArcWaveDesc", "A wide wave of light in front of you. Hurts everyone in it and often knocks them back.");
+	EnduranceCost = 18.f;
+	CooldownDuration = 11.f;
+	PowerColor = FLinearColor(0.2f, 0.75f, 0.95f);
+	MontageKey = TEXT("ArcWave");
+}
+
+bool UPWAbility_ArcWave::ExecutePower(APWCharacterBase* Character)
+{
+	Character->FaceTowards(Character->GetAimPoint());
+	const FVector Origin = Character->GetActorLocation();
+	const FVector Forward = Character->GetActorForwardVector();
+	const float CosHalfAngle = FMath::Cos(FMath::DegreesToRadians(HalfAngleDegrees));
+	for (APWCharacterBase* Target : UPWCombatLibrary::GetHostilesInSphere(Character, Origin, Range))
+	{
+		const FVector ToTarget = (Target->GetActorLocation() - Origin).GetSafeNormal2D();
+		if (FVector::DotProduct(Forward.GetSafeNormal2D(), ToTarget) >= CosHalfAngle
+			&& UPWCombatLibrary::ApplyDamage(Character, Target, Damage) && UPWCombatLibrary::RollKnockback(KnockbackChance))
+		{
+			UPWCombatLibrary::Knockback(Target, Origin, 1000.f, 420.f);
+		}
+	}
+	APWEnergyFX::Cone(Character, Origin + Forward * 60.f + FVector(0.f, 0.f, 25.f), Forward, Range, HalfAngleDegrees, APWEnergyFX::GetColor());
+	PWSound::Play(Character, TEXT("ArcWave"), Origin);
+	PWFeel::Shake(Character, Origin, 0.25f, 2500.f);
+	return false;
+}
+
+bool UPWAbility_Charged::ExecutePower(APWCharacterBase* Character)
+{
+	Marked = Character->GetPowerTarget();
+	Character->FaceTowards(Character->GetAimPoint());
+	Character->SetCharging(true);
+	Gathering = APWEnergyFX::Charge(Character, ChargeSeconds + 0.1f, ChargeSize, bWholeBody, APWEnergyFX::GetColor());
+	PWSound::Play(Character, TEXT("ArcCharge"), Character->GetActorLocation(), 1.f, 1.5f / ChargeSeconds); // (the sound is 1.5 s long)
+	ChargeEnds = Character->GetWorld()->GetTimeSeconds() + ChargeSeconds;
+	Character->GetWorld()->GetTimerManager().SetTimer(ChargeTimer, this, &UPWAbility_Charged::ChargeTick, 0.05f, true);
+	return true;
+}
+
+void UPWAbility_Charged::ChargeTick()
+{
+	APWCharacterBase* Character = GetPWCharacter(GetCurrentActorInfo());
+	if (!Character || Character->IsDead() || Character->IsStunned())
+	{
+		if (Character && !Character->IsDead())
+		{
+			APWHUD::AddFloatingText(Character, Character->GetActorLocation() + FVector(0.f, 0.f, Character->GetSimpleCollisionHalfHeight() + 50.f), TEXT("INTERRUPTED"), FLinearColor(1.f, 0.6f, 0.4f), 1.2f);
+		}
+		EndSelf(true);
+		return;
+	}
+	if (Character->GetWorld()->GetTimeSeconds() < ChargeEnds)
+	{
+		return;
+	}
+	Character->SetAccuracyBonus(Character->GetPowerAccuracyBonus(GetClass()));
+	Character->PlayMontageByKey(ReleaseKey);
+	Release(Character);
+	EndSelf(false);
+}
+
+void UPWAbility_Charged::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled)
+{
+	if (APWCharacterBase* Character = GetPWCharacter(ActorInfo))
+	{
+		if (ChargeTimer.IsValid())
+		{
+			Character->GetWorld()->GetTimerManager().ClearTimer(ChargeTimer);
+			Character->SetCharging(false);
+		}
+	}
+	if (APWEnergyFX* FX = Gathering.Get()) { FX->EndSoon(bWasCancelled ? 0.2f : 0.05f); }
+	Gathering = nullptr;
+	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
+}
+
+UPWAbility_Longshot::UPWAbility_Longshot()
+{
+	PowerName = LOCTEXT("LongshotName", "Longshot");
+	ShortName = TEXT("Long");
+	Description = LOCTEXT("LongshotDesc", "Takes a moment to charge, then one very strong beam that reaches 80 m. Being stunned while you charge breaks it off.");
+	EnduranceCost = 24.f;
+	CooldownDuration = 18.f;
+	MaxTargetRange = Range;
+	bRequiresTarget = true;
+	PowerColor = FLinearColor(0.45f, 0.65f, 1.f);
+	MontageKey = TEXT("LongshotCharge");
+	ReleaseKey = TEXT("Longshot");
+	ChargeSeconds = 1.5f;
+}
+
+void UPWAbility_Longshot::Release(APWCharacterBase* Character)
+{
+	APWCharacterBase* Target = Marked.Get();
+	if (!Target || Target->IsDead()) { Target = FindAimedHostile(Character, Range); }
+	const FVector Aim = Target ? Target->GetActorLocation() : Character->GetAimPoint();
+	Character->FaceTowards(Aim);
+	const FVector Start = Character->GetMuzzleLocation();
+	FVector End = Target ? Aim : Start + (Aim - Start).GetSafeNormal() * Range;
+	FHitResult Wall;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(Longshot), false, Character);
+	const bool bBlocked = Character->GetWorld()->LineTraceSingleByObjectType(Wall, Start, End, FCollisionObjectQueryParams(ECC_WorldStatic), Params);
+	if (bBlocked) { End = Wall.ImpactPoint; }
+	const FVector Back = (Start - End).GetSafeNormal();
+	if (Target && !bBlocked)
+	{
+		End += Back * Target->GetSimpleCollisionRadius() * 0.8f;
+		if (UPWCombatLibrary::ApplyDamage(Character, Target, Damage)) { UPWCombatLibrary::Knockback(Target, Start, 900.f, 350.f); }
+	}
+	APWEnergyFX::Beam(Character, Start, End, 34.f, 0.6f, APWEnergyFX::GetColor());
+	APWEnergyFX::Impact(Character, End, bBlocked ? FVector(Wall.ImpactNormal) : Back, 2.3f, APWEnergyFX::GetColor());
+	PWSound::Play(Character, TEXT("ArcBeam"), Start);
+	PWSound::Play(Character, TEXT("ArcHit"), End, 1.4f);
+	PWFeel::Shake(Character, Start, 0.4f, 2000.f);
+}
+
+UPWAbility_Daybreak::UPWAbility_Daybreak()
+{
+	PowerName = LOCTEXT("DaybreakName", "Daybreak");
+	ShortName = TEXT("Dawn");
+	Description = LOCTEXT("DaybreakDesc", "Gather every bit of light in you and let it go: huge damage to everyone within 9 m, and they all go flying. Long recharge.");
+	EnduranceCost = 45.f;
+	CooldownDuration = 60.f;
+	PowerColor = FLinearColor(0.75f, 0.9f, 1.f);
+	MontageKey = TEXT("DaybreakCharge");
+	ReleaseKey = TEXT("Daybreak");
+	ChargeSeconds = 1.1f;
+	ChargeSize = 2.6f;
+	bWholeBody = true;
+}
+
+void UPWAbility_Daybreak::Release(APWCharacterBase* Character)
+{
+	const FVector Center = Character->GetActorLocation();
+	for (APWCharacterBase* Target : UPWCombatLibrary::GetHostilesInSphere(Character, Center, Radius))
+	{
+		UPWCombatLibrary::ApplyDamage(Character, Target, Damage);
+		UPWCombatLibrary::Knockback(Target, Center, 1600.f, 600.f);
+	}
+	APWEnergyFX::Nova(Character, Center, Radius, APWEnergyFX::GetColor());
+	PWSound::Play(Character, TEXT("ArcNova"), Center);
+	PWFeel::Slam(Character, Center, 420.f, 1.f);
 }
 
 // ---------------------------------------------------------------------------

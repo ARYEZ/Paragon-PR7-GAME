@@ -61,7 +61,7 @@ public:
 	// The hero's own animations (Project Settings > Hero Anims), played over the Animation Blueprint.
 	virtual void PlayMontageByKey(FName Key) override;
 	virtual void OnKnockedBack(float Strength, float UpStrength) override;
-	class UAnimMontage* PlayHeroSequence(class UAnimSequence* Sequence, float BlendIn, float BlendOut, int32 Loops, float MaxSeconds, EPWHeroAnim Kind);
+	class UAnimMontage* PlayHeroSequence(class UAnimSequence* Sequence, float BlendIn, float BlendOut, int32 Loops, float MaxSeconds, EPWHeroAnim Kind, float StartAt = 0.f);
 	/** A flourish that gives way to anything else: walking off, a power, a hit. */
 	bool PlayGesture(FName Key, float MaxSeconds = 2.5f, bool bEvenOverMontage = false);
 	/** Plays the gesture as soon as the hero can (on the ground, model ready), giving up after Window seconds. */

@@ -44,6 +44,7 @@ namespace
 bool UPWCombatLibrary::bAlwaysHit = false;
 bool UPWCombatLibrary::bResonance = true;
 float UPWCombatLibrary::CritRollOverride = -1.f;
+float UPWCombatLibrary::KnockRollOverride = -1.f;
 
 float UPWCombatLibrary::GetHitChance(const AActor* Source, const AActor* Target)
 {

@@ -1,4 +1,5 @@
 #include "Actors/PWPowerVisual.h"
+#include "Actors/PWEnergyFX.h"
 #include "Core/PWSound.h"
 #include "Core/PWFeel.h"
 #include "Sound/SoundBase.h"
@@ -186,12 +187,12 @@ namespace
 
 bool APWPowerVisual::HasEffect(FName Key)
 {
-	return !Key.IsNone() && FindEffect(Key) != nullptr;
+	return !Key.IsNone() && (APWEnergyFX::Handles(Key) ? APWEnergyFX::GetMissing().IsEmpty() : FindEffect(Key) != nullptr);
 }
 
 void APWPowerVisual::SpawnEffectOrPulse(const UObject* WorldContext, FName Key, const FVector& Location, float PulseRadius, const FLinearColor& PulseColor, float PulseDuration, const FRotator& Rotation, float Scale)
 {
-	if (!SpawnEffect(WorldContext, Key, Location, Rotation, Scale))
+	if (!SpawnEffect(WorldContext, Key, Location, Rotation, Scale) && !(APWEnergyFX::Handles(Key) && HasEffect(Key)))
 	{
 		SpawnPulse(WorldContext, Location, PulseRadius, PulseColor, PulseDuration);
 	}
@@ -202,6 +203,12 @@ UParticleSystemComponent* APWPowerVisual::SpawnEffect(const UObject* WorldContex
 	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
 	UParticleSystem* Effect = (World && !Key.IsNone()) ? FindEffect(Key) : nullptr;
 	PWSound::ForEffect(World, Key, AttachTo ? AttachTo->GetComponentLocation() : Location);
+	if (World && APWEnergyFX::Handles(Key))
+	{
+		// The energy powers are built from our own shapes, not from a pack's particles.
+		APWEnergyFX::Play(World, Key, Location, Rotation, Scale, AttachTo);
+		return nullptr;
+	}
 	return PlayParticles(World, Effect, Location, Rotation, Scale, AttachTo);
 }
 
@@ -309,6 +316,7 @@ void APWPowerVisual::PreloadEffects()
 {
 	PWFeel::Preload();
 	PWSound::Preload();
+	APWEnergyFX::Preload();
 	for (const TPair<FName, const TCHAR*>& Entry : GetVoicePaths())
 	{
 		FindVoice(Entry.Key);

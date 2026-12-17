@@ -1,4 +1,5 @@
 #include "Test/PWSelfTestSubsystem.h"
+#include "Actors/PWEnergyFX.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Core/PWLook.h"
 #include "UI/PWHUDArt.h"
@@ -992,7 +993,8 @@ void UPWSelfTestSubsystem::BuildSteps()
 		// Every power in turn.
 		static const TSubclassOf<UPWGameplayAbility> Attacks[] = { UPWAbility_MindBolt::StaticClass(), UPWAbility_PsionicLance::StaticClass(), UPWAbility_KineticBurst::StaticClass(), UPWAbility_TelekineticSlam::StaticClass(),
 			UPWAbility_PsychicScream::StaticClass(), UPWAbility_MindStorm::StaticClass(), UPWAbility_MindLock::StaticClass(), UPWAbility_DrainPsyche::StaticClass(), UPWAbility_DreadWave::StaticClass(),
-			UPWAbility_EmberDart::StaticClass(), UPWAbility_SearingLance::StaticClass(), UPWAbility_Flashfire::StaticClass() };
+			UPWAbility_EmberDart::StaticClass(), UPWAbility_SearingLance::StaticClass(), UPWAbility_Flashfire::StaticClass(),
+			UPWAbility_ArcBolt::StaticClass(), UPWAbility_ArcCannon::StaticClass(), UPWAbility_Starburst::StaticClass(), UPWAbility_ArcWave::StaticClass(), UPWAbility_Longshot::StaticClass(), UPWAbility_Daybreak::StaticClass() };
 		static const TSubclassOf<UPWGameplayAbility> Helps[] = { UPWAbility_PsychicMend::StaticClass(), UPWAbility_PsiBarrier::StaticClass(), UPWAbility_Focus::StaticClass(), UPWAbility_MindVeil::StaticClass(),
 			UPWAbility_PsionicEcho::StaticClass(), UPWAbility_Hush::StaticClass(), UPWAbility_SummonFamiliar::StaticClass(), UPWAbility_Teleport::StaticClass() };
 		auto Use = [this, NewVictim](TSubclassOf<UPWGameplayAbility> Power)
@@ -1044,6 +1046,79 @@ void UPWSelfTestSubsystem::BuildSteps()
 		for (const TCHAR* Bell : Bells) { Add(TEXT("Sound probe: reward"), 1.8f, [this, Bell]() { PWSound::Play2D(this, Bell); }); }
 		Add(TEXT("Sound probe: rewards done"), 4.f, [Save]() { Save(TEXT("9_buttons_and_rewards")); });
 		Add(TEXT("Done"), 3.f, []() {});
+		return;
+	}
+
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWEnergyProbe")))
+	{
+		// A gallery, not a test: every Arclight power on a small gang, frame by frame, from the player's own view.
+		struct FScene { const TCHAR* Name; UClass* Power; float First; float Step; int32 Frames; float Far; float Pitch; float Yaw = 180.f; };
+		static const FScene Scenes[] = {
+			{ TEXT("bolt"), UPWAbility_ArcBolt::StaticClass(), 0.03f, 0.05f, 6, 1100.f, -8.f },
+			{ TEXT("cannon"), UPWAbility_ArcCannon::StaticClass(), 0.03f, 0.06f, 8, 1100.f, -8.f },
+			{ TEXT("star"), UPWAbility_Starburst::StaticClass(), 0.05f, 0.07f, 10, 1100.f, -10.f },
+			{ TEXT("wave"), UPWAbility_ArcWave::StaticClass(), 0.03f, 0.07f, 8, 700.f, -12.f },
+			{ TEXT("long"), UPWAbility_Longshot::StaticClass(), 0.5f, 0.14f, 14, 1800.f, -6.f },
+			{ TEXT("dawn"), UPWAbility_Daybreak::StaticClass(), 0.4f, 0.12f, 14, 450.f, -14.f },
+			{ TEXT("sidebolt"), UPWAbility_ArcBolt::StaticClass(), 0.03f, 0.034f, 6, 1100.f, -4.f, 125.f },
+			{ TEXT("sidecannon"), UPWAbility_ArcCannon::StaticClass(), 0.05f, 0.05f, 10, 1100.f, -4.f, 125.f },
+			{ TEXT("sidelong"), UPWAbility_Longshot::StaticClass(), 1.3f, 0.07f, 12, 1600.f, -4.f, 125.f } };
+		static FVector Home(2500.f, 2800.f, 120.f);
+		Add(TEXT("Energy probe: set up"), 20.f, [this]()
+		{
+			APWPlayerCharacter* H = Hero();
+			if (!H || !GM()) { return; }
+			GM()->CancelEvents();
+			H->AddDamageResistance(0.99f, 600.f);
+			if (APWPlayerState* PS = HeroState()) { while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); } PS->SetPowerSet(2); for (const TSubclassOf<UPWGameplayAbility>& Pick : APWPlayerState::GetSetPicks(2)) { PS->LearnPower(Pick); } }
+			UPWCombatLibrary::bAlwaysHit = true;
+			UPWCombatLibrary::KnockRollOverride = 0.f;
+			TeleportHero(Home);
+		});
+		for (int32 s = 0; s < UE_ARRAY_COUNT(Scenes); ++s)
+		{
+			Add(TEXT("Energy probe: gang"), 2.5f, [this, s]()
+			{
+				APWPlayerCharacter* H = Hero();
+				if (!H) { return; }
+				for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+				RefillHero();
+				TeleportHero(Home);
+				if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(Scenes[s].Pitch, Scenes[s].Yaw, 0.f)); }
+				APWEnemyCharacter* First = nullptr;
+				for (int32 i = 0; i < 3; ++i)
+				{
+					const float Side[] = { 60.f, -230.f, 300.f };
+					const FTransform T(FRotator(0.f, 0.f, 0.f), Home + FVector(-Scenes[s].Far - (i ? 130.f : 0.f), Side[i], 30.f));
+					APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+					if (!V) { continue; }
+					V->SetupEnemy(i == 0 ? EPWEnemyRank::Lieutenant : EPWEnemyRank::MeleeMinion, 12, nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+					V->FinishSpawning(T);
+					V->Stun(8.f);
+					First = First ? First : V;
+				}
+				H->SetCurrentTarget(First);
+				H->StartCooldown(Scenes[s].Power, 0.f);
+			});
+			Add(TEXT("Energy probe: before"), 1.1f, [this, s]()
+			{
+				int32 Alive = 0;
+				for (TActorIterator<APWEnergyFX> It(GetWorld()); It; ++It) { ++Alive; }
+				Note(FString::Printf(TEXT("ENERGY before %s: %d effects still there"), Scenes[s].Name, Alive));
+				Shot(FString::Printf(TEXT("E_%s_00"), Scenes[s].Name));
+			});
+			Add(TEXT("Energy probe: use"), 0.1f, [this, s]()
+			{
+				if (APWPlayerCharacter* H = Hero()) { Note(FString::Printf(TEXT("ENERGY %s used=%d, effects so far %d"), Scenes[s].Name, H->TryActivatePower(Scenes[s].Power), APWEnergyFX::GetNumPlayed())); }
+			});
+			for (int32 k = 0; k < Scenes[s].Frames; ++k)
+			{
+				Add(TEXT("Energy probe: picture"), k == 0 ? Scenes[s].First : Scenes[s].Step, [this, s, k]() { Shot(FString::Printf(TEXT("E_%s_%02d"), Scenes[s].Name, k + 1)); });
+			}
+		}
+		Add(TEXT("Energy probe: buttons"), 2.f, [this]() { APWHUD::bShowIconSheet = true; Shot(TEXT("E_icons")); });
+		Add(TEXT("Energy probe: hero screen"), 0.5f, [this]() { APWHUD::bShowIconSheet = false; if (APWPlayerCharacter* H = Hero()) { H->SetInfoScreenOpen(true); } Shot(TEXT("E_hero")); });
+		Add(TEXT("Done"), 1.5f, [this]() {});
 		return;
 	}
 
@@ -4676,6 +4751,182 @@ void UPWSelfTestSubsystem::BuildSteps()
 		H->BreakFree(10.f);
 		RefillHero();
 	});
+	// --- The Arclight set: every power does what it says, and its own level-up powers come and go with it. ---
+	static FVector ArcWay(1.f, 0.f, 0.f);
+	static TWeakObjectPtr<APWEnemyCharacter> ArcOther;
+	static auto ArcVillain = [](UWorld* World, APWPlayerCharacter* H, const FVector& Where) -> APWEnemyCharacter*
+	{
+		const FTransform At((H->GetActorLocation() - Where).GetSafeNormal2D().Rotation(), Where + FVector(0.f, 0.f, 20.f));
+		APWEnemyCharacter* V = World->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		if (!V) { return nullptr; }
+		V->SetupEnemy(EPWEnemyRank::Boss, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+		V->FinishSpawning(At);
+		V->Stun(30.f);
+		return V;
+	};
+	// A fresh pair of villains: one in front at Ahead, the other at Other from the hero (along the open way, and across it).
+	static auto ArcSet = [](UPWSelfTestSubsystem* Test, APWPlayerCharacter* H, float Ahead, const FVector2D& Other)
+	{
+		UWorld* World = Test->GetWorld();
+		for (TActorIterator<APWEnemyCharacter> It(World); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+		const FVector Across(-ArcWay.Y, ArcWay.X, 0.f);
+		Test->Victim = ArcVillain(World, H, H->GetActorLocation() + ArcWay * Ahead);
+		ArcOther = ArcVillain(World, H, H->GetActorLocation() + ArcWay * Other.X + Across * Other.Y);
+		Test->RefillHero();
+		H->BreakFree(0.f);
+		H->SetCurrentTarget(Test->Victim.Get());
+		for (int32 i = 0; i < 2; ++i)
+		{
+			for (const TSubclassOf<UPWGameplayAbility>& Power : i ? APWPlayerState::GetSetPicks(2) : APWPlayerState::GetStarterPowers(2)) { H->StartCooldown(Power, 0.f); }
+		}
+	};
+	Add(TEXT("Arclight"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || !GM()) { return; }
+		GM()->CancelEvents();
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		float Best = 0.f;
+		for (int32 i = 0; i < 16; ++i)
+		{
+			const FVector Dir = FRotator(0.f, i * 22.5f, 0.f).Vector();
+			FHitResult Hit;
+			const bool bHit = GetWorld()->SweepSingleByObjectType(Hit, H->GetActorLocation() + FVector(0.f, 0.f, 40.f), H->GetActorLocation() + FVector(0.f, 0.f, 40.f) + Dir * 2500.f, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(60.f));
+			const float Open = bHit ? Hit.Distance : 2500.f;
+			if (Open > Best) { Best = Open; ArcWay = Dir; }
+		}
+		PS->AddInfluence(100000);
+		UPWCombatLibrary::KnockRollOverride = 0.f;
+		H->AddDamageResistance(1.f, 60.f);
+		const TArray<FString> Missing = APWEnergyFX::GetMissing();
+		Check(Missing.IsEmpty(), FString::Printf(TEXT("All the shapes and glows of the energy powers are there (missing: %s)"), Missing.IsEmpty() ? TEXT("none") : *FString::Join(Missing, TEXT(" "))));
+		const bool bSet = PS->SetPowerSet(2) && PS->GetPowerSet() == 2 && APWPlayerState::GetPowerSetName(2) == TEXT("Arclight") && PS->GetPowers()[0] == UPWAbility_ArcBolt::StaticClass() && PS->GetPowers()[1] == UPWAbility_ArcCannon::StaticClass() && PS->GetPowers()[2] == UPWAbility_Starburst::StaticClass();
+		Check(bSet, TEXT("changing to the Arclight set gives its three starting powers"));
+		for (const TSubclassOf<UPWGameplayAbility>& Pick : APWPlayerState::GetSetPicks(2)) { H->GrantAbility(Pick); }
+		ArcSet(this, H, 700.f, FVector2D(-600.f, 0.f));
+		Note(FString::Printf(TEXT("Arclight: %.0f m of open street that way"), Best / 100.f));
+	});
+	Add(TEXT("Arclight: bolt"), 0.6f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !Victim.IsValid()) { return; }
+		SavedA = Victim->GetHealth();
+		SavedLoc = Victim->GetActorLocation();
+		SavedInt = APWEnergyFX::GetNumPlayed();
+		Check(H->TryActivatePower(UPWAbility_ArcBolt::StaticClass()), TEXT("Arc Bolt can be used"));
+	});
+	Add(TEXT("Arclight: bolt lands"), 0.9f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !Victim.IsValid()) { return; }
+		Check(Victim->GetHealth() < SavedA && FVector::Dist2D(Victim->GetActorLocation(), SavedLoc) > 60.f, FString::Printf(TEXT("Arc Bolt hurts its target and can knock it over (%.0f -> %.0f, moved %.1f m)"), SavedA, Victim->GetHealth(), FVector::Dist2D(Victim->GetActorLocation(), SavedLoc) / 100.f));
+		Check(APWEnergyFX::GetNumPlayed() >= SavedInt + 3, FString::Printf(TEXT("the shot shows its flash, its bolt and its burst (%d effects)"), APWEnergyFX::GetNumPlayed() - SavedInt));
+		SavedB = SavedA - Victim->GetHealth();
+		ArcSet(this, H, 700.f, FVector2D(-600.f, 0.f));
+		SavedA = Victim->GetHealth();
+		SavedLoc = Victim->GetActorLocation();
+		Check(H->TryActivatePower(UPWAbility_ArcCannon::StaticClass()), TEXT("Arc Cannon can be used"));
+	});
+	Add(TEXT("Arclight: cannon lands"), 1.1f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !Victim.IsValid() || !ArcOther.IsValid()) { return; }
+		const float Moved = FVector::Dist2D(Victim->GetActorLocation(), H->GetActorLocation()) - FVector::Dist2D(SavedLoc, H->GetActorLocation());
+		Check(SavedA - Victim->GetHealth() > 2.f * SavedB && Moved > 150.f, FString::Printf(TEXT("Arc Cannon hits much harder and sends its target flying (%.0f damage, %.1f m back)"), SavedA - Victim->GetHealth(), Moved / 100.f));
+		ArcSet(this, H, 800.f, FVector2D(1000.f, 220.f));
+		SavedA = Victim->GetHealth();
+		SavedB = ArcOther.IsValid() ? ArcOther->GetHealth() : 0.f;
+		Check(H->TryActivatePower(UPWAbility_Starburst::StaticClass()), TEXT("Starburst can be used"));
+	});
+	Add(TEXT("Arclight: starburst lands"), 1.1f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !Victim.IsValid() || !ArcOther.IsValid()) { return; }
+		Check(Victim->GetHealth() < SavedA && ArcOther->GetHealth() < SavedB, FString::Printf(TEXT("Starburst hurts its target and the villain next to it (%.0f -> %.0f, %.0f -> %.0f)"), SavedA, Victim->GetHealth(), SavedB, ArcOther->GetHealth()));
+		ArcSet(this, H, 600.f, FVector2D(-600.f, 0.f));
+		SavedA = Victim->GetHealth();
+		SavedB = ArcOther.IsValid() ? ArcOther->GetHealth() : 0.f;
+		const bool bUsed = H->TryActivatePower(UPWAbility_ArcWave::StaticClass());
+		Check(bUsed && ArcOther.IsValid() && Victim->GetHealth() < SavedA && ArcOther->GetHealth() == SavedB, TEXT("Arc Wave hurts the villain in front of the hero and not the one behind"));
+	});
+	Add(TEXT("Arclight: longshot charges"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !Victim.IsValid()) { return; }
+		ArcSet(this, H, 900.f, FVector2D(-600.f, 0.f));
+		SavedA = Victim->GetHealth();
+		const bool bUsed = H->TryActivatePower(UPWAbility_Longshot::StaticClass());
+		const bool bOther = H->TryActivatePower(UPWAbility_ArcBolt::StaticClass());
+		Check(bUsed && H->IsCharging() && !bOther && Victim->GetHealth() == SavedA, TEXT("Longshot gathers first, and no other power can be used meanwhile"));
+	});
+	Add(TEXT("Arclight: longshot lands"), 1.9f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !Victim.IsValid()) { return; }
+		Check(!H->IsCharging() && SavedA - Victim->GetHealth() > 100.f, FString::Printf(TEXT("Longshot is the strongest single blow (%.0f damage)"), SavedA - Victim->GetHealth()));
+		ArcSet(this, H, 900.f, FVector2D(-600.f, 0.f));
+		SavedA = Victim->GetHealth();
+		H->TryActivatePower(UPWAbility_Longshot::StaticClass());
+	});
+	Add(TEXT("Arclight: interrupted"), 0.4f, [this]() { if (APWPlayerCharacter* H = Hero()) { H->Stun(0.5f); } });
+	Add(TEXT("Arclight: interrupted, after"), 2.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !Victim.IsValid()) { return; }
+		Check(!H->IsCharging() && Victim->GetHealth() == SavedA && !H->IsPowerActive(UPWAbility_Longshot::StaticClass()), TEXT("a stunned hero loses the shot, and can use powers again afterwards"));
+		ArcSet(this, H, 350.f, FVector2D(-350.f, 0.f));
+		SavedA = Victim->GetHealth();
+		SavedB = ArcOther.IsValid() ? ArcOther->GetHealth() : 0.f;
+		SavedInt = PWFeel::GetNumCracks();
+		Check(H->TryActivatePower(UPWAbility_Daybreak::StaticClass()) && H->IsCharging(), TEXT("Daybreak gathers light round the hero"));
+	});
+	Add(TEXT("Arclight: daybreak"), 1.25f, [this]() { Shot(TEXT("55_daybreak")); });
+	Add(TEXT("Arclight: daybreak, after"), 0.7f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		if (!H || !PS || !Victim.IsValid() || !ArcOther.IsValid()) { return; }
+		const float Near = FMath::Min(FVector::Dist2D(Victim->GetActorLocation(), H->GetActorLocation()), FVector::Dist2D(ArcOther->GetActorLocation(), H->GetActorLocation()));
+		Check(Victim->GetHealth() < SavedA && ArcOther->GetHealth() < SavedB && Near > 450.f, FString::Printf(TEXT("Daybreak hurts everyone round the hero and throws them back (the nearest is now %.1f m away)"), Near / 100.f));
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+
+		// Level-ups: the set's own powers are offered in order, first in the list, and go away again with the set.
+		H->ForgetPowers(APWPlayerState::GetSetPicks(2));
+		const int32 Known = PS->GetPowers().Num(), Waiting = PS->GetUnspentPicks();
+		if (PS->GetPickedPowerCount() >= 3 && PS->Respec())
+		{
+			bool bInOrder = true;
+			int32 Offered = 0;
+			for (const TSubclassOf<UPWGameplayAbility>& Pick : APWPlayerState::GetSetPicks(2))
+			{
+				if (!PS->GetNextSetPick()) { continue; } // (the last one waits for level 8)
+				bInOrder &= PS->GetNextSetPick() == Pick && PS->GetPendingChoices().Num() > 1 && PS->GetPendingChoices()[0] == Pick;
+				PS->ChoosePower(0);
+				++Offered;
+			}
+			Check(bInOrder && Offered == (H->GetCharacterLevel() >= 8 ? 3 : 2) && PS->GetNumSetPicks() == Offered, FString::Printf(TEXT("level-ups offer the set's other powers first, in order (%d of 3 at level %d)"), Offered, H->GetCharacterLevel()));
+			const int32 Unspent = PS->GetUnspentPicks();
+			bool bGone = PS->SetPowerSet(0) && PS->GetNumSetPicks() == 0 && PS->GetUnspentPicks() == Unspent + Offered;
+			for (const TSubclassOf<UPWGameplayAbility>& Pick : APWPlayerState::GetSetPicks(2))
+			{
+				bGone &= !PS->GetPowers().Contains(Pick) && !PS->GetPendingChoices().Contains(Pick) && !H->GetAbilitySystemComponent()->FindAbilitySpecFromClass(Pick);
+			}
+			Check(bGone, TEXT("changing the set hands those powers back as new picks"));
+			int32 Guard = 0;
+			while (PS->GetPendingChoices().Num() > 0 && Guard++ < 40) { PS->ChoosePower(0); }
+			Check(PS->GetPowers().Num() == Known + Waiting && PS->GetUnspentPicks() == 0, FString::Printf(TEXT("and the hero ends up with as many powers as before (%d, from %d and %d picks not yet made)"), PS->GetPowers().Num(), Known, Waiting));
+		}
+		else
+		{
+			Note(TEXT("too few picked powers: the Arclight level-up offers were not checked"));
+			PS->SetPowerSet(0);
+		}
+		UPWCombatLibrary::KnockRollOverride = -1.f;
+		H->ClearDamageResistance();
+		H->BreakFree(10.f);
+		RefillHero();
+	});
 	Add(TEXT("Mind Veil"), 0.8f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
@@ -5918,7 +6169,8 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!H->HasPowerAnimation(TEXT("MindBolt")) || !H->FindHeroAnim(TEXT("KineticBurst"))) { Note(TEXT("hero has no animations of its own (asset packs missing?): hero animation checks skipped")); return; }
 		bHeroAnims = true;
 		static const TCHAR* const Keys[] = { TEXT("MindBolt"), TEXT("PsionicLance"), TEXT("KineticBurst"), TEXT("TelekineticSlam"), TEXT("PsychicMend"), TEXT("PsychicScream"), TEXT("MindStorm"), TEXT("PsiBarrier"), TEXT("MindLock"), TEXT("DrainPsyche"), TEXT("DreadWave"),
-			TEXT("Focus"), TEXT("PsionicEcho"), TEXT("Turncoat"), TEXT("SummonFamiliar"), TEXT("Hush"), TEXT("Teleport"), TEXT("EmberDart"), TEXT("SearingLance"), TEXT("Flashfire"), TEXT("MindfireAura"), TEXT("MindVeil") };
+			TEXT("Focus"), TEXT("PsionicEcho"), TEXT("Turncoat"), TEXT("SummonFamiliar"), TEXT("Hush"), TEXT("Teleport"), TEXT("EmberDart"), TEXT("SearingLance"), TEXT("Flashfire"), TEXT("MindfireAura"), TEXT("MindVeil"),
+			TEXT("ArcBolt"), TEXT("ArcCannon"), TEXT("Starburst"), TEXT("ArcWave"), TEXT("LongshotCharge"), TEXT("Longshot"), TEXT("DaybreakCharge"), TEXT("Daybreak") };
 		FString Missing;
 		TSet<FName> Distinct;
 		for (const TCHAR* Key : Keys)
@@ -5927,7 +6179,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 			if (Anim.IsNone()) { Missing += FString(Key) + TEXT(" "); } else { Distinct.Add(Anim); }
 		}
 		Check(Missing.IsEmpty(), FString::Printf(TEXT("Every hero power has an animation to play (missing: %s)"), Missing.IsEmpty() ? TEXT("none") : *Missing));
-		Check(Distinct.Num() >= 14, FString::Printf(TEXT("The hero's 22 animated powers use many different animations (%d)"), Distinct.Num()));
+		Check(Distinct.Num() >= 14, FString::Printf(TEXT("The hero's 28 animated powers use many different animations (%d)"), Distinct.Num()));
 		H->PlayMontageByKey(TEXT("KineticBurst"));
 	});
 	Add(TEXT("Hero animation: a cast"), 0.3f, [this]()

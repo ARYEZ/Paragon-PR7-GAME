@@ -25,6 +25,13 @@ protected:
 	FName TrailEffect = TEXT("BoltTrail");
 	FName ImpactEffect = TEXT("BoltImpact");
 	FName WorldHitEffect = TEXT("BoltHitWorld");
+	float EffectScale = 1.f;
+
+	/** Optional knockback, and an explosion where the bolt lands (the Arclight set). */
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float KnockbackChance = 0.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float KnockbackStrength = 0.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float KnockbackUp = 0.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float BlastRadius = 0.f;
 
 	/** Optional slow applied to whoever the bolt hits. */
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float SlowFraction = 0.f;
@@ -124,6 +131,99 @@ class UPWAbility_Flashfire : public UPWAbility_KineticBurst
 	GENERATED_BODY()
 public:
 	UPWAbility_Flashfire();
+};
+
+/** Arclight set, power 1: a quick bolt of light that now and then knocks its target off its feet. */
+UCLASS()
+class UPWAbility_ArcBolt : public UPWAbility_MindBolt
+{
+	GENERATED_BODY()
+public:
+	UPWAbility_ArcBolt();
+};
+
+/** Arclight set, power 2: one big blast that usually sends its target flying. */
+UCLASS()
+class UPWAbility_ArcCannon : public UPWAbility_MindBolt
+{
+	GENERATED_BODY()
+public:
+	UPWAbility_ArcCannon();
+};
+
+/** Arclight set, power 3: a bolt that explodes where it lands. */
+UCLASS()
+class UPWAbility_Starburst : public UPWAbility_MindBolt
+{
+	GENERATED_BODY()
+public:
+	UPWAbility_Starburst();
+};
+
+/** Arclight set, offered at level-ups: a wide wave of light in front of the hero. */
+UCLASS()
+class UPWAbility_ArcWave : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+public:
+	UPWAbility_ArcWave();
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 36.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Range = 1200.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float HalfAngleDegrees = 32.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float KnockbackChance = 0.6f;
+};
+
+/** A power that gathers for a moment before it goes off. Being held or beaten meanwhile breaks it off. */
+UCLASS(Abstract)
+class UPWAbility_Charged : public UPWGameplayAbility
+{
+	GENERATED_BODY()
+public:
+	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
+	float GetChargeSeconds() const { return ChargeSeconds; }
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+	virtual void Release(APWCharacterBase* Character) {}
+	void ChargeTick();
+
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float ChargeSeconds = 1.5f;
+	/** The animation of letting go; MontageKey is the one of gathering. */
+	FName ReleaseKey;
+	float ChargeSize = 1.f;
+	bool bWholeBody = false;
+
+	TWeakObjectPtr<APWCharacterBase> Marked; // who it was aimed at when the charge began
+	TWeakObjectPtr<class APWEnergyFX> Gathering;
+	FTimerHandle ChargeTimer;
+	double ChargeEnds = 0.0;
+};
+
+/** Arclight set, offered at level-ups: a slow, very strong beam that reaches further than anything else. */
+UCLASS()
+class UPWAbility_Longshot : public UPWAbility_Charged
+{
+	GENERATED_BODY()
+public:
+	UPWAbility_Longshot();
+protected:
+	virtual void Release(APWCharacterBase* Character) override;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 130.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Range = 8000.f;
+};
+
+/** Arclight set, its last power: everything round the hero is thrown back by a burst of daylight. */
+UCLASS()
+class UPWAbility_Daybreak : public UPWAbility_Charged
+{
+	GENERATED_BODY()
+public:
+	UPWAbility_Daybreak();
+protected:
+	virtual void Release(APWCharacterBase* Character) override;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Damage = 115.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float Radius = 900.f;
 };
 
 /** Travel power toggle: switches to flying movement and drains endurance while on. */

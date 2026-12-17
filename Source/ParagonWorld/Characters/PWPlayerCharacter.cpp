@@ -340,7 +340,7 @@ void APWPlayerCharacter::Tick(float DeltaSeconds)
 	}
 
 	// A queued power fires the moment it has recharged.
-	if (QueuedPower && !bDead && GetCooldownRemaining(QueuedPower) <= 0.f && !IsStunned())
+	if (QueuedPower && !bDead && GetCooldownRemaining(QueuedPower) <= 0.f && !IsStunned() && !IsCharging())
 	{
 		const TSubclassOf<UPWGameplayAbility> Power = QueuedPower;
 		QueuedPower = nullptr;
@@ -348,7 +348,7 @@ void APWPlayerCharacter::Tick(float DeltaSeconds)
 	}
 
 	// Auto-attack: keep the first power going on the selected target.
-	if (bAutoAttack && !bDead && !bResting && !IsStunned() && !QueuedPower)
+	if (bAutoAttack && !bDead && !bResting && !IsStunned() && !IsCharging() && !QueuedPower)
 	{
 		const APWPlayerState* AutoPS = GetPWPlayerState();
 		APWCharacterBase* AutoTarget = GetCurrentTarget();
@@ -794,6 +794,7 @@ void APWPlayerCharacter::OnCyclePowerSet()
 		return;
 	}
 	const int32 Next = (PS->GetPowerSet() + 1) % APWPlayerState::NumPowerSets;
+	const int32 Lost = PS->GetNumSetPicks();
 	const int32 Cost = PS->GetArchetypeChangeCost();
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (Cost > 0 && Now > PowerSetArmedUntil)
@@ -802,7 +803,7 @@ void APWPlayerCharacter::OnCyclePowerSet()
 		PowerSetArmedUntil = Now + 4.0;
 		if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
 		{
-			GM->ShowMessage(FString::Printf(TEXT("Swap your starting powers for the %s set for %d influence? Press F5 again to confirm."), *APWPlayerState::GetPowerSetName(Next), Cost), FLinearColor(1.f, 0.85f, 0.2f), 4.f);
+			GM->ShowMessage(FString::Printf(TEXT("Swap your starting powers for the %s set for %d influence?%s Press F5 again to confirm."), *APWPlayerState::GetPowerSetName(Next), Cost, Lost > 0 ? TEXT(" Your other powers of this set come back as new picks.") : TEXT("")), FLinearColor(1.f, 0.85f, 0.2f), 4.f);
 		}
 		return;
 	}
@@ -943,14 +944,14 @@ FName APWPlayerCharacter::GetPowerAnimationName(FName Key) const
 	return Montage ? Montage->GetFName() : NAME_None;
 }
 
-UAnimMontage* APWPlayerCharacter::PlayHeroSequence(UAnimSequence* Sequence, float BlendIn, float BlendOut, int32 Loops, float MaxSeconds, EPWHeroAnim Kind)
+UAnimMontage* APWPlayerCharacter::PlayHeroSequence(UAnimSequence* Sequence, float BlendIn, float BlendOut, int32 Loops, float MaxSeconds, EPWHeroAnim Kind, float StartAt)
 {
 	UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
 	if (!Anim || !Sequence || Sequence->IsValidAdditive() || bUseSimpleAnim)
 	{
 		return nullptr;
 	}
-	UAnimMontage* Montage = Anim->PlaySlotAnimationAsDynamicMontage(Sequence, GetPowerSlot(), BlendIn, BlendOut, 1.f, FMath::Max(1, Loops));
+	UAnimMontage* Montage = Anim->PlaySlotAnimationAsDynamicMontage(Sequence, GetPowerSlot(), BlendIn, BlendOut, 1.f, FMath::Max(1, Loops), -1.f, StartAt);
 	if (!Montage)
 	{
 		return nullptr;
@@ -1003,7 +1004,10 @@ void APWPlayerCharacter::PlayMontageByKey(FName Key)
 		if (UAnimSequence* Own = FindHeroAnim(Key))
 		{
 			StopEmote();
-			if (PlayHeroSequence(Own, 0.1f, 0.22f, 1, 1.8f, EPWHeroAnim::Cast))
+			// The Arclight blasts leave at once, so their wind-up is skipped: the hand comes up with the shot, not after it.
+			static const TMap<FName, float> Starts = { { TEXT("ArcBolt"), 0.13f }, { TEXT("ArcCannon"), 0.2f }, { TEXT("Starburst"), 0.18f }, { TEXT("ArcWave"), 0.25f }, { TEXT("Longshot"), 0.15f }, { TEXT("Daybreak"), 0.15f } };
+			const float StartAt = FMath::Min(Starts.FindRef(Key), Own->GetPlayLength() * 0.4f);
+			if (PlayHeroSequence(Own, StartAt > 0.f ? 0.05f : 0.1f, 0.22f, 1, 1.8f, EPWHeroAnim::Cast, StartAt))
 			{
 				return;
 			}
@@ -1320,8 +1324,8 @@ void APWPlayerCharacter::UsePowerSlot(int32 SlotIndex)
 		SetCurrentTarget(GetAimedEnemy());
 	}
 
-	// Still recharging: queue it (press again to cancel).
-	if (GetCooldownRemaining(Power) > 0.f)
+	// Still recharging, or another power is charging up: queue it (press again to cancel).
+	if (GetCooldownRemaining(Power) > 0.f || IsCharging())
 	{
 		QueuedPower = (QueuedPower == Power) ? nullptr : Power;
 		return;

@@ -5,7 +5,8 @@ import unreal as u
 
 SRC = os.path.join(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir()), 'Sounds')
 DST = '/Game/PW/Sounds'
-names = sorted(f[:-4] for f in os.listdir(SRC) if f.endswith('.wav'))
+only = os.environ.get('PW_ONLY', '')  # set to the start of a name to bring in just those
+names = sorted(f[:-4] for f in os.listdir(SRC) if f.endswith('.wav') and f.startswith(only))
 tasks = []
 for name in names:
     task = u.AssetImportTask()

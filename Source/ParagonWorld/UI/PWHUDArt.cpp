@@ -130,6 +130,26 @@ namespace
 		Map.Add(TEXT("Dart")).Poly({ 0.66f, -0.66f, 0.3f, 0.04f, 0.1f, -0.1f, -0.04f, -0.3f }).Seg(0.08f, -0.08f, -0.3f, 0.3f, 0.07f).Seg(-0.24f, 0.56f, -0.58f, 0.62f, 0.045f).Seg(-0.56f, 0.24f, -0.62f, 0.58f, 0.045f).Circle(-0.44f, 0.44f, 0.1f);
 		Map.Add(TEXT("Sear")).Seg(-0.6f, 0.3f, 0.6f, -0.3f, 0.11f).Seg(-0.6f, -0.02f, 0.34f, -0.49f, 0.035f).Seg(-0.34f, 0.49f, 0.6f, 0.02f, 0.035f);
 		Flame(Map.Add(TEXT("Flash")), 0.8f, -0.14f).Arc(0.f, 0.1f, 0.62f, 25.f, 155.f, 0.05f);
+		// (the Arclight set)
+		Map.Add(TEXT("Arc")).Circle(0.34f, -0.34f, 0.24f).Poly({ 0.2f, -0.56f, 0.56f, -0.2f, -0.62f, 0.62f }).Seg(-0.56f, 0.1f, -0.24f, -0.22f, 0.045f).Seg(-0.1f, 0.56f, 0.22f, 0.24f, 0.045f);
+		Map.Add(TEXT("Cannon")).Circle(0.28f, 0.f, 0.34f).Poly({ 0.28f, -0.32f, 0.28f, 0.32f, -0.66f, 0.f }).Arc(0.2f, 0.f, 0.52f, -62.f, 62.f, 0.05f);
+		{
+			FGlyph& G = Map.Add(TEXT("Star"));
+			G.Poly({ 0.f, -0.5f, 0.13f, -0.13f, 0.5f, 0.f, 0.13f, 0.13f, 0.f, 0.5f, -0.13f, 0.13f, -0.5f, 0.f, -0.13f, -0.13f });
+			for (int32 i = 0; i < 4; ++i) { G.Arc(0.f, 0.f, 0.6f, i * 90.f + 22.f, i * 90.f + 68.f, 0.055f); }
+		}
+		Map.Add(TEXT("Wave")).Poly({ -0.66f, 0.f, -0.24f, -0.24f, -0.24f, 0.24f }).Arc(-0.66f, 0.f, 0.64f, -36.f, 36.f, 0.06f).Arc(-0.66f, 0.f, 0.92f, -36.f, 36.f, 0.06f).Arc(-0.66f, 0.f, 1.2f, -34.f, 34.f, 0.06f);
+		Map.Add(TEXT("Long")).Seg(-0.64f, 0.f, 0.1f, 0.f, 0.07f).Ring(0.3f, 0.f, 0.3f, 0.05f).Circle(0.3f, 0.f, 0.1f).Seg(0.3f, -0.5f, 0.3f, -0.28f, 0.045f).Seg(0.3f, 0.28f, 0.3f, 0.5f, 0.045f).Seg(0.56f, 0.f, 0.72f, 0.f, 0.045f);
+		{
+			FGlyph& G = Map.Add(TEXT("Dawn"));
+			G.Circle(0.f, 0.f, 0.26f);
+			for (int32 i = 0; i < 12; ++i)
+			{
+				const float Wide = i % 3 == 0 ? 0.08f : 0.05f;
+				const FVector2f A = OnCircle(FVector2f::ZeroVector, 0.38f, i * 30.f), B = OnCircle(FVector2f::ZeroVector, i % 3 == 0 ? 0.68f : 0.52f, i * 30.f);
+				G.Seg(A.X, A.Y, B.X, B.Y, Wide * 0.8f);
+			}
+		}
 		Map.Add(TEXT("Fly")).Seg(-0.46f, -0.02f, 0.f, -0.46f, 0.08f).Seg(0.f, -0.46f, 0.46f, -0.02f, 0.08f).Seg(-0.46f, 0.42f, 0.f, -0.02f, 0.08f).Seg(0.f, -0.02f, 0.46f, 0.42f, 0.08f);
 		Map.Add(TEXT("Jump")).Poly({ 0.f, -0.66f, -0.4f, -0.12f, 0.4f, -0.12f }).Seg(0.f, -0.12f, 0.f, 0.24f, 0.12f).Seg(-0.46f, 0.58f, 0.46f, 0.58f, 0.055f);
 		Map.Add(TEXT("Speed")).Poly({ 0.66f, 0.f, 0.14f, -0.42f, 0.14f, 0.42f }).Seg(-0.6f, -0.26f, 0.02f, -0.26f, 0.055f).Seg(-0.4f, 0.f, 0.02f, 0.f, 0.055f).Seg(-0.6f, 0.26f, 0.02f, 0.26f, 0.055f);

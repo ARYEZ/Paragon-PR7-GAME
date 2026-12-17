@@ -71,6 +71,9 @@ public:
 	/** Held in place: cannot move or use powers until the time runs out. */
 	void Stun(float Duration);
 	bool IsStunned() const;
+	/** Gathering a power that takes a moment to let go: no other power can be used meanwhile. */
+	void SetCharging(bool bNow) { bCharging = bNow; }
+	bool IsCharging() const { return bCharging; }
 	/** Takes Fraction (0..1) less damage for Duration seconds. */
 	void AddDamageResistance(float Fraction, float Duration);
 	/** The timed part of the resistance only (a power, an inspiration, the grace after a respawn); 0 once it has run out. */
@@ -222,6 +225,7 @@ protected:
 	double PoisonImmuneUntil = 0.0;
 	float PoisonDamage = 0.f;
 	bool bPoisonIsBurn = false;
+	bool bCharging = false;
 	TWeakObjectPtr<AActor> PoisonSource;
 	double StunImmuneUntil = 0.0;
 	double SlowUntil = 0.0;

@@ -1,4 +1,7 @@
 #include "Actors/PWProjectile.h"
+#include "Actors/PWEnergyFX.h"
+#include "Core/PWFeel.h"
+#include "Core/PWSound.h"
 #include "Actors/PWPowerVisual.h"
 #include "ParagonWorld.h"
 #include "GAS/PWCombatLibrary.h"
@@ -121,6 +124,11 @@ void APWProjectile::OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Other
 	}
 
 	bConsumed = true;
+	if (BlastRadius > 0.f)
+	{
+		Explode(GetActorLocation());
+		return;
+	}
 	const bool bLanded = UPWCombatLibrary::ApplyDamage(Source.Get(), OtherActor, Damage);
 	if (bLanded && BurnSeconds > 0)
 	{
@@ -129,6 +137,10 @@ void APWProjectile::OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Other
 			Struck->AddPoison(BurnPerSecond, BurnSeconds, Source.Get(), true);
 		}
 	}
+	if (bLanded && KnockbackStrength > 0.f && UPWCombatLibrary::RollKnockback(KnockbackChance))
+	{
+		UPWCombatLibrary::Knockback(OtherActor, Source.IsValid() ? Source->GetActorLocation() : GetActorLocation() - GetVelocity(), KnockbackStrength, KnockbackUp);
+	}
 	if (bLanded && SlowDuration > 0.f)
 	{
 		if (APWCharacterBase* Struck = Cast<APWCharacterBase>(OtherActor))
@@ -136,15 +148,38 @@ void APWProjectile::OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Other
 			Struck->AddSlow(SlowFraction, SlowDuration);
 		}
 	}
-	APWPowerVisual::SpawnEffectOrPulse(this, ImpactEffect, GetActorLocation(), 60.f, FLinearColor(1.f, 1.f, 1.f), 0.15f, (-GetVelocity()).Rotation());
+	APWPowerVisual::SpawnEffectOrPulse(this, ImpactEffect, GetActorLocation(), 60.f, FLinearColor(1.f, 1.f, 1.f), 0.15f, (-GetVelocity()).Rotation(), EffectScale);
 	Destroy();
 }
 
-void APWProjectile::SetEffects(FName Trail, FName Impact, FName WorldHit)
+void APWProjectile::Explode(const FVector& Where)
 {
+	const FVector From = Where - GetVelocity().GetSafeNormal() * 60.f; // pushes the one it struck onwards
+	for (APWCharacterBase* Near : UPWCombatLibrary::GetHostilesInSphere(Source.Get(), Where, BlastRadius))
+	{
+		if (UPWCombatLibrary::ApplyDamage(Source.Get(), Near, Damage) && KnockbackStrength > 0.f && UPWCombatLibrary::RollKnockback(KnockbackChance))
+		{
+			UPWCombatLibrary::Knockback(Near, From, KnockbackStrength, KnockbackUp);
+		}
+	}
+	APWEnergyFX::Explosion(this, Where, BlastRadius, APWEnergyFX::GetColor());
+	PWSound::Play(this, TEXT("ArcBlast"), Where);
+	PWFeel::Slam(this, Where, BlastRadius * 0.3f, 0.5f);
+	Destroy();
+}
+
+void APWProjectile::SetEffects(FName Trail, FName Impact, FName WorldHit, float Scale)
+{
+	EffectScale = Scale;
+	if (APWEnergyFX::Handles(Trail) && APWPowerVisual::HasEffect(Trail))
+	{
+		// It has a shape and a light of its own.
+		Visual->SetVisibility(false);
+		Glow->SetVisibility(false);
+	}
 	ImpactEffect = Impact;
 	WorldHitEffect = WorldHit;
-	APWPowerVisual::SpawnEffect(this, Trail, GetActorLocation(), GetActorRotation(), 1.f, GetRootComponent());
+	APWPowerVisual::SpawnEffect(this, Trail, GetActorLocation(), GetActorRotation(), Scale, GetRootComponent());
 }
 
 void APWProjectile::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit)
@@ -153,7 +188,12 @@ void APWProjectile::OnHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPri
 	if (!bConsumed)
 	{
 		bConsumed = true;
-		APWPowerVisual::SpawnEffectOrPulse(this, WorldHitEffect, GetActorLocation(), 40.f, FLinearColor(0.8f, 0.8f, 0.8f), 0.12f, Hit.ImpactNormal.Rotation());
+		if (BlastRadius > 0.f)
+		{
+			Explode(GetActorLocation() + Hit.ImpactNormal * 20.f);
+			return;
+		}
+		APWPowerVisual::SpawnEffectOrPulse(this, WorldHitEffect, GetActorLocation(), 40.f, FLinearColor(0.8f, 0.8f, 0.8f), 0.12f, Hit.ImpactNormal.Rotation(), EffectScale);
 		Destroy();
 	}
 }

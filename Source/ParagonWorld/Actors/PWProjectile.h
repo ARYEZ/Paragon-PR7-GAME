@@ -19,9 +19,17 @@ public:
 
 	/** With a HomingTarget the bolt steers to that character and only affects it (City of Heroes style: attacks go to the target). */
 	/** Optional particle effects (see APWPowerVisual::SpawnEffect): a trail that follows the bolt and bursts where it lands. */
-	void SetEffects(FName Trail, FName Impact, FName WorldHit);
+	void SetEffects(FName Trail, FName Impact, FName WorldHit, float Scale = 1.f);
 	FName ImpactEffect;
 	FName WorldHitEffect;
+	float EffectScale = 1.f;
+
+	/** Optional: whoever it hits may be knocked back, away from whoever fired it. */
+	float KnockbackChance = 0.f;
+	float KnockbackStrength = 0.f;
+	float KnockbackUp = 0.f;
+	/** Above 0 the bolt explodes where it lands, on a villain or on a wall, and hurts everyone this close. */
+	float BlastRadius = 0.f;
 
 	/** Optional: whoever this hits is slowed. */
 	float SlowFraction = 0.f;
@@ -54,6 +62,8 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "Projectile")
 	TObjectPtr<UProjectileMovementComponent> Movement;
+
+	void Explode(const FVector& Where);
 
 	TWeakObjectPtr<AActor> Source;
 	TWeakObjectPtr<AActor> HomingTarget;

@@ -28,6 +28,8 @@ Plugins/*/Intermediate/
 *.exe
 *.lib
 *.obj
+# (our own 3D shapes are .obj files too, and are kept)
+!Art/Energy/*.obj
 
 # ---- Purchased / Fab marketplace content (never commit) ----
 # Folder names are matched case-insensitively on Windows (core.ignorecase).
