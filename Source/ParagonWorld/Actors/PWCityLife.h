@@ -42,6 +42,8 @@ public:
 	/** Puts the car on the road and turns its wheels by the distance driven. */
 	void Drive(const FVector& Location, const FVector& Direction, float Distance, float Steer);
 	void SetLamps(bool bHeadlights, bool bBraking, float Glow);
+	/** The engine: heard only near the listener, higher and louder with speed. */
+	void SetEngine(float Speed, float Distance);
 
 protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UBoxComponent> Box;
@@ -53,6 +55,9 @@ protected:
 	TArray<FTransform> WheelRest;
 	float Roll = 0.f;
 	int32 LampState = -1;
+	UPROPERTY(Transient) TObjectPtr<class UAudioComponent> Engine;
+	float EngineSpeed = 0.f;
+	float EngineTone = 1.f;
 };
 
 /** Somebody on the sidewalk. Only shows; APWCityLife does the walking. */
@@ -139,6 +144,7 @@ protected:
 		float TurnSpeed = 500.f;
 		float Blocked = 0.f;
 		bool bBlockedByPawn = false;
+		float Patience = 1.5f;
 		FVector Dir = FVector::ForwardVector;
 	};
 	enum class EWalk : uint8 { Walk, Stand, Wait };

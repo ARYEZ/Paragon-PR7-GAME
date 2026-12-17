@@ -246,6 +246,10 @@ protected:
 	virtual FVector GetModelDrift() const override;
 	virtual float GetDustStride() const override;
 	void UpdateCameraFeel(float DeltaSeconds);
+	void UpdateWind(float DeltaSeconds);
+	virtual void OnJumped_Implementation() override;
+	UPROPERTY(Transient) TObjectPtr<class UAudioComponent> WindLoop;
+	float WindLoudness = 0.f;
 	float CameraShake = 0.f;
 	/** The moment of the "FlyPose" animation that is held in fast flight. */
 	UPROPERTY(EditDefaultsOnly, Category = "Animation") float FlyPoseTime = 1.9f;

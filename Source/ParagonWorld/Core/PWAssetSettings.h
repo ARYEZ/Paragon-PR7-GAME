@@ -423,6 +423,40 @@ struct FPWFeelSettings
 	int32 MaxCracks = 12;
 };
 
+/** How loud the sound effects are. 1 = as made, 0.5 = half, 0 = off. */
+USTRUCT(BlueprintType)
+struct FPWSoundSettings
+{
+	GENERATED_BODY()
+
+	/** Everything below together. */
+	UPROPERTY(EditAnywhere, Category = "Sound")
+	float Volume = 1.f;
+
+	/** Blows, powers, landings and falling bodies. */
+	UPROPERTY(EditAnywhere, Category = "Sound")
+	float Fights = 1.f;
+
+	UPROPERTY(EditAnywhere, Category = "Sound")
+	float Footsteps = 1.f;
+
+	/** The rush of air in fast flight and at Super Speed. */
+	UPROPERTY(EditAnywhere, Category = "Sound")
+	float Wind = 1.f;
+
+	/** Car engines and horns. */
+	UPROPERTY(EditAnywhere, Category = "Sound")
+	float Traffic = 1.f;
+
+	/** The level's own background of streets and birds. */
+	UPROPERTY(EditAnywhere, Category = "Sound")
+	float Street = 0.6f;
+
+	/** Clicks, pick-ups and fanfares. */
+	UPROPERTY(EditAnywhere, Category = "Sound")
+	float Buttons = 1.f;
+};
+
 /** Traffic, people on the sidewalks, traffic lights and steam. */
 USTRUCT(BlueprintType)
 struct FPWCityLifeSettings
@@ -562,6 +596,9 @@ public:
 	/** Weight and impact: shake, hit pause, leaning, dust and cracked ground. */
 	UPROPERTY(Config, EditAnywhere, Category = "Feel")
 	FPWFeelSettings Feel;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Sound")
+	FPWSoundSettings Sound;
 
 	/**
 	 * Montages played when powers fire. Keys used by code:

@@ -55,6 +55,9 @@
 #include "GameFramework/PlayerController.h"
 #include "InputKeyEventArgs.h"
 #include "TimerManager.h"
+#include "AudioMixerBlueprintLibrary.h"
+#include "Core/PWSound.h"
+#include "Misc/App.h"
 
 bool UPWSelfTestSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 {
@@ -923,6 +926,124 @@ void UPWSelfTestSubsystem::BuildSteps()
 			}
 		}
 		Add(TEXT("Done"), 1.5f, [this]() {});
+		return;
+	}
+
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWSoundProbe")))
+	{
+		// Not a test: records what the game plays in a few short scenes, as wav files in Saved/BouncedWavFiles. (Run it without -nosound.)
+		static FVector Go;
+		static FVector SoundHome(2500.f, 2800.f, 120.f);
+		static TWeakObjectPtr<APWEnemyCharacter> SoundTarget;
+		static int32 StepsBefore = 0;
+		auto Look = [this](float Yaw, float Pitch) { if (APWPlayerCharacter* H = Hero()) { if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(Pitch, Yaw, 0.f)); } } };
+		auto Record = [this](float Seconds) { StepsBefore = PWSound::GetNumPlayed(TEXT("Step")); UAudioMixerBlueprintLibrary::StartRecordingOutput(this, Seconds); };
+		auto Save = [this](const TCHAR* Name)
+		{
+			UAudioMixerBlueprintLibrary::StopRecordingOutput(this, EAudioRecordingExportType::WavFile, Name, TEXT(""));
+			Note(FString::Printf(TEXT("SOUND %s: %d footsteps, %d sounds so far"), Name, PWSound::GetNumPlayed(TEXT("Step")) - StepsBefore, PWSound::GetNumPlayed()));
+		};
+		auto NewVictim = [this](const FVector& Where, float Health)
+		{
+			const FTransform At(FRotator(0.f, 0.f, 0.f), Where);
+			APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+			if (!V) { return; }
+			V->SetupEnemy(EPWEnemyRank::MeleeMinion, Hero()->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+			V->FinishSpawning(At);
+			if (AController* C = V->GetController()) { C->UnPossess(); C->Destroy(); }
+			V->SetMaxVitals(Health, 100.f, true);
+			SoundTarget = V;
+		};
+		Add(TEXT("Sound probe: set up"), 20.f, [this, Look]()
+		{
+			FApp::SetUnfocusedVolumeMultiplier(1.f); // the window may not be in front
+			APWPlayerCharacter* H = Hero();
+			if (!H || !GM()) { return; }
+			GM()->CancelEvents();
+			for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+			H->AddDamageResistance(0.99f, 600.f);
+			if (APWPlayerState* PS = HeroState()) { while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); } }
+			UPWCombatLibrary::bAlwaysHit = true;
+			Go = FVector::ZeroVector;
+			TeleportHero(SoundHome);
+			Look(180.f, -10.f);
+			static FTimerHandle GoTimer;
+			GetWorld()->GetTimerManager().SetTimer(GoTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { if (APWPlayerCharacter* Now = Hero()) { if (!Go.IsZero()) { Now->AddMovementInput(Go, 1.f); } } }), 0.004f, true);
+			Note(FString::Printf(TEXT("SOUND missing: [%s], unknown: [%s]"), *FString::Join(PWSound::GetMissing(), TEXT(" ")), *FString::Join(PWSound::GetUnknown(), TEXT(" "))));
+		});
+		Add(TEXT("Sound probe: quiet street"), 3.f, [Record]() { Record(4.f); });
+		Add(TEXT("Sound probe: run"), 4.f, [Save]() { Save(TEXT("1_street_only")); });
+		Add(TEXT("Sound probe: run"), 0.5f, [Record]() { Record(4.f); Go = FVector(-1.f, 0.f, 0.f); });
+		Add(TEXT("Sound probe: stop"), 4.f, [this, Save]() { Note(FString::Printf(TEXT("SOUND ran at %.0f"), Hero() ? Hero()->GetVelocity().Size2D() : 0.f)); Save(TEXT("2_run")); Go = FVector::ZeroVector; TeleportHero(SoundHome); });
+		// A jump, then off a roof.
+		Add(TEXT("Sound probe: jump"), 1.5f, [this, Record]() { Record(6.f); if (APWPlayerCharacter* H = Hero()) { H->Jump(); } });
+		Add(TEXT("Sound probe: long drop"), 2.f, [this]() { if (APWPlayerCharacter* H = Hero()) { H->StopJumping(); H->GetCharacterMovement()->StopMovementImmediately(); H->SetActorLocation(SoundHome + FVector(0.f, 0.f, 1600.f), false, nullptr, ETeleportType::TeleportPhysics); } });
+		Add(TEXT("Sound probe: landed"), 4.f, [Save]() { Save(TEXT("3_jump_and_hard_landing")); });
+		// Blows.
+		Add(TEXT("Sound probe: victim"), 0.5f, [NewVictim, Look]() { Look(180.f, -10.f); NewVictim(SoundHome + FVector(-260.f, 0.f, 0.f), 100000.f); });
+		Add(TEXT("Sound probe: blows"), 1.f, [Record]() { Record(8.f); });
+		static const float Blows[] = { 5.f, 12.f, 25.f, 45.f, 60.f };
+		for (const float Blow : Blows)
+		{
+			Add(TEXT("Sound probe: blow"), 0.7f, [this, Blow]() { if (SoundTarget.IsValid()) { UPWCombatLibrary::ApplyDamage(Hero(), SoundTarget.Get(), Blow); } });
+		}
+		Add(TEXT("Sound probe: last blow"), 1.f, [this]() { if (SoundTarget.IsValid()) { SoundTarget->SetMaxVitals(10.f, 100.f, true); UPWCombatLibrary::ApplyDamage(Hero(), SoundTarget.Get(), 60.f); } });
+		Add(TEXT("Sound probe: down"), 2.5f, [Save]() { Save(TEXT("4_light_to_heavy_blows_and_a_knockout")); if (SoundTarget.IsValid()) { SoundTarget->Destroy(); } });
+		// Every power in turn.
+		static const TSubclassOf<UPWGameplayAbility> Attacks[] = { UPWAbility_MindBolt::StaticClass(), UPWAbility_PsionicLance::StaticClass(), UPWAbility_KineticBurst::StaticClass(), UPWAbility_TelekineticSlam::StaticClass(),
+			UPWAbility_PsychicScream::StaticClass(), UPWAbility_MindStorm::StaticClass(), UPWAbility_MindLock::StaticClass(), UPWAbility_DrainPsyche::StaticClass(), UPWAbility_DreadWave::StaticClass(),
+			UPWAbility_EmberDart::StaticClass(), UPWAbility_SearingLance::StaticClass(), UPWAbility_Flashfire::StaticClass() };
+		static const TSubclassOf<UPWGameplayAbility> Helps[] = { UPWAbility_PsychicMend::StaticClass(), UPWAbility_PsiBarrier::StaticClass(), UPWAbility_Focus::StaticClass(), UPWAbility_MindVeil::StaticClass(),
+			UPWAbility_PsionicEcho::StaticClass(), UPWAbility_Hush::StaticClass(), UPWAbility_SummonFamiliar::StaticClass(), UPWAbility_Teleport::StaticClass() };
+		auto Use = [this, NewVictim](TSubclassOf<UPWGameplayAbility> Power)
+		{
+			APWPlayerCharacter* H = Hero();
+			if (!H) { return; }
+			RefillHero();
+			H->GrantAbility(Power);
+			if (!SoundTarget.IsValid() || SoundTarget->IsDead()) { NewVictim(SoundHome + FVector(-700.f, 0.f, 0.f), 100000.f); }
+			SoundTarget->SetActorLocation(SoundHome + FVector(-700.f, 0.f, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+			H->SetCurrentTarget(SoundTarget.Get());
+			const int32 Before = PWSound::GetNumPlayed();
+			const bool bUsed = H->TryActivatePower(Power);
+			Note(FString::Printf(TEXT("SOUND power %s: used %d, sounds at once %d"), *Power->GetName(), bUsed ? 1 : 0, PWSound::GetNumPlayed() - Before));
+		};
+		Add(TEXT("Sound probe: attacks"), 1.f, [this, Record, Look]() { TeleportHero(SoundHome); Look(180.f, -5.f); Record(22.f); });
+		for (const TSubclassOf<UPWGameplayAbility>& Power : Attacks) { Add(TEXT("Sound probe: attack"), 1.8f, [Power, Use]() { Use(Power); }); }
+		Add(TEXT("Sound probe: attacks done"), 2.5f, [Save]() { Save(TEXT("5_attack_powers")); });
+		Add(TEXT("Sound probe: other powers"), 0.5f, [Record]() { Record(16.f); });
+		for (const TSubclassOf<UPWGameplayAbility>& Power : Helps) { Add(TEXT("Sound probe: other power"), 1.9f, [Power, Use]() { Use(Power); }); }
+		Add(TEXT("Sound probe: other powers done"), 2.5f, [this, Save]() { Save(TEXT("6_support_powers")); for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { It->Destroy(); } TeleportHero(SoundHome); });
+		// Flight.
+		Add(TEXT("Sound probe: fly"), 1.f, [this, Record, Look]()
+		{
+			APWPlayerCharacter* H = Hero();
+			if (!H) { return; }
+			RefillHero();
+			Record(7.f);
+			if (!H->IsFlying()) { H->TryActivatePower(UPWAbility_Flight::StaticClass()); }
+			Look(180.f, 5.f);
+			Go = FVector(-0.6f, 0.f, 0.8f);
+		});
+		Add(TEXT("Sound probe: slow down"), 4.f, []() { Go = FVector::ZeroVector; });
+		Add(TEXT("Sound probe: flown"), 3.f, [this, Save]() { Save(TEXT("7_flight")); if (APWPlayerCharacter* H = Hero()) { if (H->IsFlying()) { H->TryActivatePower(UPWAbility_Flight::StaticClass()); } } TeleportHero(SoundHome); });
+		// In the way of a car.
+		Add(TEXT("Sound probe: in the road"), 2.f, [this, Record]()
+		{
+			APWCityLife* City = APWCityLife::Get(this);
+			FVector Point, Along;
+			if (!City || !City->FindLane(FVector(4800.f, 7500.f, 0.f), Point, Along)) { Note(TEXT("SOUND no traffic")); return; }
+			TeleportHero(Point + FVector(0.f, 0.f, 120.f));
+			City->PutCarBefore(Point, 2800.f);
+			Record(11.f);
+		});
+		Add(TEXT("Sound probe: traffic"), 11.f, [this, Save]() { Note(FString::Printf(TEXT("SOUND horns %d, engines started %d"), PWSound::GetNumPlayed(TEXT("Horn")), PWSound::GetNumPlayed(TEXT("CarLoop")))); Save(TEXT("8_standing_in_traffic")); });
+		// Rewards and buttons.
+		static const TCHAR* const Bells[] = { TEXT("Click"), TEXT("Deny"), TEXT("Pickup"), TEXT("MissionDone"), TEXT("LevelUp") };
+		Add(TEXT("Sound probe: rewards"), 1.f, [this, Record]() { TeleportHero(SoundHome); Record(12.f); });
+		for (const TCHAR* Bell : Bells) { Add(TEXT("Sound probe: reward"), 1.8f, [this, Bell]() { PWSound::Play2D(this, Bell); }); }
+		Add(TEXT("Sound probe: rewards done"), 4.f, [Save]() { Save(TEXT("9_buttons_and_rewards")); });
+		Add(TEXT("Done"), 3.f, []() {});
 		return;
 	}
 
@@ -5883,6 +6004,8 @@ void UPWSelfTestSubsystem::BuildSteps()
 		V->FinishSpawning(At);
 		if (AController* C = V->GetController()) { C->UnPossess(); C->Destroy(); }
 		V->SetMaxVitals(100000.f, 100.f, true);
+		const TArray<FString> Missing = PWSound::GetMissing(), Unknown = PWSound::GetUnknown();
+		Check(Missing.IsEmpty() && Unknown.IsEmpty(), FString::Printf(TEXT("Every sound in the table has its files (missing: %s; unknown: %s)"), *FString::Join(Missing, TEXT(" ")), *FString::Join(Unknown, TEXT(" "))));
 	});
 	Add(TEXT("Feel: a light hit, then a heavy one"), 0.8f, [this]()
 	{
@@ -5891,12 +6014,15 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!H || !V) { return; }
 		const bool bWas = UPWCombatLibrary::bAlwaysHit;
 		UPWCombatLibrary::bAlwaysHit = true;
+		const int32 Light = PWSound::GetNumPlayed(TEXT("Hit")), Heavy = PWSound::GetNumPlayed(TEXT("HitHeavy"));
 		UPWCombatLibrary::ApplyDamage(H, V, 4.f);
+		Check(PWSound::GetNumPlayed(TEXT("Hit")) == Light + 1 && PWSound::GetNumPlayed(TEXT("HitHeavy")) == Heavy, TEXT("A light hit has a light sound"));
 		Check(V->GetLastHitWeight() < 0.3f && !V->IsHitPaused(), FString::Printf(TEXT("A light hit does not stop anybody (weight %.2f)"), V->GetLastHitWeight()));
 		const int32 Shakes = PWFeel::GetNumShakes();
 		UPWCombatLibrary::ApplyDamage(H, V, 60.f);
 		Check(V->GetLastHitWeight() > 0.55f && V->IsHitPaused(), FString::Printf(TEXT("A heavy hit freezes its victim for a moment (weight %.2f)"), V->GetLastHitWeight()));
 		Check(PWFeel::GetNumShakes() > Shakes && H->GetCameraShake() > 0.1f && H->GetCameraShake() < 0.6f, FString::Printf(TEXT("A heavy hit is felt in the camera (%.2f)"), H->GetCameraShake()));
+		Check(PWSound::GetNumPlayed(TEXT("HitHeavy")) == Heavy + 1, TEXT("and a heavy one a heavy sound"));
 		Check(FMath::IsNearlyEqual(GetWorld()->GetWorldSettings()->GetEffectiveTimeDilation(), 1.f), TEXT("Time itself runs on at full speed"));
 		V->AddPoison(3.f, 2, H);
 		UPWCombatLibrary::bAlwaysHit = bWas;
@@ -5910,6 +6036,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		const bool bWas = UPWCombatLibrary::bAlwaysHit;
 		UPWCombatLibrary::bAlwaysHit = true;
 		V->SetMaxVitals(10.f, 100.f, true);
+		FeelBefore = PWSound::GetNumPlayed(TEXT("BodyFall"));
 		UPWCombatLibrary::ApplyDamage(H, V, 60.f);
 		UPWCombatLibrary::bAlwaysHit = bWas;
 		Check(V->IsDead() && (V->IsBodyThrown() || !PWFeel::Get().bThrowBodies), TEXT("A villain finished by a heavy blow is thrown"));
@@ -5932,6 +6059,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		{
 			const float Far = FVector::Dist2D(V->GetMesh()->Bounds.Origin, V->GetActorLocation());
 			Check(!V->CanThrowBody() || (Far > 120.f && Far < 2500.f), FString::Printf(TEXT("The thrown body lands some way off (%.0f)"), Far));
+			Check(PWSound::GetNumPlayed(TEXT("BodyFall")) > FeelBefore, TEXT("and is heard to land"));
 			V->Destroy();
 		}
 		if (!H) { return; }
@@ -5955,6 +6083,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(H->GetNumHardLandings() == FeelBefore + 1, FString::Printf(TEXT("A long drop ends in a hard landing (%d)"), H->GetNumHardLandings() - FeelBefore));
 		if (!PWFeel::Get().Crack.IsNull()) { Check(PWFeel::GetNumCracks() > 0, TEXT("It cracks the street")); }
 		Check(H->GetHealth() > 0.f && H->GetCharacterMovement()->IsMovingOnGround(), TEXT("and costs the hero nothing"));
+		Check(PWSound::GetNumPlayed(TEXT("LandHard")) > 0, TEXT("and can be heard"));
 		RefillHero();
 		if (!H->IsFlying()) { H->TryActivatePower(UPWAbility_Flight::StaticClass()); }
 		H->SetActorLocation(FeelSpot + FVector(0.f, 0.f, 5000.f), false, nullptr, ETeleportType::TeleportPhysics);

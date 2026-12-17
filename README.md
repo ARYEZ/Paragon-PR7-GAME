@@ -77,6 +77,8 @@ Lt. Belica / Murdock, Ariana Character, Infinity Blade: Effects, DownTown) are a
 | Comic ink (`F7`): a 90s graphic-novel look over whichever city look is showing, off until `F7` is pressed, and the choice is remembered. **Picture:** light falls in a few clean tones instead of shading smoothly, worked out from the light itself so dirt and texture never turn into shadow, and shade keeps its colour instead of going black; black outlines round characters, vehicles and buildings (heavier on what is near, faint on leaves and faces); and a poster palette per city look (teal shadows and warm lights in the afternoon, purple and orange at sunset, deep blue at night). Glowing power effects are drawn on top of the ink. **HUD:** hit numbers and status words in outlined comic lettering that pops in; a big hit (at least 50 damage and 15% of the target's health) gets a sound-effect word in a burst ("WHAM!", "KRAK!") and a split-second of speed lines, at most once every 0.6 s; villain speech in balloons; panels with heavy black edges and hard shadows; the mission tracker as a pearl caption box. Every number is on the `Ink=` line (and `InkShadowTint`/`InkHighlightTint` on each `CityLooks` line) in `Config/DefaultGame.ini`. The two effect files, `Content/PW/Effects/M_PW_Ink` and `M_PW_Print`, are made by `Tools/make_ink_material.py` (the comment at its top says how to run it). Add `-PWInk` to any gallery or self-test run to take its pictures with the ink on. | `Actors/PWCityLook.*`, `UI/PWHUD.*`, `Tools/make_ink_material.py` |
 | Gilt Seers heal: Gilded Mend restores 30% health to the most wounded Gilt ally within 11 m every 9 s, so Seers are the priority target | `GAS/PWEnemyPowers`, `AI/PWEnemyAIController` |
 | Voice sounds (wordless effort cues from the asset packs): hero cast, pain and defeat; boss and giant monster attack, slam, pain and defeat. Throttled; not yet checked by ear | `Actors/PWPowerVisual` |
+| Sound effects: footsteps timed to the feet in the animation, jumps and landings, light to heavy blows, falling bodies, every power, villains' shots, wind at speed, car engines and horns, pick-ups, fanfares and menu clicks. All made from maths by `Tools/make_sounds.py` (no recordings, so they are ours and are kept in git) and brought in by `Tools/import_sounds.py`. Loudness of each group is on the `Sound=` line of `Config/DefaultGame.ini` (1 = as made, 0 = off); each single sound is in the table in `PWSound.cpp` | `Core/PWSound`, `Content/PW/Sounds` |
+| Sound recordings (`-PWSelfTest -PWSoundProbe`, without `-nosound`): plays short scenes and records what the game really sounds like (`Saved/BouncedWavFiles/*.wav`) | `Test/PWSelfTestSubsystem.*` |
 | Scrap Enforcers enrage below 40% health: +50% damage for 12 s, once (the Scrap answer to the Gilt healers) | `Characters/PWEnemyCharacter` |
 | Mindfire Aura (pool power, toggle): burns every villain within 4 m once a second while draining endurance | `GAS/PWPlayerPowers` |
 | Artillery villains (Scrap Mortar / Gilt Bombard) join street gangs from level 5: slow, long range, shells land 1.5 s after a red warning ring appears | `GAS/PWEnemyPowers`, `AI/PWEnemySpawnGroup` |
@@ -297,12 +299,12 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
     anybody or any car gets stuck, pops into view or disappears while you look, and whether there is too much or too
     little of either. Stand in front of a car, jump on one, and start a fight near some people. Nearly everybody is a
     recoloured version of one woman's model, plus an armoured officer: more kinds of people need another asset pack.
-    Moving cars make no sound yet.
 33. Feel the movement and hits (new; checked by script and in still pictures, never felt in the hand): run, sprint,
     jump, turn hard, fly fast and stop, and step off a roof. Then finish a villain with your strongest power. Is the
     shaking too much or too little? Does the camera trail too far behind? The shaking is one number on the `Feel=` line.
-34. Listen: the hero and the boss have voice sounds (cast, pain, defeat). These have not been checked by ear yet,
-    so say if they are too loud, too frequent or just wrong.
+34. Listen (new; measured and recorded by script, never heard by a person): run, jump, drop off a roof, fly fast, fight,
+    use every power, stand in front of a car, and open the menus. Say which sounds are too loud, too quiet, too frequent
+    or just wrong, the hero's and the boss's voices included. Whole groups are turned up and down on the `Sound=` line.
 
 ## Git
 

@@ -1,4 +1,5 @@
 #include "Game/PWPlayerState.h"
+#include "Core/PWSound.h"
 #include "Core/PWAssetSettings.h"
 #include "UI/PWHUD.h"
 #include "Characters/PWPlayerCharacter.h"
@@ -960,6 +961,7 @@ void APWPlayerState::CheckBadges()
 			Badges |= (1 << i);
 			if (APWGameMode* GM = GetWorld() ? GetWorld()->GetAuthGameMode<APWGameMode>() : nullptr)
 			{
+				PWSound::Play2D(this, TEXT("Pickup"), 1.4f, 0.75f);
 				GM->ShowMessage(FString::Printf(TEXT("Badge earned: %s  (%s)"), *GetBadgeName(i), *GetBadgeRequirement(i)), FLinearColor(1.f, 0.8f, 0.3f), 6.f);
 			}
 		}
@@ -1062,6 +1064,7 @@ bool APWPlayerState::AddInspiration(EPWInspiration Type)
 		return false;
 	}
 	Inspirations.Add(Type);
+	PWSound::Play2D(this, TEXT("Pickup"));
 	if (APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>())
 	{
 		static const TCHAR* const Keys[] = { TEXT("Z"), TEXT("X"), TEXT("V"), TEXT("B") };

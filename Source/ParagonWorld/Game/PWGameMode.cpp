@@ -1,4 +1,5 @@
 #include "Game/PWGameMode.h"
+#include "Core/PWSound.h"
 #include "Core/PWFeel.h"
 #include "Actors/PWCityLife.h"
 #include "Actors/PWCityLook.h"
@@ -132,6 +133,7 @@ void APWGameMode::BeginPlay()
 	PinCharacterAssets();
 	ExpandNavigation();
 	APWPowerVisual::PreloadEffects();
+	PWSound::SetStreet(GetWorld());
 	GetWorld()->SpawnActor<APWCityLook>(APWCityLook::StaticClass(), FTransform::Identity);
 	if (!FParse::Param(FCommandLine::Get(), TEXT("PWNoCityLife"))) { GetWorld()->SpawnActor<APWCityLife>(APWCityLife::StaticClass(), FTransform::Identity); }
 	// (A moment later: the saved hero has to be loaded first, to know which places are already found.)
@@ -298,6 +300,7 @@ void APWGameMode::MaybeDropEnhancement(const APWEnemyCharacter* Enemy)
 	{
 		PS->AddFreeEnhancements(1);
 		PS->SaveProgress();
+		PWSound::Play2D(this, TEXT("Pickup"), 1.2f, 0.85f);
 		ShowMessage(FString::Printf(TEXT("%s dropped an enhancement! One free enhancement to slot (N)."), *Enemy->GetCharacterName().ToString()), FLinearColor(1.f, 0.6f, 0.25f), 5.f);
 	}
 }
@@ -1307,6 +1310,7 @@ void APWGameMode::CompleteMission(APWContactNPC* Contact)
 			}
 		}
 	}
+	PWSound::Play2D(this, TEXT("MissionDone"));
 	ShowMessage(FString::Printf(TEXT("Mission complete! +%d XP, +%d influence"), CurrentReward, CurrentReward), FLinearColor(0.5f, 1.f, 0.5f), 6.f);
 
 	if (APWEnemySpawnGroup* Group = MissionGroup.Get())

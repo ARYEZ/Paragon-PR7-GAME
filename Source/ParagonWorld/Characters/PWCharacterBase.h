@@ -259,6 +259,16 @@ protected:
 	void UpdateThrownArc(float DeltaSeconds);
 	FVector ArcSpeed = FVector::ZeroVector;
 	void UpdateSteps(float DeltaSeconds);
+	/** Listens for each foot coming down in the animation that is playing, so that footsteps are heard when they are seen. */
+	void UpdateFootfalls(float DeltaSeconds);
+	/** The thud of a body reaching the ground, once. */
+	void UpdateBodyFall(float DeltaSeconds);
+	float FootHeight[2] = { 0.f, 0.f };
+	bool bFootComingDown[2] = { false, false };
+	bool bFeetKnown = false;
+	float DeathClock = 0.f;
+	float BodyFallSpeed = 0.f;
+	bool bBodyFell = false;
 	void FeelHit(float Amount, AActor* From);
 	FVector ModelHome = FVector::ZeroVector;
 	FQuat ModelHomeTurn = FQuat::Identity;

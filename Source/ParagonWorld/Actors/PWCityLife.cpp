@@ -1,4 +1,6 @@
 #include "Actors/PWCityLife.h"
+#include "Core/PWSound.h"
+#include "Components/AudioComponent.h"
 #include "ParagonWorld.h"
 #include "Actors/PWCityLook.h"
 #include "Actors/PWPowerVisual.h"
@@ -167,6 +169,20 @@ APWCityCar::APWCityCar()
 		Lamp->SetCanEverAffectNavigation(false);
 		Lamps.Add(Lamp);
 	}
+}
+
+void APWCityCar::SetEngine(float Speed, float Distance)
+{
+	EngineSpeed = FMath::FInterpTo(EngineSpeed, Speed, GetWorld()->GetDeltaSeconds(), 3.f);
+	const bool bHeard = Distance < 3300.f;
+	if (!bHeard && !Engine) { return; }
+	if (!Engine)
+	{
+		Engine = PWSound::MakeLoop(this, TEXT("CarLoop"), RootComponent);
+		EngineTone = FMath::FRandRange(0.88f, 1.14f);
+	}
+	const float Pace = FMath::Clamp(EngineSpeed / 950.f, 0.f, 1.3f);
+	PWSound::DriveLoop(Engine, TEXT("CarLoop"), bHeard ? 0.4f + 0.6f * Pace : 0.f, EngineTone * (0.75f + 0.6f * Pace));
 }
 
 void APWCityCar::Setup(const FPWCityCarLook& Look)
@@ -977,6 +993,12 @@ void APWCityLife::TickCars(float DeltaSeconds)
 		const bool bHeldUp = Car.Speed < 20.f && Gap < 1e8f && !bRed;
 		Car.Blocked = bHeldUp ? Car.Blocked + DeltaSeconds : 0.f;
 		Car.bBlockedByPawn = bHeldUp && bPawn;
+		if (Car.Blocked <= 0.f) { Car.Patience = 1.5f; }
+		else if (Car.bBlockedByPawn && Car.Blocked > Car.Patience)
+		{
+			Car.Patience = Car.Blocked + FMath::FRandRange(2.5f, 5.f);
+			PWSound::Play(this, TEXT("Horn"), Where + FVector(0.f, 0.f, 80.f));
+		}
 		const float Moved = Car.Speed * DeltaSeconds;
 		Car.S += Moved;
 		DistanceDriven += Moved;
@@ -1022,6 +1044,7 @@ void APWCityLife::TickCars(float DeltaSeconds)
 		const float Bend = FVector::CrossProduct(Car.Dir, Now.DirectionAt(Car.S + 300.f)).Z;
 		PlaceCar(Car, Moved, FMath::Clamp(Bend, -0.55f, 0.55f));
 		Actor->SetLamps(bDark, Car.Speed < Before - 1.f || Car.Speed < 5.f, LampGlow);
+		Actor->SetEngine(Car.Speed, FVector::Dist(Where, Viewer));
 	}
 }
 

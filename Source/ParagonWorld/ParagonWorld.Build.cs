@@ -20,6 +20,7 @@ public class ParagonWorld : ModuleRules
 			"NavigationSystem",
 			"DeveloperSettings",
 			"LevelSequence",
+			"AudioMixer",
 			"MovieScene"
 		});
 

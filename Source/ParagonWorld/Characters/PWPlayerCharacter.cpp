@@ -1,4 +1,6 @@
 #include "Characters/PWPlayerCharacter.h"
+#include "Core/PWSound.h"
+#include "Components/AudioComponent.h"
 #include "Core/PWLook.h"
 #include "Core/PWFeel.h"
 #include "Actors/PWCityLook.h"
@@ -150,6 +152,7 @@ void APWPlayerCharacter::CycleTravelPower()
 
 void APWPlayerCharacter::OnCycleTravel()
 {
+	PWSound::Play2D(this, TEXT("Click"));
 	CycleTravelPower();
 }
 
@@ -405,11 +408,31 @@ void APWPlayerCharacter::Tick(float DeltaSeconds)
 		}
 	}
 	UpdateCameraFeel(DeltaSeconds);
+	UpdateWind(DeltaSeconds);
 }
 
 // ---------------------------------------------------------------------------
 // Weight and impact
 // ---------------------------------------------------------------------------
+
+void APWPlayerCharacter::UpdateWind(float DeltaSeconds)
+{
+	// The air in the hero's ears: from a fast run up, sooner when off the ground.
+	const float Speed = GetVelocity().Size();
+	const float From = GetCharacterMovement()->IsMovingOnGround() ? 800.f : 500.f;
+	const float Want = bDead ? 0.f : FMath::Pow(FMath::Clamp((Speed - From) / 1700.f, 0.f, 1.f), 0.8f);
+	WindLoudness = FMath::FInterpTo(WindLoudness, Want, DeltaSeconds, Want > WindLoudness ? 4.f : 2.5f);
+	if (WindLoudness < 0.02f && Want <= 0.f) { WindLoudness = 0.f; }
+	if (!WindLoop && WindLoudness > 0.f) { WindLoop = PWSound::MakeLoop(this, TEXT("WindLoop"), nullptr); }
+	PWSound::DriveLoop(WindLoop, TEXT("WindLoop"), WindLoudness, 0.8f + 0.5f * WindLoudness);
+}
+
+void APWPlayerCharacter::OnJumped_Implementation()
+{
+	Super::OnJumped_Implementation();
+	const bool bBig = GetCharacterMovement()->JumpZVelocity >= 1000.f;
+	PWSound::Play(this, bBig ? TEXT("TakeOff") : TEXT("Swing"), GetActorLocation(), bBig ? 1.f : 0.5f, bBig ? 1.f : 0.8f);
+}
 
 float APWPlayerCharacter::GetRush() const
 {
@@ -625,6 +648,7 @@ float APWPlayerCharacter::GetReflectFraction() const
 
 void APWPlayerCharacter::OnCycleArchetype()
 {
+	PWSound::Play2D(this, TEXT("Click"));
 	APWPlayerState* PS = GetPWPlayerState();
 	if (!PS || !(bInfoScreen || bCreateScreen) || bDead)
 	{
@@ -721,6 +745,7 @@ void APWPlayerCharacter::ApplyCostume()
 
 void APWPlayerCharacter::OnToggleInk()
 {
+	PWSound::Play2D(this, TEXT("Click"));
 	APWCityLook* Look = APWCityLook::Get(this);
 	if (!Look) { return; }
 	if (Look->HasInk()) { Look->ToggleInk(); }
@@ -732,6 +757,7 @@ void APWPlayerCharacter::OnToggleInk()
 
 void APWPlayerCharacter::OnCycleCityLook()
 {
+	PWSound::Play2D(this, TEXT("Click"));
 	APWCityLook* Look = APWCityLook::Get(this);
 	if (!Look || Look->GetNumLooks() < 2)
 	{
@@ -746,6 +772,7 @@ void APWPlayerCharacter::OnCycleCityLook()
 
 void APWPlayerCharacter::OnCycleCostume()
 {
+	PWSound::Play2D(this, TEXT("Click"));
 	APWPlayerState* PS = GetPWPlayerState();
 	if (!PS || bDead || APWPlayerState::GetNumCostumes() < 2) // (works with the info screen closed too: that is where you can see the hero)
 	{
@@ -760,6 +787,7 @@ void APWPlayerCharacter::OnCycleCostume()
 
 void APWPlayerCharacter::OnCyclePowerSet()
 {
+	PWSound::Play2D(this, TEXT("Click"));
 	APWPlayerState* PS = GetPWPlayerState();
 	if (!PS || !(bInfoScreen || bCreateScreen) || bDead)
 	{
@@ -784,6 +812,7 @@ void APWPlayerCharacter::OnCyclePowerSet()
 
 void APWPlayerCharacter::OnToggleEnhance()
 {
+	PWSound::Play2D(this, TEXT("Click"));
 	bEnhanceScreen = !bEnhanceScreen;
 	bInfoScreen = false;
 	bMapScreen = false;
@@ -814,6 +843,7 @@ void APWPlayerCharacter::SetJournalOpen(bool bOpen)
 
 void APWPlayerCharacter::OnToggleJournal()
 {
+	PWSound::Play2D(this, TEXT("Click"));
 	SetJournalOpen(!bJournalScreen);
 }
 
@@ -1132,11 +1162,13 @@ void APWPlayerCharacter::OnEmote()
 
 void APWPlayerCharacter::OnToggleMap()
 {
+	PWSound::Play2D(this, TEXT("Click"));
 	SetMapOpen(!bMapScreen);
 }
 
 void APWPlayerCharacter::OnToggleAutoAttack()
 {
+	PWSound::Play2D(this, TEXT("Click"));
 	if (IsEnhanceScreenOpen())
 	{
 		UseInspirationKey(4); // the shop's fifth item
@@ -1155,6 +1187,7 @@ void APWPlayerCharacter::OnToggleAutoAttack()
 
 void APWPlayerCharacter::OnConfirm()
 {
+	PWSound::Play2D(this, TEXT("Click"));
 	if (!bCreateScreen)
 	{
 		// On the journal, Enter takes a street job off the police band.
@@ -1174,6 +1207,7 @@ void APWPlayerCharacter::OnConfirm()
 
 void APWPlayerCharacter::OnToggleInfo()
 {
+	PWSound::Play2D(this, TEXT("Click"));
 	bCreateScreen = false;
 	bInfoScreen = !bInfoScreen;
 	bEnhanceScreen = false;
@@ -1231,6 +1265,7 @@ void APWPlayerCharacter::OnRespec()
 
 void APWPlayerCharacter::OnCycleTitle()
 {
+	PWSound::Play2D(this, TEXT("Click"));
 	if (APWPlayerState* PS = GetPWPlayerState())
 	{
 		PS->CycleTitle();
@@ -1239,6 +1274,7 @@ void APWPlayerCharacter::OnCycleTitle()
 
 void APWPlayerCharacter::OnCycleNotoriety()
 {
+	PWSound::Play2D(this, TEXT("Click"));
 	if (APWPlayerState* PS = GetPWPlayerState())
 	{
 		PS->SetNotoriety((PS->GetNotoriety() + 1) % APWPlayerState::NumNotorietyLevels);
@@ -1296,6 +1332,7 @@ void APWPlayerCharacter::UsePowerSlot(int32 SlotIndex)
 
 void APWPlayerCharacter::OnToggleSprint()
 {
+	PWSound::Play2D(this, TEXT("Click"));
 	SetSprinting(!bSprinting);
 }
 
@@ -1338,6 +1375,7 @@ void APWPlayerCharacter::OnNextTarget()
 {
 	if (!bDead)
 	{
+		PWSound::Play2D(this, TEXT("Click"), 0.7f, 1.3f);
 		CycleTarget();
 	}
 }
@@ -1655,6 +1693,7 @@ int32 APWPlayerCharacter::GetTrayCount() const
 
 void APWPlayerCharacter::SwapTray()
 {
+	PWSound::Play2D(this, TEXT("Click"));
 	ActiveTray = (ActiveTray + 1) % GetTrayCount();
 	if (bEnhanceScreen)
 	{
@@ -1683,6 +1722,7 @@ void APWPlayerCharacter::OnChoosePower(int32 ChoiceIndex)
 
 void APWPlayerCharacter::OnToggleHelp()
 {
+	PWSound::Play2D(this, TEXT("Click"));
 	if (const APlayerController* PC = Cast<APlayerController>(GetController()))
 	{
 		if (APWHUD* HUD = Cast<APWHUD>(PC->GetHUD()))

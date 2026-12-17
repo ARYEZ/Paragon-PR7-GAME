@@ -1,4 +1,6 @@
 #include "GAS/PWGameplayAbility.h"
+#include "Core/PWSound.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Actors/PWPowerVisual.h"
 #include "Engine/World.h"
 #include "Game/PWGameMode.h"
@@ -88,7 +90,15 @@ void UPWGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle
 		APWPowerVisual::PlayVoice(Character, TEXT("BossAttack"), 3.f, Character->GetSimpleCollisionHalfHeight() > 160.f ? 0.75f : 1.f);
 	}
 
-	if (!ExecutePower(Character))
+	const int32 SoundsBefore = PWSound::GetNumPlayed();
+	const bool bStays = ExecutePower(Character);
+	if (Character->IsPlayerHero() && PWSound::GetNumPlayed() == SoundsBefore)
+	{
+		// Powers with no effect of their own still answer the key.
+		const FName Answer = Character->GetCharacterMovement()->IsFlying() && bIsToggle ? TEXT("TakeOff") : bIsToggle ? TEXT("Buff") : TEXT("PsiCast");
+		PWSound::Play(Character, Answer, Character->GetActorLocation());
+	}
+	if (!bStays)
 	{
 		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 	}
@@ -102,12 +112,12 @@ bool UPWGameplayAbility::CheckTargeting(APWCharacterBase* Character) const
 
 	if (bRequiresTarget && !Target)
 	{
-		if (GM) { GM->ShowMessage(FString::Printf(TEXT("%s needs a target (Tab or click an enemy)."), *PowerName.ToString()), FLinearColor(1.f, 0.6f, 0.4f), 1.5f); }
+		if (GM) { GM->ShowMessage(FString::Printf(TEXT("%s needs a target (Tab or click an enemy)."), *PowerName.ToString()), FLinearColor(1.f, 0.6f, 0.4f), 1.5f); PWSound::Play2D(Character, TEXT("Deny")); }
 		return false;
 	}
 	if (Target && MaxTargetRange > 0.f && FVector::DistSquared(Target->GetActorLocation(), Character->GetActorLocation()) > FMath::Square(MaxTargetRange))
 	{
-		if (GM) { GM->ShowMessage(TEXT("Target is out of range."), FLinearColor(1.f, 0.6f, 0.4f), 1.5f); }
+		if (GM) { GM->ShowMessage(TEXT("Target is out of range."), FLinearColor(1.f, 0.6f, 0.4f), 1.5f); PWSound::Play2D(Character, TEXT("Deny")); }
 		return false;
 	}
 	return true;

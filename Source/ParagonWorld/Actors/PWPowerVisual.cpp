@@ -1,4 +1,5 @@
 #include "Actors/PWPowerVisual.h"
+#include "Core/PWSound.h"
 #include "Core/PWFeel.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
@@ -200,6 +201,7 @@ UParticleSystemComponent* APWPowerVisual::SpawnEffect(const UObject* WorldContex
 {
 	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
 	UParticleSystem* Effect = (World && !Key.IsNone()) ? FindEffect(Key) : nullptr;
+	PWSound::ForEffect(World, Key, AttachTo ? AttachTo->GetComponentLocation() : Location);
 	return PlayParticles(World, Effect, Location, Rotation, Scale, AttachTo);
 }
 
@@ -306,6 +308,7 @@ int32 APWPowerVisual::GetVoicesPlayed()
 void APWPowerVisual::PreloadEffects()
 {
 	PWFeel::Preload();
+	PWSound::Preload();
 	for (const TPair<FName, const TCHAR*>& Entry : GetVoicePaths())
 	{
 		FindVoice(Entry.Key);

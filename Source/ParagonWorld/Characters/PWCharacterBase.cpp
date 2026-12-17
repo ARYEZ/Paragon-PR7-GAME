@@ -1,4 +1,6 @@
 #include "Characters/PWCharacterBase.h"
+#include "Core/PWSound.h"
+#include "Kismet/GameplayStatics.h"
 #include "Core/PWLook.h"
 #include "Core/PWFeel.h"
 #include "GAS/PWCombatLibrary.h"
@@ -93,6 +95,8 @@ void APWCharacterBase::Tick(float DeltaSeconds)
 	UpdateModelFeel(DeltaSeconds);
 	UpdateSteps(DeltaSeconds);
 	UpdateThrownArc(DeltaSeconds);
+	UpdateFootfalls(DeltaSeconds);
+	UpdateBodyFall(DeltaSeconds);
 
 	if (bDead || !AbilitySystem)
 	{
@@ -592,6 +596,66 @@ void APWCharacterBase::UpdateSteps(float DeltaSeconds)
 	if (bGiant)
 	{
 		PWFeel::Shake(this, Foot, FMath::Clamp(Half / 800.f, 0.2f, 0.4f), 2500.f);
+		PWSound::Play(this, TEXT("StepGiant"), Foot);
+	}
+}
+
+void APWCharacterBase::UpdateFootfalls(float DeltaSeconds)
+{
+	const USkeletalMeshComponent* Model = GetMesh();
+	const bool bListen = !bDead && !bPaused && DeltaSeconds > KINDA_SMALL_NUMBER && Model && GetCharacterMovement()->IsMovingOnGround()
+		&& GetVelocity().SizeSquared2D() > FMath::Square(60.f) && GetCapsuleComponent()->GetScaledCapsuleHalfHeight() < 150.f; // (giants: UpdateSteps)
+	static const FName Feet[2] = { TEXT("foot_l"), TEXT("foot_r") };
+	const APawn* Listener = bListen ? UGameplayStatics::GetPlayerPawn(this, 0) : nullptr;
+	if (!Listener || FVector::DistSquared(Listener->GetActorLocation(), GetActorLocation()) > FMath::Square(2200.f) || Model->GetBoneIndex(Feet[0]) == INDEX_NONE)
+	{
+		bFeetKnown = false;
+		return;
+	}
+	for (int32 i = 0; i < 2; ++i)
+	{
+		const FVector Foot = Model->GetBoneLocation(Feet[i]);
+		const float Height = Foot.Z - GetActorLocation().Z; // (against the body, so that slopes and stairs do not count)
+		const float Climb = bFeetKnown ? (Height - FootHeight[i]) / DeltaSeconds : 0.f;
+		FootHeight[i] = Height;
+		if (Climb < -45.f)
+		{
+			bFootComingDown[i] = true;
+		}
+		else if (bFootComingDown[i] && Climb > -15.f)
+		{
+			bFootComingDown[i] = false;
+			const float Pace = FMath::Clamp(GetVelocity().Size2D() / 600.f, 0.4f, 1.5f);
+			PWSound::Play(this, TEXT("Step"), Foot, Pace * (IsPlayerHero() ? 1.f : 0.7f));
+		}
+	}
+	bFeetKnown = true;
+}
+
+void APWCharacterBase::UpdateBodyFall(float DeltaSeconds)
+{
+	if (!bDead)
+	{
+		bBodyFell = false;
+		DeathClock = BodyFallSpeed = 0.f;
+		return;
+	}
+	if (bBodyFell) { return; }
+	DeathClock += DeltaSeconds;
+	if (!ArcSpeed.IsZero()) { return; } // still in the air
+	const USkeletalMeshComponent* Model = GetMesh();
+	bool bDown = DeathClock > 0.65f; // about when the acted falls reach the ground
+	if (Model && Model->IsSimulatingPhysics())
+	{
+		// A limp body has landed when its fall is suddenly broken.
+		const float Fall = -Model->GetPhysicsLinearVelocity().Z;
+		BodyFallSpeed = FMath::Max(BodyFallSpeed, Fall);
+		bDown = (BodyFallSpeed > 120.f && Fall < BodyFallSpeed * 0.5f) || DeathClock > 2.f;
+	}
+	if (bDown)
+	{
+		bBodyFell = true;
+		PWSound::Play(this, TEXT("BodyFall"), Model ? Model->Bounds.Origin : GetActorLocation(), bBodyThrown ? 1.3f : 0.8f);
 	}
 }
 
@@ -601,6 +665,12 @@ void APWCharacterBase::Landed(const FHitResult& Hit)
 	Super::Landed(Hit);
 	const bool bWasKnocked = bKnocked;
 	bKnocked = false;
+	if (!bDead && Speed >= 250.f)
+	{
+		const bool bHard = Speed >= 1400.f || (bWasKnocked && Speed >= 900.f);
+		const float Loud = bHard ? FMath::GetMappedRangeValueClamped(FVector2f(1400.f, 3000.f), FVector2f(0.7f, 1.f), Speed) : FMath::Clamp(Speed / 1000.f, 0.35f, 1.f);
+		PWSound::Play(this, bHard ? TEXT("LandHard") : TEXT("Land"), GetActorLocation(), Loud);
+	}
 	if (bDead || Speed < 650.f)
 	{
 		return;
@@ -629,6 +699,7 @@ void APWCharacterBase::MoveBlockedBy(const FHitResult& Impact)
 		HitPause(0.06f, true);
 		PWFeel::Dust(this, Impact.ImpactPoint, Impact.ImpactNormal, 70.f, 7, 2.5f);
 		PWFeel::Shake(this, Impact.ImpactPoint, 0.35f, 2000.f);
+		PWSound::Play(this, TEXT("HitHeavy"), Impact.ImpactPoint);
 	}
 }
 
@@ -645,6 +716,8 @@ void APWCharacterBase::FeelHit(float Amount, AActor* From)
 		return; // other people's fights stay in the background
 	}
 	const bool bFinal = GetHealth() <= 0.f;
+	const bool bHeavySound = LastHitWeight >= 0.5f || bFinal;
+	PWSound::Play(this, bHeavySound ? TEXT("HitHeavy") : TEXT("Hit"), GetActorLocation(), bHeavySound ? FMath::Lerp(0.7f, 1.f, LastHitWeight) : FMath::Lerp(0.5f, 1.2f, LastHitWeight));
 	if (LastHitWeight >= 0.3f || bFinal)
 	{
 		const float Seconds = 0.04f + 0.06f * LastHitWeight;
