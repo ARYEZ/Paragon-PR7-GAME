@@ -364,6 +364,21 @@ struct FPWCostume
 	/** Size, on top of the character's own (used for the citizens, who are not all one height). */
 	UPROPERTY(EditAnywhere, Category = "Costume")
 	float Scale = 1.f;
+
+	/**
+	 * For a hero costume whose model has a skeleton of its own: how that body moves (the Simple Animation fields,
+	 * Scale and offsets; its Mesh and Anim Class are not used). Empty Idle Anim = the costume keeps the Player's animation.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Costume")
+	FPWCharacterVisual Body;
+
+	/** With a Body: looped while the hero is off the ground (jumping, falling, flying). */
+	UPROPERTY(EditAnywhere, Category = "Costume")
+	TSoftObjectPtr<class UAnimSequenceBase> AirAnim;
+
+	/** With a Body: played for every emote. */
+	UPROPERTY(EditAnywhere, Category = "Costume")
+	TSoftObjectPtr<class UAnimSequenceBase> EmoteAnim;
 };
 
 /** One street: the line down its middle. Streets that end at the same place meet in a junction with traffic lights. */

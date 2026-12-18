@@ -7,6 +7,7 @@
 #include "Characters/PWEnemyCharacter.h"
 #include "Core/PWSound.h"
 #include "Components/AudioComponent.h"
+#include "Animation/PWSimpleAnimInstance.h"
 #include "Core/PWLook.h"
 #include "Core/PWFeel.h"
 #include "Actors/PWCityLook.h"
@@ -337,6 +338,19 @@ void APWPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UpdateHeroAnimation();
+	if (UPWSimpleAnimInstance* Simple = (OwnAirAnim && !bDead) ? GetSimpleAnim() : nullptr)
+	{
+		// A body without an Animation Blueprint has no falling pose of its own: one loop serves the jump, the fall and flight.
+		const bool bInAir = GetCharacterMovement()->IsFalling() || IsFlying();
+		if (bInAir && !Simple->IsActionPlaying())
+		{
+			Simple->PlayAction(OwnAirAnim, 0, 0.15f, 0.2f, true);
+		}
+		else if (!bInAir && Simple->GetAction() == OwnAirAnim)
+		{
+			Simple->StopAction(OwnAirAnim);
+		}
+	}
 	UpdateTips();
 	SafeGroundTimer -= DeltaSeconds;
 	if (SafeGroundTimer <= 0.f)
@@ -862,6 +876,40 @@ void APWPlayerCharacter::ApplyCostume()
 	{
 		return; // placeholder cylinder: nothing to dress
 	}
+	const UPWAssetSettings* Settings = UPWAssetSettings::Get();
+	const FPWCostume* Look = Settings->Costumes.IsValidIndex(PS->GetCostume() - 1) ? &Settings->Costumes[PS->GetCostume() - 1] : nullptr;
+	// A costume with a skeleton of its own brings its own way of standing, running and striking.
+	USkeletalMesh* OwnModel = (Look && !Look->Body.IdleAnim.IsNull()) ? Look->Mesh.LoadSynchronous() : nullptr;
+	if (OwnModel)
+	{
+		if (!bOwnBody || GetMesh()->GetSkeletalMeshAsset() != OwnModel)
+		{
+			StopHeroAnim(0.f);
+			StopEmote();
+			FPWCharacterVisual Body = Look->Body;
+			Body.Mesh = Look->Mesh;
+			Body.AnimClass.Reset();
+			ApplyVisual(Body, FLinearColor(0.3f, 0.4f, 1.f));
+			bOwnBody = true;
+			if (UPWSimpleAnimInstance* Simple = GetSimpleAnim())
+			{
+				Simple->bPinToSpot = true; // its strikes are made to lunge: the game moves the hero, not the animation
+			}
+			OwnAirAnim = Cast<UAnimSequence>(Look->AirAnim.LoadSynchronous());
+			OwnEmoteAnim = Cast<UAnimSequence>(Look->EmoteAnim.LoadSynchronous());
+		}
+		CostumePaintedParts = PWLook::Wear(GetMesh(), *Look, Look->Body.Scale);
+		return;
+	}
+	if (bOwnBody)
+	{
+		// Back to the standard body: its pieces come off and the Player's animation returns.
+		bOwnBody = false;
+		OwnAirAnim = nullptr;
+		OwnEmoteAnim = nullptr;
+		PWLook::Wear(GetMesh(), FPWCostume(), 1.f);
+		ApplyVisual(Settings->Player, FLinearColor(0.3f, 0.4f, 1.f));
+	}
 	USkeletalMesh* Wanted = GetCostumeMesh(PS->GetCostume());
 	if (!Wanted)
 	{
@@ -1016,6 +1064,17 @@ bool APWPlayerCharacter::PlayEmote(int32 Index)
 	if (!Anim || bDead || IsStunned() || !Settings->HeroEmotes.IsValidIndex(Index) || GetCharacterMovement()->IsFalling())
 	{
 		return false;
+	}
+	if (bUseSimpleAnim)
+	{
+		// (The emotes are made for the standard body: another body has one gesture of its own.)
+		UPWSimpleAnimInstance* Simple = GetSimpleAnim();
+		if (!Simple || !OwnEmoteAnim)
+		{
+			return false;
+		}
+		SetResting(false);
+		return Simple->PlayAction(OwnEmoteAnim, 1, 0.2f, 0.25f);
 	}
 	UAnimSequence* Gesture = Settings->HeroEmotes[Index].LoadSynchronous();
 	if (!Gesture)

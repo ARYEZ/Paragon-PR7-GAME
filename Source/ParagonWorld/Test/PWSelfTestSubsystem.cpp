@@ -1014,6 +1014,86 @@ void UPWSelfTestSubsystem::BuildSteps()
 		return;
 	}
 
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWHeroBodyProbe")))
+	{
+		// A gallery, not a test: the hero in the last costume of the list (a body of its own), seen from the front in each of its poses.
+		static TWeakObjectPtr<ACameraActor> BodyCamera;
+		static TWeakObjectPtr<APWEnemyCharacter> BodyFoe;
+		static auto Frame = [](UPWSelfTestSubsystem* Test, float Away = 380.f)
+		{
+			APWPlayerCharacter* H = Test->Hero();
+			if (!H || !BodyCamera.IsValid()) { return; }
+			const FVector At = H->GetActorLocation() + FVector(0.f, 0.f, 5.f);
+			const FVector From = At + H->GetActorForwardVector() * Away + H->GetActorRightVector() * Away * 0.45f + FVector(0.f, 0.f, 25.f);
+			BodyCamera->SetActorLocationAndRotation(From, (At - From).Rotation());
+		};
+		static auto Picture = [](UPWSelfTestSubsystem* Test, const TCHAR* Name)
+		{
+			APWPlayerCharacter* H = Test->Hero();
+			const UPWSimpleAnimInstance* Simple = H ? H->GetSimpleAnim() : nullptr;
+			Frame(Test);
+			Test->Note(FString::Printf(TEXT("HEROBODY %s: own body %d, showing %s, %d tracks"), Name, H && H->HasOwnBody() ? 1 : 0, Simple ? *GetNameSafe(Simple->GetCurrentSequence()) : TEXT("-"), Simple ? Simple->GetNumTracks() : 0));
+			Test->Shot(Name);
+		};
+		Add(TEXT("Hero body: set up"), 20.f, [this]()
+		{
+			APWPlayerCharacter* H = Hero();
+			APlayerController* PC = H ? Cast<APlayerController>(H->GetController()) : nullptr;
+			if (!PC || !GM() || !HeroState()) { return; }
+			GM()->CancelEvents();
+			for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+			HeroState()->SetCostume(APWPlayerState::GetNumCostumes() - 1);
+			H->ApplyCostume();
+			if (PC->MyHUD) { PC->MyHUD->bShowHUD = false; }
+			BodyCamera = GetWorld()->SpawnActor<ACameraActor>(H->GetActorLocation(), FRotator::ZeroRotator);
+			BodyCamera->GetCameraComponent()->SetFieldOfView(40.f);
+			BodyCamera->GetCameraComponent()->bConstrainAspectRatio = false;
+			PC->SetViewTarget(BodyCamera.Get());
+			{
+				// Someone to be hurt by, standing well out of the picture.
+				const FTransform T(FRotator::ZeroRotator, H->GetActorLocation() - H->GetActorForwardVector() * 2500.f + FVector(0.f, 0.f, 20.f));
+				BodyFoe = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+				if (BodyFoe.IsValid())
+				{
+					BodyFoe->SetupEnemy(EPWEnemyRank::MeleeMinion, 1, nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+					BodyFoe->AutoPossessAI = EAutoPossessAI::Disabled;
+					BodyFoe->FinishSpawning(T);
+				}
+			}
+			Note(FString::Printf(TEXT("HEROBODY costume %s, model %s, %d attacks, %d flinches"), *APWPlayerState::GetCostumeName(HeroState()->GetCostume()), *GetNameSafe(H->GetMesh()->GetSkeletalMeshAsset()), H->GetNumSimpleAttacks(), H->GetNumSimpleHits()));
+		});
+		Add(TEXT("Hero body: idle"), 1.5f, [this]() { Picture(this, TEXT("E_body01_idle")); });
+		for (int32 i = 0; i < 6; ++i)
+		{
+			Add(TEXT("Hero body: run"), 0.1f, [this]() { if (Hero()) { Hero()->GetCharacterMovement()->Velocity = Hero()->GetActorForwardVector() * 600.f; } });
+		}
+		Add(TEXT("Hero body: run"), 0.05f, [this]() { Picture(this, TEXT("E_body02_run")); });
+		Add(TEXT("Hero body: jump"), 1.0f, [this]() { if (Hero()) { Hero()->LaunchCharacter(FVector(0.f, 0.f, 900.f), true, true); } });
+		Add(TEXT("Hero body: jump"), 0.55f, [this]() { Picture(this, TEXT("E_body03_air")); });
+		for (int32 i = 0; i < 8; ++i)
+		{
+			Add(TEXT("Hero body: strike"), 1.6f, [this, i]()
+			{
+				// Each of the costume's strikes in turn (in play one is drawn at random).
+				const FPWCostume& Look = UPWAssetSettings::Get()->Costumes.Last();
+				UAnimSequence* Strike = Look.Body.AttackAnims.IsValidIndex(i) ? Cast<UAnimSequence>(Look.Body.AttackAnims[i].LoadSynchronous()) : nullptr;
+				if (Hero() && Hero()->GetSimpleAnim() && Strike) { Hero()->GetSimpleAnim()->PlayAction(Strike, 2, 0.1f, 0.25f); }
+			});
+			Add(TEXT("Hero body: strike"), 0.3f, [this, i]() { Picture(this, *FString::Printf(TEXT("E_strike%d_a"), i + 1)); });
+			Add(TEXT("Hero body: strike"), 0.25f, [this, i]() { Picture(this, *FString::Printf(TEXT("E_strike%d_b"), i + 1)); });
+			Add(TEXT("Hero body: strike"), 0.25f, [this, i]() { Picture(this, *FString::Printf(TEXT("E_strike%d_c"), i + 1)); });
+		}
+		Add(TEXT("Hero body: hit"), 1.6f, [this]() { if (Hero() && BodyFoe.IsValid()) { UPWCombatLibrary::ApplyDamage(BodyFoe.Get(), Hero(), 5.f); } });
+		Add(TEXT("Hero body: hit"), 0.2f, [this]() { Picture(this, TEXT("E_body10_hit")); });
+		Add(TEXT("Hero body: emote"), 1.2f, [this]() { if (Hero()) { Hero()->PlayEmote(0); } });
+		Add(TEXT("Hero body: emote"), 0.8f, [this]() { Picture(this, TEXT("E_body11_emote")); });
+		Add(TEXT("Hero body: emote"), 0.6f, [this]() { Picture(this, TEXT("E_body11_emote_b")); });
+		Add(TEXT("Hero body: fall"), 2.5f, [this]() { if (Hero() && BodyFoe.IsValid()) { UPWCombatLibrary::ApplyDamage(BodyFoe.Get(), Hero(), 100000000.f); } });
+		Add(TEXT("Hero body: fall"), 1.3f, [this]() { Picture(this, TEXT("E_body12_fall")); });
+		Add(TEXT("Done"), 1.f, [this]() {});
+		return;
+	}
+
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWHudProbe")))
 	{
 		// A gallery, not a test: every state and every screen of the display, with a hero who has something to show on each.
@@ -4301,6 +4381,49 @@ void UPWSelfTestSubsystem::BuildSteps()
 			FString::Printf(TEXT("her next job is stolen goods to fetch back (%s)"), *GM()->GetMissionObjectiveText()));
 		GM()->AbandonMission();
 		RefillHero();
+	});
+
+	// --- A hero look with a body of its own: another skeleton, its own animation, and back again. ---
+	Add(TEXT("Hero body of its own"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		const UPWAssetSettings* Settings = UPWAssetSettings::Get();
+		if (!H || !PS) { return; }
+		int32 Own = INDEX_NONE;
+		for (int32 i = 0; i < Settings->Costumes.Num(); ++i)
+		{
+			if (!Settings->Costumes[i].Body.IdleAnim.IsNull() && Settings->Costumes[i].Mesh.LoadSynchronous() && Settings->Costumes[i].Body.IdleAnim.LoadSynchronous()) { Own = i; }
+		}
+		if (Own == INDEX_NONE || H->IsUsingPlaceholder())
+		{
+			Note(TEXT("no hero costume with a body of its own is installed: skipped"));
+			return;
+		}
+		const FPWCostume& Look = Settings->Costumes[Own];
+		const int32 Before = PS->GetCostume();
+		auto Pieces = [H]()
+		{
+			int32 Count = 0;
+			for (const USceneComponent* Child : H->GetMesh()->GetAttachChildren()) { const USkeletalMeshComponent* Piece = Cast<USkeletalMeshComponent>(Child); if (Piece && Piece->GetSkeletalMeshAsset() && Piece->ComponentHasTag(TEXT("PWLookExtra"))) { ++Count; } }
+			return Count;
+		};
+		PS->SetCostume(Own + 1);
+		H->ApplyCostume();
+		UPWSimpleAnimInstance* Simple = H->GetSimpleAnim();
+		Check(H->HasOwnBody() && H->IsUsingSimpleAnim() && Simple && H->GetMesh()->GetSkeletalMeshAsset() == Look.Mesh.Get() && Pieces() == Look.Extras.Num(),
+			FString::Printf(TEXT("the \"%s\" look brings its own body: model %s with %d pieces, moved by its own animations"), *Look.Name, *GetNameSafe(H->GetMesh()->GetSkeletalMeshAsset()), Pieces()));
+		Check(H->GetNumSimpleAttacks() >= 2 && H->GetNumSimpleHits() >= 1 && Simple && Simple->bPinToSpot,
+			FString::Printf(TEXT("it has %d strikes and %d flinches, and stays over its feet"), H->GetNumSimpleAttacks(), H->GetNumSimpleHits()));
+		H->PlayMontageByKey(TEXT("MindBolt"));
+		Check(Simple && Simple->IsActionPlaying(), FString::Printf(TEXT("using a power plays one of its strikes (%s)"), Simple ? *GetNameSafe(Simple->GetAction()) : TEXT("-")));
+		Check(!H->PlayEmote(0) || (Simple && Simple->IsActionPlaying()), TEXT("an emote does not try the standard body's gestures on it"));
+		PS->SetCostume(0);
+		H->ApplyCostume();
+		Check(!H->HasOwnBody() && !H->IsUsingSimpleAnim() && H->GetMesh()->GetSkeletalMeshAsset() == Settings->Player.Mesh.Get() && Pieces() == 0 && H->GetMesh()->GetAnimInstance() && !Cast<UPWSimpleAnimInstance>(H->GetMesh()->GetAnimInstance()),
+			TEXT("back in the standard look the pieces are gone and the standard animation is back"));
+		PS->SetCostume(Before);
+		H->ApplyCostume();
 	});
 	Add(TEXT("Emotes"), 1.0f, [this]()
 	{

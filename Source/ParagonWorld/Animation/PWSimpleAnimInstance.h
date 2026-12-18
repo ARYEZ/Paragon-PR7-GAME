@@ -39,6 +39,7 @@ struct FPWSimpleAnimProxy : public FAnimInstanceProxy
 	TArray<FPWAnimTrack, TInlineAllocator<4>> Tracks;
 	/** An additive animation (a flinch, a recoil) laid over whatever the tracks show. */
 	FPWAnimTrack Overlay;
+	bool bPinToSpot = false;
 };
 
 /**
@@ -54,6 +55,11 @@ class UPWSimpleAnimInstance : public UAnimInstance
 
 public:
 	void SetLocomotion(UAnimSequence* InIdle, UAnimSequence* InMove);
+	/**
+	 * Keeps the body over its feet whatever the animation does: for animations made to carry the character along
+	 * (a lunge, a roll) on a character that the game moves itself.
+	 */
+	bool bPinToSpot = false;
 	bool HasLocomotion() const { return Idle != nullptr; }
 
 	/**

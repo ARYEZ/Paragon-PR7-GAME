@@ -117,6 +117,11 @@ public:
 	/** How many parts of the model the costume in use recoloured (for the self-test). */
 	int32 GetCostumePaintedParts() const { return CostumePaintedParts; }
 	int32 CostumePaintedParts = 0;
+	/** True while the hero wears a costume with a skeleton and animations of its own. */
+	bool HasOwnBody() const { return bOwnBody; }
+	bool bOwnBody = false;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequence> OwnAirAnim;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequence> OwnEmoteAnim;
 	/** "Create your hero": shown once to a brand-new hero. I, F5 and F6 make the choices, Enter closes it. */
 	bool IsCreateScreenOpen() const { return bCreateScreen; }
 	void SetCreateScreenOpen(bool bOpen) { bCreateScreen = bOpen; }

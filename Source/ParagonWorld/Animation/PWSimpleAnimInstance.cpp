@@ -14,6 +14,7 @@ void FPWSimpleAnimProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSec
 	{
 		Instance->Advance(DeltaSeconds);
 		Tracks.Append(Instance->GetTracks());
+		bPinToSpot = Instance->bPinToSpot;
 		Overlay = Instance->GetOverlay() ? Instance->GetOverlayTrack() : FPWAnimTrack();
 		Overlay.Weight = Instance->GetOverlay() ? Overlay.Weight : 0.f;
 	}
@@ -60,6 +61,22 @@ bool FPWSimpleAnimProxy::Evaluate(FPoseContext& Output)
 		return true;
 	}
 	Output.Pose.NormalizeRotations();
+	if (bPinToSpot)
+	{
+		// The root goes back to where the model stands, and the hips stay above it (they may still rise and sink).
+		const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+		const FCompactPoseBoneIndex Root(0);
+		Output.Pose[Root] = Bones.GetRefPoseTransform(Root);
+		static const FName Hips(TEXT("pelvis"));
+		const int32 HipsIndex = Bones.GetPoseBoneIndexForBoneName(Hips);
+		const FCompactPoseBoneIndex HipsBone = HipsIndex != INDEX_NONE ? Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(HipsIndex)) : FCompactPoseBoneIndex(INDEX_NONE);
+		if (HipsBone.GetInt() != INDEX_NONE && HipsBone.GetInt() != 0)
+		{
+			const FVector Home = Bones.GetRefPoseTransform(HipsBone).GetTranslation();
+			const FVector Now = Output.Pose[HipsBone].GetTranslation();
+			Output.Pose[HipsBone].SetTranslation(FVector(Home.X, Home.Y, Now.Z));
+		}
+	}
 
 	UAnimSequence* Additive = Overlay.Sequence;
 	if (Additive && Overlay.Weight > ZERO_ANIMWEIGHT_THRESH && !Additive->HasAnyFlags(RF_BeginDestroyed) && Additive->IsValidAdditive())
