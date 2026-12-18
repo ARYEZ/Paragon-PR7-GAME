@@ -543,6 +543,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	TArray<FPWCostume> Costumes;
 
+	/** Local alternate hero used only in the opt-in psychic preview. */
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	TSoftObjectPtr<USkeletalMesh> PreviewHero;
+
 	/** Looks for the citizens the hero rescues: the same name always gets the same look. A model with another skeleton needs its own Idle Anim and Move Anim. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	TArray<FPWCostume> Civilians;

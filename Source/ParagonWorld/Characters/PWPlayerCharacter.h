@@ -9,6 +9,7 @@
 enum class EPWHeroAnim : uint8 { None, Cast, Flinch, Stun, Knock, Gesture, Death, Fly };
 
 class USpringArmComponent;
+class UMaterialInstanceDynamic;
 class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
@@ -117,6 +118,11 @@ public:
 	/** How many parts of the model the costume in use recoloured (for the self-test). */
 	int32 GetCostumePaintedParts() const { return CostumePaintedParts; }
 	int32 CostumePaintedParts = 0;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> AjaxInk;
+	FVector AjaxOffset = FVector::ZeroVector;
+	FVector AjaxSpringSpeed = FVector::ZeroVector;
 	/** "Create your hero": shown once to a brand-new hero. I, F5 and F6 make the choices, Enter closes it. */
 	bool IsCreateScreenOpen() const { return bCreateScreen; }
 	void SetCreateScreenOpen(bool bOpen) { bCreateScreen = bOpen; }

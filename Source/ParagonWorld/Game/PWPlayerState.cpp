@@ -748,13 +748,22 @@ bool APWPlayerState::ConsumeCreationOffer()
 	return true;
 }
 
+bool APWPlayerState::IsAjaxPreview()
+{
+	return IsPsychicPreview() && FParse::Param(FCommandLine::Get(), TEXT("PWAjax")) && !UPWAssetSettings::Get()->PreviewHero.IsNull();
+}
+
 int32 APWPlayerState::GetNumCostumes()
 {
-	return 1 + UPWAssetSettings::Get()->Costumes.Num();
+	return 1 + UPWAssetSettings::Get()->Costumes.Num() + (IsAjaxPreview() ? 1 : 0);
 }
 
 FString APWPlayerState::GetCostumeName(int32 Index)
 {
+	if (IsAjaxPreview() && Index == GetNumCostumes() - 1)
+	{
+		return TEXT("Ajax");
+	}
 	const TArray<FPWCostume>& Extra = UPWAssetSettings::Get()->Costumes;
 	if (Extra.IsValidIndex(Index - 1))
 	{
@@ -781,6 +790,10 @@ void APWPlayerState::PostInitializeComponents()
 	{
 		if (IsPsychicPreview())
 		{
+			if (IsAjaxPreview())
+			{
+				Costume = GetNumCostumes() - 1;
+			}
 			// PossessedBy grants the completed trays. Leave level, stats and cooldowns alone.
 			Powers = GetStarterPowers(0);
 			for (const TSubclassOf<UPWGameplayAbility>& Power : PowerPool)
