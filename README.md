@@ -198,6 +198,39 @@ F7 turns the comic-book ink on and off · F8 changes the city's look (afternoon,
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With
 nothing selected they go to the enemy under the crosshair, which then becomes your target.
 
+## Psychic preview
+
+The synced Ajax V2 kit uses the local AjaxPreview02 folder. To try Arclight and door missions, add `-PWArcPreview` to `-PWPsychicPreview -PWAjax`. This separate development session starts at level two with the six Arclight powers in slots 1 through 6 and twelve psychic powers. Omit the extra flag for the full psychic trays. Both modes ignore saves and share the endurance and cooldown overrides. F6 cycles through the configured costumes, including Trailblazer when its pack is installed.
+
+For a local Ajax costume, import the private skinned mesh with the same skeleton as the configured player and set PreviewHero in DefaultGame.ini. Leave local assets out of Git. Use -PWPsychicPreview -PWAjax in a development game to start in the last costume slot. F6 wraps to standard Phase. Missing or incompatible meshes fall back to the standard model. The optional material parameter Trailing receives a world-space offset in centimeters. Add -PWSelfTest to check the loaded mesh and the return to Phase.
+
+FX 4 adds per-power lens and sound responses, illustrated impact holds, cast afterimages and ground fragments.
+Run the generator again to make eight original accents and a temporary ground mark in the test project.
+Use `pw.PsiWeight 0` for FX 3 on new casts, `pw.PsiRecoil 0` for no added lens motion or
+`pw.PsiBass 0` to mute the extra accents. Set each to 1 to restore. Add `-PWPsiWeightCheck`
+to the brush and volume checks for Burst timing. Verify audio and motion in regular play.
+
+Psychic FX 3 adds branching currents, trails, pose flashes, light and animated shells to the 18 powers.
+Run the material generator below again for the new PsiShell03 and PsiLens03 assets.
+Use `pw.PsiFX 2` for cinematic (default), `pw.PsiFX 1` for balanced, or `pw.PsiFX 0`
+for the previous artwork. Changes apply to new casts at full detail. Recast toggles to compare.
+The shimmer remains visible if the renderer disables refraction. The burst dust and fragments
+are cosmetic and do not sample or change the environment. Add `-PWPsiVolumeCheck` with
+`-PWPsiBrushCheck` to the cinematic preview self-test for the actual Burst dome and
+construction checks on all 18 primary styles. The latter do not simulate combat.
+
+For optional animated edges, impact flashes and status symbols on all 18 powers, run
+`Tools/build_psychic_brush.py` once with Unreal Editor Python in the test project and restart.
+This generates `/Game/PW/Psychic/M_PW_Brush01` locally. At full detail, compare `pw.PsiBrush 0`
+and `pw.PsiBrush 1` in the console. Missing material or reduced detail keeps the original strokes.
+Add `-PWPsiBrushCheck` to the psychic preview self-test to check slot three and capture a Burst frame.
+
+Launch a development build with `-game -PWPsychicPreview` for a fresh level 1 hero with all 18 psychic powers.
+Use 1 through 9 and press Y to change trays. The preview hero has unlimited endurance and no power cooldowns.
+Auto-attack keeps its usual rhythm. Targets, range, status effects and enemy cooldowns still apply.
+Hero saves are disabled for this session. Omit the flag for normal play.
+Combine the flag with `-PWSelfTest` to check the initial grants and take pictures of both trays instead of running the full suite.
+
 ## Automated self-test
 
 The game can play itself and check that everything works (close the Unreal editor first):
