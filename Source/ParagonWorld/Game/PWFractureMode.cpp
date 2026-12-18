@@ -80,7 +80,7 @@ namespace PWFracture
 				UVs.Set(I, 1, FVector2f(Raw[J][5], float(Layer)));
 				if (bMallSurface)
 				{
-					// AGL2 stores metalness, roughness and emission separately from pigment.
+					// AGL3 stores metalness, roughness and emission separately from pigment.
 					UVs.Set(I, 2, FVector2f(Raw[J][6], Raw[J][7]));
 					UVs.Set(I, 3, FVector2f(Raw[J][8], 0.f));
 				}
@@ -143,13 +143,13 @@ bool APWFractureMode::HasV3Layers() const
 bool APWFractureMode::BuildZone()
 {
 	TArray<uint8> Bytes;
-	const TCHAR* SceneFile = bArcadia ? TEXT("Arcadia02/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
+	const TCHAR* SceneFile = bArcadia ? TEXT("Arcadia03/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
 	if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / SceneFile))) { return false; }
 	FMemoryReader Input(Bytes);
 	uint32 Magic = 0;
 	Input << Magic;
-	if (Magic != (bArcadia ? 0x324c4741u : 0x33465750u)) { return false; }
-	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, bArcadia ? TEXT("/Game/PW/Arcadia02/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
+	if (Magic != (bArcadia ? 0x334c4741u : 0x33465750u)) { return false; }
+	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, bArcadia ? TEXT("/Game/PW/Arcadia03/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
 	if (!Surface) { return false; }
 	for (int32 Index = 0; Index < (bArcadia ? 10 : 20); ++Index)
 	{
@@ -262,8 +262,8 @@ void APWFractureMode::LightArcadia()
 	// Each bay is 28 metres across. Limit the spill between adjacent rooms.
 	const FLinearColor Tubes[] =
 	{
-		FLinearColor(1.f, .038f, .28f), FLinearColor(.025f, .83f, 1.f),
-		FLinearColor(1.f, .42f, .12f), FLinearColor(.33f, .048f, 1.f)
+		FLinearColor(.825f, .142f, .314f), FLinearColor(.133f, .704f, .825f),
+		FLinearColor(.825f, .413f, .20f), FLinearColor(.349f, .149f, .825f)
 	};
 	const FIntPoint Bays[] =
 	{
@@ -285,7 +285,7 @@ void APWFractureMode::LightArcadia()
 			Tube->SetSourceRadius(bOverhead ? 125.f : 108.f);
 			Tube->SetAttenuationRadius(bOverhead ? 1850.f : 1220.f);
 			Tube->SetLightColor(bOverhead ? TopColour : Tubes[(Bay + Corner) % 4]);
-			Tube->SetIntensity(bOverhead ? Powers[Bay] * 3.f : 4500.f);
+			Tube->SetIntensity(bOverhead ? Powers[Bay] * 4.5f : 3870.f);
 			Tube->RegisterComponent();
 		}
 	}
@@ -296,7 +296,7 @@ void APWFractureMode::LightArcadia()
 		Grade.bOverride_AutoExposureMinBrightness = Grade.bOverride_AutoExposureMaxBrightness = true;
 		Grade.AutoExposureMinBrightness = Grade.AutoExposureMaxBrightness = .86f;
 		Grade.bOverride_BloomIntensity = true;
-		Grade.BloomIntensity = .30f;
+		Grade.BloomIntensity = .23f;
 	}
 }
 
@@ -352,7 +352,7 @@ void APWFractureMode::BeginPlay()
 		GetWorldTimerManager().SetTimer(FractureTimer, this, &APWFractureMode::UpdateArcadia, .15f, true);
 		if (!FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest")))
 		{
-			if (USoundWave* Tape = LoadObject<USoundWave>(nullptr, TEXT("/Game/PW/Arcadia02/AfterClosing.AfterClosing")))
+			if (USoundWave* Tape = LoadObject<USoundWave>(nullptr, TEXT("/Game/PW/Arcadia03/AfterClosing.AfterClosing")))
 			{
 				UGameplayStatics::PlaySound2D(this, Tape, .48f);
 			}
@@ -365,7 +365,7 @@ void APWFractureMode::BeginPlay()
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWFracturePostcards")))
 	{
-		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bArcadia ? TEXT("Screenshots/Arcadia02") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
+		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bArcadia ? TEXT("Screenshots/Arcadia03") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
 		if (IFileManager::Get().MakeDirectory(*PostcardFolder, true))
 		{
 			PostcardCamera = GetWorld()->SpawnActor<ACameraActor>();
