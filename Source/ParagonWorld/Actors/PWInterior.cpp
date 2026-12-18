@@ -55,6 +55,138 @@ APWInterior::APWInterior()
 	Fill->SetLightColor(FLinearColor(0.82f, 0.9f, 1.f));
 	Fill->SetIntensity(0.f);
 	Fill->SetVisibility(false);
+
+	Haze = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Haze"));
+	Haze->SetupAttachment(RootComponent);
+	Haze->SetVisibility(false);
+}
+
+bool APWInterior::IsMoodOn() const
+{
+	return Mood && Mood->bEnabled;
+}
+
+bool APWInterior::IsHazeOn() const
+{
+	return Haze && Haze->IsVisible();
+}
+
+void APWInterior::UpdateMood()
+{
+	const bool bOn = bHeroInside && !bBare;
+	if (!Mood && bOn)
+	{
+		// Over the look of the city and over any grade the map brings. (The comic ink only adds its outline, so it is not in the way.)
+		Mood = GetWorld()->SpawnActor<APostProcessVolume>(APostProcessVolume::StaticClass(), FTransform::Identity);
+		if (Mood)
+		{
+			Mood->bUnbound = true;
+			Mood->Priority = 100000.f;
+			Mood->BlendWeight = 1.f;
+			Mood->bEnabled = false;
+			// The world keeps these in the order of their priority at the time they were added: add it again, now that it has one.
+			GetWorld()->RemovePostProcessVolume(Mood);
+			GetWorld()->InsertPostProcessVolume(Mood);
+		}
+	}
+	if (!Mood)
+	{
+		return;
+	}
+	if (bOn != (Mood->bEnabled != 0))
+	{
+		UE_LOG(LogParagonWorld, Display, TEXT("Interior %s: mood %s (exposure %+.2f, haze %.2f)"), *Def.Name, bOn ? TEXT("on") : TEXT("off"), Def.Exposure, Def.Haze);
+	}
+	Mood->bEnabled = bOn;
+	// The city's own fog is on in a place under the open sky; two fogs would fight.
+	const bool bHaze = bOn && Def.Haze > 0.f && !Def.bOpenAir;
+	if (Haze->IsVisible() != bHaze)
+	{
+		Haze->SetVisibility(bHaze);
+		if (bHaze)
+		{
+			Haze->SetWorldLocation(Entry);
+			Haze->SetFogDensity(0.04f * Def.Haze);
+			Haze->SetFogHeightFalloff(0.001f);
+			Haze->SetFogMaxOpacity(0.7f);
+			Haze->SetStartDistance(150.f);
+			Haze->SetFogInscatteringColor(Def.HazeColor * 0.02f);
+			Haze->SetVolumetricFog(true);
+			Haze->SetVolumetricFogDistance(5000.f);
+			Haze->SetVolumetricFogScatteringDistribution(0.55f);
+			Haze->SetVolumetricFogAlbedo(Def.HazeColor.ToFColor(true));
+			Haze->SetVolumetricFogExtinctionScale(1.f);
+		}
+	}
+	if (!bOn)
+	{
+		return;
+	}
+	// Whatever look the city is in (F8 changes it), this place is that look, shifted. A map that brings a grade of its own
+	// has the last word on what it sets, so there the shift starts from the map's.
+	const APWCityLook* Look = APWCityLook::Get(this);
+	const APostProcessVolume* City = Look ? Look->GetGrade() : nullptr;
+	FPostProcessSettings Base = City && City->bEnabled ? City->Settings : FPostProcessSettings();
+	for (const APostProcessVolume* Own : SkyGrades)
+	{
+		if (!Own || !Own->bEnabled) { continue; }
+		const FPostProcessSettings& O = Own->Settings;
+		if (O.bOverride_AutoExposureBias) { Base.bOverride_AutoExposureBias = true; Base.AutoExposureBias = O.AutoExposureBias; }
+		if (O.bOverride_ColorContrast) { Base.bOverride_ColorContrast = true; Base.ColorContrast = O.ColorContrast; }
+		if (O.bOverride_ColorSaturation) { Base.bOverride_ColorSaturation = true; Base.ColorSaturation = O.ColorSaturation; }
+		if (O.bOverride_ColorGain) { Base.bOverride_ColorGain = true; Base.ColorGain = O.ColorGain; }
+		if (O.bOverride_ColorGainShadows) { Base.bOverride_ColorGainShadows = true; Base.ColorGainShadows = O.ColorGainShadows; }
+		if (O.bOverride_BloomIntensity) { Base.bOverride_BloomIntensity = true; Base.BloomIntensity = O.BloomIntensity; }
+		if (O.bOverride_VignetteIntensity) { Base.bOverride_VignetteIntensity = true; Base.VignetteIntensity = O.VignetteIntensity; }
+		if (O.bOverride_IndirectLightingIntensity) { Base.bOverride_IndirectLightingIntensity = true; Base.IndirectLightingIntensity = O.IndirectLightingIntensity; }
+	}
+	FPostProcessSettings& S = Mood->Settings;
+	S = FPostProcessSettings();
+	// Only what this place asks to change is touched.
+	if (Def.Exposure != 0.f)
+	{
+		S.bOverride_AutoExposureBias = true;
+		S.AutoExposureBias = (Base.bOverride_AutoExposureBias ? Base.AutoExposureBias : 0.f) + Def.Exposure;
+	}
+	if (Def.Contrast != 1.f)
+	{
+		S.bOverride_ColorContrast = true;
+		S.ColorContrast = Base.bOverride_ColorContrast ? Base.ColorContrast : FVector4(1.f, 1.f, 1.f, 1.f);
+		S.ColorContrast.W *= Def.Contrast;
+	}
+	if (Def.Saturation != 1.f)
+	{
+		S.bOverride_ColorSaturation = true;
+		S.ColorSaturation = Base.bOverride_ColorSaturation ? Base.ColorSaturation : FVector4(1.f, 1.f, 1.f, 1.f);
+		S.ColorSaturation.W *= Def.Saturation;
+	}
+	if (Def.Tint != FLinearColor::White)
+	{
+		const FVector4 Gain = Base.bOverride_ColorGain ? Base.ColorGain : FVector4(1.f, 1.f, 1.f, 1.f);
+		S.bOverride_ColorGain = true;
+		S.ColorGain = FVector4(Gain.X * Def.Tint.R, Gain.Y * Def.Tint.G, Gain.Z * Def.Tint.B, Gain.W);
+	}
+	if (Def.ShadowTint != FLinearColor::White)
+	{
+		const FVector4 Dark = Base.bOverride_ColorGainShadows ? Base.ColorGainShadows : FVector4(1.f, 1.f, 1.f, 1.f);
+		S.bOverride_ColorGainShadows = true;
+		S.ColorGainShadows = FVector4(Dark.X * Def.ShadowTint.R, Dark.Y * Def.ShadowTint.G, Dark.Z * Def.ShadowTint.B, Dark.W);
+	}
+	if (Def.Bloom != 1.f)
+	{
+		S.bOverride_BloomIntensity = true;
+		S.BloomIntensity = (Base.bOverride_BloomIntensity ? Base.BloomIntensity : 0.675f) * Def.Bloom;
+	}
+	if (Def.Vignette != 1.f)
+	{
+		S.bOverride_VignetteIntensity = true;
+		S.VignetteIntensity = (Base.bOverride_VignetteIntensity ? Base.VignetteIntensity : 0.4f) * Def.Vignette;
+	}
+	if (Def.Bounce != 1.f)
+	{
+		S.bOverride_IndirectLightingIntensity = true;
+		S.IndirectLightingIntensity = (Base.bOverride_IndirectLightingIntensity ? Base.IndirectLightingIntensity : 1.f) * Def.Bounce;
+	}
 }
 
 float APWInterior::GetFillLight() const
@@ -93,6 +225,7 @@ void APWInterior::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		Streaming->SetIsRequestingUnloadAndRemoval(true);
 	}
+	if (Mood) { Mood->Destroy(); Mood = nullptr; }
 	Streaming = nullptr;
 	Super::EndPlay(EndPlayReason);
 }
@@ -116,6 +249,7 @@ void APWInterior::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	StateTime += DeltaSeconds;
 	UpdateFill();
+	if (bHeroInside) { UpdateMood(); }
 
 	if (State == EPWInteriorState::Loading)
 	{
@@ -361,7 +495,7 @@ void APWInterior::DressWalls()
 
 	const FLinearColor Steel(0.07f, 0.075f, 0.085f);
 	const FLinearColor Stone(0.34f, 0.33f, 0.3f);
-	const FLinearColor Cloth(0.02f, 0.16f, 0.2f);
+	const FLinearColor Cloth = Def.DressingColor;
 	const FLinearColor Mark(0.9f, 0.62f, 0.2f);
 	const FLinearColor Warm(1.f, 0.62f, 0.25f);
 	int32 Lamps = 0;
@@ -387,7 +521,9 @@ void APWInterior::DressWalls()
 			// What goes here: banners where the wall is tall, a lamp or a bench where it is not.
 			const int32 Kind = Dressing.Num() % 3;
 			FVector Foot, Normal;
-			if (!WallAt(Ground.ImpactPoint, Dir, Kind == 2 ? 120.f : 70.f, Kind == 0 ? 540.f : 320.f, Foot, Normal))
+			// On a wall tall enough, a banner half as big again.
+			const bool bGrand = Kind == 0 && WallAt(Ground.ImpactPoint, Dir, 105.f, 820.f, Foot, Normal);
+			if (!bGrand && !WallAt(Ground.ImpactPoint, Dir, Kind == 2 ? 120.f : 70.f, Kind == 0 ? 540.f : 320.f, Foot, Normal))
 			{
 				continue;
 			}
@@ -397,7 +533,7 @@ void APWInterior::DressWalls()
 			{
 				continue;
 			}
-			const FTransform At(Normal.Rotation(), Foot);
+			const FTransform At(Normal.Rotation(), Foot, FVector(bGrand ? 1.5f : 1.f));
 			bool bPut = false;
 			if (Kind == 0)
 			{
@@ -769,6 +905,7 @@ void APWInterior::SetHeroInside(bool bInside)
 	}
 	bHeroInside = bInside;
 	UpdateFill();
+	UpdateMood();
 	// A place under an open sky, hung above the city, is lit by the city's own sun and sky: one look for the whole game.
 	const bool bShowSky = bInside && Def.bOwnSky && !Def.bOpenAir;
 	for (USceneComponent* Piece : SkyPieces)

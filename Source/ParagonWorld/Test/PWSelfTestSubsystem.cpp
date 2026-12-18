@@ -7640,6 +7640,12 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 			{
 				Check(In->GetFillLight() == 0.f, TEXT("Doors: the plain rooms have lamps of their own and need no such light"));
 			}
+			else
+			{
+				Check(In->IsMoodOn(), FString::Printf(TEXT("Doors (%s): inside, the picture takes on the mood of the place"), Job.Name));
+				if (Job.Map == 1) { Check(In->IsHazeOn() && In->GetNumDressing() > 0, FString::Printf(TEXT("Doors (%s): the Undercroft has haze in its air and our lamps and benches in its bare rooms (%d)"), Job.Name, In->GetNumDressing())); }
+				if (Job.Map == 2) { Check(!In->IsHazeOn(), TEXT("Doors: under the open sky the city's own fog is left alone")); }
+			}
 			if (In->IsOpenAir())
 			{
 				Check(Look && !Look->IsIndoors() && H->GetActorLocation().Z > 20000.f, FString::Printf(TEXT("Doors (%s): a place under an open sky hangs high above the city and keeps the city's sun"), Job.Name));

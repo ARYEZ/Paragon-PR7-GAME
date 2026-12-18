@@ -74,6 +74,10 @@ public:
 	/** How strong the light that goes with the hero is here (0: there is none). */
 	float GetFillLight() const;
 	void UpdateFill();
+	/** The picture grade and the haze of this place: on while the hero is in it. */
+	void UpdateMood();
+	bool IsMoodOn() const;
+	bool IsHazeOn() const;
 	UStaticMeshComponent* AddGlow(const FVector& Centre, const FVector& Size, const FLinearColor& Color);
 	/** How many of those the hero can walk to but villains cannot path to from the way in. */
 	int32 GetNumHeroOnly() const { return NumHeroOnly; }
@@ -134,6 +138,8 @@ protected:
 
 	/** Goes with the hero through rooms that have no lamps of their own. */
 	UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> Fill;
+	UPROPERTY(Transient) TObjectPtr<APostProcessVolume> Mood;
+	UPROPERTY(Transient) TObjectPtr<class UExponentialHeightFogComponent> Haze;
 	int32 NumHeroOnly = 0;
 	int32 NumLamps = 0;
 	int32 NumLampsFreed = 0;

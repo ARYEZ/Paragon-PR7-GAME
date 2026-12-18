@@ -587,6 +587,47 @@ struct FPWInteriorSettings
 	UPROPERTY(EditAnywhere, Category = "Interior")
 	int32 Dressing = 0;
 
+	/** The cloth of the banners here. */
+	UPROPERTY(EditAnywhere, Category = "Interior")
+	FLinearColor DressingColor = FLinearColor(0.02f, 0.16f, 0.2f);
+
+	/**
+	 * The picture while the hero is in this place, on top of the look of the city (F8). Exposure is in stops: +1 is
+	 * twice as bright. The others multiply the city's own: 1 leaves them be.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Interior|Mood")
+	float Exposure = 0.f;
+
+	UPROPERTY(EditAnywhere, Category = "Interior|Mood")
+	float Contrast = 1.f;
+
+	UPROPERTY(EditAnywhere, Category = "Interior|Mood")
+	float Saturation = 1.f;
+
+	UPROPERTY(EditAnywhere, Category = "Interior|Mood")
+	float Bloom = 1.f;
+
+	UPROPERTY(EditAnywhere, Category = "Interior|Mood")
+	float Vignette = 1.f;
+
+	/** The colour the whole picture leans to, and the colour its shadows lean to. White: neither. */
+	UPROPERTY(EditAnywhere, Category = "Interior|Mood")
+	FLinearColor Tint = FLinearColor::White;
+
+	UPROPERTY(EditAnywhere, Category = "Interior|Mood")
+	FLinearColor ShadowTint = FLinearColor::White;
+
+	/** Light bounced off walls and floor, against the city's. More fills a room lit by a few lamps. */
+	UPROPERTY(EditAnywhere, Category = "Interior|Mood")
+	float Bounce = 1.f;
+
+	/** Haze in the air that the lamps shine through. 0: clear air. 1: a room you can see the beams in. Not for places under the open sky. */
+	UPROPERTY(EditAnywhere, Category = "Interior|Mood")
+	float Haze = 0.f;
+
+	UPROPERTY(EditAnywhere, Category = "Interior|Mood")
+	FLinearColor HazeColor = FLinearColor(0.75f, 0.85f, 1.f);
+
 	/** A place under an open sky: it is hung high above the city instead of put under the streets, where its sun cannot reach. */
 	UPROPERTY(EditAnywhere, Category = "Interior")
 	bool bOpenAir = false;
