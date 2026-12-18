@@ -3,6 +3,9 @@
 #include "Characters/PWCharacterBase.h"
 #include "Characters/PWEnemyCharacter.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/StaticMeshComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "Components/PointLightComponent.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -20,6 +23,8 @@
 
 namespace PWPsiArt
 {
+	static TAutoConsoleVariable<int32> BrushEnabled(TEXT("pw.PsiBrush"), 1,
+		TEXT("0: original strokes. 1: add animated psychic artwork at full detail."));
 	static TAutoConsoleVariable<int32> Detail(TEXT("pw.PsiDetail"), 2,
 		TEXT("1: fewer strokes, no lamps or pose copies. 2: full psychic effects."));
 
@@ -133,6 +138,7 @@ APWPsychicFX* APWPsychicFX::Play(AActor* Context, EPWPsi Style, FVector Origin, 
 		FX->Light->SetLightColor(PWPsiArt::Tint(Style));
 		FX->Light->RegisterComponent();
 	}
+	FX->InitBrush();
 	FX->Draw();
 	return FX;
 }
@@ -250,6 +256,167 @@ void APWPsychicFX::Tick(float DeltaSeconds)
 	}
 	Draw();
 }
+
+void APWPsychicFX::InitBrush()
+{
+	if (!bFine) { return; }
+	static TWeakObjectPtr<UMaterialInterface> Material;
+	static bool bMissing = false;
+	if (bMissing) { return; }
+	if (!Material.IsValid())
+	{
+		Material = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Psychic/M_PW_Brush01.M_PW_Brush01"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		bMissing = !Material.IsValid();
+		if (bMissing) { return; }
+	}
+	UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	if (!Plane) { return; }
+	Brush = NewObject<UStaticMeshComponent>(this);
+	Brush->SetupAttachment(GetRootComponent());
+	Brush->SetCanEverAffectNavigation(false);
+	Brush->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Brush->SetGenerateOverlapEvents(false);
+	Brush->SetCastShadow(false);
+	Brush->SetReceivesDecals(false);
+	Brush->SetVisibility(false);
+	Brush->SetStaticMesh(Plane);
+	Brush->RegisterComponent();
+	Paint = Brush->CreateDynamicMaterialInstance(0, Material.Get());
+	if (Paint) { Paint->SetVectorParameterValue(TEXT("Tint"), PWPsiArt::Tint(Kind)); }
+}
+
+bool APWPsychicFX::HasBrush() const
+{
+	return Paint && Brush && Brush->IsRegistered() && Brush->IsVisible() && !Brush->IsCollisionEnabled();
+}
+
+void APWPsychicFX::DrawBrush(float Fade, float U, float Fast, float H)
+{
+	if (!Paint) { return; }
+	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	if (!Camera || !PWPsiArt::BrushEnabled.GetValueOnGameThread())
+	{
+		Brush->SetVisibility(false);
+		return;
+	}
+	// Indices correspond to the distance fields in build_psychic_brush.py.
+	enum EMark { Flash, Beam, Wave, Orbit, Iris, Spiral, Fire, Siphon, Diamond };
+	EMark Mark = Flash;
+	const FVector Eye = Camera->GetCameraLocation();
+	const FVector Z = FVector::UpVector;
+	const FVector Path = EndPoint - Here;
+	const float Pulse = FMath::Sin(4.f * Age);
+	FVector Place = Here;
+	FVector Normal = FVector::ZeroVector;
+	float Width = 100.f, Height = 0.f, Alpha = Fade;
+	switch (Kind)
+	{
+	case EPWPsi::Bolt:
+		Width = Radius * (84.f + 8.f * Pulse);
+		break;
+	case EPWPsi::Hit:
+	case EPWPsi::Break:
+	case EPWPsi::Glance:
+		Width = Radius * (0.72f + 1.8f * Fast);
+		if (Kind == EPWPsi::Glance) { Alpha *= 0.43f; }
+		if (Kind == EPWPsi::Break) { Mark = Wave; }
+		Place += (Eye - Here).GetSafeNormal() * 14.f;
+		break;
+	case EPWPsi::Lance:
+	case EPWPsi::Drain:
+		Mark = Kind == EPWPsi::Lance ? Beam : Siphon;
+		Place += Path * 0.5;
+		Width = Path.Size();
+		Height = Mark == Beam ? 128.f - 52.f * Fast : 84.f;
+		break;
+	case EPWPsi::Burst:
+	case EPWPsi::Hush:
+	case EPWPsi::Dread:
+	case EPWPsi::Flare:
+		Mark = Kind == EPWPsi::Hush ? Orbit : Kind == EPWPsi::Dread ? Spiral : Wave;
+		Normal = Z;
+		Place += Z * 5.f;
+		Width = 2.5f * Radius * (0.06f + 0.94f * (Kind == EPWPsi::Hush ? U : Fast));
+		Alpha *= Mark == Spiral ? 0.58f : 0.85f;
+		break;
+	case EPWPsi::Storm:
+		Place += Z * 465.f;
+		Normal = Z + (Eye - Place).GetSafeNormal2D() * 0.46;
+		Mark = Spiral;
+		Width = Radius * 1.6f * FMath::Min(1.f, 0.25f + 4.f * U);
+		break;
+	case EPWPsi::Scream:
+		Mark = Wave;
+		Normal = Path.GetSafeNormal2D();
+		Place += Z * 45.f + Normal * (Radius * U * 0.62f);
+		Width = 80.f + Radius * U * 0.54f;
+		Height = Width * 0.75f;
+		break;
+	case EPWPsi::Barrier:
+		if (RippleAge < 0.38f)
+		{
+			Normal = RippleNormal;
+			Place += Normal * (H + 16.f);
+			Mark = Wave;
+			Width = 42.f + 310.f * RippleAge;
+			Alpha *= 1.f - RippleAge / 0.38f;
+		}
+		else
+		{
+			Normal = Z;
+			Place -= Z * (H - 12.f);
+			Mark = Orbit;
+			Width = 232.f;
+			Alpha *= 0.43f;
+		}
+		break;
+	case EPWPsi::Lift:
+	case EPWPsi::Mend:
+		Mark = Orbit;
+		Place += Z * (Kind == EPWPsi::Lift ? 24.f * Pulse : H * (2.f * Fast - 0.85f));
+		Normal = Z + (Eye - Place).GetSafeNormal2D() * 0.36;
+		Width = 193.f + 19.f * Pulse;
+		break;
+	case EPWPsi::Aura:
+	case EPWPsi::Veil:
+		Mark = Kind == EPWPsi::Aura ? Fire : Orbit;
+		Width = 168.f + 9.f * Pulse;
+		Height = H * 2.48f;
+		Alpha *= Mark == Fire ? 0.68f : 0.24f;
+		break;
+	case EPWPsi::Lock:
+	case EPWPsi::Nightmare:
+	case EPWPsi::Focus:
+	case EPWPsi::Echo:
+	case EPWPsi::Turn:
+	case EPWPsi::Dream:
+	case EPWPsi::Familiar:
+		Mark = Iris;
+		if (Kind == EPWPsi::Nightmare) { Mark = Spiral; }
+		if (Kind == EPWPsi::Dream || Kind == EPWPsi::Echo) { Mark = Orbit; }
+		if (Kind == EPWPsi::Focus || Kind == EPWPsi::Familiar) { Mark = Diamond; }
+		Place += Z * (H + 39.f + Pulse * 4.f);
+		Width = 72.f + 24.f * FMath::Max(0.f, 1.f - Age * 4.f);
+		Height = Kind == EPWPsi::Dream ? 34.f : Width;
+		Alpha *= 0.8f;
+		break;
+	}
+
+	const FVector View = (Eye - Place).GetSafeNormal(UE_SMALL_NUMBER, Z);
+	if (Normal.IsNearlyZero()) { Normal = View; }
+	const FVector Across = FVector::CrossProduct(Z, Normal).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+	const bool bRibbon = Mark == Beam || Mark == Siphon;
+	if (!bRibbon) { Alpha *= FMath::Clamp((float(FVector::Dist(Eye, Place)) - 35.f) / 85.f, 0.f, 1.f); }
+	Brush->SetVisibility(Width > 0.1f && Alpha > 0.005f);
+	if (!Brush->IsVisible()) { return; }
+	const FQuat Orientation = bRibbon ? FRotationMatrix::MakeFromXZ(Path, View).ToQuat()
+		: FRotationMatrix::MakeFromZX(Normal, Across).ToQuat();
+	Brush->SetWorldTransform(FTransform(Orientation, Place, FVector(Width * 0.01f, (Height > 0.f ? Height : Width) * 0.01f, 1.f)));
+	Paint->SetScalarParameterValue(TEXT("Motif"), float(Mark));
+	Paint->SetScalarParameterValue(TEXT("Seconds"), Age);
+	Paint->SetScalarParameterValue(TEXT("Opacity"), Alpha);
+}
+
 
 void APWPsychicFX::Line(FVector A, FVector B, float Width, bool bCore)
 {
@@ -544,6 +711,7 @@ void APWPsychicFX::Draw()
 		break;
 	}
 	FLinearColor Color = PWPsiArt::Tint(Kind) * (Strength * 3.f);
+	DrawBrush(Fade, U, Fast, H);
 	Color.A = Fade * Strength * 0.68f;
 	if (bEnergy)
 	{

@@ -5,6 +5,7 @@
 #include "PWPsychicFX.generated.h"
 
 class UInstancedStaticMeshComponent;
+class UStaticMeshComponent;
 class UPointLightComponent;
 class UPoseableMeshComponent;
 class UMaterialInstanceDynamic;
@@ -27,16 +28,21 @@ public:
 		float Size = 1.f, FVector Destination = FVector::ZeroVector, AActor* Follow = nullptr, float HalfAngle = 0.f);
 	virtual void Tick(float DeltaSeconds) override;
 	bool HasStrokes() const;
+	bool HasBrush() const;
 	EPWPsi GetStyle() const { return Kind; }
 
 private:
 	void Draw();
+	void InitBrush();
+	void DrawBrush(float Fade, float U, float Fast, float H);
 	void Line(FVector A, FVector B, float Width, bool bCore = false);
 	void Arc(FVector Center, FVector X, FVector Y, float Radius, float Width, bool bCore = false,
 		float Start = 0.f, float Sweep = 2.f * PI);
 	void Spray(FVector Center, float Distance, float Phase, int32 Count, float Rise);
 	void CapturePose();
 
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Brush;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Paint;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Ink;
 	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Core;
 	UPROPERTY() TObjectPtr<UPointLightComponent> Light;
