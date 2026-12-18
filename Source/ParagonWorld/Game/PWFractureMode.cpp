@@ -34,17 +34,17 @@ namespace PWFracture
 	const FVector Landing(-400., 0., 112.);
 
 	// Each corner carries position in metres and linear radiance. UVs retain values above one.
-	static UStaticMeshComponent* AddLayer(UWorld* World, FMemoryReader& Input, UMaterialInterface* Surface, int32 Layer)
+	static UStaticMeshComponent* AddLayer(UWorld* World, FMemoryReader& Input, UMaterialInterface* Surface, int32 Layer, bool bMallSurface)
 	{
 		int32 Count = 0;
 		Input << Count;
-		if (Count <= 0 || Count > 150000 || Input.TotalSize() - Input.Tell() < int64(Count) * 72) { return nullptr; }
+		if (Count <= 0 || Count > 150000 || Input.TotalSize() - Input.Tell() < int64(Count) * (bMallSurface ? 108 : 72)) { return nullptr; }
 		FMeshDescription Data;
 		FStaticMeshAttributes Attr(Data);
 		Attr.Register();
 		auto Positions = Attr.GetVertexPositions();
 		auto UVs = Attr.GetVertexInstanceUVs();
-		UVs.SetNumChannels(2);
+		UVs.SetNumChannels(bMallSurface ? 4 : 2);
 		auto Normals = Attr.GetVertexInstanceNormals();
 		auto Tangents = Attr.GetVertexInstanceTangents();
 		auto Signs = Attr.GetVertexInstanceBinormalSigns();
@@ -53,11 +53,11 @@ namespace PWFracture
 		TArray<FVertexInstanceID> Corners;
 		for (int32 Face = 0; Face < Count; ++Face)
 		{
-			float Raw[3][6];
-			Input.Serialize(Raw, sizeof(Raw));
+			float Raw[3][9] = {};
 			FVector3f P[3];
 			for (int32 J = 0; J < 3; ++J)
 			{
+				Input.Serialize(Raw[J], (bMallSurface ? 9 : 6) * sizeof(float));
 				for (float Value : Raw[J])
 				{
 					if (!FMath::IsFinite(Value) || FMath::Abs(Value) > 1500.f) { return nullptr; }
@@ -78,6 +78,12 @@ namespace PWFracture
 				Signs[I] = 1.f;
 				UVs.Set(I, 0, FVector2f(Raw[J][3], Raw[J][4]));
 				UVs.Set(I, 1, FVector2f(Raw[J][5], float(Layer)));
+				if (bMallSurface)
+				{
+					// AGL2 stores metalness, roughness and emission separately from pigment.
+					UVs.Set(I, 2, FVector2f(Raw[J][6], Raw[J][7]));
+					UVs.Set(I, 3, FVector2f(Raw[J][8], 0.f));
+				}
 				Corners.Add(I);
 			}
 			Data.CreateTriangle(Group, Corners);
@@ -96,7 +102,7 @@ namespace PWFracture
 		Host->SetRootComponent(Part);
 		Part->SetMobility(EComponentMobility::Movable);
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Part->SetCastShadow(Layer == 13 || Layer == 14 || Layer == 15 || Layer == 17);
+		Part->SetCastShadow(bMallSurface || Layer == 13 || Layer == 14 || Layer == 15 || Layer == 17);
 		Part->SetStaticMesh(Mesh);
 		Part->RegisterComponent();
 		return Part;
@@ -137,17 +143,17 @@ bool APWFractureMode::HasV3Layers() const
 bool APWFractureMode::BuildZone()
 {
 	TArray<uint8> Bytes;
-	const TCHAR* SceneFile = bArcadia ? TEXT("Arcadia01/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
+	const TCHAR* SceneFile = bArcadia ? TEXT("Arcadia02/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
 	if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / SceneFile))) { return false; }
 	FMemoryReader Input(Bytes);
 	uint32 Magic = 0;
 	Input << Magic;
-	if (Magic != (bArcadia ? 0x314c4741u : 0x33465750u)) { return false; }
-	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, bArcadia ? TEXT("/Game/PW/Arcadia01/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
+	if (Magic != (bArcadia ? 0x324c4741u : 0x33465750u)) { return false; }
+	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, bArcadia ? TEXT("/Game/PW/Arcadia02/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
 	if (!Surface) { return false; }
 	for (int32 Index = 0; Index < (bArcadia ? 10 : 20); ++Index)
 	{
-		UStaticMeshComponent* Part = PWFracture::AddLayer(GetWorld(), Input, Surface, Index);
+		UStaticMeshComponent* Part = PWFracture::AddLayer(GetWorld(), Input, Surface, Index, bArcadia);
 		if (!Part) { return false; }
 		if (bArcadia)
 		{
@@ -256,8 +262,8 @@ void APWFractureMode::LightArcadia()
 	// Each bay is 28 metres across. Limit the spill between adjacent rooms.
 	const FLinearColor Tubes[] =
 	{
-		FLinearColor(1.f, .028f, .28f), FLinearColor(.016f, .83f, 1.f),
-		FLinearColor(1.f, .42f, .12f), FLinearColor(.33f, .035f, 1.f)
+		FLinearColor(1.f, .038f, .28f), FLinearColor(.025f, .83f, 1.f),
+		FLinearColor(1.f, .42f, .12f), FLinearColor(.33f, .048f, 1.f)
 	};
 	const FIntPoint Bays[] =
 	{
@@ -266,15 +272,20 @@ void APWFractureMode::LightArcadia()
 	for (int32 Bay = 0; Bay < int32(UE_ARRAY_COUNT(Bays)); ++Bay)
 	{
 		const FVector Centre(2800. * Bays[Bay].X, 2800. * Bays[Bay].Y, 0.);
+		constexpr float Heights[] = {800.f, 600.f, 450.f, 500.f, 600.f, 460.f, 380.f, 500.f, 800.f};
+		constexpr float Powers[] = {3400.f, 2200.f, 680.f, 2100.f, 800.f, 1850.f, 1200.f, 2100.f, 3600.f};
+		const FLinearColor TopColour = Bay == 6 || Bay == 8 ? FLinearColor(.48f, .71f, 1.f) : FLinearColor(1.f, .78f, .64f);
 		for (int32 Corner = 0; Corner <= 4; ++Corner)
 		{
-			const FVector Delta = Corner == 4 ? FVector(0., 0., 388.) :
-				FVector((Corner & 2) ? 700. : -700., (Corner & 1) ? 700. : -700., 390.);
+			const bool bOverhead = Corner == 4;
+			const FVector Delta = bOverhead ? FVector(0., 0., Heights[Bay]) :
+				FVector((Corner & 2) ? 700. : -700., (Corner & 1) ? 700. : -700., FMath::Min(540.f, Heights[Bay] - 50.f));
 			UPointLightComponent* Tube = PWFracture::Place<UPointLightComponent>(GetWorld(), Centre + Delta);
-			Tube->SetCastShadows(false);
-			Tube->SetAttenuationRadius(1310.f);
-			Tube->SetLightColor(Corner == 4 ? FLinearColor(1.f, .78f, .7f) : Tubes[(Bay + Corner) % 4]);
-			Tube->SetIntensity(Corner != 4 ? 3800.f : (Bay == 2 || Bay == 4 || Bay == 6 ? 660.f : 2100.f));
+			Tube->SetCastShadows(bOverhead);
+			Tube->SetSourceRadius(bOverhead ? 125.f : 108.f);
+			Tube->SetAttenuationRadius(bOverhead ? 1850.f : 1220.f);
+			Tube->SetLightColor(bOverhead ? TopColour : Tubes[(Bay + Corner) % 4]);
+			Tube->SetIntensity(bOverhead ? Powers[Bay] * 3.f : 4500.f);
 			Tube->RegisterComponent();
 		}
 	}
@@ -285,7 +296,7 @@ void APWFractureMode::LightArcadia()
 		Grade.bOverride_AutoExposureMinBrightness = Grade.bOverride_AutoExposureMaxBrightness = true;
 		Grade.AutoExposureMinBrightness = Grade.AutoExposureMaxBrightness = .86f;
 		Grade.bOverride_BloomIntensity = true;
-		Grade.BloomIntensity = .49f;
+		Grade.BloomIntensity = .30f;
 	}
 }
 
@@ -341,7 +352,7 @@ void APWFractureMode::BeginPlay()
 		GetWorldTimerManager().SetTimer(FractureTimer, this, &APWFractureMode::UpdateArcadia, .15f, true);
 		if (!FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest")))
 		{
-			if (USoundWave* Tape = LoadObject<USoundWave>(nullptr, TEXT("/Game/PW/Arcadia01/AfterClosing.AfterClosing")))
+			if (USoundWave* Tape = LoadObject<USoundWave>(nullptr, TEXT("/Game/PW/Arcadia02/AfterClosing.AfterClosing")))
 			{
 				UGameplayStatics::PlaySound2D(this, Tape, .48f);
 			}
@@ -354,7 +365,7 @@ void APWFractureMode::BeginPlay()
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWFracturePostcards")))
 	{
-		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bArcadia ? TEXT("Screenshots/Arcadia01") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
+		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bArcadia ? TEXT("Screenshots/Arcadia02") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
 		if (IFileManager::Get().MakeDirectory(*PostcardFolder, true))
 		{
 			PostcardCamera = GetWorld()->SpawnActor<ACameraActor>();

@@ -198,9 +198,9 @@ F7 turns the comic-book ink on and off · F8 changes the city's look (afternoon,
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With
 nothing selected they go to the enemy under the crosshair, which then becomes your target.
 
-## Arcadia Galleria
+## Arcadia Galleria V2
 
-Play Arcadia Galleria.cmd in the private kit runs the Ajax exploration mode with -PWArcadia and -PWPsychicPreview. It loads Saved/Arcadia01/Arcadia.pwf and the local material and audio under /Game/PW/Arcadia01. The mall uses a separate preview session with nine connected areas and no mission or save progression. Check Arcadia Galleria.cmd tests the layer count, floor collision and fall recovery. Capture Arcadia Galleria.cmd takes nine screenshots and quits. Use F for flight or take the fixed escalator steps.
+Play Arcadia Galleria V2.cmd in the private kit runs the Ajax exploration mode with -PWArcadia and -PWPsychicPreview. It loads Saved/Arcadia02/Arcadia.pwf and the local material and audio under /Game/PW/Arcadia02. The mall uses a separate preview session with nine connected areas and no mission or save progression. Check Arcadia Galleria V2.cmd tests the layer count, floor collision and fall recovery. Capture Arcadia Galleria V2.cmd takes nine screenshots and quits. Use F for flight or take the fixed escalator steps. V2 keeps the project Lumen and virtual shadow map settings. It uses a local Default Lit material with surface-specific metalness, roughness and emission. The mall bypasses the F7 city look. The check also verifies those rendering settings and the absence of the city look actor.
 
 ## The Fracture V3
 
