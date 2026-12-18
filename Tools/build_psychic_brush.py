@@ -133,9 +133,81 @@ rgb += Tint.rgb*halo*(1.-ink)*.31;
 return float4(rgb * visibility / max(Exposure,.0001), visibility * saturate(ink*.96+halo*.11));
 """
 
-def build():
+SHELL = r"""
+// World normal coordinates keep the fracture cells continuous across UV seams.
+float3 n = normalize(NormalWS + float3(.00001,0,0));
+float t = Seconds;
+float rim = pow(saturate(1.-abs(dot(n,ViewWS))),1.8);
+float3 p = n * 4.7;
+p += .22*sin(p.yzx*1.6+t) + .063*cos(p.zxy*4.-t*3.);
+float3 baseCell = floor(p);
+float2 nearest = float2(20.,20.);
+[unroll] for(int iz=-1;iz<=1;iz++)
+[unroll] for(int iy=-1;iy<=1;iy++)
+[unroll] for(int ix=-1;ix<=1;ix++)
+{
+    float3 cell = baseCell+float3(ix,iy,iz);
+    float3 rnd = frac(cell * float3(.1031,.11369,.13787));
+    rnd += dot(rnd, rnd.yzx+19.19);
+    float3 delta = cell+.16+.68*frac((rnd.xxy+rnd.yzz)*rnd.zyx)-p;
+    float dist2 = dot(delta,delta);
+    nearest = float2(min(nearest.x,dist2),min(nearest.y,max(nearest.x,dist2)));
+}
+float gap = nearest.y-nearest.x;
+float fault = 1.-smoothstep(.009,.056,gap);
+float ink = 1.-smoothstep(.04,.115,gap);
+float roll = .5+.5*sin(p.z*2.-t*5.+sin(p.y*2.+t));
+float wisp = .5+.5*sin(4.*p.z + t*3.+3.*sin(p.x*1.7+sin(p.y+t)));
+float3 rgb = Tint.rgb;
+float coverage = 0.;
+if(Motif < .5 || Motif > 4.5)
+{
+    // Barrier or travelling pressure front. A strike relights the seams.
+    float fire = fault*(.15+.64*pow(roll,6.)+Surge);
+    rgb *= .04+rim*1.5+fire*2.;
+    rgb += float3(1.,.85,1.)*fire*fire;
+    coverage = .04+.49*rim+ink*(.14+.4*Surge);
+    if(Motif > 4.5)
+    {
+        float dust = (1.-smoothstep(0.,.48,abs(n.z)))*(.38+.55*wisp)*(.62+.38*roll);
+        rgb += float3(1.,.53,.23)*dust;
+        coverage += dust*.63;
+    }
+}
+else if(Motif < 1.5)
+{
+    // Distortion around the wearer or lifted enemy.
+    rgb *= (.04+.7*rim)*wisp + .45*pow(roll,12.)*fault;
+    coverage = .025+rim*.26+.086*wisp;
+}
+else if(Motif < 2.5)
+{
+    // A low bank of mist, feathered at the rim.
+    float fog = (1.-rim)*(.15+roll*.34+wisp*.2);
+    rgb *= .35*fog;
+    coverage = .45*fog;
+}
+else if(Motif < 3.5)
+{
+    // Split portal with a hot amber vein through the violet edge.
+    float band = smoothstep(.19,.95,rim);
+    rgb = lerp(float3(.94,.025,.66),float3(1.,.32,.018),smoothstep(-.2,.2,n.x));
+    rgb *= .022+band*2.7+fault*(.2+1.8*roll);
+    rgb += pow(band,5.)*1.9;
+    coverage = .82+ink*.15;
+}
+else
+{
+    // Torn silhouette, used on a copy of the animated pose.
+    float flakes = smoothstep(.09,.42,roll+.24*wisp);
+    rgb *= flakes*(.1+1.6*rim+fault*.55);
+    coverage = flakes*(.14+.6*rim);
+}
+return float4(rgb*saturate(Opacity)/max(Exposure,.0001),saturate(coverage*Opacity));
+"""
+
+def build(name, shell=False, refract=False):
     folder = '/Game/PW/Psychic'
-    name = 'M_PW_Brush01'
     path = folder + '/' + name
     if ue.EditorAssetLibrary.does_asset_exist(path):
         if not isinstance(ue.EditorAssetLibrary.load_asset(path), ue.Material):
@@ -146,7 +218,9 @@ def build():
         raise RuntimeError('Cannot create ' + path)
     mat.set_editor_property('shading_model', ue.MaterialShadingModel.MSM_UNLIT)
     mat.set_editor_property('blend_mode', ue.BlendMode.BLEND_ALPHA_COMPOSITE)
-    mat.set_editor_property('two_sided', True)
+    mat.set_editor_property('two_sided', not shell)
+    if shell:
+        mat.set_editor_property('used_with_skeletal_mesh', True)
     edit = ue.MaterialEditingLibrary
     def expression(kind, x, y):
         return edit.create_material_expression(mat, kind, x, y)
@@ -155,6 +229,12 @@ def build():
         'Exposure': expression(ue.MaterialExpressionEyeAdaptation, -950, -265),
         'Tint': expression(ue.MaterialExpressionVectorParameter, -950, -80)
     }
+    if shell:
+        del inputs['UV']
+        inputs['NormalWS'] = expression(ue.MaterialExpressionPixelNormalWS, -960, -640)
+        inputs['ViewWS'] = expression(ue.MaterialExpressionCameraVectorWS, -960, -820)
+        inputs['Surge'] = expression(ue.MaterialExpressionScalarParameter, -960, -990)
+        inputs['Surge'].set_editor_property('parameter_name', 'Surge')
     inputs['Tint'].set_editor_property('parameter_name', 'Tint')
     inputs['Tint'].set_editor_property('default_value', ue.LinearColor(.7, .04, 1., 1.))
     for key, initial in [('Opacity', 1.), ('Seconds', 0.), ('Motif', 0.)]:
@@ -163,7 +243,7 @@ def build():
         scalar.set_editor_property('default_value', initial)
         inputs[key] = scalar
     node = expression(ue.MaterialExpressionCustom, -530, 0)
-    node.set_editor_property('code', BRUSH.strip())
+    node.set_editor_property('code', (SHELL if shell else BRUSH).strip())
     node.set_editor_property('output_type', ue.CustomMaterialOutputType.CMOT_FLOAT4)
     pins = []
     for key in inputs:
@@ -180,8 +260,21 @@ def build():
             mask.set_editor_property(channel, (channel == 'a') == (idx == 1))
         if not edit.connect_material_expressions(node, '', mask, '') or not edit.connect_material_property(mask, '', prop):
             raise RuntimeError('Failed to wire the brush output')
+    if refract:
+        # Some render paths only support the emissive shimmer.
+        try:
+            mat.set_editor_property('refraction_method', ue.RefractionMode.RM_INDEX_OF_REFRACTION)
+            index = expression(ue.MaterialExpressionScalarParameter, -185, 385)
+            index.set_editor_property('parameter_name', 'Bend')
+            index.set_editor_property('default_value', 1.)
+            if not edit.connect_material_property(index, '', ue.MaterialProperty.MP_REFRACTION):
+                ue.log_warning('Refraction pin disabled. Using shimmer only.')
+        except Exception as exc:
+            ue.log_warning('Using shimmer only: ' + str(exc))
     edit.recompile_material(mat)
     if not ue.EditorAssetLibrary.save_asset(path, only_if_is_dirty=False):
         raise RuntimeError('Cannot save ' + path)
 
-build()
+build('M_PW_Brush01')
+build('M_PW_PsiShell03', True)
+build('M_PW_PsiLens03', True, True)

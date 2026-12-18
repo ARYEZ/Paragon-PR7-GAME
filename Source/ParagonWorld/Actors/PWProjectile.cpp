@@ -151,7 +151,7 @@ void APWProjectile::OnOverlap(UPrimitiveComponent* OverlappedComp, AActor* Other
 	}
 	if (bPsychicTrail)
 	{
-		APWPsychicFX::Play(this, bLanded ? EPWPsi::Hit : EPWPsi::Glance, GetActorLocation(), 0.28f, bLanded ? 76.f : 38.f);
+		APWPsychicFX::Play(this, bLanded ? EPWPsi::Hit : EPWPsi::Glance, GetActorLocation(), 0.28f, bLanded ? 76.f : 38.f, GetVelocity(), nullptr, 0.f, bLanded ? OtherActor : nullptr);
 	}
 	if (!bPsychicTrail || bLanded)
 	{

@@ -193,6 +193,15 @@ nothing selected they go to the enemy under the crosshair, which then becomes yo
 
 ## Psychic preview
 
+Psychic FX 3 adds branching currents, trails, pose flashes, light and animated shells to the 18 powers.
+Run the material generator below again for the new PsiShell03 and PsiLens03 assets.
+Use `pw.PsiFX 2` for cinematic (default), `pw.PsiFX 1` for balanced, or `pw.PsiFX 0`
+for the previous artwork. Changes apply to new casts at full detail. Recast toggles to compare.
+The shimmer remains visible if the renderer disables refraction. The burst dust and fragments
+are cosmetic and do not sample or change the environment. Add `-PWPsiVolumeCheck` with
+`-PWPsiBrushCheck` to the cinematic preview self-test for the actual Burst dome and
+construction checks on all 18 primary styles. The latter do not simulate combat.
+
 For optional animated edges, impact flashes and status symbols on all 18 powers, run
 `Tools/build_psychic_brush.py` once with Unreal Editor Python in the test project and restart.
 This generates `/Game/PW/Psychic/M_PW_Brush01` locally. At full detail, compare `pw.PsiBrush 0`
