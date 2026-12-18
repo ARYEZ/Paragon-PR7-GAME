@@ -176,6 +176,9 @@ public:
 	/** 0..1. The strongest shake wins: many small hits at once never add up to an earthquake. */
 	void ShakeCamera(float Strength) { CameraShake = FMath::Max(CameraShake, FMath::Clamp(Strength, 0.f, 1.f)); }
 	float GetCameraShake() const { return CameraShake; }
+	/** 0..1. One shove of the view, back and wide, that is over in a fifth of a second: the recoil of a big shot. */
+	void KickCamera(float Strength) { CameraKick = FMath::Max(CameraKick, FMath::Clamp(Strength, 0.f, 1.f)); }
+	float GetCameraKick() const { return CameraKick; }
 	float GetViewWidth() const;
 	/** 0 at a sprint or slower, 1 at full flight or Super Speed. */
 	float GetRush() const;
@@ -270,6 +273,8 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<class UAudioComponent> WindLoop;
 	float WindLoudness = 0.f;
 	float CameraShake = 0.f;
+	float CameraKick = 0.f;
+	float CameraBaseView = 90.f;
 	/** The moment of the "FlyPose" animation that is held in fast flight. */
 	UPROPERTY(EditDefaultsOnly, Category = "Animation") float FlyPoseTime = 1.9f;
 	bool bCracksWarm = false;

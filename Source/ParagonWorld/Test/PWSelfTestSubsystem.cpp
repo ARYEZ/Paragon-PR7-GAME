@@ -6890,6 +6890,14 @@ void UPWSelfTestSubsystem::BuildSteps()
 			Look->SetInk(bWas);
 			Check(Plain == 0.f && (Inked == 1.f || !Look->HasInk()), FString::Printf(TEXT("Energy powers follow the look of the game (ink off %.0f, ink on %.0f)"), Plain, Inked));
 		}
+		// The heaviest blows hold the world for a moment and shove the view back; both must let go again.
+		{
+			const int32 Stops = PWFeel::GetNumStops();
+			PWFeel::Stop(this, 0.05f);
+			const bool bHeld = PWFeel::IsStopped() && GetWorld()->GetWorldSettings()->GetEffectiveTimeDilation() < 0.5f;
+			PWFeel::Kick(this, H->GetActorLocation(), 1.f, 1000.f);
+			Check(bHeld && PWFeel::GetNumStops() == Stops + 1 && H->GetCameraKick() > 0.9f, FString::Printf(TEXT("A heavy blast holds the world for a beat and kicks the view (kick %.2f)"), H->GetCameraKick()));
+		}
 	});
 	Add(TEXT("Feel: a light hit, then a heavy one"), 0.8f, [this]()
 	{
@@ -6907,7 +6915,8 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(V->GetLastHitWeight() > 0.55f && V->IsHitPaused(), FString::Printf(TEXT("A heavy hit freezes its victim for a moment (weight %.2f)"), V->GetLastHitWeight()));
 		Check(PWFeel::GetNumShakes() > Shakes && H->GetCameraShake() > 0.1f && H->GetCameraShake() < 0.6f, FString::Printf(TEXT("A heavy hit is felt in the camera (%.2f)"), H->GetCameraShake()));
 		Check(PWSound::GetNumPlayed(TEXT("HitHeavy")) == Heavy + 1, TEXT("and a heavy one a heavy sound"));
-		Check(FMath::IsNearlyEqual(GetWorld()->GetWorldSettings()->GetEffectiveTimeDilation(), 1.f), TEXT("Time itself runs on at full speed"));
+		Check(FMath::IsNearlyEqual(GetWorld()->GetWorldSettings()->GetEffectiveTimeDilation(), 1.f), TEXT("Time itself runs on at full speed")); // (also after the stop of a heavy blast in the step before)
+		Check(!PWFeel::IsStopped() && H->GetCameraKick() < 0.05f, TEXT("The held beat and the kick of the view are over"));
 		V->AddPoison(3.f, 2, H);
 		UPWCombatLibrary::bAlwaysHit = bWas;
 	});

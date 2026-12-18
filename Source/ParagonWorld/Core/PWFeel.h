@@ -14,6 +14,13 @@ namespace PWFeel
 	/** Shakes the local hero's camera: full Strength (0..1) at Where, fading to nothing at Radius. */
 	void Shake(const UObject* WorldContext, const FVector& Where, float Strength, float Radius);
 
+	/** Shoves the local hero's view back for a moment: the recoil of a shot or the slap of a blast. Strength 0..1 at Where. */
+	void Kick(const UObject* WorldContext, const FVector& Where, float Strength, float Radius);
+
+	/** The whole world holds still for a few hundredths of a second, as a comic holds a panel: only for the heaviest blows.
+	 *  Everything waits alike, so nothing is gained or lost by it. */
+	void Stop(const UObject* WorldContext, float Seconds);
+
 	/** The ground under a point, if there is any within Depth. */
 	bool FindGround(const UObject* WorldContext, const FVector& Where, FVector& OutGround, FVector& OutNormal, float Depth = 400.f);
 
@@ -34,4 +41,6 @@ namespace PWFeel
 	// What has happened so far, for the self-test.
 	int32 GetNumCracks();
 	int32 GetNumShakes();
+	int32 GetNumStops();
+	bool IsStopped();
 }

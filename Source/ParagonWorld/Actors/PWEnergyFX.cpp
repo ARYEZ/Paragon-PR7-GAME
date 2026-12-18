@@ -185,7 +185,7 @@ void APWEnergyFX::AddArcs(int32 Count, float LengthFrom, float LengthTo, const F
 		FPiece& Arc = AddShape(Forks[FMath::RandHelper(UE_ARRAY_COUNT(Forks))], Delay, Life);
 		const FVector Dir = SpreadDegrees >= 180.f ? FMath::VRand() : FMath::VRandCone(Middle, FMath::DegreesToRadians(FMath::Max(1.f, SpreadDegrees)));
 		const float Length = FMath::FRandRange(LengthFrom, LengthTo) / 100.f;
-		const float Thick = FMath::Clamp(Length * 1.4f, 1.4f, 3.2f);
+		const float Thick = FMath::Clamp(Length * 1.6f, 1.8f, 4.f);
 		Arc.PlaceA = Arc.PlaceB = Place;
 		Arc.Turned = FQuat::FindBetweenNormals(FVector::ForwardVector, Dir);
 		Arc.SizeA = FVector(Length * 0.7f, Thick, Thick);
@@ -454,7 +454,9 @@ APWEnergyFX* APWEnergyFX::Flash(const UObject* WorldContext, const FVector& Wher
 	Ring.SizeA = FVector(0.2f * Size);
 	Ring.SizeB = FVector(0.85f * Size);
 	FX->AddPow(FVector(14.f, 0.f, 0.f), 210.f * Size, 0.16f);
-	PWFeel::Shake(WorldContext, Where, Size >= 1.5f ? 0.34f : 0.07f, 900.f); // the kick of the shot
+	// The recoil of the shot. (A shake of 0.3 moves the view a few centimetres, 0.7 a hand's width.)
+	PWFeel::Shake(WorldContext, Where, Size >= 1.5f ? 0.5f : 0.26f, 900.f);
+	PWFeel::Kick(WorldContext, Where, Size >= 1.5f ? 0.8f : 0.35f, 900.f);
 	FX->AddArcs(3, 60.f * Size, 140.f * Size, FVector::ForwardVector, 75.f, 0.f, 0.22f);
 	FX->AddSplinters(6, 28.f, 500.f, 1300.f, 0.1f, 0.22f, 0.3f * Size);
 	FX->SetLamp(5000.f * Size, 420.f * Size);
@@ -471,7 +473,7 @@ APWEnergyFX* APWEnergyFX::Bolt(AActor* Projectile, float Size, const FLinearColo
 	FX->bFollowing = true;
 	// The outer comet, a thinner white-hot one inside it, and a flare at the head.
 	FPiece& Outer = FX->AddShape(TEXT("Comet"), 0.f, 6.f);
-	Outer.SizeA = Outer.SizeB = FVector(2.3f, 0.72f, 0.72f) * Size;
+	Outer.SizeA = Outer.SizeB = FVector(6.f, 1.15f, 1.15f) * Size; // (long and thick: a beam of force, not a dart)
 	Outer.Spin = 540.f;
 	Outer.Power = 60.f;
 	Outer.Rise = 0.008f;
@@ -480,7 +482,7 @@ APWEnergyFX* APWEnergyFX::Bolt(AActor* Projectile, float Size, const FLinearColo
 	FX->SetPaint(Outer, TEXT("StartSoft"), 0.75f);
 	FX->SetPaint(Outer, TEXT("EndSoft"), 0.02f);
 	FPiece& Inner = FX->AddShape(TEXT("Comet"), 0.f, 6.f);
-	Inner.SizeA = Inner.SizeB = FVector(1.5f, 0.34f, 0.34f) * Size;
+	Inner.SizeA = Inner.SizeB = FVector(4.6f, 0.56f, 0.56f) * Size;
 	Inner.Spin = -900.f;
 	Inner.Power = 60.f;
 	Inner.Rise = 0.005f;
@@ -489,14 +491,14 @@ APWEnergyFX* APWEnergyFX::Bolt(AActor* Projectile, float Size, const FLinearColo
 	FX->SetPaint(Inner, TEXT("SoftEnds"), 1.f);
 	FX->SetPaint(Inner, TEXT("StartSoft"), 0.6f);
 	FX->SetPaint(Inner, TEXT("EndSoft"), 0.02f);
-	FPiece& Head = FX->AddFlash(FVector(-6.f, 0.f, 0.f) * Size, 115.f * Size, 115.f * Size, 0.f, 6.f, 0.9f);
+	FPiece& Head = FX->AddFlash(FVector(-6.f, 0.f, 0.f) * Size, 155.f * Size, 155.f * Size, 0.f, 6.f, 0.9f);
 	Head.Power = 60.f;
 	Head.Rise = 0.005f;
 	FX->SetPaint(Head, TEXT("RayAmount"), 0.4f);
 	// A torn wake behind it, and lightning crawling round it all the way.
 	FPiece& Wake = FX->AddShape(TEXT("Ragged"), 0.f, 6.f);
-	Wake.PlaceA = Wake.PlaceB = FVector(-190.f * Size, 0.f, 0.f);
-	Wake.SizeA = Wake.SizeB = FVector(1.9f, 0.5f, 0.5f) * Size;
+	Wake.PlaceA = Wake.PlaceB = FVector(-420.f * Size, 0.f, 0.f);
+	Wake.SizeA = Wake.SizeB = FVector(3.2f, 0.82f, 0.82f) * Size;
 	Wake.Spin = 300.f;
 	Wake.Power = 60.f;
 	Wake.Rise = 0.01f;
@@ -533,7 +535,8 @@ APWEnergyFX* APWEnergyFX::Impact(const UObject* WorldContext, const FVector& Whe
 	FX->AddPow(FVector(10.f, 0.f, 0.f), 340.f * Size, 0.24f);
 	FX->AddArcs(FMath::RoundToInt(5.f * FMath::Clamp(Size, 0.7f, 2.f)), 90.f * Size, 240.f * Size, FVector::ForwardVector, 110.f, 0.f, 0.36f);
 	// Weight: every hit is felt in the camera, and a heavy one breaks the street under it.
-	PWFeel::Shake(WorldContext, Where, FMath::Clamp(0.2f * Size, 0.1f, 0.65f), 2600.f);
+	PWFeel::Shake(WorldContext, Where, FMath::Clamp(0.34f * Size, 0.3f, 0.85f), 2600.f);
+	if (Size >= 1.5f) { PWFeel::Stop(WorldContext, 0.03f * Size); }
 	if (Size >= 0.95f && Size < 1.5f)
 	{
 		// An ordinary bolt still knocks something loose where it lands.
@@ -748,6 +751,8 @@ APWEnergyFX* APWEnergyFX::Explosion(const UObject* WorldContext, const FVector& 
 		FX->SetPaint(Splash, TEXT("Flow"), 5.f);
 	}
 	FX->AddPow(FVector::ZeroVector, FMath::Min(Radius * 2.2f, 1100.f), 0.28f);
+	PWFeel::Stop(WorldContext, 0.07f);
+	PWFeel::Kick(WorldContext, Where, 0.7f, Radius * 4.f);
 	FX->AddArcs(9, FMath::Min(Radius * 0.6f, 240.f), FMath::Min(Radius * 1.3f, 480.f), FVector::ForwardVector, 88.f, 0.f, 0.5f);
 	FX->AddRubble(12, 400.f, 950.f, 1.f);
 	FX->AddSplinters(38, 180.f, Radius * 1.2f, Radius * 4.f, 0.3f, 0.75f, 0.42f);
@@ -761,6 +766,8 @@ APWEnergyFX* APWEnergyFX::Nova(const UObject* WorldContext, const FVector& Where
 	APWEnergyFX* FX = Explosion(WorldContext, Where, Radius, Color);
 	if (!FX) { return nullptr; }
 	FX->Duration = FMath::Max(FX->Duration, 1.3f);
+	PWFeel::Stop(WorldContext, 0.13f);
+	PWFeel::Kick(WorldContext, Where, 1.f, Radius * 4.f);
 	const float R = Radius / 50.f;
 	// A pillar of light, and more waves running out along the street.
 	for (int32 i = 0; i < 2; ++i)
@@ -815,7 +822,7 @@ void APWEnergyFX::Play(const UObject* WorldContext, FName Key, const FVector& Wh
 	else if (Key == TEXT("ArcHeavyHit")) { Impact(WorldContext, Where, Way, 1.9f * Scale, Color); }
 	else if (Key == TEXT("ArcHitWorld")) { Impact(WorldContext, Where, Way, 0.7f * Scale, Color); }
 	else if (Key == TEXT("ArcBlast")) { Explosion(WorldContext, Where, 450.f * Scale, Color); }
-	else { Impact(WorldContext, Where, Way, Scale, Color); }
+	else { Impact(WorldContext, Where, Way, 1.3f * Scale, Color); }
 }
 
 void APWEnergyFX::Preload()

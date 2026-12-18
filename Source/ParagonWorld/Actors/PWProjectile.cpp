@@ -172,7 +172,7 @@ void APWProjectile::Explode(const FVector& Where)
 	}
 	APWEnergyFX::Explosion(this, Where, BlastRadius, APWEnergyFX::GetColor());
 	PWSound::Play(this, TEXT("ArcBlast"), Where);
-	PWFeel::Slam(this, Where, BlastRadius * 0.3f, 0.5f);
+	PWFeel::Slam(this, Where, BlastRadius * 0.3f, 0.8f);
 	Destroy();
 }
 

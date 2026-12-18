@@ -677,12 +677,15 @@ void APWPlayerCharacter::UpdateCameraFeel(float DeltaSeconds)
 	// Only sideways, up, down and tilting: the middle of the view never moves off what it was aimed at.
 	const float Amp = FMath::Square(CameraShake) * FMath::Max(0.f, Feel.Shake);
 	const float T = GetWorld() ? GetWorld()->GetTimeSeconds() * 22.f : 0.f;
-	const FVector Jolt(0.f, FMath::PerlinNoise1D(T) * 26.f * Amp, FMath::PerlinNoise1D(T + 71.3f) * 26.f * Amp + CameraDip);
+	const float Kick = FMath::Square(CameraKick) * FMath::Max(0.f, Feel.Shake);
+	const FVector Jolt(-34.f * Kick, FMath::PerlinNoise1D(T) * 26.f * Amp, FMath::PerlinNoise1D(T + 71.3f) * 26.f * Amp + CameraDip);
 	FollowCamera->SetRelativeLocationAndRotation(Jolt, FRotator(0.f, 0.f, FMath::PerlinNoise1D(T * 0.8f + 33.7f) * 5.f * Amp));
 	CameraShake = FMath::Max(0.f, CameraShake - 1.7f * DeltaSeconds);
+	CameraKick = FMath::Max(0.f, CameraKick - 4.5f * DeltaSeconds);
 
 	const float Rush = GetRush() * FMath::Max(0.f, Feel.SpeedView);
-	FollowCamera->SetFieldOfView(FMath::FInterpTo(FollowCamera->FieldOfView, 90.f + 13.f * Rush, DeltaSeconds, 3.5f));
+	CameraBaseView = FMath::FInterpTo(CameraBaseView, 90.f + 13.f * Rush, DeltaSeconds, 3.5f);
+	FollowCamera->SetFieldOfView(CameraBaseView + 6.f * Kick);
 	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, 450.f + 60.f * Rush, DeltaSeconds, 3.f);
 	FollowCamera->PostProcessSettings.MotionBlurAmount = 0.1f + 0.2f * Rush;
 }

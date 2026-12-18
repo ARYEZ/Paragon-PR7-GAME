@@ -2,6 +2,8 @@
 #include "Actors/PWPowerVisual.h"
 #include "Characters/PWPlayerCharacter.h"
 #include "Components/DecalComponent.h"
+#include "Containers/Ticker.h"
+#include "GameFramework/WorldSettings.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
@@ -10,6 +12,9 @@ namespace
 {
 	int32 GFeelCracks = 0;
 	int32 GFeelShakes = 0;
+	int32 GFeelStops = 0;
+	int32 GFeelStopNumber = 0; // which stop is the newest: an older one must not end it early
+	bool bFeelStopped = false;
 	TArray<TWeakObjectPtr<UDecalComponent>> GFeelCrackDecals;
 }
 
@@ -31,6 +36,40 @@ void PWFeel::Shake(const UObject* WorldContext, const FVector& Where, float Stre
 		Hero->ShakeCamera(Felt);
 		++GFeelShakes;
 	}
+}
+
+void PWFeel::Kick(const UObject* WorldContext, const FVector& Where, float Strength, float Radius)
+{
+	APWPlayerCharacter* Hero = WorldContext ? Cast<APWPlayerCharacter>(UGameplayStatics::GetPlayerPawn(WorldContext, 0)) : nullptr;
+	if (!Hero || Strength <= 0.f || Radius <= 0.f)
+	{
+		return;
+	}
+	Hero->KickCamera(Strength * FMath::Clamp(1.f - FVector::Dist(Hero->GetActorLocation(), Where) / Radius, 0.f, 1.f));
+}
+
+void PWFeel::Stop(const UObject* WorldContext, float Seconds)
+{
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	Seconds = FMath::Min(Seconds * Get().HitPause, 0.2f);
+	if (!World || !World->IsGameWorld() || Seconds < 0.01f)
+	{
+		return;
+	}
+	UGameplayStatics::SetGlobalTimeDilation(World, 0.05f);
+	bFeelStopped = true;
+	++GFeelStops;
+	const int32 Number = ++GFeelStopNumber;
+	// (The ticker counts real seconds, which is what is wanted while the world's own clock crawls.)
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Weak = TWeakObjectPtr<UWorld>(World), Number](float)
+	{
+		if (Number == GFeelStopNumber)
+		{
+			bFeelStopped = false;
+			if (Weak.IsValid()) { UGameplayStatics::SetGlobalTimeDilation(Weak.Get(), 1.f); }
+		}
+		return false;
+	}), Seconds);
 }
 
 bool PWFeel::FindGround(const UObject* WorldContext, const FVector& Where, FVector& OutGround, FVector& OutNormal, float Depth)
@@ -120,3 +159,5 @@ void PWFeel::Slam(const UObject* WorldContext, const FVector& Where, float Crack
 
 int32 PWFeel::GetNumCracks() { return GFeelCracks; }
 int32 PWFeel::GetNumShakes() { return GFeelShakes; }
+int32 PWFeel::GetNumStops() { return GFeelStops; }
+bool PWFeel::IsStopped() { return bFeelStopped; }
