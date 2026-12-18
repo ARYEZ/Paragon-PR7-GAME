@@ -1,4 +1,5 @@
 #include "Actors/PWEnergyFX.h"
+#include "Actors/PWCityLook.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Characters/PWCharacterBase.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -17,7 +18,7 @@ namespace PWEnergyArt
 	static const TCHAR* const Shapes[] = { TEXT("Tube"), TEXT("Cone"), TEXT("Comet"), TEXT("Orb"), TEXT("Ring"), TEXT("Helix"), TEXT("Shard"), TEXT("Burst"),
 		TEXT("Arc1"), TEXT("Arc2"), TEXT("Arc3"), TEXT("Arc4"), TEXT("Star1"), TEXT("Star2"), TEXT("Crackle1"), TEXT("Crackle2"), TEXT("Ragged"), TEXT("Dome"), TEXT("Crown"),
 		TEXT("Chunk1"), TEXT("Chunk2"), TEXT("Chunk3") };
-	static TAutoConsoleVariable<float> CVarInk(TEXT("pw.ArcInk"), 1.f, TEXT("Energy powers: 0 = soft glows, 1 = inked with hard edges and a dark line."));
+	static TAutoConsoleVariable<float> CVarInk(TEXT("pw.ArcInk"), -1.f, TEXT("Energy powers: 0 = light as it would really look, 1 = inked like a comic with hard edges and a dark line, -1 = whichever fits the look of the game (the comic ink on F7)."));
 
 	/** Loaded once and never let go of. */
 	template <typename T> static T* Find(const FString& Path)
@@ -66,7 +67,14 @@ APWEnergyFX::APWEnergyFX()
 	Rubble->SetCanEverAffectNavigation(false);
 }
 
-float APWEnergyFX::GetInk() { return FMath::Clamp(PWEnergyArt::CVarInk.GetValueOnGameThread(), 0.f, 1.f); }
+float APWEnergyFX::GetInk(const UObject* WorldContext)
+{
+	const float Asked = PWEnergyArt::CVarInk.GetValueOnGameThread();
+	if (Asked >= 0.f) { return FMath::Clamp(Asked, 0.f, 1.f); }
+	// Flat inked shapes belong on a comic page; over the realistic city the same powers are drawn as light.
+	const APWCityLook* Look = APWCityLook::Get(WorldContext);
+	return Look && Look->IsInkOn() ? 1.f : 0.f;
+}
 
 APWEnergyFX* APWEnergyFX::Make(const UObject* WorldContext, const FVector& Where, const FVector& Direction, const FLinearColor& Color, float Seconds)
 {
@@ -103,7 +111,7 @@ APWEnergyFX::FPiece& APWEnergyFX::AddShape(const TCHAR* Shape, float Delay, floa
 	Mesh->RegisterComponent();
 	UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(bFlash ? PWEnergyArt::Flare() : PWEnergyArt::Glow(), this);
 	Paint->SetVectorParameterValue(TEXT("Tint"), Tint);
-	Paint->SetScalarParameterValue(TEXT("Ink"), GetInk());
+	Paint->SetScalarParameterValue(TEXT("Ink"), GetInk(this));
 	Mesh->SetMaterial(0, Paint);
 	Kept.Add(Mesh);
 	Kept.Add(Paint);
@@ -194,6 +202,19 @@ void APWEnergyFX::AddArcs(int32 Count, float LengthFrom, float LengthTo, const F
 
 void APWEnergyFX::AddPow(const FVector& Place, float Size, float Seconds)
 {
+	if (GetInk(this) < 0.5f)
+	{
+		// As light: a hard white flare that is gone at once, and the air left glowing where it was.
+		FPiece& Flare = AddFlat(TEXT("Star1"), Place, Size * 0.2f, Size * 0.7f, 0.f, Seconds * 0.45f);
+		Flare.Bright = 2.2f;
+		Flare.Power = 2.f;
+		Flare.Grow = 0.2f;
+		SetPaint(Flare, TEXT("Hot"), 3.f);
+		AddFlash(Place, Size * 0.5f, Size * 1.1f, 0.f, Seconds, 1.2f);
+		AddFlash(Place, Size * 0.6f, Size * 0.35f, Seconds * 0.5f, 0.5f, 0.3f);
+		Duration = FMath::Max(Duration, Seconds * 0.5f + 0.55f);
+		return;
+	}
 	FPiece& Black = AddFlat(TEXT("Star2"), Place, Size * 0.55f, Size * 1.25f, 0.f, Seconds * 0.6f, true);
 	Black.Power = 8.f;
 	Black.Grow = 0.25f;
@@ -433,7 +454,7 @@ APWEnergyFX* APWEnergyFX::Flash(const UObject* WorldContext, const FVector& Wher
 	Ring.SizeA = FVector(0.2f * Size);
 	Ring.SizeB = FVector(0.85f * Size);
 	FX->AddPow(FVector(14.f, 0.f, 0.f), 210.f * Size, 0.16f);
-	if (Size >= 1.5f) { PWFeel::Shake(WorldContext, Where, 0.22f, 900.f); } // the kick of a big shot
+	PWFeel::Shake(WorldContext, Where, Size >= 1.5f ? 0.34f : 0.07f, 900.f); // the kick of the shot
 	FX->AddArcs(3, 60.f * Size, 140.f * Size, FVector::ForwardVector, 75.f, 0.f, 0.22f);
 	FX->AddSplinters(6, 28.f, 500.f, 1300.f, 0.1f, 0.22f, 0.3f * Size);
 	FX->SetLamp(5000.f * Size, 420.f * Size);
@@ -512,7 +533,17 @@ APWEnergyFX* APWEnergyFX::Impact(const UObject* WorldContext, const FVector& Whe
 	FX->AddPow(FVector(10.f, 0.f, 0.f), 340.f * Size, 0.24f);
 	FX->AddArcs(FMath::RoundToInt(5.f * FMath::Clamp(Size, 0.7f, 2.f)), 90.f * Size, 240.f * Size, FVector::ForwardVector, 110.f, 0.f, 0.36f);
 	// Weight: every hit is felt in the camera, and a heavy one breaks the street under it.
-	PWFeel::Shake(WorldContext, Where, FMath::Clamp(0.14f * Size, 0.08f, 0.5f), 2600.f);
+	PWFeel::Shake(WorldContext, Where, FMath::Clamp(0.2f * Size, 0.1f, 0.65f), 2600.f);
+	if (Size >= 0.95f && Size < 1.5f)
+	{
+		// An ordinary bolt still knocks something loose where it lands.
+		FVector Ground, Up;
+		if (PWFeel::FindGround(WorldContext, Where, Ground, Up, 200.f))
+		{
+			FX->AddRubble(3, 250.f, 550.f, 0.6f);
+			PWFeel::Dust(WorldContext, Ground, Up, 60.f * Size, 3, 0.6f);
+		}
+	}
 	if (Size >= 1.5f)
 	{
 		FX->AddRubble(9, 350.f, 800.f, 0.9f);
@@ -612,7 +643,7 @@ APWEnergyFX* APWEnergyFX::Cone(const UObject* WorldContext, const FVector& Origi
 	FX->AddPow(FVector(20.f, 0.f, 0.f), 300.f, 0.2f);
 	FX->AddArcs(8, Range * 0.5f, Range * 0.95f, FVector::ForwardVector, HalfAngleDegrees, 0.f, 0.42f);
 	FPiece& Dots = FX->AddFlat(TEXT("Crackle1"), FVector(Range * 0.55f, 0.f, 0.f), Range * 0.4f, Range * 1.1f, 0.06f, 0.4f);
-	Dots.Bright = 2.f;
+	Dots.Bright = GetInk(FX) < 0.5f ? 0.3f : 2.f; // (comic dots; as light they are no more than a few sparks)
 	Dots.Power = 3.f;
 	FX->AddSplinters(34, HalfAngleDegrees, Range * 1.6f, Range * 3.2f, 0.2f, 0.5f, 0.36f);
 	FX->SetLamp(12000.f, Range * 0.9f, FVector(Range * 0.3f, 0.f, 0.f));
@@ -655,7 +686,7 @@ APWEnergyFX* APWEnergyFX::Charge(APWCharacterBase* Holder, float Seconds, float 
 	FX->AddArcs(NumArcs, (bWholeBody ? 90.f : 45.f) * Size, (bWholeBody ? 170.f : 100.f) * Size, FVector::ForwardVector, 180.f, 0.f, Seconds);
 	FX->HoldLast(NumArcs, 0.35f);
 	FPiece& Dots = FX->AddFlat(TEXT("Crackle2"), FVector::ZeroVector, 50.f * Size, 170.f * Size, 0.f, Seconds);
-	Dots.Bright = 1.8f;
+	Dots.Bright = GetInk(FX) < 0.5f ? 0.3f : 1.8f;
 	Dots.Power = 40.f;
 	Dots.Rise = 0.5f;
 	Dots.Flicker = 12.f;

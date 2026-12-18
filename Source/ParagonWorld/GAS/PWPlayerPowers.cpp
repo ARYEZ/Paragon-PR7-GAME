@@ -396,7 +396,7 @@ bool UPWAbility_ArcWave::ExecutePower(APWCharacterBase* Character)
 	}
 	APWEnergyFX::Cone(Character, Origin + Forward * 60.f + FVector(0.f, 0.f, 25.f), Forward, Range, HalfAngleDegrees, APWEnergyFX::GetColor());
 	PWSound::Play(Character, TEXT("ArcWave"), Origin);
-	PWFeel::Shake(Character, Origin, 0.25f, 2500.f);
+	PWFeel::Shake(Character, Origin, 0.35f, 2500.f);
 	return false;
 }
 
@@ -486,7 +486,8 @@ void UPWAbility_Longshot::Release(APWCharacterBase* Character)
 	APWEnergyFX::Impact(Character, End, bBlocked ? FVector(Wall.ImpactNormal) : Back, 2.3f, APWEnergyFX::GetColor());
 	PWSound::Play(Character, TEXT("ArcBeam"), Start);
 	PWSound::Play(Character, TEXT("ArcHit"), End, 1.4f);
-	PWFeel::Shake(Character, Start, 0.4f, 2000.f);
+	PWFeel::Shake(Character, Start, 0.55f, 2000.f);
+	Character->HitPause(0.07f, false); // the shot holds her for a beat
 }
 
 UPWAbility_Daybreak::UPWAbility_Daybreak()
@@ -515,6 +516,7 @@ void UPWAbility_Daybreak::Release(APWCharacterBase* Character)
 	APWEnergyFX::Nova(Character, Center, Radius, APWEnergyFX::GetColor());
 	PWSound::Play(Character, TEXT("ArcNova"), Center);
 	PWFeel::Slam(Character, Center, 420.f, 1.f);
+	Character->HitPause(0.1f, false); // everything she has leaves at once
 }
 
 // ---------------------------------------------------------------------------

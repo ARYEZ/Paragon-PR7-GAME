@@ -50,7 +50,7 @@ public:
 	// --- For the self-test ---
 	static int32 GetNumPlayed();
 	/** 0: soft glows. 1: inked, with hard edges and a dark line (the console's pw.ArcInk). */
-	static float GetInk();
+	static float GetInk(const UObject* WorldContext);
 	static TArray<FString> GetMissing();
 
 protected:

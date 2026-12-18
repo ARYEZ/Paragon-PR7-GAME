@@ -188,8 +188,8 @@ public:
 	// --- Archetype: what kind of hero this is. 0 Adept (balanced), 1 Striker, 2 Bulwark, 3 Warden. Saved. ---
 	static const int32 NumArchetypes = 4;
 	int32 GetArchetype() const { return Archetype; }
-	/** Free at level 1; later it costs the price of a respec. */
-	int32 GetArchetypeChangeCost() const { return HeroLevel <= 1 ? 0 : GetRespecCost(); }
+	/** Free at level 1; later it costs the price of a respec. Always free when playing from inside the editor, so that every set can be tried. */
+	int32 GetArchetypeChangeCost() const;
 	bool SetArchetype(int32 NewArchetype);
 	static FString GetArchetypeName(int32 Type);
 

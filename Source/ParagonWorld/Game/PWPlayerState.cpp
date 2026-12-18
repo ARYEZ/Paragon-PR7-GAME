@@ -226,6 +226,14 @@ float APWPlayerState::GetArchetypeCritChance(int32 Type) { return PWArchetype(Ty
 float APWPlayerState::GetArchetypeControlScale(int32 Type) { return PWArchetype(Type).Control; }
 float APWPlayerState::GetArchetypeReflect(int32 Type) { return PWArchetype(Type).Reflect; }
 
+int32 APWPlayerState::GetArchetypeChangeCost() const
+{
+	// Pressing Play in the editor is how the game is tried out: nobody should have to earn influence to look at a power set.
+	const UWorld* World = GetWorld();
+	if (World && World->WorldType == EWorldType::PIE) { return 0; }
+	return HeroLevel <= 1 ? 0 : GetRespecCost();
+}
+
 bool APWPlayerState::SetArchetype(int32 NewArchetype)
 {
 	NewArchetype = FMath::Clamp(NewArchetype, 0, NumArchetypes - 1);

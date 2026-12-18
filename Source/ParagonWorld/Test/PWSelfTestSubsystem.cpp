@@ -6879,6 +6879,17 @@ void UPWSelfTestSubsystem::BuildSteps()
 		const TArray<FString> Licensed = PWSound::GetLicensed();
 		const bool bArcWhole = !Missing.ContainsByPredicate([](const FString& Name) { return Name.StartsWith(TEXT("Arc")); });
 		Check(bArcWhole, FString::Printf(TEXT("Arclight has every one of its sounds (%d sounds come from the bought library: %s)"), Licensed.Num(), *FString::Join(Licensed, TEXT(" "))));
+		// The energy powers are drawn as light over the realistic city and inked only while the comic look is on.
+		if (APWCityLook* Look = APWCityLook::Get(this))
+		{
+			const bool bWas = Look->IsInkOn();
+			Look->SetInk(false);
+			const float Plain = APWEnergyFX::GetInk(this);
+			Look->SetInk(true);
+			const float Inked = APWEnergyFX::GetInk(this);
+			Look->SetInk(bWas);
+			Check(Plain == 0.f && (Inked == 1.f || !Look->HasInk()), FString::Printf(TEXT("Energy powers follow the look of the game (ink off %.0f, ink on %.0f)"), Plain, Inked));
+		}
 	});
 	Add(TEXT("Feel: a light hit, then a heavy one"), 0.8f, [this]()
 	{
