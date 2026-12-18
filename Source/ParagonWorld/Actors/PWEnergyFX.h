@@ -73,6 +73,7 @@ protected:
 		bool bFlatShape = false;   // a flat shape of ours (it faces X) and not the engine's card
 		bool bBall = false;        // thins out when the camera is inside it
 		bool bShell = false;       // a ring: thins out while its wall passes the camera
+		float Stretch = 0.f;       // a beam behind a flying bolt: reaches back to where it was fired, at most this far (cm)
 		float Flicker = 0.f;       // times a second it jumps to another turn (lightning never holds still)
 		float Roll = 0.f;
 		float Blink = 1.f;
@@ -95,6 +96,8 @@ protected:
 	FPiece& AddShape(const TCHAR* Shape, float Delay, float Life);
 	/** A flash that always faces the viewer. Size in cm across. */
 	FPiece& AddFlash(const FVector& Place, float SizeFrom, float SizeTo, float Delay, float Life, float Bright = 1.f);
+	/** A beam drawn the comic way, in solid bands: a broad white core, a pale edge to it and a sheath of the power's colour. */
+	void AddBands(float Length, float Width, float Delay, float Life, float Stretch = 0.f);
 	void SetPaint(FPiece& Piece, const TCHAR* Name, float Value);
 	/** A flat shape of ours turned to the viewer: an impact star, a swarm of crackle dots. Size in cm across. Ink: one flat tone (black, by default) instead of glowing. */
 	FPiece& AddFlat(const TCHAR* Shape, const FVector& Place, float SizeFrom, float SizeTo, float Delay, float Life, bool bInk = false, const FLinearColor& InkColor = FLinearColor::Black);
@@ -125,6 +128,7 @@ protected:
 	TWeakObjectPtr<AActor> Follow;      // gone = the effect is over
 	TWeakObjectPtr<class APWCharacterBase> Hands; // stays at this character's hands
 	bool bFollowing = false;
+	FVector StretchFrom = FVector::ZeroVector;
 	bool bGathering = false;            // splinters fly in instead of out
 	float Duration = 0.5f;
 	float Age = 0.f;

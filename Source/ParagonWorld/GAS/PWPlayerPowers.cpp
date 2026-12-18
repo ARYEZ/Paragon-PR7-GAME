@@ -483,7 +483,7 @@ void UPWAbility_Longshot::Release(APWCharacterBase* Character)
 		End += Back * Target->GetSimpleCollisionRadius() * 0.8f;
 		if (UPWCombatLibrary::ApplyDamage(Character, Target, Damage)) { UPWCombatLibrary::Knockback(Target, Start, 900.f, 350.f); }
 	}
-	APWEnergyFX::Beam(Character, Start, End, 58.f, 0.6f, APWEnergyFX::GetColor());
+	APWEnergyFX::Beam(Character, Start, End, 80.f, 0.6f, APWEnergyFX::GetColor());
 	APWEnergyFX::Impact(Character, End, bBlocked ? FVector(Wall.ImpactNormal) : Back, 2.3f, APWEnergyFX::GetColor());
 	PWSound::Play(Character, TEXT("ArcBeam"), Start);
 	PWSound::Play(Character, TEXT("ArcHit"), End, 1.4f);

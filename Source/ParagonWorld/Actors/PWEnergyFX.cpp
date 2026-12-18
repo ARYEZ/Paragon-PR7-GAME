@@ -176,6 +176,40 @@ APWEnergyFX::FPiece& APWEnergyFX::AddFlat(const TCHAR* Shape, const FVector& Pla
 	return Piece;
 }
 
+void APWEnergyFX::AddBands(float Length, float Width, float Delay, float Life, float Stretch)
+{
+	if (!PWEnergyArt::Ink()) { return; }
+	const FLinearColor White(0.9f, 0.97f, 1.f);
+	struct FBand { float Wide; FLinearColor Color; float Strong; };
+	const FBand Bands[] = {
+		{ 1.f, FLinearColor(Tint.R * 0.25f, Tint.G * 0.55f, Tint.B), 0.3f }, // (the paint is four times as strong as its colour: these keep each band its own tone)
+		{ 0.62f, FMath::Lerp(Tint, White, 0.5f), 0.32f },
+		{ 0.5f, White, 0.5f }, // (bright enough to bloom a little: the core is the light itself)
+	};
+	int32 Order = 1;
+	for (const FBand& Band : Bands)
+	{
+		FPiece& Tube = AddShape(TEXT("Tube"), Delay, Life);
+		const float W = Width * Band.Wide / 100.f;
+		Tube.SizeA = FVector(Length / 100.f, W, W);
+		Tube.SizeB = FVector(Length / 100.f, W * 0.12f, W * 0.12f);
+		Tube.Grow = 2.6f; // holds its width, then pinches shut
+		Tube.Power = 6.f;
+		Tube.Rise = 0.01f;
+		Tube.Bright = Band.Strong;
+		Tube.Stretch = Stretch;
+		UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(PWEnergyArt::Ink(), this);
+		Paint->SetVectorParameterValue(TEXT("Tint"), Band.Color);
+		if (UStaticMeshComponent* Mesh = Tube.Mesh.Get())
+		{
+			Mesh->SetMaterial(0, Paint);
+			Mesh->SetTranslucentSortPriority(Order++); // the core over the edge over the sheath
+		}
+		Kept.Add(Paint);
+		Tube.Paint = Paint;
+	}
+}
+
 void APWEnergyFX::AddArcs(int32 Count, float LengthFrom, float LengthTo, const FVector& Way, float SpreadDegrees, float Delay, float Life, const FVector& Place)
 {
 	static const TCHAR* const Forks[] = { TEXT("Arc1"), TEXT("Arc2"), TEXT("Arc3"), TEXT("Arc4") };
@@ -332,7 +366,7 @@ void APWEnergyFX::Tick(float DeltaSeconds)
 	}
 	else if (bFollowing)
 	{
-		EndSoon(0.06f);
+		EndSoon(0.14f); // (the beam stands for a moment after the bolt has landed)
 	}
 	if (Age >= Duration || (CutAt >= 0.f && Age - CutAt >= CutFor))
 	{
@@ -365,8 +399,15 @@ void APWEnergyFX::PlacePieces(float DeltaSeconds)
 			Piece.Blink = FMath::FRand() < 0.2f ? 0.f : FMath::FRandRange(0.7f, 1.f);
 		}
 		const float G = FMath::Pow(T, Piece.Grow);
-		const FVector Place = Here.TransformPosition(FMath::Lerp(Piece.PlaceA, Piece.PlaceB, G));
+		FVector Place = Here.TransformPosition(FMath::Lerp(Piece.PlaceA, Piece.PlaceB, G));
 		FVector Size = FMath::Lerp(Piece.SizeA, Piece.SizeB, G).ComponentMax(FVector(0.001f));
+		if (Piece.Stretch > 0.f)
+		{
+			// From the bolt back towards the hand that fired it.
+			const float Reach = FMath::Clamp(static_cast<float>(FVector::Dist(StretchFrom, Here.GetLocation())), 1.f, Piece.Stretch);
+			Size.X = Reach / 100.f;
+			Place = Here.TransformPosition(FVector(-Reach, 0.f, 0.f));
+		}
 		const float ToEye = FVector::Dist(Eye, Place);
 		// Never a screen full of white: flashes stay smaller than the view, and a ball the camera is inside of goes thin.
 		float Near = 1.f;
@@ -471,42 +512,15 @@ APWEnergyFX* APWEnergyFX::Bolt(AActor* Projectile, float Size, const FLinearColo
 	if (!FX) { return nullptr; }
 	FX->Follow = Projectile;
 	FX->bFollowing = true;
-	// The outer comet, a thinner white-hot one inside it, and a flare at the head.
-	FPiece& Outer = FX->AddShape(TEXT("Comet"), 0.f, 6.f);
-	Outer.SizeA = Outer.SizeB = FVector(6.f, 1.15f, 1.15f) * Size; // (long and thick: a beam of force, not a dart)
-	Outer.Spin = 540.f;
-	Outer.Power = 60.f;
-	Outer.Rise = 0.008f;
-	FX->SetPaint(Outer, TEXT("Flow"), -5.f);
-	FX->SetPaint(Outer, TEXT("SoftEnds"), 1.f);
-	FX->SetPaint(Outer, TEXT("StartSoft"), 0.75f);
-	FX->SetPaint(Outer, TEXT("EndSoft"), 0.02f);
-	FPiece& Inner = FX->AddShape(TEXT("Comet"), 0.f, 6.f);
-	Inner.SizeA = Inner.SizeB = FVector(4.6f, 0.56f, 0.56f) * Size;
-	Inner.Spin = -900.f;
-	Inner.Power = 60.f;
-	Inner.Rise = 0.005f;
-	Inner.Bright = 1.2f;
-	FX->SetPaint(Inner, TEXT("Hot"), 2.5f);
-	FX->SetPaint(Inner, TEXT("SoftEnds"), 1.f);
-	FX->SetPaint(Inner, TEXT("StartSoft"), 0.6f);
-	FX->SetPaint(Inner, TEXT("EndSoft"), 0.02f);
+	// A thick beam of force in solid bands, reaching back to the hand, and a flare at its head.
+	FX->StretchFrom = Projectile->GetActorLocation();
+	FX->AddBands(100.f, 46.f * Size, 0.f, 6.f, 2200.f);
+	for (int32 i = FX->Pieces.Num() - 3; i >= 0 && i < FX->Pieces.Num(); ++i) { FX->Pieces[i].Power = 60.f; FX->Pieces[i].SizeB = FX->Pieces[i].SizeA; }
 	FPiece& Head = FX->AddFlash(FVector(-6.f, 0.f, 0.f) * Size, 155.f * Size, 155.f * Size, 0.f, 6.f, 0.9f);
 	Head.Power = 60.f;
 	Head.Rise = 0.005f;
 	FX->SetPaint(Head, TEXT("RayAmount"), 0.4f);
-	// A torn wake behind it, and lightning crawling round it all the way.
-	FPiece& Wake = FX->AddShape(TEXT("Ragged"), 0.f, 6.f);
-	Wake.PlaceA = Wake.PlaceB = FVector(-420.f * Size, 0.f, 0.f);
-	Wake.SizeA = Wake.SizeB = FVector(3.2f, 0.82f, 0.82f) * Size;
-	Wake.Spin = 300.f;
-	Wake.Power = 60.f;
-	Wake.Rise = 0.01f;
-	Wake.Bright = 1.3f;
-	FX->SetPaint(Wake, TEXT("Flow"), -7.f);
-	FX->SetPaint(Wake, TEXT("SoftEnds"), 1.f);
-	FX->SetPaint(Wake, TEXT("StartSoft"), 0.7f);
-	FX->SetPaint(Wake, TEXT("EndSoft"), 0.05f);
+	// Lightning crawling round it all the way.
 	FX->AddArcs(4, 70.f * Size, 150.f * Size, -FVector::ForwardVector, 55.f, 0.f, 6.f);
 	FX->HoldLast(4, 0.005f);
 	FX->SetLamp(4500.f * Size, 450.f * Size);
@@ -574,14 +588,17 @@ APWEnergyFX* APWEnergyFX::Beam(const UObject* WorldContext, const FVector& Start
 		{ TEXT("Ragged"), 1.25f, 1.f, 0.6f, 1.f, 160.f, L * 0.35f, 9.f },
 		{ TEXT("Tube"), 0.36f, 2.2f, 3.f, 0.8f, -200.f, L * 0.2f, 12.f },
 	};
+	FX->AddBands(Length, Width, 0.f, Seconds);
+	const bool bInked = GetInk(FX) >= 0.5f;
 	for (const FLayer& Layer : Layers)
 	{
+		if (bInked || Layer.Shape != Layers[0].Shape) { continue; } // (as light, the torn outer layer stays as a glow round the bands)
 		FPiece& Tube = FX->AddShape(Layer.Shape, 0.f, Seconds * Layer.Life);
 		Tube.SizeA = FVector(L, W * Layer.Wide, W * Layer.Wide);
 		Tube.SizeB = FVector(L, W * Layer.Wide * 0.15f, W * Layer.Wide * 0.15f);
 		Tube.Grow = 2.2f; // holds its width, then pinches out
 		Tube.Spin = Layer.Spin;
-		Tube.Bright = Layer.Bright;
+		Tube.Bright = Layer.Bright * 0.6f;
 		Tube.Power = 3.f;
 		FX->SetPaint(Tube, TEXT("Hot"), Layer.Hot);
 		FX->SetPaint(Tube, TEXT("AlongCount"), FMath::Max(2.f, Layer.Along));
