@@ -89,6 +89,9 @@ public:
 	/** How many of the map's sky, sun, fog and picture-grade pieces are switched with the hero. */
 	int32 GetNumSkyPieces() const { return SkyPieces.Num() + SkyGrades.Num(); }
 	int32 GetNumLamps() const { return NumLamps; }
+	/** Banners, wall lamps and benches put along this place's bare walls. */
+	int32 GetNumDressing() const { return Dressing.Num(); }
+	const TArray<FVector>& GetDressing() const { return Dressing; }
 
 	/** Build the plain rooms even when the map is there (tests: this is what a player without the map packs gets). */
 	static bool bForceBare;
@@ -108,6 +111,9 @@ protected:
 	float WalkLength(const FVector& From, const FVector& To) const;
 	/** Spreads out from the way in as a person on foot would, and marks the floor that reaches. */
 	void WalkAsHero();
+	/** Hangs our own banners, lamps and benches on bare walls beside the floor that is played on. */
+	void DressWalls();
+	UStaticMeshComponent* AddProp(const TCHAR* Name, const FTransform& At, const FLinearColor& Color, float Shine, bool bSolid);
 
 	FPWInteriorSettings Def;
 	EPWInteriorState State = EPWInteriorState::Idle;
@@ -131,4 +137,6 @@ protected:
 	int32 NumHeroOnly = 0;
 	int32 NumLamps = 0;
 	int32 NumLampsFreed = 0;
+	/** Where each piece of wall dressing is (the foot of the wall). */
+	TArray<FVector> Dressing;
 };

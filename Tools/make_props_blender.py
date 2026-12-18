@@ -109,3 +109,61 @@ for z in (22.0, 46.0, 70.0):
 box(bm, (-9, -38.2, 44), (9, -36.8, 58))                            # the clock face
 box(bm, (-10, -10, 90), (10, 10, 93), 1.0)                          # a lamp on the cap
 save(bm, 'DeviceGlow')
+
+# ---- dressing for the walls of a bare place. Each is built against a wall that stands at x = 0 and reaches out along
+# +x into the room, with the floor at z = 0. Nothing reaches further than 60 from the wall, so no path is crossed. ----
+# The banner: a rod on two arms, high on the wall, with a long cloth hanging from it.
+bm = bmesh.new()
+box(bm, (0, -62, 486), (4, 62, 514), 1.0)                           # the plate on the wall
+for y in (-52.0, 52.0):
+    box(bm, (0, y - 3, 494), (26, y + 3, 500), 0.8)                 # the arms
+drum_made = bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=3.2, radius2=3.2, depth=124)
+for v in drum_made['verts']:                                        # the rod, lying along the wall
+    v.co.x, v.co.y, v.co.z = v.co.x + 22, v.co.z, v.co.y + 497
+box(bm, (19.5, -48, 196), (24.5, 48, 202), 0.8)                     # the weight in the hem
+save(bm, 'BannerRod')
+
+bm = bmesh.new()
+box(bm, (21, -45, 200), (23, 45, 496))                              # the cloth
+save(bm, 'BannerCloth')
+
+bm = bmesh.new()                                                    # the mark on it: a risen sun over three bars
+drum_made = bmesh.ops.create_cone(bm, cap_ends=True, segments=20, radius1=21, radius2=21, depth=3.4)
+for v in drum_made['verts']:
+    v.co.x, v.co.y, v.co.z = v.co.z + 22, v.co.y, v.co.x + 400
+for step in range(7):
+    a = math.radians(-90 + step * 30)
+    y, z = 34 * math.sin(a), 400 + 34 * math.cos(a)
+    box(bm, (20.3, y - 3, z - 3), (23.7, y + 3, z + 3))
+for z in (336.0, 318.0, 300.0):
+    half = 30 - (336.0 - z) * 0.45
+    box(bm, (20.3, -half, z - 4), (23.7, half, z + 4))
+box(bm, (20.3, -41, 208), (23.7, 41, 214))                          # and a line along the hem
+box(bm, (20.3, -41, 478), (23.7, 41, 484))                          # and under the rod
+save(bm, 'BannerMark')
+
+# The wall lamp: a hooded box that throws its light down the wall.
+bm = bmesh.new()
+box(bm, (0, -26, 262), (5, 26, 300), 1.0)                           # the plate
+box(bm, (4, -22, 284), (30, 22, 294), 1.5)                          # the hood
+box(bm, (4, -22, 268), (9, 22, 286), 1.0)
+for y in (-22.0, 19.0):
+    box(bm, (4, y, 270), (28, y + 3, 286), 0.6)                     # its cheeks
+save(bm, 'WallLamp')
+
+bm = bmesh.new()
+box(bm, (9.5, -18.5, 277), (26, 18.5, 283))                         # the lit glass under the hood
+save(bm, 'WallLampGlow')
+
+# The bench: a slab on two blocks, backed against the wall.
+bm = bmesh.new()
+box(bm, (4, -110, 40), (56, 110, 50), 2.0)                          # the seat
+for y in (-84.0, 84.0):
+    box(bm, (8, y - 12, 0), (52, y + 12, 40), 1.5)                  # the blocks
+box(bm, (0, -110, 50), (8, 110, 92), 2.0)                           # the back
+save(bm, 'Bench')
+
+bm = bmesh.new()
+box(bm, (10, -104, 36.5), (50, -90, 39.5))                          # a line of light under each end of the seat
+box(bm, (10, 90, 36.5), (50, 104, 39.5))
+save(bm, 'BenchGlow')

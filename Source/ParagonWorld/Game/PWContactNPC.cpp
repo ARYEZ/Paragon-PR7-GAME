@@ -52,7 +52,8 @@ void APWContactNPC::BeginPlay()
 	HomeYaw = GetActorRotation().Yaw;
 
 	const UPWAssetSettings* Settings = UPWAssetSettings::Get();
-	const FPWCharacterVisual& Visual = (bRiftContact && !Settings->RiftContact.Mesh.IsNull()) ? Settings->RiftContact : Settings->Contact;
+	const FPWCharacterVisual& Visual = (bRiftContact && !Settings->RiftContact.Mesh.IsNull()) ? Settings->RiftContact
+		: (bBreachContact && !Settings->BreachContact.Mesh.IsNull()) ? Settings->BreachContact : Settings->Contact;
 	if (bWatchContact && Settings->WatchContact.Mesh.LoadSynchronous())
 	{
 		// Her look is a costume: a model with its hair and clothes as further pieces.

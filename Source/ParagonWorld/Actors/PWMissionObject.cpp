@@ -86,7 +86,7 @@ void APWMissionObject::Dress()
 	LightsPaint = Lights->CreateAndSetMaterialInstanceDynamic(0);
 	if (LightsPaint)
 	{
-		LightsPaint->SetVectorParameterValue(TEXT("Color"), bBomb ? FLinearColor(1.f, 0.1f, 0.06f) : ObjectColor);
+		LightsPaint->SetVectorParameterValue(TEXT("Color"), bBomb ? FLinearColor(1.f, 0.1f, 0.06f) : FLinearColor(1.f, 0.5f, 0.06f));
 	}
 	Light->SetWorldLocation(Ground + FVector(0.f, 0.f, 110.f));
 }
@@ -144,7 +144,8 @@ void APWMissionObject::Tick(float DeltaSeconds)
 	if (bModel)
 	{
 		// (A case stands where it was left; its lights do the beckoning.)
-		if (LightsPaint) { LightsPaint->SetScalarParameterValue(TEXT("Strength"), 9.f * Beat); }
+		// (Any stronger and the gold of a case burns out to white.)
+		if (LightsPaint) { LightsPaint->SetScalarParameterValue(TEXT("Strength"), (bBomb ? 7.f : 2.6f) * Beat); }
 	}
 	else
 	{

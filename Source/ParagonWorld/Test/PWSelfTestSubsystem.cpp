@@ -3856,6 +3856,25 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!GM() || GM()->GetMissionType() != EPWMissionType::Defuse || SavedA < 2.f) { return; }
 		Check(GM()->GetRecoverCount() == 1 && GM()->GetMissionState() == EPWMissionState::Active, FString::Printf(TEXT("one bomb defused, the rest still ticking (%s)"), *GM()->GetMissionObjectiveText()));
 	});
+	Add(TEXT("Step back from the bomb"), 0.5f, [this]()
+	{
+		// A look at the device itself, from where the hero is not standing in it.
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM() || GM()->GetMissionType() != EPWMissionType::Defuse) { return; }
+		for (const TWeakObjectPtr<APWMissionObject>& Bomb : GM()->GetMissionObjects())
+		{
+			if (Bomb.IsValid())
+			{
+				TeleportHero(Bomb->GetActorLocation() + FVector(-190.f, 150.f, 50.f));
+				if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-22.f, 0.f, 0.f)); }
+				break;
+			}
+		}
+	});
+	Add(TEXT("The bomb, seen"), 0.3f, [this]()
+	{
+		if (GM() && GM()->GetMissionType() == EPWMissionType::Defuse) { Shot(TEXT("27b_bomb_device")); }
+	});
 	Add(TEXT("Clock runs out"), 0.3f, [this]()
 	{
 		APWPlayerState* PS = HeroState();
@@ -7513,6 +7532,28 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 		{ TEXT("hostage"), 2, 1, false, TEXT("77_door_hostage") },
 		{ TEXT("raid under the open sky"), 0, 2, false, TEXT("79_door_terrace") },
 		{ TEXT("raid without the map packs"), 0, 0, true, TEXT("78_door_plain_rooms") } };
+	Add(TEXT("Doors: walk up to the captain"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWContactNPC* Dask = GM() ? GM()->GetBreachContact() : nullptr;
+		if (!H || !Dask) { return; }
+		const UPWAssetSettings* Settings = UPWAssetSettings::Get();
+		if (USkeletalMesh* Hers = Settings->BreachContact.Mesh.LoadSynchronous())
+		{
+			Check(Dask->GetBodyMesh() && Dask->GetBodyMesh()->GetSkeletalMeshAsset() == Hers && Hers != Settings->Contact.Mesh.Get(), TEXT("Doors: the captain has a look of her own"));
+		}
+		else
+		{
+			Note(TEXT("the captain's own model is not installed: she looks like the first contact"));
+		}
+		const FVector Ahead = Dask->GetActorForwardVector();
+		TeleportHero(Dask->GetActorLocation() + Ahead * 260.f + FVector::CrossProduct(FVector::UpVector, Ahead) * 90.f);
+		if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-4.f, (-Ahead).Rotation().Yaw + 12.f, 0.f)); }
+	});
+	Add(TEXT("Doors: the captain"), 0.3f, [this]()
+	{
+		if (GM() && GM()->GetBreachContact()) { Shot(TEXT("73_door_captain")); }
+	});
 	for (int32 j = 0; j < UE_ARRAY_COUNT(DoorJobs); ++j)
 	{
 		Add(TEXT("Doors: take the job"), 1.2f, [this, j]()
@@ -7635,6 +7676,40 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 					*T.InverseTransformPosition(PC->PlayerCameraManager->GetCameraLocation()).ToCompactString(), FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), Out->GetActorLocation() + FVector(0.f, 0.f, 150.f))));
 			}
 		});
+		if (DoorJobs[j].Map == 2)
+		{
+			Add(TEXT("Doors: walk up to the dressing"), 1.0f, [this]()
+			{
+				APWPlayerCharacter* H = Hero();
+				APWInterior* In = GM() ? GM()->GetInterior() : nullptr;
+				if (!H || !In || !GM()->IsHeroInside()) { return; }
+				Check(In->GetNumDressing() >= 6, FString::Printf(TEXT("Doors: the bare walls of the place under the sky are dressed with our own banners, lamps and benches (%d)"), In->GetNumDressing()));
+				float Tightest = TNumericLimits<float>::Max();
+				for (const FVector& Piece : In->GetDressing())
+				{
+					for (const FPWInteriorSpot& Spot : In->GetFloor()) { if (Spot.Walk >= 0.f && !Spot.bHeroOnly) { Tightest = FMath::Min(Tightest, FVector::Dist2D(Spot.Location, Piece)); } }
+				}
+				Note(FString::Printf(TEXT("the nearest any villain's path comes to a piece of dressing is %.0f cm from its wall"), Tightest));
+				// Stand back from the first banner (every third piece is one) and look at it.
+				if (In->GetNumDressing() > 0)
+				{
+					const FVector Piece = In->GetDressing()[0];
+					FVector Stand = In->GetEntry();
+					float Best = TNumericLimits<float>::Max();
+					for (const FPWInteriorSpot& Spot : In->GetFloor())
+					{
+						const float Off = FMath::Abs(FVector::Dist2D(Spot.Location, Piece) - 620.f);
+						if (Spot.Walk >= 0.f && Off < Best) { Best = Off; Stand = Spot.Location; }
+					}
+					TeleportHero(Stand + FVector(0.f, 0.f, 100.f));
+					if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(8.f, (Piece - Stand).Rotation().Yaw, 0.f)); }
+				}
+			});
+			Add(TEXT("Doors: the dressing"), 0.3f, [this]()
+			{
+				if (GM() && GM()->IsHeroInside()) { Shot(TEXT("79b_door_dressing")); }
+			});
+		}
 		if (DoorJobs[j].Kind == 1)
 		{
 			Add(TEXT("Doors: walk up to a case"), 0.8f, [this]()

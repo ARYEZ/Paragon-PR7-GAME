@@ -141,6 +141,7 @@ void APWInterior::Tick(float DeltaSeconds)
 		if ((StateTime > 2.f && (!Nav || !Nav->IsNavigationBuildInProgress())) || StateTime > 40.f)
 		{
 			FindFloor();
+			DressWalls();
 			State = EPWInteriorState::Ready;
 			UE_LOG(LogParagonWorld, Display, TEXT("Interior %s ready after %.1f s: %d pieces of floor, %d reachable, way in at %s"), *Def.Name, StateTime, Floor.Num(), NumReachable, *Entry.ToCompactString());
 		}
@@ -278,6 +279,169 @@ UStaticMeshComponent* APWInterior::AddGlow(const FVector& Centre, const FVector&
 	Block->RegisterComponent();
 	APWPowerVisual::ApplyGlow(Block, Color, 1.f);
 	return Block;
+}
+
+UStaticMeshComponent* APWInterior::AddProp(const TCHAR* Name, const FTransform& At, const FLinearColor& Color, float Shine, bool bSolid)
+{
+	UStaticMesh* Shape = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/PW/Props/SM_Prop%s.SM_Prop%s"), Name, Name));
+	if (!Shape)
+	{
+		return nullptr;
+	}
+	UStaticMeshComponent* Prop = NewObject<UStaticMeshComponent>(this);
+	Prop->SetStaticMesh(Shape);
+	Prop->SetMobility(EComponentMobility::Movable);
+	Prop->SetupAttachment(RootComponent);
+	Prop->SetUsingAbsoluteLocation(true);
+	Prop->SetUsingAbsoluteRotation(true);
+	Prop->SetUsingAbsoluteScale(true);
+	Prop->SetWorldTransform(At);
+	// It stands tighter to the wall than anyone's path runs, so paths need not know about it.
+	Prop->SetCollisionProfileName(bSolid ? TEXT("BlockAll") : TEXT("NoCollision"));
+	Prop->SetCanEverAffectNavigation(false);
+	Prop->SetCastShadow(Shine <= 0.f);
+	Prop->RegisterComponent();
+	if (UMaterialInstanceDynamic* Paint = Prop->CreateAndSetMaterialInstanceDynamic(0))
+	{
+		Paint->SetVectorParameterValue(TEXT("Color"), Color);
+		if (Shine > 0.f) { Paint->SetScalarParameterValue(TEXT("Strength"), Shine); }
+		else { Paint->SetScalarParameterValue(TEXT("Rough"), -Shine); }
+	}
+	return Prop;
+}
+
+void APWInterior::DressWalls()
+{
+	Dressing.Reset();
+	if (bBare || Def.Dressing <= 0)
+	{
+		return;
+	}
+	FCollisionQueryParams Params(FName(TEXT("PWDressWalls")), false, this);
+	// A flat, upright wall, at least Reach wide and Top high, with nothing standing in front of it.
+	auto WallAt = [&](const FVector& Foot, const FVector& Dir, float HalfWidth, float Top, FVector& OutFoot, FVector& OutNormal)
+	{
+		FHitResult Mid;
+		const FVector Eye = Foot + FVector(0.f, 0.f, 150.f);
+		if (!GetWorld()->LineTraceSingleByChannel(Mid, Eye, Eye + Dir * 1100.f, ECC_WorldStatic, Params) || FMath::Abs(Mid.ImpactNormal.Z) > 0.08f || Mid.Distance < 90.f)
+		{
+			return false;
+		}
+		const FVector Normal = FVector(Mid.ImpactNormal.X, Mid.ImpactNormal.Y, 0.f).GetSafeNormal();
+		const FVector Side = FVector::CrossProduct(Normal, FVector::UpVector);
+		const FVector Out = Mid.ImpactPoint + Normal * 100.f;
+		for (const float Across : { -HalfWidth, 0.f, HalfWidth })
+		{
+			for (const float Up : { -110.f, 60.f, Top - 150.f })
+			{
+				FHitResult Hit;
+				const FVector From = Out + Side * Across + FVector(0.f, 0.f, Up);
+				if (!GetWorld()->LineTraceSingleByChannel(Hit, From, From - Normal * 140.f, ECC_WorldStatic, Params)
+					|| FMath::Abs(Hit.Distance - 100.f) > 12.f || FVector::DotProduct(Hit.ImpactNormal, Normal) < 0.95f)
+				{
+					return false;
+				}
+			}
+		}
+		// The floor runs on under it to both sides (not the top of a stair, not a ledge).
+		for (const float Across : { -HalfWidth, HalfWidth })
+		{
+			FHitResult Hit;
+			const FVector From = Mid.ImpactPoint + Normal * 35.f + Side * Across;
+			if (!GetWorld()->LineTraceSingleByChannel(Hit, From, From - FVector(0.f, 0.f, 260.f), ECC_WorldStatic, Params)
+				|| FMath::Abs(Hit.ImpactPoint.Z - Foot.Z) > 25.f)
+			{
+				return false;
+			}
+		}
+		OutFoot = FVector(Mid.ImpactPoint.X, Mid.ImpactPoint.Y, Foot.Z);
+		OutNormal = Normal;
+		return true;
+	};
+
+	const FLinearColor Steel(0.07f, 0.075f, 0.085f);
+	const FLinearColor Stone(0.34f, 0.33f, 0.3f);
+	const FLinearColor Cloth(0.02f, 0.16f, 0.2f);
+	const FLinearColor Mark(0.9f, 0.62f, 0.2f);
+	const FLinearColor Warm(1.f, 0.62f, 0.25f);
+	int32 Lamps = 0;
+	for (const FPWInteriorSpot& Spot : Floor)
+	{
+		if (Dressing.Num() >= Def.Dressing)
+		{
+			break;
+		}
+		if (Spot.Walk < 0.f || FVector::DistSquared2D(Spot.Location, Entry) < FMath::Square(300.f))
+		{
+			continue;
+		}
+		// The floor's own height here (a piece of path floats a little over it).
+		FHitResult Ground;
+		if (!GetWorld()->LineTraceSingleByChannel(Ground, Spot.Location + FVector(0.f, 0.f, 80.f), Spot.Location - FVector(0.f, 0.f, 200.f), ECC_WorldStatic, Params))
+		{
+			continue;
+		}
+		for (int32 Turn = 0; Turn < 16 && Dressing.Num() < Def.Dressing; ++Turn)
+		{
+			const FVector Dir = FRotator(0.f, Turn * 22.5f, 0.f).Vector();
+			// What goes here: banners where the wall is tall, a lamp or a bench where it is not.
+			const int32 Kind = Dressing.Num() % 3;
+			FVector Foot, Normal;
+			if (!WallAt(Ground.ImpactPoint, Dir, Kind == 2 ? 120.f : 70.f, Kind == 0 ? 540.f : 320.f, Foot, Normal))
+			{
+				continue;
+			}
+			bool bCrowded = false;
+			for (const FVector& Other : Dressing) { bCrowded |= FVector::DistSquared(Other, Foot) < FMath::Square(Kind == 0 ? 650.f : 520.f); }
+			if (bCrowded)
+			{
+				continue;
+			}
+			const FTransform At(Normal.Rotation(), Foot);
+			bool bPut = false;
+			if (Kind == 0)
+			{
+				bPut = AddProp(TEXT("BannerRod"), At, Steel, -0.45f, false) != nullptr;
+				AddProp(TEXT("BannerCloth"), At, Cloth, -0.95f, false);
+				AddProp(TEXT("BannerMark"), At, Mark, -0.6f, false);
+			}
+			else if (Kind == 1)
+			{
+				bPut = AddProp(TEXT("WallLamp"), At, Steel, -0.45f, false) != nullptr;
+				AddProp(TEXT("WallLampGlow"), At, Warm, 6.f, false);
+				// Only some give real light: they are for the shade under the overhangs, and each one costs.
+				if (bPut && Lamps < 14)
+				{
+					UPointLightComponent* Lamp = NewObject<UPointLightComponent>(this);
+					Lamp->SetMobility(EComponentMobility::Movable);
+					Lamp->SetupAttachment(RootComponent);
+					Lamp->SetUsingAbsoluteLocation(true);
+					Lamp->SetWorldLocation(Foot + Normal * 45.f + FVector(0.f, 0.f, 255.f));
+					Lamp->SetIntensityUnits(ELightUnits::Unitless);
+					Lamp->bUseInverseSquaredFalloff = false;
+					Lamp->SetLightFalloffExponent(2.4f);
+					Lamp->SetIntensity(1.6f);
+					Lamp->SetAttenuationRadius(520.f);
+					Lamp->SetLightColor(Warm);
+					Lamp->SetCastShadows(false);
+					Lamp->RegisterComponent();
+					++Lamps;
+				}
+			}
+			else
+			{
+				bPut = AddProp(TEXT("Bench"), At, Stone, -0.8f, true) != nullptr;
+				AddProp(TEXT("BenchGlow"), At, Warm, 4.f, false);
+			}
+			if (!bPut)
+			{
+				// Our models are not there: nothing to dress with.
+				return;
+			}
+			Dressing.Add(Foot);
+		}
+	}
+	UE_LOG(LogParagonWorld, Display, TEXT("Interior %s: %d pieces of wall dressing, %d of them lamps that give light"), *Def.Name, Dressing.Num(), Lamps);
 }
 
 void APWInterior::BuildBare()
