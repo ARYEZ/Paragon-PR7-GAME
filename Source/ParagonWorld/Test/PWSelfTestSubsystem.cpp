@@ -3710,6 +3710,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!H || !GM() || GM()->GetMissionType() != EPWMissionType::Recover) { return; }
 		APWMissionObject* Crate = GM()->FindObjectInRange(H);
 		Check(Crate && !Crate->IsBeingSearched() && GM()->GetRecoverCount() == 0, TEXT("being hit interrupts the search"));
+		Check(Crate && Crate->HasModel(), TEXT("a crate to search is a hard case, our own model"));
 		RefillHero();
 		H->AddDamageResistance(1.f, 12.f);
 		GM()->TryInteract(H);
@@ -3842,7 +3843,13 @@ void UPWSelfTestSubsystem::BuildSteps()
 	});
 	Add(TEXT("Defusing"), 1.2f, [this]()
 	{
-		if (GM() && GM()->GetMissionType() == EPWMissionType::Defuse) { Shot(TEXT("27_defuse_bomb")); }
+		if (GM() && GM()->GetMissionType() == EPWMissionType::Defuse)
+		{
+			int32 Devices = 0, Bombs = 0;
+			for (const TWeakObjectPtr<APWMissionObject>& Bomb : GM()->GetMissionObjects()) { if (Bomb.IsValid()) { ++Bombs; Devices += (Bomb->IsBomb() && Bomb->HasModel()) ? 1 : 0; } }
+			Check(Devices == Bombs, FString::Printf(TEXT("a bomb is a device in a cage, our own model (%d of %d)"), Devices, Bombs));
+			Shot(TEXT("27_defuse_bomb"));
+		}
 	});
 	Add(TEXT("Bomb defused"), 2.2f, [this]()
 	{
@@ -7616,6 +7623,10 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 			Shot(DoorJobs[j].Picture);
 			const APWMissionDoor* Out = GM()->GetExitDoor();
 			const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+			if (const APWHUD* HUD = PC ? Cast<APWHUD>(PC->GetHUD()) : nullptr)
+			{
+				Note(FString::Printf(TEXT("%d villains near enough for a name have none shown, being behind a wall"), HUD->GetNumPlatesBehindWalls()));
+			}
 			if (Out && Hero() && PC && PC->PlayerCameraManager)
 			{
 				const FTransform T = Hero()->GetActorTransform();
@@ -7624,6 +7635,21 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 					*T.InverseTransformPosition(PC->PlayerCameraManager->GetCameraLocation()).ToCompactString(), FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), Out->GetActorLocation() + FVector(0.f, 0.f, 150.f))));
 			}
 		});
+		if (DoorJobs[j].Kind == 1)
+		{
+			Add(TEXT("Doors: walk up to a case"), 0.8f, [this]()
+			{
+				APWPlayerCharacter* H = Hero();
+				const TArray<TWeakObjectPtr<APWMissionObject>> Cases = GM() ? GM()->GetMissionObjects() : TArray<TWeakObjectPtr<APWMissionObject>>();
+				if (!H || Cases.Num() == 0 || !Cases[0].IsValid() || !GM()->IsHeroInside()) { return; }
+				TeleportHero(Cases[0]->GetActorLocation() + FVector(-150.f, 150.f, 50.f));
+				if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-25.f, 0.f, 0.f)); }
+			});
+			Add(TEXT("Doors: a case"), 0.3f, [this]()
+			{
+				if (GM() && GM()->IsHeroInside()) { Shot(TEXT("76b_door_case")); }
+			});
+		}
 		Add(TEXT("Doors: inside"), 0.5f, [this, j]()
 		{
 			const FDoorJob& Job = DoorJobs[j];
@@ -7651,6 +7677,9 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 				int32 InPlace = 0;
 				for (const TWeakObjectPtr<APWMissionObject>& Case : Cases) { InPlace += (Case.IsValid() && In->Contains(Case->GetActorLocation())) ? 1 : 0; }
 				Check(Cases.Num() >= 1 && InPlace == Cases.Num() && GM()->GetRecoverTarget() == Cases.Num(), FString::Printf(TEXT("Doors (%s): the cases to search are inside (%d)"), Job.Name, Cases.Num()));
+				int32 Dressed = 0;
+				for (const TWeakObjectPtr<APWMissionObject>& Case : Cases) { Dressed += (Case.IsValid() && Case->HasModel() && !Case->IsBomb()) ? 1 : 0; }
+				Check(Dressed == Cases.Num(), FString::Printf(TEXT("Doors: the things to search are cases, our own model (%d of %d)"), Dressed, Cases.Num()));
 				for (const TWeakObjectPtr<APWMissionObject>& Case : Cases) { if (Case.IsValid()) { GM()->OnObjectRecovered(Case.Get()); } }
 			}
 			else

@@ -61,6 +61,8 @@ public:
 	static void FlashDamage(const UObject* WorldContext);
 
 	/** The name of a place, large across the screen for a few seconds, as the hero arrives there. */
+	/** Villains near enough for a name plate whose plate was left out last frame, because a wall is in the way (indoors only). */
+	int32 GetNumPlatesBehindWalls() const { return NumPlatesBehindWalls; }
 	static void ShowPlaceCard(const UObject* WorldContext, const FString& Title, const FString& Under);
 	bool IsPlaceCardShown() const;
 	const FString& GetPlaceCardTitle() const { return CardTitle; }
@@ -145,6 +147,7 @@ protected:
 	FString CardTitle;
 	FString CardUnder;
 	float CardTime = -100.f;
+	int32 NumPlatesBehindWalls = 0;
 	bool bShowHelp = false;
 
 	/** The HUD is laid out for at least 1280x720 and drawn larger or smaller as a whole. */

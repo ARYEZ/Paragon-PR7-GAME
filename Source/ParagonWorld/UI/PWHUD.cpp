@@ -32,6 +32,8 @@
 #include "TextureResource.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/Pawn.h"
 
 namespace
 {
@@ -770,6 +772,11 @@ void APWHUD::DrawNameplates(const APWPlayerCharacter* Hero)
 		float DistSq = 0.f;
 	};
 	TArray<FPlate> Plates;
+	// Indoors a wall hides whoever is behind it: no names floating on the wall of the next room.
+	const APWGameMode* Mode = GetWorld()->GetAuthGameMode<APWGameMode>();
+	const bool bWalls = Mode && Mode->IsHeroInside() && PlayerOwner && PlayerOwner->PlayerCameraManager;
+	const FVector Eye = bWalls ? PlayerOwner->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
+	NumPlatesBehindWalls = 0;
 
 	for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It)
 	{
@@ -797,6 +804,22 @@ void APWHUD::DrawNameplates(const APWPlayerCharacter* Hero)
 		if ((Screen.X < 420.f && Screen.Y < 145.f) || (Screen.X > Canvas->ClipX - 460.f && Screen.Y < 100.f))
 		{
 			continue; // under the hero's or the mission's panel
+		}
+		if (IsPlaceCardShown() && FMath::Abs(Screen.Y - Canvas->ClipY * 0.3f) < Canvas->ClipY * 0.1f)
+		{
+			continue; // under the name of the place, for the few seconds it is up
+		}
+		if (bWalls && Enemy != Aimed && !bHurt)
+		{
+			FHitResult Wall;
+			FCollisionQueryParams Params(FName(TEXT("PWPlateSight")), false, Enemy);
+			Params.AddIgnoredActor(Hero);
+			if (GetWorld()->LineTraceSingleByChannel(Wall, Eye, Enemy->GetActorLocation() + FVector(0.f, 0.f, HeadZ - 40.f), ECC_WorldStatic, Params)
+				&& !Cast<APawn>(Wall.GetActor()))
+			{
+				++NumPlatesBehindWalls;
+				continue;
+			}
 		}
 		FPlate& Plate = Plates.AddDefaulted_GetRef();
 		Plate.Enemy = Enemy;
