@@ -198,9 +198,9 @@ F7 turns the comic-book ink on and off · F8 changes the city's look (afternoon,
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With
 nothing selected they go to the enemy under the crosshair, which then becomes your target.
 
-## Arcadia Galleria V3
+## Arcadia Galleria V4
 
-Play Arcadia Galleria V3.cmd in the private kit runs the Ajax exploration mode with -PWArcadia and -PWPsychicPreview. It loads Saved/Arcadia03/Arcadia.pwf and the local material and audio under /Game/PW/Arcadia03. The mall uses a separate preview session with nine connected areas and no mission or save progression. Check Arcadia Galleria V3.cmd tests the layer count, floor collision and fall recovery. Capture Arcadia Galleria V3.cmd takes nine screenshots and quits. Use F for flight or take the fixed escalator steps. V3 adds contact shading, arcade controls, concession details, service conduits and new fountain jets. It keeps the project Lumen and virtual shadow map settings. It uses a local Default Lit material with surface-specific metalness, roughness and emission. The mall bypasses the F7 city look. The check also verifies those rendering settings and the absence of the city look actor.
+Play Arcadia Galleria V4.cmd in the private kit runs the Ajax exploration mode with -PWArcadia and -PWPsychicPreview. It loads Saved/Arcadia04/Arcadia.pwf and the local material and audio under /Game/PW/Arcadia04. The mall uses a separate preview session with nine connected areas and no mission or save progression. Check Arcadia Galleria V4.cmd tests the layer count, floor collision and fall recovery. Capture Arcadia Galleria V4.cmd takes nine screenshots and quits. Use F for flight or take the fixed escalator steps. V4 adds eight original backlit print designs, a moving water surface, a swirling sky behind the rift, a brass atrium crown and detailed shopfronts. The V4 scene, sound, material and print texture come with the private kit. It keeps the project Lumen and virtual shadow map settings. It uses a local Default Lit material with surface-specific metalness, roughness and emission. The mall bypasses the F7 city look. The check also verifies those rendering settings and the absence of the city look actor.
 
 ## The Fracture V3
 
