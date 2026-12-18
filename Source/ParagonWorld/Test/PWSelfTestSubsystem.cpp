@@ -493,6 +493,26 @@ void UPWSelfTestSubsystem::BuildSteps()
 			Check(Seen.Num() == 18, TEXT("All eighteen distinct powers are granted"));
 			Shot(TEXT("Preview_first"));
 		});
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWPsiBrushCheck")))
+		{
+			Add(TEXT("Kinetic Burst artwork"), 0.5f, [this]()
+			{
+				APWPlayerCharacter* H = Hero();
+				if (!H) { Check(false, TEXT("Missing hero for brush check")); return; }
+				PressKey(EKeys::Three, 0.06f);
+			});
+			Add(TEXT("Burst frame"), 0.12f, [this]()
+			{
+				Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Burst), TEXT("Slot three creates the original Burst strokes"));
+				bool bReady = false;
+				for (TActorIterator<APWPsychicFX> It(GetWorld()); It; ++It)
+				{
+					if (It->GetStyle() == EPWPsi::Burst && It->HasBrush()) { bReady = true; break; }
+				}
+				Check(bReady, TEXT("Kinetic Burst has an active collision-free brush"));
+				Shot(TEXT("Preview_burst"));
+			});
+		}
 		Add(TEXT("Second tray"), 0.6f, [this]()
 		{
 			if (APWPlayerCharacter* H = Hero())

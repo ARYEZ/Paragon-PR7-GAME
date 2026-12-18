@@ -193,6 +193,12 @@ nothing selected they go to the enemy under the crosshair, which then becomes yo
 
 ## Psychic preview
 
+For optional animated edges, impact flashes and status symbols on all 18 powers, run
+`Tools/build_psychic_brush.py` once with Unreal Editor Python in the test project and restart.
+This generates `/Game/PW/Psychic/M_PW_Brush01` locally. At full detail, compare `pw.PsiBrush 0`
+and `pw.PsiBrush 1` in the console. Missing material or reduced detail keeps the original strokes.
+Add `-PWPsiBrushCheck` to the psychic preview self-test to check slot three and capture a Burst frame.
+
 Launch a development build with `-game -PWPsychicPreview` for a fresh level 1 hero with all 18 psychic powers.
 Use 1 through 9 and press Y to change trays. The preview hero has unlimited endurance and no power cooldowns.
 Auto-attack keeps its usual rhythm. Targets, range, status effects and enemy cooldowns still apply.
