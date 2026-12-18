@@ -1,5 +1,6 @@
 #include "Test/PWSelfTestSubsystem.h"
 #include "Game/PWFractureMode.h"
+#include "Engine/Texture2D.h"
 #include "Engine/SkeletalMeshSocket.h"
 #include "GameFramework/HUD.h"
 #include "Camera/CameraComponent.h"
@@ -623,7 +624,8 @@ void UPWSelfTestSubsystem::BuildSteps()
 			{
 				APWFractureMode* MallMode = GetWorld()->GetAuthGameMode<APWFractureMode>();
 				Check(MallMode && MallMode->IsArcadiaReady(), TEXT("Arcadia scenery loaded"));
-				Check(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Arcadia03/M_Arcadia.M_Arcadia")) != nullptr, TEXT("Arcadia V3 material loaded"));
+				Check(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Arcadia04/M_Arcadia.M_Arcadia")) != nullptr, TEXT("Arcadia V4 material loaded"));
+				Check(LoadObject<UTexture2D>(nullptr, TEXT("/Game/PW/Arcadia04/T_ArcadiaPrint.T_ArcadiaPrint")) != nullptr, TEXT("Arcadia print texture loaded"));
 				Check(APWCityLook::Get(this) == nullptr, TEXT("Arcadia skips the city ink actor"));
 				for (const TCHAR* SettingName : { TEXT("r.DynamicGlobalIlluminationMethod"), TEXT("r.ReflectionMethod"), TEXT("r.Shadow.Virtual.Enable") })
 				{

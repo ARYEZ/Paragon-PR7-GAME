@@ -80,7 +80,8 @@ namespace PWFracture
 				UVs.Set(I, 1, FVector2f(Raw[J][5], float(Layer)));
 				if (bMallSurface)
 				{
-					// AGL3 stores metalness, roughness and emission separately from pigment.
+					// AGL4 reserves negative blue for prints, water and sky. Preserve
+					// signed UV values and keep surface properties on separate channels.
 					UVs.Set(I, 2, FVector2f(Raw[J][6], Raw[J][7]));
 					UVs.Set(I, 3, FVector2f(Raw[J][8], 0.f));
 				}
@@ -143,13 +144,13 @@ bool APWFractureMode::HasV3Layers() const
 bool APWFractureMode::BuildZone()
 {
 	TArray<uint8> Bytes;
-	const TCHAR* SceneFile = bArcadia ? TEXT("Arcadia03/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
+	const TCHAR* SceneFile = bArcadia ? TEXT("Arcadia04/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
 	if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / SceneFile))) { return false; }
 	FMemoryReader Input(Bytes);
 	uint32 Magic = 0;
 	Input << Magic;
-	if (Magic != (bArcadia ? 0x334c4741u : 0x33465750u)) { return false; }
-	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, bArcadia ? TEXT("/Game/PW/Arcadia03/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
+	if (Magic != (bArcadia ? 0x344c4741u : 0x33465750u)) { return false; }
+	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, bArcadia ? TEXT("/Game/PW/Arcadia04/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
 	if (!Surface) { return false; }
 	for (int32 Index = 0; Index < (bArcadia ? 10 : 20); ++Index)
 	{
@@ -289,6 +290,20 @@ void APWFractureMode::LightArcadia()
 			Tube->RegisterComponent();
 		}
 	}
+	// Local fixtures keep the window displays readable under the balconies.
+	for (const FVector& FixtureLocation : {
+		FVector(2000., 1040., 268.), FVector(2000., -1040., 268.),
+		FVector(3600., 1040., 268.), FVector(3600., -1040., 268.),
+		FVector(1900., 2420., 346.), FVector(1900., 3180., 346.) })
+	{
+		UPointLightComponent* WindowLamp = PWFracture::Place<UPointLightComponent>(GetWorld(), FixtureLocation);
+		WindowLamp->SetCastShadows(false);
+		WindowLamp->SetSourceRadius(42.f);
+		WindowLamp->SetAttenuationRadius(370.f);
+		WindowLamp->SetLightColor(FLinearColor(1.f, .71f, .46f));
+		WindowLamp->SetIntensity(620.f);
+		WindowLamp->RegisterComponent();
+	}
 	if (APostProcessVolume* MallLook = GetWorld()->SpawnActor<APostProcessVolume>())
 	{
 		MallLook->bUnbound = true;
@@ -352,7 +367,7 @@ void APWFractureMode::BeginPlay()
 		GetWorldTimerManager().SetTimer(FractureTimer, this, &APWFractureMode::UpdateArcadia, .15f, true);
 		if (!FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest")))
 		{
-			if (USoundWave* Tape = LoadObject<USoundWave>(nullptr, TEXT("/Game/PW/Arcadia03/AfterClosing.AfterClosing")))
+			if (USoundWave* Tape = LoadObject<USoundWave>(nullptr, TEXT("/Game/PW/Arcadia04/AfterClosing.AfterClosing")))
 			{
 				UGameplayStatics::PlaySound2D(this, Tape, .48f);
 			}
@@ -365,7 +380,7 @@ void APWFractureMode::BeginPlay()
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWFracturePostcards")))
 	{
-		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bArcadia ? TEXT("Screenshots/Arcadia03") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
+		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bArcadia ? TEXT("Screenshots/Arcadia04") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
 		if (IFileManager::Get().MakeDirectory(*PostcardFolder, true))
 		{
 			PostcardCamera = GetWorld()->SpawnActor<ACameraActor>();
