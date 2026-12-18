@@ -5,6 +5,7 @@
 #include "GameFramework/PawnMovementComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/BoxComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/StaticMesh.h"
@@ -17,6 +18,13 @@
 #include "Misc/Paths.h"
 #include "Serialization/MemoryReader.h"
 #include "TimerManager.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "HAL/FileManager.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Guid.h"
+#include "Misc/Parse.h"
+#include "UnrealClient.h"
 
 namespace PWFracture
 {
@@ -112,21 +120,33 @@ void APWFractureMode::InitGame(const FString& MapName, const FString& Options, F
 	}
 }
 
+bool APWFractureMode::HasV2Layers() const
+{
+	return Debris.IsValid() && StormBolts.IsValid() && GhostTowers.IsValid() && DriftSlabs.IsValid();
+}
+
 bool APWFractureMode::BuildZone()
 {
 	TArray<uint8> Bytes;
-	if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / TEXT("Fracture/Fracture.pwf")))) { return false; }
+	if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / TEXT("FractureV2/Fracture.pwf")))) { return false; }
 	FMemoryReader Input(Bytes);
 	uint32 Magic = 0;
 	Input << Magic;
-	if (Magic != 0x31465750u) { return false; }
-	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Fracture01/M_Fracture.M_Fracture"));
+	if (Magic != 0x32465750u) { return false; }
+	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Fracture02/M_Fracture.M_Fracture"));
 	if (!Surface) { return false; }
-	for (int32 Index = 0; Index < 4; ++Index)
+	for (int32 Index = 0; Index < 13; ++Index)
 	{
 		UStaticMeshComponent* Part = PWFracture::AddLayer(GetWorld(), Input, Surface, Index);
 		if (!Part) { return false; }
 		if (Index == 2) { Debris = Part; }
+		if (Index == 9) { StormBolts = Part; }
+		if (Index == 11) { GhostTowers = Part; }
+		if (Index == 12)
+		{
+			DriftSlabs = Part;
+			Part->SetBoundsScale(1.4f);
+		}
 	}
 	int32 Boxes = 0;
 	Input << Boxes;
@@ -163,6 +183,26 @@ bool APWFractureMode::BuildZone()
 			Glow->RegisterComponent();
 		}
 	}
+	// Keep distant silhouettes violet and the traversal lane clear.
+	UExponentialHeightFogComponent* ZoneMist = PWFracture::Place<UExponentialHeightFogComponent>(GetWorld(), FVector(0., 0., 150.));
+	ZoneMist->SetFogDensity(.016f);
+	ZoneMist->SetFogHeightFalloff(.16f);
+	ZoneMist->SetFogInscatteringColor(FLinearColor(.102f, .034f, .19f));
+	ZoneMist->SetStartDistance(550.f);
+	ZoneMist->SetFogMaxOpacity(.45f);
+	ZoneMist->RegisterComponent();
+	for (int32 Side : {-1, 1})
+	{
+		for (int32 Row : {0, 12, 40, 54, 92, 105})
+		{
+			UPointLightComponent* Marquee = PWFracture::Place<UPointLightComponent>(GetWorld(), FVector(Row * 100., Side * 608., 238.));
+			Marquee->SetCastShadows(false);
+			Marquee->SetAttenuationRadius(585.f);
+			Marquee->SetLightColor(Side < 0 ? FLinearColor(.15f, .55f, 1.f) : FLinearColor(1.f, .27f, .045f));
+			Marquee->SetIntensity(2400.f);
+			Marquee->RegisterComponent();
+		}
+	}
 	APostProcessVolume* LookVolume = GetWorld()->SpawnActor<APostProcessVolume>();
 	LookVolume->bUnbound = true;
 	FPostProcessSettings& Post = LookVolume->Settings;
@@ -193,11 +233,30 @@ void APWFractureMode::BeginPlay()
 	}
 	ShowMessage(TEXT("THE FRACTURE    |    F to fly    |    Enter a ring to cross the void"), FLinearColor(1.f,.44f,.78f), 8.f);
 	GetWorldTimerManager().SetTimer(FractureTimer, this, &APWFractureMode::UpdateFracture, .033f, true);
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWFracturePostcards")))
+	{
+		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Screenshots/FractureV2") / FGuid::NewGuid().ToString());
+		if (IFileManager::Get().MakeDirectory(*PostcardFolder, true))
+		{
+			PostcardCamera = GetWorld()->SpawnActor<ACameraActor>();
+			GetWorldTimerManager().SetTimer(PostcardTimer, this, &APWFractureMode::UpdatePostcards, 2.5f, true, 8.f);
+		}
+	}
 }
 
 void APWFractureMode::UpdateFracture()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
+	// These layers are visual only. Collision and gate timing remain stationary.
+	if (StormBolts.IsValid())
+	{
+		const double PhaseTime = FMath::Fmod(Now, 11.7);
+		StormBolts->SetVisibility(PhaseTime < .32 || (PhaseTime > 6.4 && PhaseTime < 6.9));
+	}
+	if (GhostTowers.IsValid())
+	{
+		GhostTowers->SetWorldLocation(FVector(32. * FMath::Sin(Now * .84), 0., 55. * FMath::Sin(Now * .55)));
+	}
 	if (Debris.IsValid()) { Debris->SetWorldLocation(FVector(0., 0., 78. * FMath::Sin(Now * .62))); }
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	APawn* Traveller = PC ? PC->GetPawn() : nullptr;
@@ -228,4 +287,46 @@ void APWFractureMode::UpdateFracture()
 	PC->SetControlRotation(FRotator(0., Facing, 0.));
 	NextGateTime = Now + 1.25;
 	ShowMessage(Label, FLinearColor(.88f, .62f, 1.f), 3.f);
+}
+
+// Opt-in only. Alternate settling and capture steps to allow temporal effects to converge.
+void APWFractureMode::UpdatePostcards()
+{
+	struct FFractureShot
+	{
+		const TCHAR* Title;
+		FVector Eye;
+		FVector Aim;
+		float Lens;
+	};
+	static const FFractureShot Shots[] =
+	{
+		{ TEXT("Ground-Zero"), FVector(-876,148,142), FVector(7000,0,1200), 28.f },
+		{ TEXT("Hollow"), FVector(-440,360,122), FVector(360,-680,360), 23.f },
+		{ TEXT("Spires"), FVector(1500,100,1200), FVector(3400,2300,2700), 21.f },
+		{ TEXT("Inversion"), FVector(600,400,2600), FVector(6600,-1700,8100), 20.f },
+		{ TEXT("Dead-Transit"), FVector(4800,4500,230), FVector(6000,5500,320), 25.f },
+		{ TEXT("Crossing"), FVector(-2900,-2500,5500), FVector(6900,200,700), 23.f }
+	};
+	APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
+	if (!Viewer || !PostcardCamera.IsValid() || FScreenshotRequest::IsScreenshotRequested()) { return; }
+	if (PostcardStep >= 2 * int32(UE_ARRAY_COUNT(Shots)))
+	{
+		GetWorldTimerManager().ClearTimer(PostcardTimer);
+		Viewer->ConsoleCommand(TEXT("quit"));
+		return;
+	}
+	const FFractureShot& Shot = Shots[PostcardStep / 2];
+	if (PostcardStep % 2 == 0)
+	{
+		PostcardCamera->SetActorLocationAndRotation(Shot.Eye, (Shot.Aim - Shot.Eye).Rotation());
+		PostcardCamera->GetCameraComponent()->SetFieldOfView(2.f * FMath::RadiansToDegrees(FMath::Atan(18.f / Shot.Lens)));
+		Viewer->SetViewTarget(PostcardCamera.Get());
+	}
+	else
+	{
+		const FString OutputPath = PostcardFolder / (FString(Shot.Title) + TEXT(".png"));
+		FScreenshotRequest::RequestScreenshot(OutputPath, false, false, false);
+	}
+	++PostcardStep;
 }

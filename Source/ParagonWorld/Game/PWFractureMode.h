@@ -16,11 +16,21 @@ public:
 	virtual void BeginPlay() override;
 	bool IsZoneReady() const { return bZoneReady; }
 
+	bool HasV2Layers() const;
+
 private:
 	void UpdateFracture();
+	void UpdatePostcards();
+	FTimerHandle PostcardTimer;
+	TWeakObjectPtr<class ACameraActor> PostcardCamera;
+	FString PostcardFolder;
+	int32 PostcardStep = 0;
 	bool BuildZone();
 	bool bZoneReady = false;
 	FTimerHandle FractureTimer;
 	TWeakObjectPtr<UStaticMeshComponent> Debris;
+	TWeakObjectPtr<UStaticMeshComponent> StormBolts;
+	TWeakObjectPtr<UStaticMeshComponent> GhostTowers;
+	TWeakObjectPtr<UStaticMeshComponent> DriftSlabs;
 	double NextGateTime = 0.0;
 };
