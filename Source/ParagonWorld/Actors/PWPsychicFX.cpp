@@ -1412,10 +1412,10 @@ void APWPsychicFX::DrawDetail(float U, float Fast, float H)
 		for (int32 j = 0; j < (Quality == 2 ? 5 : 3); ++j)
 		{
 			const FVector Top = Here + Z * 472.f + Radial(j * 2.4f + T * 5.f) * Radius * 0.52f;
-			const FVector Ground = Here + Radial(j * 2.4f + T * 2.f) * Radius * (0.6f + 0.23f * FMath::Cos(float(j)));
-			Fork(Top, Ground, 42.f, 9.f, j);
+			const FVector StrikePoint = Here + Radial(j * 2.4f + T * 2.f) * Radius * (0.6f + 0.23f * FMath::Cos(float(j)));
+			Fork(Top, StrikePoint, 42.f, 9.f, j);
 			Fork(Top, Top + Radial(j * 2.4f + T * 5.f) * Radius * 0.43f, 23.f, 5.f, j + 5);
-			Line(Ground, Ground + Z * 39.f, 8.f, true);
+			Line(StrikePoint, StrikePoint + Z * 39.f, 8.f, true);
 		}
 		break;
 	case EPWPsi::Barrier:
