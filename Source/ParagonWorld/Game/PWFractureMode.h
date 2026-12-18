@@ -16,7 +16,7 @@ public:
 	virtual void BeginPlay() override;
 	bool IsZoneReady() const { return bZoneReady; }
 
-	bool HasV2Layers() const;
+	bool HasV3Layers() const;
 
 private:
 	void UpdateFracture();
@@ -32,5 +32,6 @@ private:
 	TWeakObjectPtr<UStaticMeshComponent> StormBolts;
 	TWeakObjectPtr<UStaticMeshComponent> GhostTowers;
 	TWeakObjectPtr<UStaticMeshComponent> DriftSlabs;
+	TArray<TWeakObjectPtr<UStaticMeshComponent>> ArchitecturalLayers;
 	double NextGateTime = 0.0;
 };
