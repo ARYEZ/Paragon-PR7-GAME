@@ -41,8 +41,16 @@ float Body = Shape * (0.16 + 0.6 * N * N * 1.6 + Threads * 0.9 * Detail) * Ends 
 // Only the brightest threads turn white; the rest keeps its colour.
 float White = pow(saturate(Body - 0.12), 2.0) * Hot;
 // Divided by the eye's exposure: just as bright on the screen in a dark alley as in the sun.
-float3 Light = (Tint * Body + White * float3(0.75, 0.9, 1.0)) * Strength / max(Exposure, 0.0001);
-return float4(Light, saturate(Body * Cover));
+float3 Soft = Tint * Body + White * float3(0.75, 0.9, 1.0);
+// Inked (Ink 1), as energy is drawn in a comic: three flat tones with hard edges. A white-hot heart, a body of pure
+// colour and a dark line round it that covers what is behind.
+// The dark line is where the shape itself is thin (its rim), not where it is fading: a fading shape keeps its colour.
+float Line = step(0.05, Body);
+float Mid = step(0.2, Body / max(Fade, 0.001));
+float Heart = step(0.5, Body) * saturate(Hot);
+float3 Flat = lerp(Tint * (1.15 * Mid) + 0.02 * Mid, float3(0.82, 0.94, 1.0) * 1.6, Heart);
+float3 Light = lerp(Soft, Flat, Ink) * Strength / max(Exposure, 0.0001);
+return float4(Light, lerp(saturate(Body * Cover), Line * lerp(0.88, 1.0, Mid), Ink));
 '''
 # ---- the flash: a round glow with rays, always turned to the viewer ----
 FLARE = '''
@@ -53,7 +61,16 @@ float Rays = pow(abs(sin(A * 3.0 + Turn)), 14.0) * 0.6 + pow(abs(sin(A * 5.0 - T
 float Glow = exp(-R * R * 14.0) * 1.4 + exp(-R * 5.0) * 0.5 + Rays * exp(-R * 4.2) * RayAmount;
 float Body = Glow * saturate(1.0 - R) * Fade * Meet;
 float White = pow(saturate(Body - 0.25), 2.0) * Hot;
-return float4((Tint * Body + White * float3(0.75, 0.9, 1.0)) * Strength / max(Exposure, 0.0001), saturate(Body * Cover));
+float3 Soft = Tint * Body + White * float3(0.75, 0.9, 1.0);
+float Line = step(0.07, Body);
+float Mid = step(0.2, Body);
+float Heart = step(0.55, Body) * saturate(Hot);
+float3 Flat = lerp(Tint * (1.15 * Mid) + 0.02 * Mid, float3(0.82, 0.94, 1.0) * 1.6, Heart);
+return float4(lerp(Soft, Flat, Ink) * Strength / max(Exposure, 0.0001), lerp(saturate(Body * Cover), Line * lerp(0.88, 1.0, Mid), Ink));
+'''
+# ---- flat ink: one tone, no shading at all (crackle dots, the black behind a flash) ----
+INK = '''
+return float4(Tint * Strength * Fade / max(Exposure, 0.0001), saturate(Cover * Fade * Meet));
 '''
 
 
@@ -107,8 +124,9 @@ def material(name, code, scalars, with_view):
     return mat
 
 
-energy = material('M_PW_Energy', ENERGY, dict(Strength=4, Hot=1, Fade=1, Cover=0.45, Rim=0, Detail=1, Dissolve=-0.2, Flow=1.5, AlongCount=4, AcrossCount=6, SoftEnds=0, StartSoft=0.2, EndSoft=0.2), True)
-material('M_PW_Flare', FLARE, dict(Strength=4, Hot=1, Fade=1, Cover=0.4, Turn=0, RayAmount=1), False)
+energy = material('M_PW_Energy', ENERGY, dict(Strength=4, Hot=1, Fade=1, Cover=0.45, Rim=0, Detail=1, Dissolve=-0.2, Flow=1.5, AlongCount=4, AcrossCount=6, SoftEnds=0, StartSoft=0.2, EndSoft=0.2, Ink=0), True)
+material('M_PW_Flare', FLARE, dict(Strength=4, Hot=1, Fade=1, Cover=0.4, Turn=0, RayAmount=1, Ink=0), False)
+material('M_PW_Ink', INK, dict(Strength=4, Fade=1, Cover=1), False)
 
 # ---- the shapes ----
 for file in sorted(os.listdir(SRC)):

@@ -49,6 +49,8 @@ public:
 
 	// --- For the self-test ---
 	static int32 GetNumPlayed();
+	/** 0: soft glows. 1: inked, with hard edges and a dark line (the console's pw.ArcInk). */
+	static float GetInk();
 	static TArray<FString> GetMissing();
 
 protected:
@@ -68,7 +70,19 @@ protected:
 		float Bright = 1.f;
 		float DissolveA = -0.2f, DissolveB = -0.2f;
 		bool bFaceViewer = false;
+		bool bFlatShape = false;   // a flat shape of ours (it faces X) and not the engine's card
 		bool bBall = false;        // thins out when the camera is inside it
+		float Flicker = 0.f;       // times a second it jumps to another turn (lightning never holds still)
+		float Roll = 0.f;
+		float Blink = 1.f;
+		float NextFlick = 0.f;
+	};
+	/** A piece of broken street: thrown, tumbling, bouncing once. */
+	struct FRock
+	{
+		FVector Place, Speed, Axis;
+		float Angle = 0.f, Size = 1.f, Life = 1.f;
+		bool bBounced = false;
 	};
 	struct FSplinter
 	{
@@ -81,6 +95,16 @@ protected:
 	/** A flash that always faces the viewer. Size in cm across. */
 	FPiece& AddFlash(const FVector& Place, float SizeFrom, float SizeTo, float Delay, float Life, float Bright = 1.f);
 	void SetPaint(FPiece& Piece, const TCHAR* Name, float Value);
+	/** A flat shape of ours turned to the viewer: an impact star, a swarm of crackle dots. Size in cm across. Ink: one flat tone (black, by default) instead of glowing. */
+	FPiece& AddFlat(const TCHAR* Shape, const FVector& Place, float SizeFrom, float SizeTo, float Delay, float Life, bool bInk = false, const FLinearColor& InkColor = FLinearColor::Black);
+	/** Forks of lightning from Place, at most SpreadDegrees away from Way, that jump about for as long as they live. */
+	void AddArcs(int32 Count, float LengthFrom, float LengthTo, const FVector& Way, float SpreadDegrees, float Delay, float Life, const FVector& Place = FVector::ZeroVector);
+	/** Chunks of the street thrown up from the ground under the effect (none where there is no ground). */
+	void AddRubble(int32 Count, float SpeedFrom, float SpeedTo, float Size);
+	/** The comic-book hit: a black star, a bright one over it and a swarm of crackle dots. Size in cm across. */
+	void AddPow(const FVector& Place, float Size, float Seconds);
+	/** Makes the newest Count pieces last like a bolt's: lit at once and until the effect is cut. */
+	void HoldLast(int32 Count, float Rise);
 	/** Splinters thrown out round X, at most SpreadDegrees away from it (180 = every way). */
 	void AddSplinters(int32 Count, float SpreadDegrees, float SpeedFrom, float SpeedTo, float LifeFrom, float LifeTo, float Size);
 	void SetLamp(float Brightness, float Radius, const FVector& Place = FVector::ZeroVector);
@@ -89,6 +113,9 @@ protected:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Root;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UPointLightComponent> Lamp;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> Splinters;
+	UPROPERTY(VisibleAnywhere) TObjectPtr<UInstancedStaticMeshComponent> Rubble;
+	TArray<FRock> Rocks;
+	float FloorZ = 0.f;
 	UPROPERTY(Transient) TArray<TObjectPtr<UObject>> Kept;
 
 	TArray<FPiece> Pieces;

@@ -14,7 +14,10 @@
 namespace PWEnergyArt
 {
 	static int32 NumPlayed = 0;
-	static const TCHAR* const Shapes[] = { TEXT("Tube"), TEXT("Cone"), TEXT("Comet"), TEXT("Orb"), TEXT("Ring"), TEXT("Helix"), TEXT("Shard"), TEXT("Burst") };
+	static const TCHAR* const Shapes[] = { TEXT("Tube"), TEXT("Cone"), TEXT("Comet"), TEXT("Orb"), TEXT("Ring"), TEXT("Helix"), TEXT("Shard"), TEXT("Burst"),
+		TEXT("Arc1"), TEXT("Arc2"), TEXT("Arc3"), TEXT("Arc4"), TEXT("Star1"), TEXT("Star2"), TEXT("Crackle1"), TEXT("Crackle2"), TEXT("Ragged"), TEXT("Dome"), TEXT("Crown"),
+		TEXT("Chunk1"), TEXT("Chunk2"), TEXT("Chunk3") };
+	static TAutoConsoleVariable<float> CVarInk(TEXT("pw.ArcInk"), 1.f, TEXT("Energy powers: 0 = soft glows, 1 = inked with hard edges and a dark line."));
 
 	/** Loaded once and never let go of. */
 	template <typename T> static T* Find(const FString& Path)
@@ -29,6 +32,8 @@ namespace PWEnergyArt
 	static UStaticMesh* Card() { return Find<UStaticMesh>(TEXT("/Engine/BasicShapes/Plane.Plane")); }
 	static UMaterialInterface* Glow() { return Find<UMaterialInterface>(TEXT("/Game/PW/Energy/M_PW_Energy.M_PW_Energy")); }
 	static UMaterialInterface* Flare() { return Find<UMaterialInterface>(TEXT("/Game/PW/Energy/M_PW_Flare.M_PW_Flare")); }
+	static UMaterialInterface* Ink() { return Find<UMaterialInterface>(TEXT("/Game/PW/Energy/M_PW_Ink.M_PW_Ink")); }
+	static UMaterialInterface* Stone() { return Find<UMaterialInterface>(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")); }
 }
 
 APWEnergyFX::APWEnergyFX()
@@ -52,7 +57,16 @@ APWEnergyFX::APWEnergyFX()
 	Splinters->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Splinters->SetCastShadow(false);
 	Splinters->SetCanEverAffectNavigation(false);
+
+	Rubble = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Rubble"));
+	Rubble->SetupAttachment(Root);
+	Rubble->SetUsingAbsoluteLocation(true);
+	Rubble->SetUsingAbsoluteRotation(true);
+	Rubble->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Rubble->SetCanEverAffectNavigation(false);
 }
+
+float APWEnergyFX::GetInk() { return FMath::Clamp(PWEnergyArt::CVarInk.GetValueOnGameThread(), 0.f, 1.f); }
 
 APWEnergyFX* APWEnergyFX::Make(const UObject* WorldContext, const FVector& Where, const FVector& Direction, const FLinearColor& Color, float Seconds)
 {
@@ -89,6 +103,7 @@ APWEnergyFX::FPiece& APWEnergyFX::AddShape(const TCHAR* Shape, float Delay, floa
 	Mesh->RegisterComponent();
 	UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(bFlash ? PWEnergyArt::Flare() : PWEnergyArt::Glow(), this);
 	Paint->SetVectorParameterValue(TEXT("Tint"), Tint);
+	Paint->SetScalarParameterValue(TEXT("Ink"), GetInk());
 	Mesh->SetMaterial(0, Paint);
 	Kept.Add(Mesh);
 	Kept.Add(Paint);
@@ -116,7 +131,123 @@ APWEnergyFX::FPiece& APWEnergyFX::AddFlash(const FVector& Place, float SizeFrom,
 	Piece.SizeB = FVector(SizeTo / 100.f);
 	Piece.Bright = Bright;
 	SetPaint(Piece, TEXT("Turn"), FMath::FRandRange(0.f, 6.28f));
+	SetPaint(Piece, TEXT("Ink"), 0.f); // a flash stays a soft glow behind the hard shapes
 	return Piece;
+}
+
+APWEnergyFX::FPiece& APWEnergyFX::AddFlat(const TCHAR* Shape, const FVector& Place, float SizeFrom, float SizeTo, float Delay, float Life, bool bInk, const FLinearColor& InkColor)
+{
+	FPiece& Piece = AddShape(Shape, Delay, Life);
+	Piece.bFaceViewer = true;
+	Piece.bFlatShape = true;
+	Piece.bBall = false;
+	Piece.PlaceA = Piece.PlaceB = Place;
+	Piece.SizeA = FVector(SizeFrom / 100.f);
+	Piece.SizeB = FVector(SizeTo / 100.f);
+	Piece.Roll = FMath::FRandRange(0.f, 6.28f);
+	UMaterialInstanceDynamic* Paint = Piece.Paint.Get();
+	UStaticMeshComponent* Mesh = Piece.Mesh.Get();
+	if (bInk && PWEnergyArt::Ink() && Mesh)
+	{
+		Paint = UMaterialInstanceDynamic::Create(PWEnergyArt::Ink(), this);
+		Paint->SetVectorParameterValue(TEXT("Tint"), InkColor);
+		Mesh->SetMaterial(0, Paint);
+		Mesh->SetTranslucentSortPriority(-1); // behind the light it outlines
+		Kept.Add(Paint);
+		Piece.Paint = Paint;
+	}
+	else if (Paint)
+	{
+		// Flat shapes have no round side to shade by: all of it is body, and the picture coordinate fades its edge.
+		Paint->SetScalarParameterValue(TEXT("Rim"), 0.f);
+		Paint->SetScalarParameterValue(TEXT("Detail"), 0.4f);
+		Paint->SetScalarParameterValue(TEXT("AcrossCount"), 9.f);
+		Paint->SetScalarParameterValue(TEXT("AlongCount"), 1.5f);
+	}
+	return Piece;
+}
+
+void APWEnergyFX::AddArcs(int32 Count, float LengthFrom, float LengthTo, const FVector& Way, float SpreadDegrees, float Delay, float Life, const FVector& Place)
+{
+	static const TCHAR* const Forks[] = { TEXT("Arc1"), TEXT("Arc2"), TEXT("Arc3"), TEXT("Arc4") };
+	const FVector Middle = Way.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+	for (int32 i = 0; i < Count; ++i)
+	{
+		FPiece& Arc = AddShape(Forks[FMath::RandHelper(UE_ARRAY_COUNT(Forks))], Delay, Life);
+		const FVector Dir = SpreadDegrees >= 180.f ? FMath::VRand() : FMath::VRandCone(Middle, FMath::DegreesToRadians(FMath::Max(1.f, SpreadDegrees)));
+		const float Length = FMath::FRandRange(LengthFrom, LengthTo) / 100.f;
+		const float Thick = FMath::Clamp(Length * 1.4f, 1.4f, 3.2f);
+		Arc.PlaceA = Arc.PlaceB = Place;
+		Arc.Turned = FQuat::FindBetweenNormals(FVector::ForwardVector, Dir);
+		Arc.SizeA = FVector(Length * 0.7f, Thick, Thick);
+		Arc.SizeB = FVector(Length, Thick * 0.6f, Thick * 0.6f);
+		Arc.Flicker = FMath::FRandRange(18.f, 30.f);
+		Arc.Bright = 2.6f;
+		Arc.Power = 4.f;
+		Arc.Rise = 0.02f;
+		SetPaint(Arc, TEXT("Hot"), 2.5f);
+		SetPaint(Arc, TEXT("Detail"), 0.2f);
+		SetPaint(Arc, TEXT("Cover"), 0.9f);
+	}
+}
+
+void APWEnergyFX::AddPow(const FVector& Place, float Size, float Seconds)
+{
+	FPiece& Black = AddFlat(TEXT("Star2"), Place, Size * 0.55f, Size * 1.25f, 0.f, Seconds * 0.6f, true);
+	Black.Power = 8.f;
+	Black.Grow = 0.25f;
+	FPiece& Star = AddFlat(TEXT("Star1"), Place, Size * 0.35f, Size, 0.f, Seconds * 0.8f);
+	Star.Bright = 1.7f;
+	Star.Power = 3.f;
+	Star.Grow = 0.25f;
+	SetPaint(Star, TEXT("Hot"), 2.f);
+	FPiece& Dots = AddFlat(FMath::RandBool() ? TEXT("Crackle1") : TEXT("Crackle2"), Place, Size * 0.5f, Size * 1.5f, Seconds * 0.1f, Seconds * 1.6f);
+	Dots.Bright = 1.15f;
+	Dots.Power = 3.f;
+	Dots.Grow = 0.3f;
+	SetPaint(Dots, TEXT("Hot"), 1.5f);
+}
+
+void APWEnergyFX::HoldLast(int32 Count, float Rise)
+{
+	for (int32 i = FMath::Max(0, Pieces.Num() - Count); i < Pieces.Num(); ++i)
+	{
+		Pieces[i].Power = 60.f;
+		Pieces[i].Rise = Rise;
+		Pieces[i].SizeB = Pieces[i].SizeA;
+	}
+}
+
+void APWEnergyFX::AddRubble(int32 Count, float SpeedFrom, float SpeedTo, float Size)
+{
+	FVector Ground, Up;
+	if (!PWFeel::FindGround(this, GetActorLocation(), Ground, Up, 450.f) || !PWEnergyArt::Shape(TEXT("Chunk1")))
+	{
+		return;
+	}
+	FloorZ = Ground.Z;
+	if (!Rubble->GetStaticMesh())
+	{
+		Rubble->SetStaticMesh(PWEnergyArt::Shape(TEXT("Chunk1")));
+		if (UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(PWEnergyArt::Stone(), this))
+		{
+			Paint->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.035f, 0.035f, 0.04f));
+			Rubble->SetMaterial(0, Paint);
+			Kept.Add(Paint);
+		}
+	}
+	for (int32 i = 0; i < Count; ++i)
+	{
+		FRock& Rock = Rocks.AddDefaulted_GetRef();
+		const FVector Way = FMath::VRandCone(FVector::UpVector, FMath::DegreesToRadians(62.f));
+		Rock.Place = FVector(Ground.X, Ground.Y, Ground.Z + 8.f) + FVector(Way.X, Way.Y, 0.f) * FMath::FRandRange(10.f, 60.f);
+		Rock.Speed = Way * FMath::FRandRange(SpeedFrom, SpeedTo);
+		Rock.Axis = FMath::VRand();
+		Rock.Size = Size * FMath::FRandRange(0.5f, 1.5f);
+		Rock.Life = FMath::FRandRange(0.9f, 1.6f);
+		Rubble->AddInstance(FTransform(FQuat::Identity, Rock.Place, FVector(0.001f)), true);
+	}
+	Duration = FMath::Max(Duration, 1.7f);
 }
 
 void APWEnergyFX::SetPaint(FPiece& Piece, const TCHAR* Name, float Value)
@@ -205,6 +336,12 @@ void APWEnergyFX::PlacePieces(float DeltaSeconds)
 		const bool bShown = T >= 0.f && T < 1.f;
 		if (Mesh->IsVisible() != bShown) { Mesh->SetVisibility(bShown); }
 		if (!bShown) { continue; }
+		if (Piece.Flicker > 0.f && Age >= Piece.NextFlick)
+		{
+			Piece.NextFlick = Age + FMath::FRandRange(0.6f, 1.4f) / Piece.Flicker;
+			Piece.Roll = FMath::FRandRange(0.f, 6.28f);
+			Piece.Blink = FMath::FRand() < 0.2f ? 0.f : FMath::FRandRange(0.7f, 1.f);
+		}
 		const float G = FMath::Pow(T, Piece.Grow);
 		const FVector Place = Here.TransformPosition(FMath::Lerp(Piece.PlaceA, Piece.PlaceB, G));
 		FVector Size = FMath::Lerp(Piece.SizeA, Piece.SizeB, G).ComponentMax(FVector(0.001f));
@@ -216,15 +353,17 @@ void APWEnergyFX::PlacePieces(float DeltaSeconds)
 		FQuat Turn;
 		if (Piece.bFaceViewer)
 		{
-			Turn = FRotationMatrix::MakeFromZ((Eye - Place).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector)).ToQuat(); // (the engine's card faces up)
+			Turn = Piece.bFlatShape
+				? FRotationMatrix::MakeFromX((Eye - Place).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector)).ToQuat() * FQuat(FVector::ForwardVector, Piece.Roll)
+				: FRotationMatrix::MakeFromZ((Eye - Place).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector)).ToQuat(); // (the engine's card faces up)
 		}
 		else
 		{
-			Turn = Here.GetRotation() * Piece.Turned * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Piece.Spin * Age));
+			Turn = Here.GetRotation() * Piece.Turned * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Piece.Spin * Age) + Piece.Roll);
 		}
 		Mesh->SetWorldTransform(FTransform(Turn, Place, Size));
 		const float Light = FMath::Clamp(T / FMath::Max(0.001f, Piece.Rise), 0.f, 1.f) * (1.f - FMath::Pow(T, Piece.Power));
-		Paint->SetScalarParameterValue(TEXT("Fade"), Light * Piece.Bright * Cut * Near);
+		Paint->SetScalarParameterValue(TEXT("Fade"), Light * Piece.Bright * Cut * Near * Piece.Blink);
 		Paint->SetScalarParameterValue(TEXT("Dissolve"), FMath::Lerp(Piece.DissolveA, Piece.DissolveB, T));
 	}
 
@@ -253,6 +392,22 @@ void APWEnergyFX::PlacePieces(float DeltaSeconds)
 		Splinters->UpdateInstanceTransform(i, At, true, i == Flying.Num() - 1, true);
 	}
 
+	for (int32 i = 0; i < Rocks.Num(); ++i)
+	{
+		FRock& Rock = Rocks[i];
+		Rock.Speed.Z -= 1400.f * DeltaSeconds;
+		Rock.Place += Rock.Speed * DeltaSeconds;
+		Rock.Angle += DeltaSeconds * (Rock.bBounced ? 3.f : 9.f);
+		if (Rock.Place.Z < FloorZ + 4.f && Rock.Speed.Z < 0.f)
+		{
+			Rock.Place.Z = FloorZ + 4.f;
+			Rock.Speed = Rock.bBounced ? FVector::ZeroVector : FVector(Rock.Speed.X * 0.45f, Rock.Speed.Y * 0.45f, -Rock.Speed.Z * 0.3f);
+			Rock.bBounced = true;
+		}
+		const float Left = FMath::Clamp((Rock.Life - Age) / 0.3f, 0.f, 1.f); // they sink away at the end
+		Rubble->UpdateInstanceTransform(i, FTransform(FQuat(Rock.Axis, Rock.Angle), Rock.Place, FVector(FMath::Max(0.001f, Rock.Size * Left))), true, i == Rocks.Num() - 1, true);
+	}
+
 	// The lamp flares and dies with the effect; a bolt's or a charge's stays on until it is cut short.
 	const float Part = FMath::Clamp(Age / FMath::Max(0.01f, Duration), 0.f, 1.f);
 	const float Flame = bGathering ? Part : bFollowing ? 1.f : FMath::Square(1.f - Part);
@@ -272,6 +427,9 @@ APWEnergyFX* APWEnergyFX::Flash(const UObject* WorldContext, const FVector& Wher
 	Ring.PlaceB = FVector(70.f * Size, 0.f, 0.f);
 	Ring.SizeA = FVector(0.2f * Size);
 	Ring.SizeB = FVector(0.85f * Size);
+	FX->AddPow(FVector(14.f, 0.f, 0.f), 210.f * Size, 0.16f);
+	if (Size >= 1.5f) { PWFeel::Shake(WorldContext, Where, 0.22f, 900.f); } // the kick of a big shot
+	FX->AddArcs(3, 60.f * Size, 140.f * Size, FVector::ForwardVector, 75.f, 0.f, 0.22f);
 	FX->AddSplinters(6, 28.f, 500.f, 1300.f, 0.1f, 0.22f, 0.3f * Size);
 	FX->SetLamp(5000.f * Size, 420.f * Size);
 	FX->PlacePieces(0.f);
@@ -309,6 +467,20 @@ APWEnergyFX* APWEnergyFX::Bolt(AActor* Projectile, float Size, const FLinearColo
 	Head.Power = 60.f;
 	Head.Rise = 0.005f;
 	FX->SetPaint(Head, TEXT("RayAmount"), 0.4f);
+	// A torn wake behind it, and lightning crawling round it all the way.
+	FPiece& Wake = FX->AddShape(TEXT("Ragged"), 0.f, 6.f);
+	Wake.PlaceA = Wake.PlaceB = FVector(-190.f * Size, 0.f, 0.f);
+	Wake.SizeA = Wake.SizeB = FVector(1.9f, 0.5f, 0.5f) * Size;
+	Wake.Spin = 300.f;
+	Wake.Power = 60.f;
+	Wake.Rise = 0.01f;
+	Wake.Bright = 1.3f;
+	FX->SetPaint(Wake, TEXT("Flow"), -7.f);
+	FX->SetPaint(Wake, TEXT("SoftEnds"), 1.f);
+	FX->SetPaint(Wake, TEXT("StartSoft"), 0.7f);
+	FX->SetPaint(Wake, TEXT("EndSoft"), 0.05f);
+	FX->AddArcs(4, 70.f * Size, 150.f * Size, -FVector::ForwardVector, 55.f, 0.f, 6.f);
+	FX->HoldLast(4, 0.005f);
 	FX->SetLamp(4500.f * Size, 450.f * Size);
 	FX->PlacePieces(0.f);
 	return FX;
@@ -332,6 +504,20 @@ APWEnergyFX* APWEnergyFX::Impact(const UObject* WorldContext, const FVector& Whe
 	Ring.Bright = 0.8f;
 	Ring.DissolveA = 0.1f;
 	Ring.DissolveB = 0.75f;
+	FX->AddPow(FVector(10.f, 0.f, 0.f), 340.f * Size, 0.24f);
+	FX->AddArcs(FMath::RoundToInt(5.f * FMath::Clamp(Size, 0.7f, 2.f)), 90.f * Size, 240.f * Size, FVector::ForwardVector, 110.f, 0.f, 0.36f);
+	// Weight: every hit is felt in the camera, and a heavy one breaks the street under it.
+	PWFeel::Shake(WorldContext, Where, FMath::Clamp(0.14f * Size, 0.08f, 0.5f), 2600.f);
+	if (Size >= 1.5f)
+	{
+		FX->AddRubble(9, 350.f, 800.f, 0.9f);
+		FVector Ground, Up;
+		if (PWFeel::FindGround(WorldContext, Where, Ground, Up, 260.f))
+		{
+			PWFeel::Crack(WorldContext, Ground, 110.f * Size);
+			PWFeel::Dust(WorldContext, Ground, Up, 90.f * Size, 6, 0.8f);
+		}
+	}
 	FX->AddSplinters(FMath::RoundToInt(12.f * FMath::Clamp(Size, 0.7f, 2.f)), 75.f, 350.f, 1200.f, 0.18f, 0.5f, 0.34f * FMath::Sqrt(Size));
 	FX->SetLamp(9000.f * Size, 600.f * Size);
 	FX->PlacePieces(0.f);
@@ -346,7 +532,7 @@ APWEnergyFX* APWEnergyFX::Beam(const UObject* WorldContext, const FVector& Start
 	const float W = Width / 100.f, L = Length / 100.f;
 	struct FLayer { const TCHAR* Shape; float Wide, Bright, Hot, Life, Spin, Along, Flow; };
 	const FLayer Layers[] = {
-		{ TEXT("Tube"), 1.f, 0.75f, 0.6f, 1.f, 120.f, L * 0.35f, 9.f },
+		{ TEXT("Ragged"), 1.25f, 1.f, 0.6f, 1.f, 160.f, L * 0.35f, 9.f },
 		{ TEXT("Tube"), 0.36f, 2.2f, 3.f, 0.8f, -200.f, L * 0.2f, 12.f },
 	};
 	for (const FLayer& Layer : Layers)
@@ -366,7 +552,7 @@ APWEnergyFX* APWEnergyFX::Beam(const UObject* WorldContext, const FVector& Start
 	const int32 Turns = FMath::Clamp(FMath::RoundToInt(Length / 420.f), 1, 16);
 	for (int32 i = 0; i < Turns; ++i)
 	{
-		FPiece& Coil = FX->AddShape(TEXT("Helix"), 0.02f, Seconds);
+		FPiece& Coil = FX->AddShape(TEXT("Helix"), 0.02f, Seconds * 0.6f);
 		Coil.PlaceA = Coil.PlaceB = FVector(Length * i / Turns, 0.f, 0.f);
 		Coil.SizeA = FVector(L / Turns, W * 1.15f, W * 1.15f);
 		Coil.SizeB = FVector(L / Turns, W * 2.6f, W * 2.6f);
@@ -374,7 +560,10 @@ APWEnergyFX* APWEnergyFX::Beam(const UObject* WorldContext, const FVector& Start
 		Coil.Bright = 0.9f;
 		Coil.DissolveB = 0.75f;
 		FX->SetPaint(Coil, TEXT("AcrossCount"), 2.f);
+		// Lightning running along the beam.
+		FX->AddArcs(2, Length / Turns * 0.8f, Length / Turns * 1.1f, FVector::ForwardVector, 5.f, 0.f, Seconds, FVector(Length * i / Turns, 0.f, 0.f));
 	}
+	FX->AddPow(FVector(16.f, 0.f, 0.f), 5.f * Width, Seconds * 0.5f);
 	FX->AddFlash(FVector(10.f, 0.f, 0.f), 4.f * Width, 7.f * Width, 0.f, Seconds * 0.7f, 1.2f);
 	FX->SetLamp(9000.f, 900.f, FVector(FMath::Min(Length * 0.5f, 400.f), 0.f, 0.f));
 	FX->PlacePieces(0.f);
@@ -415,6 +604,11 @@ APWEnergyFX* APWEnergyFX::Cone(const UObject* WorldContext, const FVector& Origi
 	}
 	FX->AddFlash(FVector(20.f, 0.f, 0.f), 120.f, 420.f, 0.f, 0.22f, 1.2f);
 	FX->Gravity = 100.f;
+	FX->AddPow(FVector(20.f, 0.f, 0.f), 300.f, 0.2f);
+	FX->AddArcs(8, Range * 0.5f, Range * 0.95f, FVector::ForwardVector, HalfAngleDegrees, 0.f, 0.42f);
+	FPiece& Dots = FX->AddFlat(TEXT("Crackle1"), FVector(Range * 0.55f, 0.f, 0.f), Range * 0.4f, Range * 1.1f, 0.06f, 0.4f);
+	Dots.Bright = 2.f;
+	Dots.Power = 3.f;
 	FX->AddSplinters(34, HalfAngleDegrees, Range * 1.6f, Range * 3.2f, 0.2f, 0.5f, 0.36f);
 	FX->SetLamp(12000.f, Range * 0.9f, FVector(Range * 0.3f, 0.f, 0.f));
 	FX->PlacePieces(0.f);
@@ -452,6 +646,14 @@ APWEnergyFX* APWEnergyFX::Charge(APWCharacterBase* Holder, float Seconds, float 
 	Hoop.Spin = 260.f;
 	Hoop.DissolveA = 0.45f;
 	Hoop.DissolveB = 0.f;
+	const int32 NumArcs = bWholeBody ? 7 : 4;
+	FX->AddArcs(NumArcs, (bWholeBody ? 90.f : 45.f) * Size, (bWholeBody ? 170.f : 100.f) * Size, FVector::ForwardVector, 180.f, 0.f, Seconds);
+	FX->HoldLast(NumArcs, 0.35f);
+	FPiece& Dots = FX->AddFlat(TEXT("Crackle2"), FVector::ZeroVector, 50.f * Size, 170.f * Size, 0.f, Seconds);
+	Dots.Bright = 1.8f;
+	Dots.Power = 40.f;
+	Dots.Rise = 0.5f;
+	Dots.Flicker = 12.f;
 	FX->AddSplinters(bWholeBody ? 46 : 26, 180.f, (bWholeBody ? 60.f : 110.f) * Size, (bWholeBody ? 120.f : 230.f) * Size, 0.22f, 0.45f, 0.22f);
 	for (FSplinter& S : FX->Flying) { S.Delay = FMath::FRandRange(0.f, FMath::Max(0.05f, Seconds - S.Life)); }
 	FX->SetLamp(9000.f * Size, 500.f * Size);
@@ -494,6 +696,24 @@ APWEnergyFX* APWEnergyFX::Explosion(const UObject* WorldContext, const FVector& 
 		Wave.DissolveB = 0.7f;
 		Wave.Grow = 0.45f;
 	}
+	if (PWFeel::FindGround(WorldContext, Where, Ground, Up, 350.f))
+	{
+		// The street thrown up in a ring.
+		FPiece& Splash = FX->AddShape(TEXT("Crown"), 0.f, 0.5f);
+		Splash.PlaceA = Splash.PlaceB = FVector(Ground.Z - Where.Z + 4.f, 0.f, 0.f);
+		Splash.SizeA = FVector(R * 0.15f, R * 0.3f, R * 0.3f);
+		Splash.SizeB = FVector(FMath::Min(R * 0.5f, 3.5f), R * 0.95f, R * 0.95f);
+		Splash.Grow = 0.3f;
+		Splash.Bright = 1.1f;
+		Splash.bBall = true; // (thin when the camera stands inside it)
+		Splash.Power = 2.f;
+		FX->SetPaint(Splash, TEXT("Hot"), 1.5f);
+		FX->SetPaint(Splash, TEXT("AcrossCount"), 22.f);
+		FX->SetPaint(Splash, TEXT("Flow"), 5.f);
+	}
+	FX->AddPow(FVector::ZeroVector, Radius * 2.2f, 0.28f);
+	FX->AddArcs(9, FMath::Min(Radius * 0.6f, 240.f), FMath::Min(Radius * 1.3f, 480.f), FVector::ForwardVector, 88.f, 0.f, 0.5f);
+	FX->AddRubble(12, 400.f, 950.f, 1.f);
 	FX->AddSplinters(38, 180.f, Radius * 1.2f, Radius * 4.f, 0.3f, 0.75f, 0.42f);
 	FX->SetLamp(25000.f, Radius * 3.f);
 	FX->PlacePieces(0.f);
@@ -504,7 +724,7 @@ APWEnergyFX* APWEnergyFX::Nova(const UObject* WorldContext, const FVector& Where
 {
 	APWEnergyFX* FX = Explosion(WorldContext, Where, Radius, Color);
 	if (!FX) { return nullptr; }
-	FX->Duration = 1.3f;
+	FX->Duration = FMath::Max(FX->Duration, 1.3f);
 	const float R = Radius / 50.f;
 	// A pillar of light, and more waves running out along the street.
 	for (int32 i = 0; i < 2; ++i)
@@ -531,6 +751,8 @@ APWEnergyFX* APWEnergyFX::Nova(const UObject* WorldContext, const FVector& Where
 		Wave.SizeB = FVector(3.f, R * (1.5f - i * 0.2f), R * (1.5f - i * 0.2f));
 		Wave.DissolveB = 0.75f;
 	}
+	FX->AddArcs(10, 260.f, 520.f, FVector::ForwardVector, 88.f, 0.08f, 0.95f);
+	FX->AddRubble(18, 500.f, 1200.f, 1.3f);
 	FX->AddSplinters(60, 180.f, Radius * 1.f, Radius * 4.5f, 0.5f, 1.2f, 0.5f);
 	FX->SetLamp(60000.f, Radius * 4.f);
 	FX->PlacePieces(0.f);
@@ -574,5 +796,6 @@ TArray<FString> APWEnergyFX::GetMissing()
 	if (!PWEnergyArt::Card()) { Out.Add(TEXT("Card")); }
 	if (!PWEnergyArt::Glow()) { Out.Add(TEXT("M_PW_Energy")); }
 	if (!PWEnergyArt::Flare()) { Out.Add(TEXT("M_PW_Flare")); }
+	if (!PWEnergyArt::Ink()) { Out.Add(TEXT("M_PW_Ink")); }
 	return Out;
 }
