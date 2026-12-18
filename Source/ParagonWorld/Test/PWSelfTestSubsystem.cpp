@@ -4,6 +4,8 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraActor.h"
 #include "Actors/PWEnergyFX.h"
+#include "Actors/PWInterior.h"
+#include "Actors/PWMissionDoor.h"
 #include "Actors/PWPsychicFX.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Core/PWLook.h"
@@ -1425,6 +1427,63 @@ void UPWSelfTestSubsystem::BuildSteps()
 		for (const TCHAR* Bell : Bells) { Add(TEXT("Sound probe: reward"), 1.8f, [this, Bell]() { PWSound::Play2D(this, Bell); }); }
 		Add(TEXT("Sound probe: rewards done"), 4.f, [Save]() { Save(TEXT("9_buttons_and_rewards")); });
 		Add(TEXT("Done"), 3.f, []() {});
+		return;
+	}
+
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWDoorProbe")))
+	{
+		// Only the mission doors: a quick run while working on them.
+		Add(TEXT("Door probe: settle"), 6.f, [this]() { if (GM()) { GM()->CancelEvents(); } });
+		AddDoorSteps();
+		Add(TEXT("Done"), 1.5f, [this]() {});
+		return;
+	}
+
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWInteriorProbe")))
+	{
+		// A look round, not a test: one interior is loaded, its floor is written out as a list, and pictures are taken from all over it.
+		static int32 Which = 0;
+		FParse::Value(FCommandLine::Get(), TEXT("PWInterior="), Which);
+		static TArray<FVector> Spots;
+		Add(TEXT("Interior probe: open"), 20.f, [this]()
+		{
+			if (!GM()) { return; }
+			GM()->CancelEvents();
+			if (APWPlayerCharacter* H = Hero()) { H->AddDamageResistance(0.99f, 900.f); }
+			GM()->OpenInterior(Which);
+		});
+		Add(TEXT("Interior probe: floor"), 45.f, [this]()
+		{
+			APWInterior* In = GM() ? GM()->GetInterior() : nullptr;
+			if (!In) { Note(TEXT("INTERIOR none")); return; }
+			Note(FString::Printf(TEXT("INTERIOR %s state=%d bare=%d bounds=%s .. %s floor=%d reachable=%d entry=%s yaw=%.0f sky=%d slot=%s"), *In->GetPlaceName(), (int32)In->GetState(), In->IsBare(),
+				*In->GetBounds().Min.ToCompactString(), *In->GetBounds().Max.ToCompactString(), In->GetFloor().Num(), In->GetNumReachable(), *In->GetEntry().ToCompactString(), In->GetEntryRotation().Yaw, In->GetNumSkyPieces(), *GM()->GetInteriorSlot().ToCompactString()));
+			FString Csv;
+			for (const FPWInteriorSpot& Spot : In->GetFloor()) { Csv += FString::Printf(TEXT("%.0f,%.0f,%.0f,%.0f\n"), Spot.Location.X, Spot.Location.Y, Spot.Location.Z, Spot.Walk); }
+			FFileHelper::SaveStringToFile(Csv, *(FPaths::ProjectSavedDir() / TEXT("SelfTest/interior_floor.csv")));
+			Spots = In->PickSpots(9, 900.f);
+			Spots.Insert(In->GetEntry(), 0);
+			for (const FVector& Spot : Spots) { Note(FString::Printf(TEXT("INTERIOR spot %s"), *Spot.ToCompactString())); }
+			In->SetHeroInside(true);
+			TeleportHero(In->GetEntry());
+			if (APWPlayerCharacter* H = Hero()) { if (AController* C = H->GetController()) { C->SetControlRotation(In->GetEntryRotation()); } }
+		});
+		for (int32 i = 0; i < 10; ++i)
+		{
+			for (int32 k = 0; k < 4; ++k)
+			{
+				Add(TEXT("Interior probe: look"), k == 0 ? 2.5f : 0.9f, [this, i, k]()
+				{
+					if (!Spots.IsValidIndex(i)) { return; }
+					Shot(FString::Printf(TEXT("E_in%d_%d"), i, k));
+					if (k == 3) { extern ENGINE_API float GAverageFPS; Note(FString::Printf(TEXT("INTERIOR spot %d: %.0f pictures a second"), i, GAverageFPS)); }
+					const bool bNext = k == 3;
+					if (bNext && Spots.IsValidIndex(i + 1)) { TeleportHero(Spots[i + 1]); }
+					if (APWPlayerCharacter* H = Hero()) { if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-6.f, ((k + 1) % 4) * 90.f, 0.f)); } }
+				});
+			}
+		}
+		Add(TEXT("Done"), 1.5f, [this]() {});
 		return;
 	}
 
@@ -7416,5 +7475,215 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (FParse::Param(FCommandLine::Get(), TEXT("PWInk"))) { Look->SetInk(true); }
 	});
 
+	AddDoorSteps();
+
 	Add(TEXT("Done"), 1.5f, [this]() {});
+}
+
+void UPWSelfTestSubsystem::AddDoorSteps()
+{
+	// --- Mission doors: a job that plays inside a building, on a map of its own ---
+	struct FDoorJob { const TCHAR* Name; int32 Kind; int32 Map; bool bBare; const TCHAR* Picture; };
+	static const FDoorJob DoorJobs[] = {
+		{ TEXT("raid"), 0, 1, false, TEXT("75_door_undercroft") },
+		{ TEXT("evidence"), 1, 0, false, TEXT("76_door_annex") },
+		{ TEXT("hostage"), 2, 1, false, TEXT("77_door_hostage") },
+		{ TEXT("raid without the map packs"), 0, 0, true, TEXT("78_door_plain_rooms") } };
+	for (int32 j = 0; j < UE_ARRAY_COUNT(DoorJobs); ++j)
+	{
+		Add(TEXT("Doors: take the job"), 1.2f, [this, j]()
+		{
+			const FDoorJob& Job = DoorJobs[j];
+			APWPlayerCharacter* H = Hero();
+			APWContactNPC* Dask = GM() ? GM()->GetBreachContact() : nullptr;
+			if (j == 0) { Check(Dask && Dask->bBreachContact, TEXT("Doors: the breach unit's captain is in the city")); }
+			if (!H || !Dask) { return; }
+			if (j == 0)
+			{
+				float Nearest = TNumericLimits<float>::Max();
+				for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It) { if (*It != Dask) { Nearest = FMath::Min(Nearest, FVector::Dist2D(It->GetActorLocation(), Dask->GetActorLocation())); } }
+				Check(Nearest > 1500.f, FString::Printf(TEXT("Doors: she stands apart from the other contacts (%.0f m)"), Nearest / 100.f));
+			}
+			GM()->CancelEvents();
+			if (GM()->GetMissionState() != EPWMissionState::Complete && GM()->GetMissionState() != EPWMissionState::NotStarted) { GM()->AbandonMission(); }
+			if (HeroState() && HeroState()->GetHeroLevel() < Dask->MinLevel) { Note(TEXT("hero is below the captain's level: let in for the test")); Dask->MinLevel = 1; }
+			RefillHero();
+			H->BreakFree(20.f);
+			H->AddDamageResistance(0.95f, 40.f);
+			if (APWPlayerState* PS = HeroState()) { while (PS->GetPendingChoices().Num() > 0) { PS->ChoosePower(0); } }
+			TeleportHero(Dask->GetActorLocation() + Dask->GetActorForwardVector() * 180.f);
+			GM()->ForceDoorKind = Job.Kind;
+			GM()->ForceInterior = Job.Map;
+			APWInterior::bForceBare = Job.bBare;
+			GM()->TryInteract(H);
+			const APWMissionDoor* Door = GM()->GetStreetDoor();
+			const EPWMissionType Wanted = Job.Kind == 1 ? EPWMissionType::Recover : Job.Kind == 2 ? EPWMissionType::Rescue : EPWMissionType::BossHunt;
+			Check(GM()->GetMissionState() == EPWMissionState::Active && GM()->IsMissionInside() && GM()->GetMissionType() == Wanted && GM()->GetInterior() && Door,
+				FString::Printf(TEXT("Doors (%s): the captain hands out a job behind a door (%s)"), Job.Name, *GM()->GetMissionObjectiveText()));
+			if (!Door) { return; }
+			Check(GM()->GetObjectiveActor() == Door && GM()->GetMissionObjectiveText().Contains(TEXT("door of")), FString::Printf(TEXT("Doors (%s): the marker and the mission text send the hero to the door"), Job.Name));
+			const float Walk = FVector::Dist2D(Door->GetActorLocation(), Dask->GetActorLocation());
+			FNavLocation Stand;
+			const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+			Check(Walk > 1000.f && Walk < 7000.f && Nav && Nav->ProjectPointToNavigation(Door->GetStandPoint(), Stand, FVector(80.f, 80.f, 200.f)), FString::Printf(TEXT("Doors (%s): the door is in a street a walk away, with room to stand in front (%.0f m)"), Job.Name, Walk / 100.f));
+			TeleportHero(Door->GetStandPoint());
+			if (!GM()->IsInteriorPopulated())
+			{
+				GM()->TryInteract(H);
+				Check(!GM()->IsHeroInside() && !Door->IsOpen(), FString::Printf(TEXT("Doors (%s): the door stays shut until the inside is ready"), Job.Name));
+			}
+			// Step back and look at the door for the picture.
+			TeleportHero(Door->GetStandPoint() + Door->GetActorForwardVector() * 260.f);
+			if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-4.f, (-Door->GetActorForwardVector()).Rotation().Yaw, 0.f)); }
+		});
+		Add(TEXT("Doors: the door"), 9.f, [this, j]() { if (GM() && GM()->GetStreetDoor()) { Shot(FString::Printf(TEXT("74_door_street_%d"), j + 1)); } });
+		Add(TEXT("Doors: go in"), 1.f, [this, j]()
+		{
+			const FDoorJob& Job = DoorJobs[j];
+			APWPlayerCharacter* H = Hero();
+			APWInterior* In = GM() ? GM()->GetInterior() : nullptr;
+			const APWMissionDoor* Door = GM() ? GM()->GetStreetDoor() : nullptr;
+			if (!H || !In || !Door) { return; }
+			Check(In->IsReady() && GM()->IsInteriorPopulated() && Door->IsOpen() && GM()->GetExitDoor(), FString::Printf(TEXT("Doors (%s): %s is loaded, filled and open within ten seconds"), Job.Name, *In->GetPlaceName()));
+			Check(In->IsBare() == Job.bBare || Job.bBare, FString::Printf(TEXT("Doors (%s): the inside is %s"), Job.Name, In->IsBare() ? TEXT("plain rooms (the map is not on this computer)") : TEXT("the map from the settings")));
+			if (Job.bBare) { Check(In->IsBare(), TEXT("Doors: with the map packs missing, plain rooms are built instead")); }
+			int32 Groups = 0, Villains = 0, Outside = 0;
+			for (const TWeakObjectPtr<APWEnemySpawnGroup>& Group : GM()->GetInteriorGroups())
+			{
+				if (!Group.IsValid()) { continue; }
+				++Groups;
+				for (APWEnemyCharacter* V : AliveMembers(Group.Get())) { ++Villains; Outside += In->Contains(V->GetActorLocation()) ? 0 : 1; }
+			}
+			Check(Groups >= 2 && Villains >= 2 * Groups && Outside == 0 && In->GetNumReachable() >= 10,
+				FString::Printf(TEXT("Doors (%s): villains wait inside in groups (%d groups, %d villains, %d out of place, %d pieces of floor to walk on)"), Job.Name, Groups, Villains, Outside, In->GetNumReachable()));
+			H->BreakFree(5.f);
+			TeleportHero(Door->GetStandPoint());
+			GM()->TryInteract(H);
+			const APWCityLook* Look = APWCityLook::Get(this);
+			Check(GM()->IsHeroInside() && In->Contains(H->GetActorLocation()) && FVector::Dist(H->GetActorLocation(), In->GetEntry()) < 400.f, FString::Printf(TEXT("Doors (%s): E at the door puts the hero inside, at the way in"), Job.Name));
+			Check(Look && Look->IsIndoors() && Look->GetNumOutdoorPieces() > 0, FString::Printf(TEXT("Doors (%s): the city's sun, sky and fog are off while the hero is inside"), Job.Name));
+			AActor* Marker = GM()->GetObjectiveActor();
+			Check(Marker && In->Contains(Marker->GetActorLocation()) && Marker != GM()->GetExitDoor(), FString::Printf(TEXT("Doors (%s): inside, the marker points at what the hero came for"), Job.Name));
+			H->AddDamageResistance(0.95f, 30.f);
+		});
+		Add(TEXT("Doors: look round"), 2.5f, [this, j]() { if (GM() && GM()->IsHeroInside()) { Shot(DoorJobs[j].Picture); } });
+		Add(TEXT("Doors: inside"), 0.5f, [this, j]()
+		{
+			const FDoorJob& Job = DoorJobs[j];
+			APWPlayerCharacter* H = Hero();
+			APWInterior* In = GM() ? GM()->GetInterior() : nullptr;
+			if (!H || !In || !GM()->IsHeroInside()) { return; }
+			Check(In->Contains(H->GetActorLocation()) && !H->IsDead() && H->GetActorLocation().Z > In->GetEntry().Z - 100.f, FString::Printf(TEXT("Doors (%s): the hero stays inside, standing on the floor"), Job.Name));
+			// Fight through to the back.
+			for (const TWeakObjectPtr<APWEnemySpawnGroup>& Group : GM()->GetInteriorGroups())
+			{
+				if (!Group.IsValid() || Group.Get() == GM()->GetMissionGroup()) { continue; }
+				for (APWEnemyCharacter* V : AliveMembers(Group.Get())) { UPWCombatLibrary::ApplyDamage(H, V, 100000000.f); }
+			}
+			if (Job.Kind == 0)
+			{
+				APWEnemySpawnGroup* Lair = GM()->GetMissionGroup();
+				APWEnemyCharacter* Boss = Lair ? Lair->GetBoss() : nullptr;
+				Check(Boss && Lair->IsIndoor() && In->Contains(Boss->GetActorLocation()), FString::Printf(TEXT("Doors (%s): the boss waits at the far end (%s)"), Job.Name, Boss ? *Boss->GetCharacterName().ToString() : TEXT("none")));
+				if (Boss) { Note(FString::Printf(TEXT("the boss is %.0f m on foot from the way in"), FVector::Dist(Boss->GetActorLocation(), In->GetEntry()) / 100.f)); }
+				for (APWEnemyCharacter* V : AliveMembers(Lair)) { UPWCombatLibrary::ApplyDamage(H, V, 100000000.f); }
+			}
+			else if (Job.Kind == 1)
+			{
+				const TArray<TWeakObjectPtr<APWMissionObject>> Cases = GM()->GetMissionObjects();
+				int32 InPlace = 0;
+				for (const TWeakObjectPtr<APWMissionObject>& Case : Cases) { InPlace += (Case.IsValid() && In->Contains(Case->GetActorLocation())) ? 1 : 0; }
+				Check(Cases.Num() >= 1 && InPlace == Cases.Num() && GM()->GetRecoverTarget() == Cases.Num(), FString::Printf(TEXT("Doors (%s): the cases to search are inside (%d)"), Job.Name, Cases.Num()));
+				for (const TWeakObjectPtr<APWMissionObject>& Case : Cases) { if (Case.IsValid()) { GM()->OnObjectRecovered(Case.Get()); } }
+			}
+			else
+			{
+				APWHostage* Taken = GM()->GetHostage();
+				Check(Taken && Taken->IsCaptive() && In->Contains(Taken->GetActorLocation()), FString::Printf(TEXT("Doors (%s): the hostage is held inside"), Job.Name));
+				if (!Taken) { return; }
+				Check(GM()->GetCaptorsLeft() == 0, FString::Printf(TEXT("Doors (%s): with the guards down nobody holds the hostage"), Job.Name));
+				TeleportHero(Taken->GetActorLocation() + FVector(120.f, 0.f, -60.f));
+				GM()->TryInteract(H);
+				Check(Taken->IsFollowing(), FString::Printf(TEXT("Doors (%s): E frees the hostage"), Job.Name));
+			}
+			Check(GM()->GetObjectiveActor() == GM()->GetExitDoor() && GM()->GetExitDoor(), FString::Printf(TEXT("Doors (%s): with the job done inside, the marker points at the way out (%s)"), Job.Name, *GM()->GetMissionObjectiveText()));
+			if (Job.Kind != 2) { Check(GM()->GetMissionState() == EPWMissionState::ReturnToContact && GM()->GetMissionObjectiveText().StartsWith(TEXT("Leave by the door")), FString::Printf(TEXT("Doors (%s): the mission text says to leave by the door"), Job.Name)); }
+			if (const APWMissionDoor* Out = GM()->GetExitDoor()) { TeleportHero(Out->GetStandPoint()); }
+			GM()->TryInteract(H);
+			const APWMissionDoor* Street = GM()->GetStreetDoor();
+			const APWCityLook* Look = APWCityLook::Get(this);
+			Check(!GM()->IsHeroInside() && Street && FVector::Dist(H->GetActorLocation(), Street->GetStandPoint()) < 400.f && Look && !Look->IsIndoors(),
+				FString::Printf(TEXT("Doors (%s): E at the way out puts the hero back in the street by the door, under the city's sky"), Job.Name));
+			if (Job.Kind == 2 && GM()->GetHostage())
+			{
+				Check(FVector::Dist(GM()->GetHostage()->GetActorLocation(), H->GetActorLocation()) < 600.f, FString::Printf(TEXT("Doors (%s): the hostage comes out through the door with the hero"), Job.Name));
+			}
+		});
+		Add(TEXT("Doors: back to the captain"), 1.5f, [this, j]()
+		{
+			const FDoorJob& Job = DoorJobs[j];
+			APWPlayerCharacter* H = Hero();
+			APWContactNPC* Dask = GM() ? GM()->GetBreachContact() : nullptr;
+			if (!H || !Dask || !GM()->IsMissionInside()) { return; }
+			Check(!GM()->IsHeroInside() && H->GetActorLocation().Z > -2000.f && !H->IsDead(), FString::Printf(TEXT("Doors (%s): the hero is still on the street a moment later"), Job.Name));
+			H->BreakFree(5.f);
+			TeleportHero(Dask->GetActorLocation() + Dask->GetActorForwardVector() * 180.f);
+		});
+		Add(TEXT("Doors: hand in"), DoorJobs[j].Kind == 2 ? 3.0f : 1.0f, [this, j]()
+		{
+			const FDoorJob& Job = DoorJobs[j];
+			APWPlayerCharacter* H = Hero();
+			APWContactNPC* Dask = GM() ? GM()->GetBreachContact() : nullptr;
+			if (!H || !Dask || !GM()->IsMissionInside()) { return; }
+			const int32 Before = GM()->GetDoorJobsDone();
+			Check(GM()->GetMissionState() == EPWMissionState::ReturnToContact, FString::Printf(TEXT("Doors (%s): the job is ready to hand in (%s)"), Job.Name, *GM()->GetMissionObjectiveText()));
+			H->BreakFree(5.f);
+			TeleportHero(Dask->GetActorLocation() + Dask->GetActorForwardVector() * 180.f);
+			GM()->TryInteract(H);
+			int32 Left = 0;
+			for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It) { Left += It->IsIndoor() ? 1 : 0; }
+			Check(GM()->GetMissionState() == EPWMissionState::Complete && GM()->GetDoorJobsDone() == Before + 1 && !GM()->GetInterior() && !GM()->GetStreetDoor() && !GM()->GetExitDoor() && Left == 0,
+				FString::Printf(TEXT("Doors (%s): the captain pays out, and the inside and its doors are cleared away"), Job.Name));
+			RefillHero();
+		});
+	}
+	Add(TEXT("Doors: dropping a job"), 1.2f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWContactNPC* Dask = GM() ? GM()->GetBreachContact() : nullptr;
+		if (!H || !Dask) { return; }
+		TeleportHero(Dask->GetActorLocation() + Dask->GetActorForwardVector() * 180.f);
+		GM()->ForceDoorKind = 0;
+		GM()->ForceInterior = 1;
+		APWInterior::bForceBare = false;
+		GM()->TryInteract(H);
+	});
+	Add(TEXT("Doors: defeated inside"), 10.f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		const APWMissionDoor* Door = GM() ? GM()->GetStreetDoor() : nullptr;
+		if (!H || !Door || !GM()->IsInteriorPopulated()) { return; }
+		TeleportHero(Door->GetStandPoint());
+		GM()->TryInteract(H);
+		Check(GM()->IsHeroInside(), TEXT("Doors: inside again for the last checks"));
+		// What a defeat does: the hero is put back at the city's start point.
+		TeleportHero(Door->GetStandPoint());
+	});
+	Add(TEXT("Doors: back on the street"), 1.0f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		const APWMissionDoor* Door = GM() ? GM()->GetStreetDoor() : nullptr;
+		const APWCityLook* Look = APWCityLook::Get(this);
+		if (!H || !Door || !GM()->GetInterior()) { return; }
+		Check(!GM()->IsHeroInside() && Look && !Look->IsIndoors(), TEXT("Doors: a hero who is back in the city without using the door gets the city's sky back"));
+		GM()->TryInteract(H);
+		Check(GM()->IsHeroInside(), TEXT("Doors: the door still lets the hero back in to finish the job"));
+		GM()->AbandonMission();
+		int32 Left = 0;
+		for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It) { Left += It->IsIndoor() ? 1 : 0; }
+		Check(!GM()->IsHeroInside() && !GM()->GetInterior() && Left == 0 && H->GetActorLocation().Z > -2000.f && Look && !Look->IsIndoors(), TEXT("Doors: dropping the job while inside puts the hero back on the street and clears the inside away"));
+		GM()->ForceDoorKind = -1;
+		GM()->ForceInterior = -1;
+		RefillHero();
+	});
 }

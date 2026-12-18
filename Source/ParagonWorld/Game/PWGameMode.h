@@ -12,6 +12,8 @@ class APWContactNPC;
 class APWMissionObject;
 class APWExplorationMarker;
 class APWHostage;
+class APWInterior;
+class APWMissionDoor;
 
 UENUM(BlueprintType)
 enum class EPWMissionState : uint8
@@ -127,6 +129,32 @@ public:
 	void CompleteObjectiveNow() { if (MissionState == EPWMissionState::Active) { ObjectiveDone(TEXT("Objective complete")); } }
 	/** Where the HUD's objective marker points. */
 	AActor* GetObjectiveActor() const;
+
+	// --- Mission doors: the inside of a building is a map of its own, loaded out of sight under the streets ---
+	/** Starts loading interior Index of the asset settings (any index: they are taken in turn). Only one is open at a time. */
+	APWInterior* OpenInterior(int32 Index);
+	void CloseInterior();
+	APWInterior* GetInterior() const { return Interior; }
+	/** Where the insides are put: straight under the middle of the city, far below the streets. */
+	FVector GetInteriorSlot() const { return InteriorSlot; }
+	/** The current mission plays behind a door. */
+	bool IsMissionInside() const { return bMissionInside; }
+	/** The hero is through the door, inside. */
+	bool IsHeroInside() const;
+	/** The inside is loaded and its villains are standing ready. */
+	bool IsInteriorPopulated() const { return bInteriorPopulated; }
+	APWMissionDoor* GetStreetDoor() const { return StreetDoor.Get(); }
+	APWMissionDoor* GetExitDoor() const { return ExitDoor.Get(); }
+	APWMissionDoor* FindDoorInRange(const AActor* Player) const;
+	/** Through the door. False while the inside is not ready. */
+	bool EnterInterior(APWPlayerCharacter* Player);
+	bool LeaveInterior(APWPlayerCharacter* Player);
+	const TArray<TWeakObjectPtr<APWEnemySpawnGroup>>& GetInteriorGroups() const { return InteriorGroups; }
+	APWContactNPC* GetBreachContact() const { return BreachContact.Get(); }
+	int32 GetDoorJobsDone() const { return DoorJobsDone; }
+	/** Which kind the next door job is (0 a raid on a boss, 1 evidence to recover, 2 a hostage) and which interior it uses; -1 takes them in turn (tests). */
+	int32 ForceDoorKind = -1;
+	int32 ForceInterior = -1;
 
 	// --- Street events: "villains spotted at X", clear them before the clock runs out for a bonus ---
 	bool StartStreetEvent(APWEnemySpawnGroup* Group, float Duration = 150.f);
@@ -267,6 +295,32 @@ protected:
 	 */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UObject>> PinnedAssets;
+	UPROPERTY(Transient)
+	TObjectPtr<APWInterior> Interior;
+	FVector InteriorSlot = FVector::ZeroVector;
+	bool bMissionInside = false;
+	bool bInteriorPopulated = false;
+	int32 DoorJobsDone = 0;
+	int32 InsideLevel = 1;
+	EPWFaction InsideFaction = EPWFaction::Scrap;
+	FString InsideHostageName;
+	TWeakObjectPtr<APWMissionDoor> StreetDoor;
+	TWeakObjectPtr<APWMissionDoor> ExitDoor;
+	TArray<TWeakObjectPtr<APWEnemySpawnGroup>> InteriorGroups;
+	TWeakObjectPtr<APWContactNPC> BreachContact;
+	FTimerHandle DoorTimer;
+	void SpawnBreachContact();
+	FString PrepareDoorMission(APWContactNPC* Contact, int32 HeroLevel);
+	/** A place for a door in the streets round Near: against a wall if one can be found, with room to stand in front. */
+	bool FindDoorSpot(int32 Turn, const APWContactNPC* Near, FVector& OutSpot, FRotator& OutFacing) const;
+	/** Villains, objective and way out, once the inside is loaded. */
+	void PopulateInterior();
+	void UpdateDoors();
+	/** Hero back on the street, villains gone, doors gone, inside unloaded. */
+	void EndDoorMission();
+	void MoveHero(APWPlayerCharacter* Player, const FVector& Feet, const FRotator& Facing);
+	FString GetPlainObjectiveText() const;
+	AActor* FindObjectiveActor() const;
 	void PinCharacterAssets();
 	FVector RiftLocation = FVector::ZeroVector;
 	double RiftEndTime = 0.0;

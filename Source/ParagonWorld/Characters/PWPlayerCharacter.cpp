@@ -825,6 +825,14 @@ void APWPlayerCharacter::OnCycleArchetype()
 void APWPlayerCharacter::UpdateSafeGround()
 {
 	const FVector Loc = GetActorLocation();
+	// The insides of mission doors are far under the streets on purpose; the game mode looks after the hero down there.
+	if (const APWGameMode* Doors = GetWorld()->GetAuthGameMode<APWGameMode>())
+	{
+		if (Doors->IsHeroInside())
+		{
+			return;
+		}
+	}
 	// Below everything walkable in the level?
 	const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
 	const ANavigationData* NavData = Nav ? Nav->GetDefaultNavDataInstance() : nullptr;

@@ -37,6 +37,8 @@ private:
 	};
 
 	void BuildSteps();
+	/** The mission doors: four jobs played from the briefing to the hand-in. */
+	void AddDoorSteps();
 	void Add(const TCHAR* Name, float Delay, TFunction<void()> Run);
 	void Check(bool bCondition, const FString& What);
 	void Note(const FString& Text);

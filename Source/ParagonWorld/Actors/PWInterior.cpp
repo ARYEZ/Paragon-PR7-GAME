@@ -1,0 +1,448 @@
+#include "Actors/PWInterior.h"
+#include "ParagonWorld.h"
+#include "Actors/PWCityLook.h"
+#include "Components/BillboardComponent.h"
+#include "Components/BrushComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/LightComponentBase.h"
+#include "Components/LocalLightComponent.h"
+#include "Components/ShapeComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SceneComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/VolumetricCloudComponent.h"
+#include "Engine/Level.h"
+#include "Engine/LevelStreamingDynamic.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerStart.h"
+#include "GameFramework/WorldSettings.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/PackageName.h"
+#include "Misc/Parse.h"
+#include "NavigationSystem.h"
+#include "NavMesh/RecastNavMesh.h"
+#include "AI/Navigation/NavigationTypes.h"
+#include "UObject/ConstructorHelpers.h"
+
+bool APWInterior::bForceBare = false;
+
+APWInterior::APWInterior()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (Cube.Succeeded())
+	{
+		BlockMesh = Cube.Object;
+	}
+}
+
+void APWInterior::Open(const FPWInteriorSettings& InDef)
+{
+	Def = InDef;
+	StateTime = 0.f;
+	const FString Package = Def.Map.GetLongPackageName();
+	if (!bForceBare && !Package.IsEmpty() && FPackageName::DoesPackageExist(Package) && !FParse::Param(FCommandLine::Get(), TEXT("PWBareInteriors")))
+	{
+		bool bStarted = false;
+		Streaming = ULevelStreamingDynamic::LoadLevelInstance(this, Package, GetActorLocation(), GetActorRotation(), bStarted);
+		if (bStarted && Streaming)
+		{
+			State = EPWInteriorState::Loading;
+			UE_LOG(LogParagonWorld, Display, TEXT("Interior %s: loading %s"), *Def.Name, *Package);
+			return;
+		}
+	}
+	UE_LOG(LogParagonWorld, Display, TEXT("Interior %s: map %s is not there, building plain rooms"), *Def.Name, *Package);
+	BuildBare();
+	State = EPWInteriorState::Settling;
+}
+
+void APWInterior::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (bHeroInside)
+	{
+		SetHeroInside(false);
+	}
+	if (Streaming && EndPlayReason == EEndPlayReason::Destroyed)
+	{
+		Streaming->SetIsRequestingUnloadAndRemoval(true);
+	}
+	Streaming = nullptr;
+	Super::EndPlay(EndPlayReason);
+}
+
+void APWInterior::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	StateTime += DeltaSeconds;
+
+	if (State == EPWInteriorState::Loading)
+	{
+		if (Streaming && Streaming->GetLoadedLevel() && Streaming->IsLevelVisible())
+		{
+			OnMapIn();
+			State = EPWInteriorState::Settling;
+			StateTime = 0.f;
+		}
+		else if (StateTime > 90.f)
+		{
+			// A map that will not load must not leave the mission stuck behind a door that never opens.
+			UE_LOG(LogParagonWorld, Warning, TEXT("Interior %s: the map did not load, building plain rooms"), *Def.Name);
+			if (Streaming) { Streaming->SetIsRequestingUnloadAndRemoval(true); Streaming = nullptr; }
+			BuildBare();
+			State = EPWInteriorState::Settling;
+			StateTime = 0.f;
+		}
+	}
+	else if (State == EPWInteriorState::Settling)
+	{
+		UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+		if ((StateTime > 2.f && (!Nav || !Nav->IsNavigationBuildInProgress())) || StateTime > 40.f)
+		{
+			FindFloor();
+			State = EPWInteriorState::Ready;
+			UE_LOG(LogParagonWorld, Display, TEXT("Interior %s ready after %.1f s: %d pieces of floor, %d reachable, way in at %s"), *Def.Name, StateTime, Floor.Num(), NumReachable, *Entry.ToCompactString());
+		}
+	}
+}
+
+void APWInterior::OnMapIn()
+{
+	ULevel* Level = Streaming ? Streaming->GetLoadedLevel() : nullptr;
+	if (!Level)
+	{
+		return;
+	}
+	Bounds = FBox(ForceInit);
+	const TArray<AActor*> Actors = Level->Actors;
+	for (AActor* Actor : Actors)
+	{
+		if (!Actor)
+		{
+			continue;
+		}
+		// The hero must never come back to life inside a demo map's own start point.
+		if (Actor->IsA<APlayerStart>())
+		{
+			Actor->Destroy();
+			continue;
+		}
+
+		// These maps were made for lighting that is worked out ahead of time and stored with the map. This game lights
+		// everything as it goes, and then a lamp that is not marked as movable gives no light at all.
+		TInlineComponentArray<ULightComponentBase*> Lights(Actor);
+		for (ULightComponentBase* Light : Lights)
+		{
+			if (Light->Mobility != EComponentMobility::Movable)
+			{
+				Light->SetMobility(EComponentMobility::Movable);
+				++NumLampsFreed;
+			}
+			// Small lamps are only there for colour: no shadows from those, to keep the picture quick to draw.
+			const ULocalLightComponent* Local = Cast<ULocalLightComponent>(Light);
+			if (Local && Local->AttenuationRadius < 450.f && Light->CastShadows)
+			{
+				Light->SetCastShadows(false);
+			}
+			++NumLamps;
+		}
+		// Markers that only mean something in the editor.
+		TInlineComponentArray<UPrimitiveComponent*> Prims(Actor);
+		for (UPrimitiveComponent* Prim : Prims)
+		{
+			if (Prim->IsA<UShapeComponent>() || Prim->IsA<UBrushComponent>() || Prim->IsA<UBillboardComponent>())
+			{
+				Prim->SetVisibility(false, false);
+				Prim->SetHiddenInGame(true, false);
+			}
+		}
+
+		// The map's own sky: everything that would also light or cover the city above.
+		const FString ClassName = Actor->GetClass()->GetName();
+		const FBox Box = Actor->GetComponentsBoundingBox(false);
+		const bool bHuge = Box.IsValid && Box.GetExtent().GetMax() > 30000.f;
+		if (APostProcessVolume* Grade = Cast<APostProcessVolume>(Actor))
+		{
+			if (Grade->bEnabled) { SkyGrades.Add(Grade); }
+			continue;
+		}
+		const bool bSky = bHuge || ClassName.Contains(TEXT("Sky")) || ClassName.Contains(TEXT("Fog"))
+			|| Actor->FindComponentByClass<UDirectionalLightComponent>() || Actor->FindComponentByClass<USkyLightComponent>()
+			|| Actor->FindComponentByClass<UExponentialHeightFogComponent>() || Actor->FindComponentByClass<USkyAtmosphereComponent>()
+			|| Actor->FindComponentByClass<UVolumetricCloudComponent>();
+		if (bSky)
+		{
+			TInlineComponentArray<USceneComponent*> Pieces(Actor);
+			for (USceneComponent* Piece : Pieces)
+			{
+				if (Piece->IsVisible()) { SkyPieces.Add(Piece); }
+			}
+			continue;
+		}
+		if (Box.IsValid && !ClassName.Contains(TEXT("Landscape")) && !ClassName.Contains(TEXT("Foliage")))
+		{
+			Bounds += Box;
+		}
+	}
+	if (!Bounds.IsValid)
+	{
+		Bounds = FBox::BuildAABB(GetActorLocation(), FVector(3000.f));
+	}
+	UE_LOG(LogParagonWorld, Display, TEXT("Interior %s: map in, %d actors, %s wide, %d sky pieces, %d lamps (%d made movable)"), *Def.Name, Actors.Num(), *Bounds.GetSize().ToCompactString(), GetNumSkyPieces(), NumLamps, NumLampsFreed);
+
+	// Nothing down here may fall out of the world.
+	if (AWorldSettings* Settings = GetWorld()->GetWorldSettings())
+	{
+		if (Settings->KillZ > Bounds.Min.Z - 5000.f)
+		{
+			UE_LOG(LogParagonWorld, Display, TEXT("Interior %s: the bottom of the world moved from %.0f to %.0f"), *Def.Name, Settings->KillZ, Bounds.Min.Z - 5000.f);
+			Settings->KillZ = Bounds.Min.Z - 5000.f;
+		}
+	}
+
+	bHeroInside = true;
+	SetHeroInside(false);
+}
+
+UStaticMeshComponent* APWInterior::AddBlock(const FVector& Centre, const FVector& Size, const FLinearColor& Color)
+{
+	UStaticMeshComponent* Block = NewObject<UStaticMeshComponent>(this);
+	Block->SetStaticMesh(BlockMesh);
+	Block->SetMobility(EComponentMobility::Movable);
+	Block->SetupAttachment(RootComponent);
+	Block->SetRelativeLocation(Centre);
+	Block->SetRelativeScale3D(Size / 100.f);
+	Block->SetCollisionProfileName(TEXT("BlockAll"));
+	Block->SetCanEverAffectNavigation(true);
+	Block->RegisterComponent();
+	if (UMaterialInstanceDynamic* Paint = Block->CreateAndSetMaterialInstanceDynamic(0))
+	{
+		Paint->SetVectorParameterValue(TEXT("Color"), Color);
+	}
+	return Block;
+}
+
+void APWInterior::BuildBare()
+{
+	bBare = true;
+	// Three rooms in a row, joined by wide doorways that are not in line, with a lamp in each.
+	const float Long = 5400.f, Wide = 3000.f, High = 480.f, Thick = 60.f;
+	const FLinearColor FloorColor(0.09f, 0.09f, 0.1f), WallColor(0.16f, 0.15f, 0.15f), TrimColor(0.5f, 0.12f, 0.08f);
+	AddBlock(FVector(0.f, 0.f, -Thick * 0.5f), FVector(Long, Wide, Thick), FloorColor);
+	AddBlock(FVector(0.f, 0.f, High + Thick * 0.5f), FVector(Long, Wide, Thick), WallColor);
+	AddBlock(FVector(0.f, Wide * 0.5f, High * 0.5f), FVector(Long, Thick, High), WallColor);
+	AddBlock(FVector(0.f, -Wide * 0.5f, High * 0.5f), FVector(Long, Thick, High), WallColor);
+	AddBlock(FVector(Long * 0.5f, 0.f, High * 0.5f), FVector(Thick, Wide, High), WallColor);
+	AddBlock(FVector(-Long * 0.5f, 0.f, High * 0.5f), FVector(Thick, Wide, High), WallColor);
+	const float Door = 420.f;
+	for (int32 i = 0; i < 2; ++i)
+	{
+		const float X = (i == 0 ? -1.f : 1.f) * Long / 6.f;
+		const float DoorY = (i == 0 ? -1.f : 1.f) * Wide * 0.22f;
+		const float LeftEnd = DoorY - Door * 0.5f, RightStart = DoorY + Door * 0.5f;
+		AddBlock(FVector(X, (-Wide * 0.5f + LeftEnd) * 0.5f, High * 0.5f), FVector(Thick, LeftEnd + Wide * 0.5f, High), WallColor);
+		AddBlock(FVector(X, (Wide * 0.5f + RightStart) * 0.5f, High * 0.5f), FVector(Thick, Wide * 0.5f - RightStart, High), WallColor);
+		AddBlock(FVector(X, DoorY, High - 40.f), FVector(Thick + 10.f, Door, 80.f), TrimColor);
+	}
+	for (int32 i = 0; i < 3; ++i)
+	{
+		const float X = (i - 1) * Long / 3.f;
+		// Something to fight around, and to hide behind.
+		AddBlock(FVector(X + 250.f, (i == 1 ? -1.f : 1.f) * 600.f, 60.f), FVector(260.f, 420.f, 120.f), TrimColor);
+		AddBlock(FVector(X - 420.f, (i == 1 ? 1.f : -1.f) * 800.f, 110.f), FVector(180.f, 180.f, 220.f), WallColor);
+		UPointLightComponent* Lamp = NewObject<UPointLightComponent>(this);
+		Lamp->SetMobility(EComponentMobility::Movable);
+		Lamp->SetupAttachment(RootComponent);
+		Lamp->SetRelativeLocation(FVector(X, 0.f, High - 70.f));
+		Lamp->SetIntensityUnits(ELightUnits::Unitless);
+		Lamp->SetIntensity(30000.f);
+		Lamp->SetAttenuationRadius(2600.f);
+		Lamp->SetLightColor(i == 2 ? FLinearColor(1.f, 0.5f, 0.4f) : FLinearColor(1.f, 0.9f, 0.78f));
+		Lamp->SetCastShadows(true);
+		Lamp->RegisterComponent();
+	}
+	const FTransform Here = GetActorTransform();
+	Bounds = FBox::BuildAABB(Here.TransformPosition(FVector(0.f, 0.f, High * 0.5f)), FVector(Long * 0.5f, Wide * 0.5f, High * 0.5f + Thick));
+	Def.Entry = FVector(-Long * 0.5f + 320.f, 0.f, 10.f);
+	Def.EntryYaw = 0.f;
+	Def.AreaSize = FVector::ZeroVector;
+}
+
+float APWInterior::WalkLength(const FVector& From, const FVector& To) const
+{
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	const ANavigationData* Data = Nav ? Nav->GetDefaultNavDataInstance() : nullptr;
+	if (!Data)
+	{
+		return -1.f;
+	}
+	const FPathFindingQuery Query(this, *Data, From, To);
+	const FPathFindingResult Result = Nav->FindPathSync(Query);
+	return (Result.IsSuccessful() && Result.Path.IsValid() && !Result.Path->IsPartial()) ? Result.Path->GetLength() : -1.f;
+}
+
+void APWInterior::FindFloor()
+{
+	Floor.Reset();
+	NumReachable = 0;
+	const FTransform Here = GetActorTransform();
+	Entry = Bounds.GetCenter();
+	EntryRotation = FRotator(0.f, Def.EntryYaw + GetActorRotation().Yaw, 0.f);
+
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	const ARecastNavMesh* Recast = Nav ? Cast<ARecastNavMesh>(Nav->GetDefaultNavDataInstance()) : nullptr;
+	if (!Recast)
+	{
+		return;
+	}
+	FBox Area = Bounds;
+	if (!Def.AreaSize.IsNearlyZero())
+	{
+		Area = FBox::BuildAABB(Here.TransformPosition(Def.AreaCentre), Def.AreaSize);
+	}
+	TArray<FNavPoly> Polys;
+	Recast->GetPolysInBox(Area, Polys);
+	// A big open map has thousands of pieces: an even share of them is enough to plan with.
+	const int32 Step = FMath::Max(1, Polys.Num() / 700);
+	for (int32 i = 0; i < Polys.Num(); i += Step)
+	{
+		if (Area.IsInside(Polys[i].Center))
+		{
+			FPWInteriorSpot& Spot = Floor.AddDefaulted_GetRef();
+			Spot.Location = Polys[i].Center;
+		}
+	}
+	if (Floor.Num() == 0)
+	{
+		return;
+	}
+
+	auto Measure = [this](const FVector& From)
+	{
+		int32 Reached = 0;
+		for (FPWInteriorSpot& Spot : Floor)
+		{
+			Spot.Walk = WalkLength(From, Spot.Location);
+			Reached += Spot.Walk >= 0.f ? 1 : 0;
+		}
+		return Reached;
+	};
+
+	const bool bGiven = !Def.Entry.IsNearlyZero();
+	FVector Start = Floor[0].Location;
+	if (bGiven)
+	{
+		FNavLocation OnNav;
+		const FVector Wanted = Here.TransformPosition(Def.Entry);
+		Start = Nav->ProjectPointToNavigation(Wanted, OnNav, FVector(300.f, 300.f, 400.f)) ? OnNav.Location : Wanted;
+	}
+	else
+	{
+		// No way in was given: take the biggest joined-up part of the floor and come in at one end of it.
+		int32 Best = 0;
+		for (int32 Try = 0; Try < 6; ++Try)
+		{
+			const FVector From = Floor[(Try * 37 + Floor.Num() / 2) % Floor.Num()].Location;
+			const int32 Reached = Measure(From);
+			if (Reached > Best) { Best = Reached; Start = From; }
+			if (Reached * 2 > Floor.Num()) { break; }
+		}
+		Measure(Start);
+		float Far = -1.f;
+		FVector End = Start;
+		for (const FPWInteriorSpot& Spot : Floor)
+		{
+			if (Spot.Walk > Far) { Far = Spot.Walk; End = Spot.Location; }
+		}
+		Start = End;
+	}
+	NumReachable = Measure(Start);
+	Entry = Start;
+	if (!bGiven)
+	{
+		// Look into the map: towards the middle of the floor that can be reached.
+		FVector Sum = FVector::ZeroVector;
+		for (const FPWInteriorSpot& Spot : Floor) { if (Spot.Walk >= 0.f) { Sum += Spot.Location; } }
+		if (NumReachable > 0) { EntryRotation = FRotator(0.f, (Sum / NumReachable - Entry).Rotation().Yaw, 0.f); }
+	}
+}
+
+TArray<FVector> APWInterior::PickSpots(int32 Count, float MinApart) const
+{
+	const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	// Room to stand a group: floor a stride away on every side.
+	TArray<FPWInteriorSpot> Open;
+	for (const FPWInteriorSpot& Spot : Floor)
+	{
+		if (Spot.Walk < MinApart)
+		{
+			continue;
+		}
+		bool bRoom = Nav != nullptr;
+		for (int32 Side = 0; Side < 4 && bRoom; ++Side)
+		{
+			FNavLocation OnNav;
+			bRoom = Nav->ProjectPointToNavigation(Spot.Location + FRotator(0.f, Side * 90.f + 45.f, 0.f).Vector() * 170.f, OnNav, FVector(40.f, 40.f, 120.f));
+		}
+		if (bRoom) { Open.Add(Spot); }
+	}
+	TArray<FPWInteriorSpot> Chosen;
+	// The deepest point first (that is where the boss waits), then whatever is furthest from everything chosen so far.
+	while (Chosen.Num() < Count && Open.Num() > 0)
+	{
+		int32 Best = INDEX_NONE;
+		float BestScore = -1.f;
+		for (int32 i = 0; i < Open.Num(); ++i)
+		{
+			float Score = Open[i].Walk;
+			if (Chosen.Num() > 0)
+			{
+				Score = TNumericLimits<float>::Max();
+				for (const FPWInteriorSpot& Other : Chosen) { Score = FMath::Min(Score, FVector::Dist(Other.Location, Open[i].Location)); }
+			}
+			if (Score > BestScore) { BestScore = Score; Best = i; }
+		}
+		if (Best == INDEX_NONE || (Chosen.Num() > 0 && BestScore < MinApart))
+		{
+			break;
+		}
+		Chosen.Add(Open[Best]);
+		Open.RemoveAtSwap(Best);
+	}
+	Chosen.Sort([](const FPWInteriorSpot& A, const FPWInteriorSpot& B) { return A.Walk < B.Walk; });
+	TArray<FVector> Result;
+	for (const FPWInteriorSpot& Spot : Chosen) { Result.Add(Spot.Location); }
+	return Result;
+}
+
+void APWInterior::SetHeroInside(bool bInside)
+{
+	if (bHeroInside == bInside)
+	{
+		return;
+	}
+	bHeroInside = bInside;
+	const bool bShowSky = bInside && Def.bOwnSky;
+	for (USceneComponent* Piece : SkyPieces)
+	{
+		if (!Piece) { continue; }
+		Piece->SetVisibility(bShowSky, false);
+		USkyLightComponent* Sky = Cast<USkyLightComponent>(Piece);
+		if (Sky && bShowSky && !Sky->bRealTimeCapture) { Sky->RecaptureSky(); }
+	}
+	for (APostProcessVolume* Grade : SkyGrades)
+	{
+		if (Grade) { Grade->bEnabled = bShowSky; }
+	}
+	if (APWCityLook* Look = APWCityLook::Get(this))
+	{
+		Look->SetIndoors(bInside);
+	}
+}

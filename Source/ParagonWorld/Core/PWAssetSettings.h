@@ -540,6 +540,40 @@ struct FPWCityLifeSettings
 	TArray<FPWCostume> People;
 };
 
+/** The inside of a mission door: a map that is loaded out of sight while the mission lasts. */
+USTRUCT(BlueprintType)
+struct FPWInteriorSettings
+{
+	GENERATED_BODY()
+
+	/** What the place is called in briefings and on the door, for example "the Undercroft". */
+	UPROPERTY(EditAnywhere, Category = "Interior")
+	FString Name;
+
+	/** The map that is the inside. Missing map: plain rooms are built instead, so the mission still works. */
+	UPROPERTY(EditAnywhere, Category = "Interior", meta = (AllowedClasses = "/Script/Engine.World"))
+	FSoftObjectPath Map;
+
+	/** Where the hero comes in, in the map's own coordinates. All zero: the game picks one end of the map. */
+	UPROPERTY(EditAnywhere, Category = "Interior")
+	FVector Entry = FVector::ZeroVector;
+
+	/** Which way the hero faces on coming in. */
+	UPROPERTY(EditAnywhere, Category = "Interior")
+	float EntryYaw = 0.f;
+
+	/** Only floor inside this box of the map is used (map coordinates, centre and half size). Zero size: the whole map. */
+	UPROPERTY(EditAnywhere, Category = "Interior")
+	FVector AreaCentre = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, Category = "Interior")
+	FVector AreaSize = FVector::ZeroVector;
+
+	/** The map's own sun, sky and fog are used inside (for a map that is a place under an open sky). Off: only its lamps. */
+	UPROPERTY(EditAnywhere, Category = "Interior")
+	bool bOwnSky = true;
+};
+
 /**
  * Project Settings > Game > Paragon World Assets.
  * Purchased Fab assets are hooked up here so no code references their paths
@@ -577,6 +611,10 @@ public:
 	/** More bodies for ordinary villains. Each villain draws one of those for its kind, or the usual one below. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	TArray<FPWVillainLook> VillainLooks;
+
+	/** The insides of mission doors. A mission takes them in turn. */
+	UPROPERTY(Config, EditAnywhere, Category = "Missions")
+	TArray<FPWInteriorSettings> Interiors;
 
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual MeleeMinion;

@@ -70,6 +70,16 @@ void APWCityLook::BeginPlay()
 			if (L->Mobility == EComponentMobility::Movable) { Lamps.Add(L); LampIntensity0.Add(L->Intensity); LampColor0.Add(L->LightColor); }
 		}
 	}
+	for (TActorIterator<AActor> It(World); It; ++It)
+	{
+		TInlineComponentArray<USceneComponent*> Pieces(*It);
+		for (USceneComponent* Piece : Pieces)
+		{
+			const bool bOpenAir = Piece->IsA<UDirectionalLightComponent>() || Piece->IsA<USkyLightComponent>() || Piece->IsA<UExponentialHeightFogComponent>()
+				|| Piece->IsA<USkyAtmosphereComponent>() || Piece->IsA<UVolumetricCloudComponent>();
+			if (bOpenAir && Piece->IsVisible()) { Outdoors.Add(Piece); }
+		}
+	}
 	if (Sun) { SunRotation0 = Sun->GetComponentRotation(); SunIntensity0 = Sun->Intensity; SunColor0 = Sun->LightColor; SunContact0 = Sun->ContactShadowLength; }
 	if (SkyLight) { SkyIntensity0 = SkyLight->Intensity; SkyColor0 = SkyLight->LightColor; }
 	if (Fog) { FogDensity0 = Fog->FogDensity; HazeDensity0 = Fog->SecondFogData.FogDensity; HazeFalloff0 = Fog->SecondFogData.FogHeightFalloff; }
@@ -316,6 +326,17 @@ void APWCityLook::SetLook(int32 Index, bool bRemember)
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
 	UE_LOG(LogParagonWorld, Log, TEXT("City look %d of %d: %s"), Look + 1, GetNumLooks(), *L.Name);
+}
+
+void APWCityLook::SetIndoors(bool bIn)
+{
+	if (bIndoors == bIn) { return; }
+	bIndoors = bIn;
+	for (USceneComponent* Piece : Outdoors)
+	{
+		if (Piece) { Piece->SetVisibility(!bIn, false); }
+	}
+	UE_LOG(LogParagonWorld, Log, TEXT("City look: %s (%d open-air pieces)"), bIn ? TEXT("indoors") : TEXT("outdoors"), Outdoors.Num());
 }
 
 static const TCHAR* MobilityName(EComponentMobility::Type M)

@@ -56,6 +56,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Contact")
 	bool bWatchContact = false;
 
+	/** Runs the police breach unit: every job of hers is behind a door, inside a building. */
+	UPROPERTY(EditAnywhere, Category = "Contact")
+	bool bBreachContact = false;
+
 	/** Placeholder body colour when no model is configured. */
 	FLinearColor PlaceholderColor = FLinearColor(0.2f, 0.9f, 0.4f);
 

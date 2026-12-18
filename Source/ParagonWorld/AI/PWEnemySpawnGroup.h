@@ -58,6 +58,13 @@ public:
 
 	/** For a hangout placed by code: take the make-up of Template (a street gang placed in the level) under a new place name. Call before FinishSpawning. */
 	void SetupFrom(const APWEnemySpawnGroup* Template, const FText& InLocationName);
+	/**
+	 * For a group inside a mission door: Template's kind of villain, but a smaller crew that stands closer together,
+	 * always of one gang, never replaced once defeated, and not spawned until told to. Call before FinishSpawning.
+	 */
+	void SetupIndoor(const APWEnemySpawnGroup* Template, const FText& InLocationName, EPWFaction InFaction, float InRadius);
+	/** Inside a mission door: not part of the city's streets (no street events, no map pin, no hangout missions). */
+	bool IsIndoor() const { return bIndoor; }
 
 protected:
 	virtual void BeginPlay() override;
@@ -133,6 +140,7 @@ protected:
 
 	bool bHasSpawned = false;
 	bool bRetired = false;
+	bool bIndoor = false;
 	EPWFaction CurrentFaction = EPWFaction::Scrap;
 	EPWFaction MissionFaction = EPWFaction::Scrap;
 	bool bMissionBoss = false;

@@ -152,6 +152,9 @@ Lt. Belica / Murdock, Ariana Character, Linhi Character, Infinity Blade: Effects
 | A seventeenth badge, Heist Breaker, for foiling a robbery (saved). The hero screen lists badges in two columns | `Game/PWPlayerState`, `UI/PWHUD` |
 | Police-band jobs: on the journal (`L`), `Enter` takes a small street sweep on the spot - no contact needed, paid when the last villain drops, half a contact mission's reward. Opens after the first mission; not available while on a mission | `Game/PWGameMode`, `UI/PWHUD` |
 | Canvas HUD: vitals, XP, hotbar with cost and cooldown sweep, nameplates, mission tracker, messages | `UI/PWHUD` |
+| Door missions (missions inside a building): a fourth contact, Captain Oriel Dask of the breach unit, stands apart from the others from hero level 2 and only hands out jobs that happen indoors. She marks a lit door on a building in a nearby street; `E` at the door takes the hero inside, to a place that is loaded for that job alone, and `E` at the lit door inside leads back out. Three kinds in turn: raid (defeat the boss at the far end), evidence (search the cases) and hostage (free them and bring them out; they come through the door with you). Villains wait inside in groups of three, the gang changes from job to job, and the marker and mission text always say where to go next (the door, the target, the way out, the captain). Random street events and ambushes hold off while the hero is inside | `Game/PWGameMode`, `Actors/PWMissionDoor`, `Actors/PWInterior`, `AI/PWEnemySpawnGroup` |
+| The insides: each is a map from a bought pack, loaded 120 m under the streets when the job is taken and thrown away when it is handed in or dropped. They are listed on the `Interiors=` lines of `Config/DefaultGame.ini` (name, map, and optionally where the way in is): "the Meridian Annex" (SciFi Rooms & Corridors) and "the Undercroft" (Underground SciFi). While the hero is inside, the city's sun, sky, fog and clouds are switched off and the map's own are used; the maps' lamps are switched from baked to live light, or they would be dark. Only floor that villains can reach on foot from the way in is used, so every job can be finished. The packs are git-ignored; a map that is not on the computer is replaced by three plain rooms built from engine cubes (`-PWBareInteriors` forces that) | `Actors/PWInterior`, `Actors/PWCityLook`, `Core/PWAssetSettings.h` |
+| Door gallery (`-PWSelfTest -PWDoorProbe`): only the door-mission checks, about two minutes, with a picture of each street door and each inside. `-PWSelfTest -PWInteriorProbe -PWInterior=N` instead walks the camera round one inside and writes its floor plan to `Saved/SelfTest/interior_floor.csv` | `Test/PWSelfTestSubsystem.cpp` |
 
 ## First-time setup
 
@@ -330,6 +333,10 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
     and fight a scrap gang and a Gilt gang: say whether the human members move and shoot believably.
 37. Read the display (new; checked by script and in still pictures): play as usual and say whether any text is still too
     small or in the way. `HudSize=1.15` on the `Feel=` line of `Config/DefaultGame.ini` makes everything 15% larger, up to what fits.
+38. Go indoors (new; checked by script and in still pictures, never played by a person): at hero level 2 or more, find
+    Captain Oriel Dask (a contact marker a short walk from the others), take her job, follow the marker to the lit yellow
+    door and press `E`. Say whether the place is too dark or too bright, whether the fights have enough room, whether you
+    ever got stuck or lost, and whether the way out was easy to find. Do three jobs to see both places and all three kinds.
 
 ## Git
 

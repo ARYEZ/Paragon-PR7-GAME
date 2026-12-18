@@ -3,6 +3,12 @@
 #include "Core/PWFeel.h"
 #include "Actors/PWCityLife.h"
 #include "Actors/PWCityLook.h"
+#include "Actors/PWInterior.h"
+#include "Actors/PWMissionDoor.h"
+#include "Characters/PWAllyCharacter.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/CapsuleComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Core/PWAssetSettings.h"
@@ -84,6 +90,8 @@ void APWGameMode::ExpandNavigation()
 	Area = Area.ExpandBy(FVector(5000.f, 5000.f, 0.f));
 	Area.Min.Z -= 600.f;
 	Area.Max.Z += 1200.f;
+	// The insides of mission doors are far below the streets, and villains have to find their way about down there too.
+	Area += FBox::BuildAABB(InteriorSlot, FVector(11000.f, 11000.f, 6500.f));
 
 	const FBox Current = Volume->GetComponentsBoundingBox(true);
 	if (!Current.IsValid || Current.IsInside(Area))
@@ -131,6 +139,12 @@ void APWGameMode::BeginPlay()
 	Super::BeginPlay();
 
 	PinCharacterAssets();
+	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
+	{
+		InteriorSlot = FVector(It->GetActorLocation().X, It->GetActorLocation().Y, 0.f);
+		break;
+	}
+	InteriorSlot.Z = -APWInterior::Depth;
 	ExpandNavigation();
 	APWPowerVisual::PreloadEffects();
 	PWSound::SetStreet(GetWorld());
@@ -145,6 +159,10 @@ void APWGameMode::BeginPlay()
 	GetWorldTimerManager().SetTimer(WatchHandle, this, &APWGameMode::SpawnWatchContact, 2.5f, false);
 	FTimerHandle GangsHandle;
 	GetWorldTimerManager().SetTimer(GangsHandle, this, &APWGameMode::SpawnExtraGangs, 3.f, false);
+	// (After the gangs, so that the streets are laid out exactly as they were before there was a fourth contact.)
+	FTimerHandle BreachHandle;
+	GetWorldTimerManager().SetTimer(BreachHandle, this, &APWGameMode::SpawnBreachContact, 3.5f, false);
+	GetWorldTimerManager().SetTimer(DoorTimer, this, &APWGameMode::UpdateDoors, 0.25f, true);
 
 	NextEventTime = GetWorld()->GetTimeSeconds() + FMath::FRandRange(75.f, 120.f);
 	GetWorldTimerManager().SetTimer(EventTimer, this, &APWGameMode::UpdateStreetEvent, 1.f, true);
@@ -194,6 +212,494 @@ void APWGameMode::BeginPlay()
 	{
 		ShowMessage(TEXT("Find your contact and press E to talk."), FLinearColor(0.6f, 0.9f, 1.f), 6.f);
 	}
+}
+
+// ---------------------------------------------------------------------------
+// Mission doors
+// ---------------------------------------------------------------------------
+
+APWInterior* APWGameMode::OpenInterior(int32 Index)
+{
+	CloseInterior();
+	const TArray<FPWInteriorSettings>& All = UPWAssetSettings::Get()->Interiors;
+	FPWInteriorSettings Def;
+	if (All.Num() > 0)
+	{
+		Def = All[((Index % All.Num()) + All.Num()) % All.Num()];
+	}
+	if (Def.Name.IsEmpty())
+	{
+		Def.Name = TEXT("the back rooms");
+	}
+	Interior = GetWorld()->SpawnActor<APWInterior>(APWInterior::StaticClass(), FTransform(InteriorSlot));
+	if (Interior)
+	{
+		Interior->Open(Def);
+	}
+	return Interior;
+}
+
+void APWGameMode::CloseInterior()
+{
+	if (Interior)
+	{
+		Interior->Destroy();
+		Interior = nullptr;
+	}
+}
+
+bool APWGameMode::IsHeroInside() const
+{
+	return Interior && Interior->IsHeroInside();
+}
+
+APWMissionDoor* APWGameMode::FindDoorInRange(const AActor* Player) const
+{
+	if (ExitDoor.IsValid() && ExitDoor->IsInRange(Player))
+	{
+		return ExitDoor.Get();
+	}
+	return (StreetDoor.IsValid() && StreetDoor->IsInRange(Player)) ? StreetDoor.Get() : nullptr;
+}
+
+void APWGameMode::SpawnBreachContact()
+{
+	if (BreachContact.IsValid())
+	{
+		return;
+	}
+	const APWContactNPC* First = nullptr;
+	for (TActorIterator<APWContactNPC> It(GetWorld()); It && !First; ++It)
+	{
+		First = *It;
+	}
+	FVector Best = FVector::ZeroVector;
+	if (!First || !FindQuietSpot(First, WatchContact.Get(), Best))
+	{
+		return;
+	}
+	const FVector Where = Best + FVector(0.f, 0.f, 94.f);
+	const FRotator Facing(0.f, (First->GetActorLocation() - Where).Rotation().Yaw, 0.f);
+	APWContactNPC* Breach = GetWorld()->SpawnActorDeferred<APWContactNPC>(APWContactNPC::StaticClass(), FTransform(Facing, Where), this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (Breach)
+	{
+		Breach->ContactName = FText::FromString(TEXT("Captain Oriel Dask"));
+		Breach->bBreachContact = true;
+		Breach->MinLevel = 2;
+		Breach->PlaceholderColor = FLinearColor(0.35f, 0.5f, 0.95f);
+		Breach->FinishSpawning(FTransform(Facing, Where));
+		BreachContact = Breach;
+	}
+}
+
+bool APWGameMode::FindDoorSpot(int32 Turn, const APWContactNPC* Near, FVector& OutSpot, FRotator& OutFacing) const
+{
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	FNavLocation Home;
+	if (!Near || !Nav || !Nav->ProjectPointToNavigation(Near->GetActorLocation(), Home, FVector(200.f, 200.f, 400.f)))
+	{
+		return false;
+	}
+	struct FPlace { FVector Spot; FRotator Facing; bool bWall; };
+	TArray<FPlace> Places;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(PWDoorWall), false);
+	const FCollisionObjectQueryParams Walls(ECC_WorldStatic);
+	for (int32 Dir = 0; Dir < 16; ++Dir)
+	{
+		for (const float Distance : { 2200.f, 3400.f, 4600.f })
+		{
+			const FVector Probe = Near->GetActorLocation() + FRotator(0.f, Dir * 22.5f, 0.f).Vector() * Distance;
+			FNavLocation OnNav;
+			FVector Feet;
+			// Street level, real open ground, and somewhere the hero can walk to from the contact.
+			if (!Nav->ProjectPointToNavigation(Probe, OnNav, FVector(200.f, 200.f, 600.f)) || FMath::Abs(OnNav.Location.Z - Home.Location.Z) > 60.f || !IsOpenStreet(OnNav.Location, Feet))
+			{
+				continue;
+			}
+			const UNavigationPath* Route = UNavigationSystemV1::FindPathToLocationSynchronously(GetWorld(), Home.Location, OnNav.Location);
+			if (!Route || !Route->IsValid() || Route->IsPartial())
+			{
+				continue;
+			}
+			FPlace Place;
+			Place.Spot = Feet;
+			Place.Facing = FRotator(0.f, (Home.Location - OnNav.Location).Rotation().Yaw, 0.f);
+			Place.bWall = false;
+			// The nearest wall round here: a door belongs in the side of a building.
+			float BestDist = 2200.f;
+			for (int32 Side = 0; Side < 8; ++Side)
+			{
+				const FVector Out = FRotator(0.f, Side * 45.f, 0.f).Vector();
+				const FVector From = Feet + FVector(0.f, 0.f, 120.f);
+				FHitResult Low, High, Ground;
+				if (!GetWorld()->LineTraceSingleByObjectType(Low, From, From + Out * BestDist, Walls, Params) || FMath::Abs(Low.ImpactNormal.Z) > 0.2f || Low.Distance < 250.f)
+				{
+					continue;
+				}
+				// A wall, not a bench or a railing: it is still there well above head height.
+				const FVector Up(0.f, 0.f, 220.f);
+				if (!GetWorld()->LineTraceSingleByObjectType(High, From + Up, From + Up + Out * (Low.Distance + 80.f), Walls, Params) || FMath::Abs(High.Distance - Low.Distance) > 45.f)
+				{
+					continue;
+				}
+				// Room to stand in front of it, on the same ground.
+				const FVector Normal = Low.ImpactNormal.GetSafeNormal2D();
+				const FVector Before = Low.ImpactPoint + Normal * 150.f;
+				FNavLocation Stand;
+				if (Normal.IsNearlyZero() || !Nav->ProjectPointToNavigation(Before - FVector(0.f, 0.f, 120.f), Stand, FVector(70.f, 70.f, 160.f)) || FMath::Abs(Stand.Location.Z - OnNav.Location.Z) > 50.f
+					|| !GetWorld()->LineTraceSingleByObjectType(Ground, Before, Before - FVector(0.f, 0.f, 400.f), Walls, Params))
+				{
+					continue;
+				}
+				BestDist = Low.Distance;
+				Place.Spot = FVector(Low.ImpactPoint.X, Low.ImpactPoint.Y, Ground.ImpactPoint.Z) + Normal * 4.f;
+				Place.Facing = FRotator(0.f, Normal.Rotation().Yaw, 0.f);
+				Place.bWall = true;
+			}
+			Places.Add(Place);
+		}
+	}
+	const TArray<FPlace> InWalls = Places.FilterByPredicate([](const FPlace& P) { return P.bWall; });
+	const TArray<FPlace>& Pool = InWalls.Num() > 0 ? InWalls : Places;
+	if (Pool.Num() == 0)
+	{
+		return false;
+	}
+	// A different door each time, the same ones in the same order every session.
+	const FPlace& Chosen = Pool[(((Turn * 5) % Pool.Num()) + Pool.Num()) % Pool.Num()];
+	OutSpot = Chosen.Spot;
+	OutFacing = Chosen.Facing;
+	return true;
+}
+
+FString APWGameMode::PrepareDoorMission(APWContactNPC* Contact, int32 HeroLevel)
+{
+	static const TCHAR* const ScrapNames[] = { TEXT("Piston Marrek"), TEXT("Warden Krull"), TEXT("Big Sal Ferro") };
+	static const TCHAR* const GiltNames[] = { TEXT("Chancellor Veyl"), TEXT("Sister Aurum"), TEXT("The Assayer") };
+	static const TCHAR* const HollowNames[] = { TEXT("The Nest Mother"), TEXT("Pale Gnawer"), TEXT("The Thing in the Vents") };
+	static const TCHAR* const Citizens[] = { TEXT("Professor Wen Halloran"), TEXT("Officer Tobias Reyne"), TEXT("Mina Calder"), TEXT("Dr. Imre Solace"), TEXT("Councilwoman Adaeze Roth") };
+
+	const int32 Kind = FMath::Abs(ForceDoorKind >= 0 ? ForceDoorKind : DoorJobsDone) % 3;
+	bMissionInside = true;
+	bInteriorPopulated = false;
+	bMissionArcRift = false;
+	MissionArcPart = 0;
+	InsideLevel = HeroLevel;
+	InsideFaction = static_cast<EPWFaction>((DoorJobsDone / 3 + Kind) % 3);
+	LastMissionFaction = InsideFaction;
+
+	const APWInterior* Inside = OpenInterior(ForceInterior >= 0 ? ForceInterior : DoorJobsDone);
+	const FString Place = Inside ? Inside->GetPlaceName() : FString(TEXT("the back rooms"));
+
+	// The door in the street.
+	FVector Spot = FVector::ZeroVector;
+	FRotator Facing = FRotator::ZeroRotator;
+	if (!FindDoorSpot(DoorJobsDone, Contact, Spot, Facing))
+	{
+		// Nowhere better: a few steps from the contact.
+		Facing = Contact ? FRotator(0.f, Contact->GetActorRotation().Yaw, 0.f) : FRotator::ZeroRotator;
+		Spot = (Contact ? Contact->GetActorLocation() : FVector(InteriorSlot.X, InteriorSlot.Y, 200.f)) + Facing.RotateVector(FVector(0.f, 380.f, 0.f));
+		FVector Feet;
+		if (IsOpenStreet(Spot, Feet)) { Spot = Feet; }
+	}
+	if (APWMissionDoor* Door = GetWorld()->SpawnActor<APWMissionDoor>(APWMissionDoor::StaticClass(), FTransform(Facing, Spot)))
+	{
+		Door->Setup(Place, false);
+		Door->SetOpen(false);
+		StreetDoor = Door;
+	}
+	// Which street is that? The nearest gang hangout has a name.
+	FString Street;
+	float Nearest = TNumericLimits<float>::Max();
+	for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
+	{
+		const float Dist = FVector::DistSquared2D(It->GetActorLocation(), Spot);
+		if (!It->IsIndoor() && !It->GetLocationName().IsEmpty() && Dist < Nearest)
+		{
+			Nearest = Dist;
+			Street = It->GetLocationName().ToString();
+		}
+	}
+	const FString WayIn = Street.IsEmpty() ? FString(TEXT("I have marked the way in.")) : FString::Printf(TEXT("I have marked the way in, over by %s."), *Street);
+	UE_LOG(LogParagonWorld, Display, TEXT("Door mission %d: kind %d in %s, door at %s facing %.0f"), DoorJobsDone + 1, Kind, *Place, *Spot.ToCompactString(), Facing.Yaw);
+
+	if (Kind == 1)
+	{
+		MissionType = EPWMissionType::Recover;
+		RecoverTarget = 3; // (the real number is known once the inside has loaded)
+		return FString::Printf(TEXT("Evidence. Cases of it, sitting inside %s while a gang decides what to burn first. %s Get in, search every case, and walk back out."), *Place, *WayIn);
+	}
+	if (Kind == 2)
+	{
+		MissionType = EPWMissionType::Rescue;
+		InsideHostageName = Citizens[RescuesDone % UE_ARRAY_COUNT(Citizens)];
+		return FString::Printf(TEXT("They are holding %s inside %s. If my unit storms that door, the hostage does not live through it. One hero might get them out. %s Deal with the guards, free them, and bring them back to me."), *InsideHostageName, *Place, *WayIn);
+	}
+	MissionType = EPWMissionType::BossHunt;
+	const int32 Pick = DoorJobsDone / 3;
+	MissionBossName = InsideFaction == EPWFaction::Gilt ? GiltNames[Pick % UE_ARRAY_COUNT(GiltNames)]
+		: InsideFaction == EPWFaction::Hollow ? HollowNames[Pick % UE_ARRAY_COUNT(HollowNames)] : ScrapNames[Pick % UE_ARRAY_COUNT(ScrapNames)];
+	if (InsideFaction == EPWFaction::Hollow)
+	{
+		return FString::Printf(TEXT("Something got loose inside %s and it has been nesting in there ever since. The people who got out call it %s. %s Go through, work your way to the back, and put it down."), *Place, *MissionBossName, *WayIn);
+	}
+	return FString::Printf(TEXT("%s has turned %s into a fortress, and my people cannot get past the door. You can. %s Go through, work your way to the back, and bring them down."), *MissionBossName, *Place, *WayIn);
+}
+
+void APWGameMode::PopulateInterior()
+{
+	if (!Interior || !Interior->IsReady() || bInteriorPopulated)
+	{
+		return;
+	}
+	bInteriorPopulated = true;
+
+	const APWEnemySpawnGroup* Template = nullptr;
+	for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It && !Template; ++It)
+	{
+		if (!It->IsIndoor()) { Template = *It; }
+	}
+	TArray<FVector> Spots = Interior->PickSpots(4, 750.f);
+	if (Spots.Num() == 0)
+	{
+		Spots.Add(Interior->GetEntry() + Interior->GetEntryRotation().Vector() * 800.f);
+	}
+	const FText Place = FText::FromString(Interior->GetPlaceName());
+	InteriorGroups.Reset();
+	for (const FVector& Spot : Spots)
+	{
+		const FTransform At(FRotator::ZeroRotator, Spot + FVector(0.f, 0.f, 20.f));
+		APWEnemySpawnGroup* Group = Template ? GetWorld()->SpawnActorDeferred<APWEnemySpawnGroup>(Template->GetClass(), At, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn) : nullptr;
+		if (Group)
+		{
+			Group->SetupIndoor(Template, Place, InsideFaction, 220.f);
+			Group->FinishSpawning(At);
+			InteriorGroups.Add(Group);
+		}
+	}
+	// Nearest the door first; whoever or whatever the hero came for is at the far end.
+	APWEnemySpawnGroup* Deepest = InteriorGroups.Num() > 0 ? InteriorGroups.Last().Get() : nullptr;
+	for (const TWeakObjectPtr<APWEnemySpawnGroup>& Group : InteriorGroups)
+	{
+		if (Group.IsValid() && !(MissionType == EPWMissionType::BossHunt && Group.Get() == Deepest))
+		{
+			Group->SpawnGroup();
+		}
+	}
+	if (MissionType == EPWMissionType::BossHunt && Deepest)
+	{
+		Deepest->BeginMission(InsideLevel, FText::FromString(MissionBossName), InsideFaction);
+		MissionGroup = Deepest;
+	}
+	else if (MissionType == EPWMissionType::Recover)
+	{
+		for (int32 i = InteriorGroups.Num() - 1; i >= 0 && MissionObjects.Num() < 3; --i)
+		{
+			if (APWMissionObject* Case = InteriorGroups[i].IsValid() ? GetWorld()->SpawnActor<APWMissionObject>(APWMissionObject::StaticClass(), InteriorGroups[i]->GetCentreSpot(50.f), FRotator::ZeroRotator) : nullptr)
+			{
+				MissionObjects.Add(Case);
+			}
+		}
+		RecoverTarget = MissionObjects.Num();
+		RecoverCount = 0;
+	}
+	else if (MissionType == EPWMissionType::Rescue && Deepest)
+	{
+		if (APWHostage* Taken = GetWorld()->SpawnActor<APWHostage>(APWHostage::StaticClass(), Deepest->GetCentreSpot(88.f), FRotator::ZeroRotator))
+		{
+			Taken->Setup(InsideHostageName);
+			Hostage = Taken;
+			RescueGroup = Deepest;
+		}
+	}
+
+	// The way back out, just behind where the hero comes in.
+	const FRotator In = Interior->GetEntryRotation();
+	// Against the nearest wall behind the hero if there is one, else well back: never between the camera and the hero.
+	FVector DoorSpot = Interior->GetEntry() - In.Vector() * 560.f;
+	FRotator DoorFacing = In;
+	{
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(PWExitWall), false);
+		const FVector From = Interior->GetEntry() + FVector(0.f, 0.f, 120.f);
+		float Best = 700.f;
+		for (const float Turn : { 180.f, 150.f, 210.f })
+		{
+			const FVector Out = FRotator(0.f, In.Yaw + Turn, 0.f).Vector();
+			FHitResult Wall;
+			// (Straight behind counts for more than off to one side.)
+			const float Reach = Turn == 180.f ? 700.f : Best * 0.7f;
+			if (GetWorld()->LineTraceSingleByObjectType(Wall, From, From + Out * Reach, FCollisionObjectQueryParams(ECC_WorldStatic), Params) && FMath::Abs(Wall.ImpactNormal.Z) < 0.2f && Wall.Distance > 120.f && Wall.Distance < Best)
+			{
+				Best = Wall.Distance;
+				const FVector Normal = Wall.ImpactNormal.GetSafeNormal2D();
+				DoorSpot = FVector(Wall.ImpactPoint.X, Wall.ImpactPoint.Y, Interior->GetEntry().Z) + Normal * 4.f;
+				DoorFacing = FRotator(0.f, Normal.Rotation().Yaw, 0.f);
+			}
+		}
+	}
+	if (APWMissionDoor* Door = GetWorld()->SpawnActor<APWMissionDoor>(APWMissionDoor::StaticClass(), FTransform(DoorFacing, DoorSpot)))
+	{
+		Door->Setup(Interior->GetPlaceName(), true);
+		ExitDoor = Door;
+	}
+	if (StreetDoor.IsValid())
+	{
+		StreetDoor->SetOpen(true);
+	}
+	int32 Villains = 0;
+	for (const TWeakObjectPtr<APWEnemySpawnGroup>& Group : InteriorGroups) { Villains += Group.IsValid() ? Group->GetMembers().Num() : 0; }
+	UE_LOG(LogParagonWorld, Display, TEXT("Door mission: %s holds %d groups, %d villains, %d cases%s"), *Interior->GetPlaceName(), InteriorGroups.Num(), Villains, MissionObjects.Num(), Hostage.IsValid() ? TEXT(", one hostage") : TEXT(""));
+
+	// A mission with nothing behind the door must not be left standing (a level with no villains of its own, say).
+	const bool bEmpty = (MissionType == EPWMissionType::BossHunt && !MissionGroup.IsValid()) || (MissionType == EPWMissionType::Recover && RecoverTarget == 0) || (MissionType == EPWMissionType::Rescue && !Hostage.IsValid());
+	if (bEmpty && MissionState == EPWMissionState::Active)
+	{
+		ObjectiveDone(TEXT("The place was already empty"));
+	}
+}
+
+void APWGameMode::MoveHero(APWPlayerCharacter* Player, const FVector& Feet, const FRotator& Facing)
+{
+	if (!Player)
+	{
+		return;
+	}
+	const FVector Before = Player->GetActorLocation();
+	const float Half = Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	Player->GetCharacterMovement()->StopMovementImmediately();
+	Player->SetActorLocation(Feet + FVector(0.f, 0.f, Half + 4.f), false, nullptr, ETeleportType::TeleportPhysics);
+	Player->SetActorRotation(FRotator(0.f, Facing.Yaw, 0.f));
+	Player->SetCurrentTarget(nullptr);
+	if (APlayerController* PC = Cast<APlayerController>(Player->GetController()))
+	{
+		PC->SetControlRotation(FRotator(-8.f, Facing.Yaw, 0.f));
+		// Out of the dark: a door, not a teleporter.
+		if (PC->PlayerCameraManager) { PC->PlayerCameraManager->StartCameraFade(1.f, 0.f, 0.7f, FLinearColor::Black, false, false); }
+	}
+	// Whoever is with the hero comes through too.
+	if (Hostage.IsValid() && Hostage->IsFollowing() && FVector::DistSquared(Hostage->GetActorLocation(), Before) < FMath::Square(3000.f))
+	{
+		Hostage->JumpTo(Feet - Facing.Vector() * 120.f + FVector(0.f, 0.f, 60.f));
+	}
+	int32 Beside = 0;
+	for (TActorIterator<APWAllyCharacter> It(GetWorld()); It; ++It)
+	{
+		if (It->GetAllyOwner() == Player)
+		{
+			It->SetActorLocation(Feet + Facing.RotateVector(FVector(-60.f, (Beside++ % 2 == 0 ? 1.f : -1.f) * 130.f, Half + 4.f)), false, nullptr, ETeleportType::TeleportPhysics);
+		}
+	}
+	PWSound::Play2D(this, TEXT("Teleport"));
+}
+
+bool APWGameMode::EnterInterior(APWPlayerCharacter* Player)
+{
+	if (!Player || !Interior || !bInteriorPopulated)
+	{
+		return false;
+	}
+	MoveHero(Player, Interior->GetEntry(), Interior->GetEntryRotation());
+	Interior->SetHeroInside(true);
+	ShowMessage(FString::Printf(TEXT("You are inside %s. The way out is the lit door behind you."), *Interior->GetPlaceName()), FLinearColor(1.f, 0.85f, 0.2f), 5.f);
+	return true;
+}
+
+bool APWGameMode::LeaveInterior(APWPlayerCharacter* Player)
+{
+	if (!Player || !Interior)
+	{
+		return false;
+	}
+	FVector Feet = Player->GetActorLocation();
+	FRotator Facing = Player->GetActorRotation();
+	if (StreetDoor.IsValid())
+	{
+		Feet = StreetDoor->GetStandPoint();
+		Facing = StreetDoor->GetStandRotation();
+	}
+	else if (const AActor* Start = FindPlayerStart(Player->GetController()))
+	{
+		Feet = Start->GetActorLocation() - FVector(0.f, 0.f, 90.f);
+		Facing = Start->GetActorRotation();
+	}
+	Interior->SetHeroInside(false);
+	MoveHero(Player, Feet, Facing);
+	return true;
+}
+
+void APWGameMode::UpdateDoors()
+{
+	if (!Interior)
+	{
+		return;
+	}
+	if (bMissionInside && !bInteriorPopulated && Interior->IsReady() && MissionState == EPWMissionState::Active)
+	{
+		PopulateInterior();
+	}
+	APWPlayerCharacter* Hero = Cast<APWPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	if (!Hero || !Interior->IsReady())
+	{
+		return;
+	}
+	const FVector At = Hero->GetActorLocation();
+	if (Interior->IsHeroInside())
+	{
+		if (At.Z < Interior->GetBounds().Min.Z - 250.f && !Hero->IsDead())
+		{
+			// Through a gap in the floor of a map that was never meant to be played in: back to the way in.
+			MoveHero(Hero, Interior->GetEntry(), Interior->GetEntryRotation());
+			ShowMessage(TEXT("You fell through the floor. Back at the way in."), FLinearColor(1.f, 0.6f, 0.4f), 4.f);
+		}
+		else if (!Interior->Contains(At) && At.Z < -2000.f && !Hero->IsDead())
+		{
+			// Flew out through a gap in a wall or roof: there is nothing out there but the dark under the city.
+			MoveHero(Hero, Interior->GetEntry(), Interior->GetEntryRotation());
+			ShowMessage(TEXT("There is nothing out there. Back at the way in."), FLinearColor(1.f, 0.6f, 0.4f), 4.f);
+		}
+		else if (!Interior->Contains(At))
+		{
+			// Defeated and back on the street.
+			Interior->SetHeroInside(false);
+		}
+	}
+	else if (Interior->Contains(At))
+	{
+		// (An Awaken inspiration puts the hero back on their feet where they fell.)
+		Interior->SetHeroInside(true);
+	}
+}
+
+void APWGameMode::EndDoorMission()
+{
+	if (Interior && Interior->IsHeroInside())
+	{
+		if (APWPlayerCharacter* Hero = Cast<APWPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+		{
+			LeaveInterior(Hero);
+		}
+	}
+	for (const TWeakObjectPtr<APWEnemySpawnGroup>& Group : InteriorGroups)
+	{
+		if (!Group.IsValid())
+		{
+			continue;
+		}
+		const TArray<TWeakObjectPtr<APWEnemyCharacter>> Members = Group->GetMembers();
+		for (const TWeakObjectPtr<APWEnemyCharacter>& Member : Members)
+		{
+			if (Member.IsValid()) { Member->Destroy(); }
+		}
+		Group->Destroy();
+	}
+	InteriorGroups.Reset();
+	if (StreetDoor.IsValid()) { StreetDoor->Destroy(); }
+	if (ExitDoor.IsValid()) { ExitDoor->Destroy(); }
+	StreetDoor = nullptr;
+	ExitDoor = nullptr;
+	CloseInterior();
+	bMissionInside = false;
+	bInteriorPopulated = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -442,7 +948,7 @@ void APWGameMode::SpawnExtraGangs()
 	const APWEnemySpawnGroup* Template = nullptr;
 	for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It && !Template; ++It)
 	{
-		if (!It->IsMissionTarget()) { Template = *It; }
+		if (!It->IsMissionTarget() && !It->IsIndoor()) { Template = *It; }
 	}
 	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
 	FNavLocation FirstOnNav;
@@ -585,6 +1091,10 @@ bool APWGameMode::FindQuietSpot(const APWContactNPC* First, const AActor* Avoid,
 			if (Avoid)
 			{
 				Nearest = FMath::Min(Nearest, FVector::Dist2D(Avoid->GetActorLocation(), OnNav.Location));
+			}
+			for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It)
+			{
+				if (*It != First) { Nearest = FMath::Min(Nearest, FVector::Dist2D(It->GetActorLocation(), OnNav.Location)); }
 			}
 			if (Nearest > BestScore)
 			{
@@ -926,6 +1436,19 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 		return;
 	}
 
+	if (APWMissionDoor* Door = FindDoorInRange(Player))
+	{
+		if (Door->IsExit())
+		{
+			LeaveInterior(Player);
+		}
+		else if (!EnterInterior(Player))
+		{
+			ShowMessage(TEXT("The way in is not clear yet. Give it a moment."), FLinearColor(1.f, 0.7f, 0.4f), 3.f);
+		}
+		return;
+	}
+
 	APWContactNPC* Contact = FindContactInRange(Player);
 	if (!Contact)
 	{
@@ -975,7 +1498,11 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 		break;
 	}
 	case EPWMissionState::Active:
-		if (MissionType == EPWMissionType::Sweep)
+		if (Contact->bBreachContact)
+		{
+			Say(FString::Printf(TEXT("The way in to %s is marked. I cannot send my people through that door. It has to be you."), Interior ? *Interior->GetPlaceName() : TEXT("the place")));
+		}
+		else if (MissionType == EPWMissionType::Sweep)
 		{
 			Say(FString::Printf(TEXT("Keep at it. %d more to go."), FMath::Max(0, SweepTarget - SweepCount)));
 		}
@@ -1003,7 +1530,13 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 		}
 		break;
 	case EPWMissionState::ReturnToContact:
-		if (MissionType == EPWMissionType::Sweep)
+		if (Contact->bBreachContact)
+		{
+			Say(MissionType == EPWMissionType::Recover ? FString(TEXT("Every case, and none of it burned. The prosecutor is going to enjoy this. Good work."))
+				: MissionType == EPWMissionType::Rescue ? FString(TEXT("Out, and breathing. My whole unit could not have done that without losing them. Thank you, hero."))
+				: FString::Printf(TEXT("%s is finished and the building is ours again. That was clean work. I will remember it."), *MissionBossName));
+		}
+		else if (MissionType == EPWMissionType::Sweep)
 		{
 			Say(TEXT("The streets are quieter already. Good work, hero."));
 		}
@@ -1038,6 +1571,7 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	const APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
 	const int32 HeroLevel = PS ? PS->GetHeroLevel() : 1;
 
+	EndDoorMission();
 	MissionGroup = nullptr;
 	MissionBossName.Reset();
 	MissionArcPart = 0;
@@ -1080,6 +1614,12 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 		return FString::Printf(TEXT("Police band: trouble on the streets near you. Defeat %d villains - the reward is paid when the last one drops."), SweepTarget);
 	}
 
+	// The breach unit's jobs are all behind a door.
+	if (Contact && Contact->bBreachContact)
+	{
+		return PrepareDoorMission(Contact, HeroLevel);
+	}
+
 	// 1) The authored mission, the first time.
 	if (Done == 0 && !bRift && !bWatch)
 	{
@@ -1095,7 +1635,7 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	TArray<APWEnemySpawnGroup*> Groups;
 	for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
 	{
-		Groups.Add(*It);
+		if (!It->IsIndoor()) { Groups.Add(*It); }
 	}
 
 	// Story arc: once started, the first contact's next missions are its parts, in order.
@@ -1299,7 +1839,7 @@ void APWGameMode::AcceptMission(APWContactNPC* Contact)
 	}
 
 	// The no-contact fallback comes straight here.
-	if (!MissionGroup.IsValid() && SweepTarget == 0 && RecoverTarget == 0 && !Hostage.IsValid())
+	if (!MissionGroup.IsValid() && SweepTarget == 0 && RecoverTarget == 0 && !Hostage.IsValid() && !bMissionInside)
 	{
 		PrepareNextMission(Contact);
 	}
@@ -1333,7 +1873,8 @@ void APWGameMode::CompleteMission(APWContactNPC* Contact)
 
 	// One line for the journal, written before the mission's details are cleared.
 	{
-		const FString For = Contact ? FString::Printf(TEXT(" for %s"), *Contact->GetContactName().ToString()) : bPoliceBandJob ? FString(TEXT(" on a police-band call")) : FString();
+		const FString Behind = (bMissionInside && Interior) ? FString::Printf(TEXT(" inside %s"), *Interior->GetPlaceName()) : FString();
+		const FString For = Behind + (Contact ? FString::Printf(TEXT(" for %s"), *Contact->GetContactName().ToString()) : bPoliceBandJob ? FString(TEXT(" on a police-band call")) : FString());
 		const APWEnemySpawnGroup* Where = MissionGroup.Get();
 		FString Line;
 		switch (MissionType)
@@ -1381,6 +1922,11 @@ void APWGameMode::CompleteMission(APWContactNPC* Contact)
 		LastMissionGroup = Group;
 	}
 	MissionGroup = nullptr;
+	if (bMissionInside)
+	{
+		++DoorJobsDone;
+		EndDoorMission();
+	}
 
 	if (APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0)))
 	{
@@ -1418,6 +1964,23 @@ void APWGameMode::CompleteMission(APWContactNPC* Contact)
 }
 
 FString APWGameMode::GetMissionObjectiveText() const
+{
+	FString Text = GetPlainObjectiveText();
+	if (bMissionInside && Interior)
+	{
+		if (MissionState == EPWMissionState::Active && !Interior->IsHeroInside() && StreetDoor.IsValid() && GetObjectiveActor() == StreetDoor.Get())
+		{
+			Text += FString::Printf(TEXT("  - go in at the door of %s"), *Interior->GetPlaceName());
+		}
+		else if (MissionState == EPWMissionState::ReturnToContact && Interior->IsHeroInside())
+		{
+			Text = FString::Printf(TEXT("Leave by the door, then return to %s"), MissionContact.IsValid() ? *MissionContact->GetContactName().ToString() : TEXT("your contact"));
+		}
+	}
+	return Text;
+}
+
+FString APWGameMode::GetPlainObjectiveText() const
 {
 	switch (MissionState)
 	{
@@ -1472,6 +2035,27 @@ FString APWGameMode::GetMissionObjectiveText() const
 }
 
 AActor* APWGameMode::GetObjectiveActor() const
+{
+	AActor* Target = FindObjectiveActor();
+	if (!Interior || !bMissionInside)
+	{
+		return Target;
+	}
+	// A door mission: whatever is on the other side of the door is reached through the door.
+	const bool bHeroIn = Interior->IsHeroInside();
+	const bool bTargetIn = Target && Interior->Contains(Target->GetActorLocation());
+	if (bHeroIn && !bTargetIn)
+	{
+		return ExitDoor.IsValid() ? ExitDoor.Get() : Target;
+	}
+	if (!bHeroIn && MissionState == EPWMissionState::Active && (bTargetIn || !Target || !bInteriorPopulated))
+	{
+		return StreetDoor.IsValid() ? StreetDoor.Get() : Target;
+	}
+	return Target;
+}
+
+AActor* APWGameMode::FindObjectiveActor() const
 {
 	switch (MissionState)
 	{
@@ -1652,7 +2236,7 @@ bool APWGameMode::StartRobberyEvent()
 		bool bClear = Dist > 1800.f && FMath::Abs(Spot.Location.Z - Hero->GetActorLocation().Z) < 400.f;
 		for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It && bClear; ++It)
 		{
-			bClear = FVector::Dist2D(It->GetActorLocation(), Spot.Location) > 1200.f;
+			bClear = It->IsIndoor() || FVector::Dist2D(It->GetActorLocation(), Spot.Location) > 1200.f;
 		}
 		for (TActorIterator<APWContactNPC> It(GetWorld()); It && bClear; ++It)
 		{
@@ -1828,7 +2412,7 @@ bool APWGameMode::StartRiftEvent(float Duration)
 		bool bClear = Dist > 1800.f && FMath::Abs(Spot.Location.Z - Hero->GetActorLocation().Z) < 400.f;
 		for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It && bClear; ++It)
 		{
-			bClear = FVector::Dist2D(It->GetActorLocation(), Spot.Location) > 1200.f;
+			bClear = It->IsIndoor() || FVector::Dist2D(It->GetActorLocation(), Spot.Location) > 1200.f;
 		}
 		for (TActorIterator<APWContactNPC> It(GetWorld()); It && bClear; ++It)
 		{
@@ -1930,9 +2514,9 @@ bool APWGameMode::StartAmbush(EPWFaction Faction)
 	APWPlayerCharacter* Hero = Cast<APWPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
 	const APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
 	Ambushers.RemoveAll([](const TWeakObjectPtr<APWEnemyCharacter>& A) { return !A.IsValid() || A->IsDead(); });
-	if (!Hero || Hero->IsDead() || !PS || Ambushers.Num() > 0)
+	if (!Hero || Hero->IsDead() || !PS || Ambushers.Num() > 0 || IsHeroInside())
 	{
-		return false;
+		return false; // (nobody follows the hero through a mission door)
 	}
 
 	// They come from behind, or from a side street if there is no room there.
@@ -2119,6 +2703,7 @@ void APWGameMode::AbandonMission()
 	}
 	Hostage = nullptr;
 	MissionState = EPWMissionState::NotStarted;
+	EndDoorMission();
 }
 
 int32 APWGameMode::GetCaptorsLeft() const
@@ -2145,6 +2730,10 @@ void APWGameMode::UpdateRescue()
 	if (MissionState != EPWMissionState::Active || MissionType != EPWMissionType::Rescue)
 	{
 		return;
+	}
+	if (bMissionInside && !bInteriorPopulated)
+	{
+		return; // the hostage is put in place when the inside has loaded
 	}
 	if (!Hostage.IsValid())
 	{
@@ -2251,7 +2840,7 @@ void APWGameMode::UpdateStreetEvent()
 	// Time for a new one? (The self-test starts its own.)
 	static const bool bRandomEvents = PWRandomBehavioursEnabled();
 	const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
-	if (!bRandomEvents || bRiftBusy || Now < NextEventTime || !Hero)
+	if (!bRandomEvents || bRiftBusy || Now < NextEventTime || !Hero || IsHeroInside())
 	{
 		return;
 	}
@@ -2272,7 +2861,7 @@ void APWGameMode::UpdateStreetEvent()
 	for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
 	{
 		const float Dist = FVector::Dist(It->GetActorLocation(), Hero->GetActorLocation());
-		if (*It != MissionGroup.Get() && !It->IsMissionTarget() && !It->IsCleared() && Dist > 2500.f && Dist < 30000.f)
+		if (*It != MissionGroup.Get() && !It->IsIndoor() && !It->IsMissionTarget() && !It->IsCleared() && Dist > 2500.f && Dist < 30000.f)
 		{
 			Candidates.Add(*It);
 		}

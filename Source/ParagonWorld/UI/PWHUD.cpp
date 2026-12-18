@@ -3,6 +3,7 @@
 #include "GAS/PWPlayerPowers.h"
 #include "AI/PWEnemyAIController.h"
 #include "Actors/PWMissionObject.h"
+#include "Actors/PWMissionDoor.h"
 #include "Actors/PWExplorationMarker.h"
 #include "Characters/PWAllyCharacter.h"
 #include "CanvasTypes.h"
@@ -1180,6 +1181,13 @@ void APWHUD::DrawInteractPrompt(const APWPlayerCharacter* Hero, const APWGameMod
 		}
 		return;
 	}
+	if (const APWMissionDoor* Door = GM->FindDoorInRange(Hero))
+	{
+		DrawPrompt(Door->IsExit() ? FString::Printf(TEXT("[E] Leave %s"), *Door->GetPlaceName())
+			: Door->IsOpen() ? FString::Printf(TEXT("[E] Enter %s"), *Door->GetPlaceName()) : FString(TEXT("The way in is not clear yet...")),
+			Canvas->ClipX * 0.5f, Canvas->ClipY * 0.62f, PR7Orange);
+		return;
+	}
 	if (const APWContactNPC* Contact = GM->FindContactInRange(Hero))
 	{
 		DrawPrompt(FString::Printf(TEXT("[E] Talk to %s"), *Contact->GetContactName().ToString()),
@@ -1923,7 +1931,7 @@ void APWHUD::DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, cons
 
 	for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It)
 	{
-		if (!It->HasSpawned())
+		if (!It->HasSpawned() || It->IsIndoor())
 		{
 			continue;
 		}

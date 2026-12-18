@@ -38,6 +38,8 @@ public:
 	void Free(AActor* Leader);
 	/** Home and dry: stops following and leaves after a few seconds. */
 	void MakeSafe();
+	/** Through a mission door with the hero: straight to Location, feet on the ground there. */
+	void JumpTo(const FVector& Location) { SetActorLocation(OnGround(Location)); }
 
 	/** Ground covered on foot since being freed, in cm (for the self-test). */
 	float GetDistanceWalked() const { return DistanceWalked; }

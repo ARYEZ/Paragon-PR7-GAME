@@ -51,6 +51,20 @@ void APWEnemySpawnGroup::SetupFrom(const APWEnemySpawnGroup* Template, const FTe
 	LocationName = InLocationName;
 }
 
+void APWEnemySpawnGroup::SetupIndoor(const APWEnemySpawnGroup* Template, const FText& InLocationName, EPWFaction InFaction, float InRadius)
+{
+	SetupFrom(Template, InLocationName);
+	NumMeleeMinions = 2;
+	NumRangedMinions = 1;
+	NumLieutenants = 0;
+	Faction = InFaction;
+	bRandomFaction = false;
+	SpawnRadius = InRadius;
+	RespawnDelay = 0.f;
+	bSpawnOnBeginPlay = false;
+	bIndoor = true;
+}
+
 void APWEnemySpawnGroup::BeginPlay()
 {
 	Super::BeginPlay();
@@ -59,7 +73,7 @@ void APWEnemySpawnGroup::BeginPlay()
 	{
 		SpawnGroup();
 	}
-	if (PWRandomBehavioursEnabled())
+	if (PWRandomBehavioursEnabled() && !bIndoor)
 	{
 		GetWorldTimerManager().SetTimer(CatchUpTimer, this, &APWEnemySpawnGroup::CatchUpTick, 5.f, true, FMath::FRandRange(3.f, 8.f));
 	}

@@ -58,6 +58,11 @@ public:
 	const APostProcessVolume* GetInkVolume() const { return InkVolume; }
 	const UMaterialInstanceDynamic* GetInkMaterial() const { return InkMaterial; }
 
+	/** The hero has gone through a mission door: the city's sun, sky and fog are switched off until they come back out. */
+	void SetIndoors(bool bIn);
+	bool IsIndoors() const { return bIndoors; }
+	int32 GetNumOutdoorPieces() const { return Outdoors.Num(); }
+
 protected:
 	virtual void BeginPlay() override;
 	const FPWCityLookSettings& GetSettings(int32 Index) const;
@@ -73,6 +78,9 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<USkyLightComponent> SkyLight;
 	UPROPERTY(Transient) TObjectPtr<UExponentialHeightFogComponent> Fog;
 	UPROPERTY(Transient) TArray<TObjectPtr<ULocalLightComponent>> Lamps;
+	/** Sun, sky light, sky, clouds and fog: everything that belongs to the open air. */
+	UPROPERTY(Transient) TArray<TObjectPtr<USceneComponent>> Outdoors;
+	bool bIndoors = false;
 
 	/** The buildings' materials that have rooms behind their windows: one shared copy of each, so the level still draws in batches. */
 	struct FWindowLight { FName Parameter; FLinearColor Shipped; };
