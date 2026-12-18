@@ -623,6 +623,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 			{
 				APWFractureMode* MallMode = GetWorld()->GetAuthGameMode<APWFractureMode>();
 				Check(MallMode && MallMode->IsArcadiaReady(), TEXT("Arcadia scenery loaded"));
+				Check(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Arcadia03/M_Arcadia.M_Arcadia")) != nullptr, TEXT("Arcadia V3 material loaded"));
 				Check(APWCityLook::Get(this) == nullptr, TEXT("Arcadia skips the city ink actor"));
 				for (const TCHAR* SettingName : { TEXT("r.DynamicGlobalIlluminationMethod"), TEXT("r.ReflectionMethod"), TEXT("r.Shadow.Virtual.Enable") })
 				{
