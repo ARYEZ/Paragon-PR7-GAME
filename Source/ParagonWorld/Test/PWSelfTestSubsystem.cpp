@@ -623,6 +623,12 @@ void UPWSelfTestSubsystem::BuildSteps()
 			{
 				APWFractureMode* MallMode = GetWorld()->GetAuthGameMode<APWFractureMode>();
 				Check(MallMode && MallMode->IsArcadiaReady(), TEXT("Arcadia scenery loaded"));
+				Check(APWCityLook::Get(this) == nullptr, TEXT("Arcadia skips the city ink actor"));
+				for (const TCHAR* SettingName : { TEXT("r.DynamicGlobalIlluminationMethod"), TEXT("r.ReflectionMethod"), TEXT("r.Shadow.Virtual.Enable") })
+				{
+					IConsoleVariable* RenderSetting = IConsoleManager::Get().FindConsoleVariable(SettingName);
+					Check(RenderSetting && RenderSetting->GetInt() == 1, FString::Printf(TEXT("Arcadia project setting %s"), SettingName));
+				}
 				APWPlayerCharacter* Guest = Hero();
 				if (!Guest || !MallMode || !MallMode->IsArcadiaReady()) { return; }
 				int32 Decks = 0;
