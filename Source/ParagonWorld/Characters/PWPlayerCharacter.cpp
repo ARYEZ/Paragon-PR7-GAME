@@ -1,5 +1,7 @@
 #include "Characters/PWPlayerCharacter.h"
 #include "Camera/CameraActor.h"
+#include "Camera/CameraTypes.h"
+#include "HAL/IConsoleManager.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Game/PWContactNPC.h"
@@ -653,6 +655,33 @@ void APWPlayerCharacter::Landed(const FHitResult& Hit)
 			}
 		}
 	}
+}
+
+static TAutoConsoleVariable<float> GPWPsiRecoil(TEXT("pw.PsiRecoil"), 1.f, TEXT("Psychic lens kick and roll from 0 to 1."));
+
+void APWPlayerCharacter::PushPsychicBeat(float Lens, float Twist, float Duration)
+{
+	if (!GetWorld() || Duration <= 0.f || Lens == 0.f) { return; }
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now - BeatStart < BeatLife * .35f && FMath::Abs(BeatLens) > FMath::Abs(Lens)) { return; }
+	BeatStart = Now;
+	BeatLife = Duration;
+	BeatLens = Lens;
+	BeatRoll = Twist;
+}
+
+void APWPlayerCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+	Super::CalcCamera(DeltaTime, OutResult);
+	if (!GetWorld() || BeatLife <= 0.f || bDead) { return; }
+	const float Phase = float(GetWorld()->GetTimeSeconds() - BeatStart) / BeatLife;
+	if (Phase < 0.f || Phase >= 1.f) { return; }
+	// Only the rendered lens and roll move. Preserve view origin, forward ray and controller.
+	const float Mix = FMath::Clamp(PWFeel::Get().Shake, 0.f, 1.f) * FMath::Clamp(GPWPsiRecoil.GetValueOnGameThread(), 0.f, 1.f);
+	const float Kick = FMath::Min(1.f, Phase * 14.f) * FMath::Square(1.f - Phase) * FMath::Cos(Phase * 7.9f - .48f);
+	const float Rumble = BeatLife > .8f ? .22f * FMath::Sin(Phase * 53.f) * (1.f - Phase) : 0.f;
+	OutResult.FOV += BeatLens * Mix * (Kick + Rumble);
+	OutResult.Rotation.Roll += BeatRoll * Mix * (Kick + 2.f * Rumble);
 }
 
 void APWPlayerCharacter::UpdateCameraFeel(float DeltaSeconds)

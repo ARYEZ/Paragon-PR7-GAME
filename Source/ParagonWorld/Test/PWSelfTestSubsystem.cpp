@@ -513,9 +513,19 @@ void UPWSelfTestSubsystem::BuildSteps()
 				if (FParse::Param(FCommandLine::Get(), TEXT("PWPsiVolumeCheck")))
 				{
 					bool bDome = false;
+					bool bImpact = false;
 					for (TActorIterator<APWPsychicFX> It(GetWorld()); It; ++It)
 					{
-						if (It->GetStyle() == EPWPsi::Burst && It->HasVolume()) { bDome = true; break; }
+						if (It->GetStyle() == EPWPsi::Burst && It->HasVolume())
+						{
+							bDome = true;
+							bImpact = It->HasWeight();
+							break;
+						}
+					}
+					if (FParse::Param(FCommandLine::Get(), TEXT("PWPsiWeightCheck")))
+					{
+						Check(bImpact, TEXT("Kinetic Burst has cosmetic impact timing"));
 					}
 					Check(bDome, TEXT("Slot three creates a visible collision-free pressure dome"));
 				}

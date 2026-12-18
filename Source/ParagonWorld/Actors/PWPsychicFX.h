@@ -17,7 +17,7 @@ enum class EPWPsi : uint8
 	Drain, Dread, Nightmare, Focus, Echo, Aura, Flare, Turn, Hush, Dream, Familiar, Veil, Break
 };
 
-/** Cosmetic only. All positions are world space. No traces, gameplay callbacks or random rolls. */
+/** Cosmetic only. All positions are world space. Ground queries only. No gameplay callbacks or random rolls. */
 UCLASS(Transient, NotBlueprintable)
 class APWPsychicFX : public AActor
 {
@@ -30,6 +30,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	bool HasStrokes() const;
 	bool HasBrush() const;
+	bool HasWeight() const { return bWeighted && Hold > 0.f; }
 	bool HasVolume() const;
 	EPWPsi GetStyle() const { return Kind; }
 
@@ -41,7 +42,11 @@ private:
 	void Arc(FVector Center, FVector X, FVector Y, float Radius, float Width, bool bCore = false,
 		float Start = 0.f, float Sweep = 2.f * PI);
 	void Spray(FVector Center, float Distance, float Phase, int32 Count, float Rise);
-	void CapturePose();
+	void CapturePose(APWCharacterBase* Model = nullptr);
+	void InitWeight();
+	void DrawGround(float Seconds);
+	void ImpactBeat();
+	void CastRecoil();
 	void InitVolume();
 	void DrawVolume(float Fade, float U, float Fast, float H);
 	void DrawDetail(float U, float Fast, float H);
@@ -50,6 +55,16 @@ private:
 	void DrawTail(float DeltaSeconds);
 	void ShowPose(float Opacity);
 
+	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Chips;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Scar;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Scorch;
+	FVector Ground = FVector::ZeroVector;
+	FVector GroundUp = FVector::UpVector;
+	FVector GroundA = FVector::ForwardVector;
+	FVector GroundB = FVector::RightVector;
+	float Hold = 0.f;
+	bool bWeighted = false;
+	bool bCastPose = false;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Volume;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Surface;
 	TWeakObjectPtr<APWCharacterBase> Caster;
