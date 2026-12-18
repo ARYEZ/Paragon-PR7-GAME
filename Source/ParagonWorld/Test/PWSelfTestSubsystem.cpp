@@ -7562,6 +7562,12 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 			const APWMissionDoor* Door = GM() ? GM()->GetStreetDoor() : nullptr;
 			if (!H || !In || !Door) { return; }
 			Check(In->IsReady() && GM()->IsInteriorPopulated() && Door->IsOpen() && GM()->GetExitDoor(), FString::Printf(TEXT("Doors (%s): %s is loaded, filled and open within ten seconds"), Job.Name, *In->GetPlaceName()));
+			if (j == 0)
+			{
+				Check(Door->HasModel() && GM()->GetExitDoor() && GM()->GetExitDoor()->HasModel(), TEXT("Doors: both doors wear the steel door model"));
+				Check(Door->GetShutter() > 0.95f, FString::Printf(TEXT("Doors: the shutter rolls up when the hero stands in front of an open door (%.2f)"), Door->GetShutter()));
+				Check(GM()->GetExitDoor()->GetShutter() < 0.05f, TEXT("Doors: a door nobody is near keeps its shutter down"));
+			}
 			Check(In->IsBare() == Job.bBare || Job.bBare, FString::Printf(TEXT("Doors (%s): the inside is %s"), Job.Name, In->IsBare() ? TEXT("plain rooms (the map is not on this computer)") : TEXT("the map from the settings")));
 			if (Job.bBare) { Check(In->IsBare(), TEXT("Doors: with the map packs missing, plain rooms are built instead")); }
 			int32 Groups = 0, Villains = 0, Outside = 0;
@@ -7588,9 +7594,28 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 			}
 			AActor* Marker = GM()->GetObjectiveActor();
 			Check(Marker && In->Contains(Marker->GetActorLocation()) && Marker != GM()->GetExitDoor(), FString::Printf(TEXT("Doors (%s): inside, the marker points at what the hero came for"), Job.Name));
+			if (j == 0)
+			{
+				APlayerController* PC = GetWorld()->GetFirstPlayerController();
+				const APWHUD* HUD = PC ? Cast<APWHUD>(PC->GetHUD()) : nullptr;
+				Check(HUD && HUD->IsPlaceCardShown() && HUD->GetPlaceCardTitle() == TEXT("UNDERCROFT"), FString::Printf(TEXT("Doors: the name of the place is shown across the screen on arriving (%s)"), HUD ? *HUD->GetPlaceCardTitle() : TEXT("no display")));
+			}
 			H->AddDamageResistance(0.95f, 30.f);
 		});
-		Add(TEXT("Doors: look round"), 2.5f, [this, j]() { if (GM() && GM()->IsHeroInside()) { Shot(DoorJobs[j].Picture); } });
+		Add(TEXT("Doors: look round"), 2.5f, [this, j]()
+		{
+			if (!GM() || !GM()->IsHeroInside()) { return; }
+			Shot(DoorJobs[j].Picture);
+			const APWMissionDoor* Out = GM()->GetExitDoor();
+			const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+			if (Out && Hero() && PC && PC->PlayerCameraManager)
+			{
+				const FTransform T = Hero()->GetActorTransform();
+				Note(FString::Printf(TEXT("the way out is at %s from the hero (ahead, right, up), facing %.0f off the hero's heading; the camera is at %s, %.0f cm from the door"),
+					*T.InverseTransformPosition(Out->GetActorLocation()).ToCompactString(), FRotator::NormalizeAxis(Out->GetActorRotation().Yaw - Hero()->GetActorRotation().Yaw),
+					*T.InverseTransformPosition(PC->PlayerCameraManager->GetCameraLocation()).ToCompactString(), FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), Out->GetActorLocation() + FVector(0.f, 0.f, 150.f))));
+			}
+		});
 		Add(TEXT("Doors: inside"), 0.5f, [this, j]()
 		{
 			const FDoorJob& Job = DoorJobs[j];

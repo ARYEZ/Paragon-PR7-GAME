@@ -35,6 +35,10 @@ public:
 
 	EPWAIState GetState() const { return State; }
 
+	/** How near the hero has to come before this villain notices. */
+	void SetAggroRadius(float Radius) { AggroRadius = Radius; }
+	float GetAggroRadius() const { return AggroRadius; }
+
 	/** Run from the current target for Duration seconds (badly hurt minions do this by themselves, once). */
 	void StartFleeing(float Duration);
 	/** A robbery's bagman: stop fighting and run for To, whatever hits him on the way. Holds still stop him. */

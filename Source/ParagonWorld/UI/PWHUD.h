@@ -60,6 +60,11 @@ public:
 	/** Brief red flash around the screen edge when the hero is hit. */
 	static void FlashDamage(const UObject* WorldContext);
 
+	/** The name of a place, large across the screen for a few seconds, as the hero arrives there. */
+	static void ShowPlaceCard(const UObject* WorldContext, const FString& Title, const FString& Under);
+	bool IsPlaceCardShown() const;
+	const FString& GetPlaceCardTitle() const { return CardTitle; }
+
 protected:
 	void DrawVitals(const APWPlayerCharacter* Hero, const APWPlayerState* PS);
 	void DrawHotbar(const APWPlayerCharacter* Hero, const APWPlayerState* PS);
@@ -98,6 +103,7 @@ protected:
 	void WrapText(const FString& Text, EPWFace Font, float MaxW, TArray<FString>& OutRows);
 	void DrawFloatingText(float DeltaSeconds);
 	void DrawDamageFlash();
+	void DrawPlaceCard();
 	void DrawImpactFrame();
 	void DrawPanel(float X, float Y, float W, float H);
 	void DrawCaption(float X, float Y, float W, float H);
@@ -136,6 +142,9 @@ protected:
 	};
 	TArray<FSpeech> Speeches;
 	float LastHitTime = -100.f;
+	FString CardTitle;
+	FString CardUnder;
+	float CardTime = -100.f;
 	bool bShowHelp = false;
 
 	/** The HUD is laid out for at least 1280x720 and drawn larger or smaller as a whole. */

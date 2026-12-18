@@ -4,6 +4,10 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -26,6 +30,14 @@ APWMissionDoor::APWMissionDoor()
 	Frame.Add(AddPart(TEXT("Lintel"), FVector(Post * 0.5f, 0.f, DoorHigh + Post * 0.5f), FVector(Post, DoorWide + Post * 2.f, Post)));
 	Frame.Add(AddPart(TEXT("Step"), FVector(40.f, 0.f, 3.f), FVector(80.f, DoorWide + Post * 2.f, 6.f)));
 	Panel = AddPart(TEXT("Panel"), FVector(5.f, 0.f, DoorHigh * 0.5f), FVector(6.f, DoorWide, DoorHigh));
+
+	// The real door. Its shapes are loaded in Setup: until then, and if they are not there, the blocks above stand in.
+	ModelFrame = AddModelPart(TEXT("ModelFrame"));
+	ModelTrim = AddModelPart(TEXT("ModelTrim"));
+	ModelShutter = AddModelPart(TEXT("ModelShutter"));
+	ModelShutter->SetRelativeLocation(FVector(0.f, 0.f, 250.f));
+	ModelLights = AddModelPart(TEXT("ModelLights"));
+	ModelPortal = AddModelPart(TEXT("ModelPortal"));
 
 	Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("Light"));
 	Light->SetupAttachment(Root);
@@ -54,10 +66,56 @@ UStaticMeshComponent* APWMissionDoor::AddPart(const TCHAR* Name, const FVector& 
 	return Part;
 }
 
+UStaticMeshComponent* APWMissionDoor::AddModelPart(const TCHAR* Name)
+{
+	UStaticMeshComponent* Part = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+	Part->SetupAttachment(Root);
+	Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Part->SetCanEverAffectNavigation(false);
+	Part->SetVisibility(false);
+	return Part;
+}
+
 void APWMissionDoor::Setup(const FString& InPlace, bool bInExit)
 {
 	PlaceName = InPlace;
 	bExit = bInExit;
+
+	struct FPiece { UStaticMeshComponent* Part; const TCHAR* Path; FLinearColor Color; float Rough; };
+	const FPiece Pieces[] = {
+		{ ModelFrame, TEXT("/Game/PW/Doors/SM_DoorFrame.SM_DoorFrame"), FLinearColor(0.022f, 0.024f, 0.03f), 0.45f },
+		{ ModelTrim, TEXT("/Game/PW/Doors/SM_DoorTrim.SM_DoorTrim"), FLinearColor(0.16f, 0.15f, 0.14f), 0.55f },
+		{ ModelShutter, TEXT("/Game/PW/Doors/SM_DoorShutter.SM_DoorShutter"), FLinearColor(0.07f, 0.075f, 0.085f), 0.36f },
+		{ ModelLights, TEXT("/Game/PW/Doors/SM_DoorLights.SM_DoorLights"), DoorColor, 0.f },
+		{ ModelPortal, TEXT("/Game/PW/Doors/SM_DoorPortal.SM_DoorPortal"), FLinearColor(1.f, 0.6f, 0.16f), 0.f } };
+	bModel = true;
+	for (const FPiece& Piece : Pieces)
+	{
+		UStaticMesh* Shape = LoadObject<UStaticMesh>(nullptr, Piece.Path);
+		bModel = bModel && Shape != nullptr;
+		Piece.Part->SetStaticMesh(Shape);
+	}
+	if (bModel)
+	{
+		for (const FPiece& Piece : Pieces)
+		{
+			Piece.Part->SetVisibility(true);
+			UMaterialInstanceDynamic* Paint = Piece.Part->CreateAndSetMaterialInstanceDynamic(0);
+			if (!Paint) { continue; }
+			Paint->SetVectorParameterValue(TEXT("Color"), Piece.Color);
+			if (Piece.Rough > 0.f) { Paint->SetScalarParameterValue(TEXT("Rough"), Piece.Rough); }
+			if (Piece.Part == ModelLights) { LightsPaint = Paint; }
+			if (Piece.Part == ModelPortal) { PortalPaint = Paint; }
+		}
+		for (UStaticMeshComponent* Part : Frame) { if (Part) { Part->SetVisibility(false); } }
+		Panel->SetVisibility(false);
+		// The lamp over the door lights the step.
+		Light->SetRelativeLocation(FVector(60.f, 0.f, 285.f));
+		BaseLight = bExit ? 2500.f : 6000.f;
+		// (Inside, the hero arrives a few steps from the way out: near enough to see it, not so near that E leaves at once.)
+		if (bExit) { InteractRange = 240.f; }
+		return;
+	}
 	for (UStaticMeshComponent* Part : Frame)
 	{
 		if (UMaterialInstanceDynamic* Paint = Part ? Part->CreateAndSetMaterialInstanceDynamic(0) : nullptr)
@@ -82,6 +140,31 @@ void APWMissionDoor::Tick(float DeltaSeconds)
 	// A slow breath of light when open, a low steady glow while the inside is not ready.
 	const float Pulse = bOpen ? 0.75f + 0.25f * FMath::Sin(Age * 2.4f) : 0.2f;
 	Light->SetIntensity(BaseLight * Pulse);
+	if (!bModel)
+	{
+		return;
+	}
+	// The shutter rolls up when someone who may go through comes near, and down again behind them.
+	const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
+	const bool bNear = bOpen && Hero && FVector::DistSquared(Hero->GetActorLocation(), GetActorLocation() + FVector(0.f, 0.f, 90.f)) < FMath::Square(750.f);
+	Shutter = FMath::FInterpConstantTo(Shutter, bNear ? 1.f : 0.f, DeltaSeconds, 1.6f);
+	// (Eased: it starts with a jerk and settles.)
+	const float Eased = 1.f - FMath::Square(1.f - Shutter);
+	ModelShutter->SetRelativeScale3D(FVector(1.f, 1.f, FMath::Lerp(1.f, 0.07f, Eased)));
+	// Indoors the eye is used to the dark: the same light would be a white wall there.
+	const float Dim = bExit ? 0.35f : 1.f;
+	if (LightsPaint) { LightsPaint->SetScalarParameterValue(TEXT("Strength"), Dim * (bOpen ? 2.4f + 0.8f * FMath::Sin(Age * 2.4f) : 0.4f)); }
+	if (PortalPaint) { PortalPaint->SetScalarParameterValue(TEXT("Strength"), Dim * (0.12f + 0.75f * Eased)); }
+	// The camera often ends up right beside the way out, just after coming in: the door steps out of its way.
+	const APlayerController* PC = bExit ? UGameplayStatics::GetPlayerController(this, 0) : nullptr;
+	// ...and so does one that is seen from behind, where there is only its back plate to look at.
+	const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
+	const bool bInTheWay = PC && PC->PlayerCameraManager && (FVector::DistSquared(Eye, GetActorLocation() + FVector(0.f, 0.f, 150.f)) < FMath::Square(260.f) || FVector::DotProduct(Eye - GetActorLocation(), GetActorForwardVector()) < 40.f);
+	if (bInTheWay != bHidden)
+	{
+		bHidden = bInTheWay;
+		for (UStaticMeshComponent* Part : { ModelFrame.Get(), ModelTrim.Get(), ModelShutter.Get(), ModelLights.Get(), ModelPortal.Get() }) { Part->SetVisibility(!bHidden); }
+	}
 }
 
 bool APWMissionDoor::IsInRange(const AActor* Other) const

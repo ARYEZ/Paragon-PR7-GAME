@@ -533,7 +533,11 @@ void APWGameMode::PopulateInterior()
 			FHitResult Wall;
 			// (Straight behind counts for more than off to one side.)
 			const float Reach = Turn == 180.f ? 700.f : Best * 0.7f;
-			if (GetWorld()->LineTraceSingleByObjectType(Wall, From, From + Out * Reach, FCollisionObjectQueryParams(ECC_WorldStatic), Params) && FMath::Abs(Wall.ImpactNormal.Z) < 0.2f && Wall.Distance > 120.f && Wall.Distance < Best)
+			FHitResult High;
+			const FVector Up(0.f, 0.f, 130.f);
+			// A wall, not a desk or a rail: it is still there above head height, and far enough back to leave the hero room.
+			if (GetWorld()->LineTraceSingleByObjectType(Wall, From, From + Out * Reach, FCollisionObjectQueryParams(ECC_WorldStatic), Params) && FMath::Abs(Wall.ImpactNormal.Z) < 0.2f && Wall.Distance > 200.f && Wall.Distance < Best
+				&& GetWorld()->LineTraceSingleByObjectType(High, From + Up, From + Up + Out * (Wall.Distance + 60.f), FCollisionObjectQueryParams(ECC_WorldStatic), Params) && FMath::Abs(High.Distance - Wall.Distance) < 40.f)
 			{
 				Best = Wall.Distance;
 				const FVector Normal = Wall.ImpactNormal.GetSafeNormal2D();
@@ -579,7 +583,7 @@ void APWGameMode::MoveHero(APWPlayerCharacter* Player, const FVector& Feet, cons
 	{
 		PC->SetControlRotation(FRotator(-8.f, Facing.Yaw, 0.f));
 		// Out of the dark: a door, not a teleporter.
-		if (PC->PlayerCameraManager) { PC->PlayerCameraManager->StartCameraFade(1.f, 0.f, 0.7f, FLinearColor::Black, false, false); }
+		if (PC->PlayerCameraManager) { PC->PlayerCameraManager->StartCameraFade(1.f, 0.f, 1.1f, FLinearColor::Black, false, false); }
 	}
 	// Whoever is with the hero comes through too.
 	if (Hostage.IsValid() && Hostage->IsFollowing() && FVector::DistSquared(Hostage->GetActorLocation(), Before) < FMath::Square(3000.f))
@@ -605,7 +609,11 @@ bool APWGameMode::EnterInterior(APWPlayerCharacter* Player)
 	}
 	MoveHero(Player, Interior->GetEntry(), Interior->GetEntryRotation());
 	Interior->SetHeroInside(true);
-	ShowMessage(FString::Printf(TEXT("You are inside %s. The way out is the lit door behind you."), *Interior->GetPlaceName()), FLinearColor(1.f, 0.85f, 0.2f), 5.f);
+	// The name of the place across the screen as the picture comes up, with what there is to do here under it.
+	FString Place = Interior->GetPlaceName();
+	Place.RemoveFromStart(TEXT("the "));
+	APWHUD::ShowPlaceCard(this, Place, MissionState == EPWMissionState::Active ? GetPlainObjectiveText() : FString(TEXT("The way out is the lit door behind you")));
+	ShowMessage(TEXT("The way out is the lit door behind you."), FLinearColor(1.f, 0.85f, 0.2f), 5.f);
 	return true;
 }
 

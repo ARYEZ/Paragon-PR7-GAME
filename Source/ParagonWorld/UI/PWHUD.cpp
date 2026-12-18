@@ -182,6 +182,7 @@ void APWHUD::DrawHUD()
 	{
 		DrawImpactFrame();
 		DrawDamageFlash();
+		DrawPlaceCard();
 		DrawNameplates(Hero);
 		DrawFloatingText(RenderDelta);
 		if (!Hero->IsDead())
@@ -1231,6 +1232,46 @@ void APWHUD::FlashDamage(const UObject* WorldContext)
 	if (APWHUD* HUD = FindLocalHUD(WorldContext))
 	{
 		HUD->LastHitTime = HUD->GetWorld()->GetTimeSeconds();
+	}
+}
+
+void APWHUD::ShowPlaceCard(const UObject* WorldContext, const FString& Title, const FString& Under)
+{
+	if (APWHUD* HUD = FindLocalHUD(WorldContext))
+	{
+		HUD->CardTitle = Title.ToUpper();
+		HUD->CardUnder = Under;
+		HUD->CardTime = HUD->GetWorld()->GetTimeSeconds();
+	}
+}
+
+bool APWHUD::IsPlaceCardShown() const
+{
+	const float Since = GetWorld()->GetTimeSeconds() - CardTime;
+	// (The clock is kept more exactly than this: the moment the card goes up can read as a hair before it.)
+	return Since > -0.1f && Since < 3.6f && !CardTitle.IsEmpty();
+}
+
+void APWHUD::DrawPlaceCard()
+{
+	if (!IsPlaceCardShown())
+	{
+		return;
+	}
+	// In with the picture as it comes out of the dark, held, then gone.
+	const float Since = GetWorld()->GetTimeSeconds() - CardTime;
+	const float Alpha = FMath::Clamp(Since / 0.5f, 0.f, 1.f) * FMath::Clamp((3.6f - Since) / 0.8f, 0.f, 1.f);
+	const float Mid = Canvas->ClipX * 0.5f;
+	const float Y = Canvas->ClipY * 0.27f;
+	float TW = 0.f, TH = 0.f;
+	GetTextSize(CardTitle, TW, TH, EPWFace::Title, 1.6f);
+	const float Half = FMath::Max(TW * 0.5f + 40.f, 180.f) * FMath::Clamp(Since / 0.6f, 0.f, 1.f);
+	DrawRect(PR7Screen(0.55f * Alpha), 0.f, Y - 16.f, Canvas->ClipX, TH + 62.f);
+	DrawRect(PR7Hex(0xF4353A, Alpha), Mid - Half, Y - 6.f, Half * 2.f, 2.f);
+	DrawTextCentered(CardTitle, Mid, Y, PR7Hex(0xE8E8EA, Alpha), 1.6f, EPWFace::Title);
+	if (!CardUnder.IsEmpty())
+	{
+		DrawTextCentered(CardUnder, Mid, Y + TH + 6.f, PR7Hex(0xFF7A1A, Alpha), 1.f, EPWFace::Medium);
 	}
 }
 

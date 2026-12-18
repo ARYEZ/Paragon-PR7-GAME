@@ -479,7 +479,7 @@ TArray<FVector> APWInterior::PickSpots(int32 Count, float MinApart, bool bVillai
 	for (const FPWInteriorSpot& Spot : Floor)
 	{
 		// (In a big place the first gang stands further in, so the hero has a moment to look round.)
-		if (Spot.Walk < (NumReachable > 60 ? FMath::Max(MinApart, 1100.f) : MinApart) || (bVillainPathOnly && Spot.bHeroOnly))
+		if (Spot.Walk < (NumReachable > 60 ? FMath::Max(MinApart, 1700.f) : MinApart) || (bVillainPathOnly && Spot.bHeroOnly))
 		{
 			continue;
 		}

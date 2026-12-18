@@ -345,6 +345,11 @@ void APWEnemySpawnGroup::SpawnOne(EPWEnemyRank Rank, int32 Level, const FVector&
 
 	Enemy->SetupEnemy(Rank, Level, this, NameOverride, CurrentFaction);
 	Enemy->FinishSpawning(Transform);
+	if (APWEnemyAIController* Mind = bIndoor ? Cast<APWEnemyAIController>(Enemy->GetController()) : nullptr)
+	{
+		// Indoors a gang holds its own room: it does not come running from the far end of a hall the moment the door opens.
+		Mind->SetAggroRadius(1100.f);
+	}
 	Members.Add(Enemy);
 }
 
