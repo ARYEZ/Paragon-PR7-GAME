@@ -198,6 +198,10 @@ F7 turns the comic-book ink on and off · F8 changes the city's look (afternoon,
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With
 nothing selected they go to the enemy under the crosshair, which then becomes your target.
 
+## Arcadia Galleria
+
+Play Arcadia Galleria.cmd in the private kit runs the Ajax exploration mode with -PWArcadia and -PWPsychicPreview. It loads Saved/Arcadia01/Arcadia.pwf and the local material and audio under /Game/PW/Arcadia01. The mall uses a separate preview session with nine connected areas and no mission or save progression. Check Arcadia Galleria.cmd tests the layer count, floor collision and fall recovery. Capture Arcadia Galleria.cmd takes nine screenshots and quits. Use F for flight or take the fixed escalator steps.
+
 ## The Fracture V3
 
 The V3 kit bakes reusable Blender meshes into seven new geometry layers and imports the T_Foundry texture masks locally. Static architecture and the ink material are confined to this preview. No F7 toggle is needed.

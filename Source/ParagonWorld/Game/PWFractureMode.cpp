@@ -25,9 +25,12 @@
 #include "Misc/Guid.h"
 #include "Misc/Parse.h"
 #include "UnrealClient.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundWave.h"
 
 namespace PWFracture
 {
+	const FVector MallEntry(-900., 0., 112.);
 	const FVector Landing(-400., 0., 112.);
 
 	// Each corner carries position in metres and linear radiance. UVs retain values above one.
@@ -116,7 +119,8 @@ void APWFractureMode::InitGame(const FString& MapName, const FString& Options, F
 	Super::InitGame(MapName, Options, ErrorMessage);
 	if (APWPlayerState::IsPsychicPreview())
 	{
-		GetWorld()->SpawnActor<APlayerStart>(PWFracture::Landing, FRotator::ZeroRotator);
+		bArcadia = FParse::Param(FCommandLine::Get(), TEXT("PWArcadia"));
+		GetWorld()->SpawnActor<APlayerStart>(bArcadia ? PWFracture::MallEntry : PWFracture::Landing, FRotator::ZeroRotator);
 	}
 }
 
@@ -133,17 +137,24 @@ bool APWFractureMode::HasV3Layers() const
 bool APWFractureMode::BuildZone()
 {
 	TArray<uint8> Bytes;
-	if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / TEXT("FractureV3/Fracture.pwf")))) { return false; }
+	const TCHAR* SceneFile = bArcadia ? TEXT("Arcadia01/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
+	if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / SceneFile))) { return false; }
 	FMemoryReader Input(Bytes);
 	uint32 Magic = 0;
 	Input << Magic;
-	if (Magic != 0x33465750u) { return false; }
-	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
+	if (Magic != (bArcadia ? 0x314c4741u : 0x33465750u)) { return false; }
+	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, bArcadia ? TEXT("/Game/PW/Arcadia01/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
 	if (!Surface) { return false; }
-	for (int32 Index = 0; Index < 20; ++Index)
+	for (int32 Index = 0; Index < (bArcadia ? 10 : 20); ++Index)
 	{
 		UStaticMeshComponent* Part = PWFracture::AddLayer(GetWorld(), Input, Surface, Index);
 		if (!Part) { return false; }
+		if (bArcadia)
+		{
+			if (Index == 9) { Part->SetBoundsScale(1.35f); }
+			++MallLayerCount;
+			continue;
+		}
 		// Arcade, setbacks, cathedral, street, truss, anomaly and clock meshes.
 		if (Index >= 13) { ArchitecturalLayers.Add(TWeakObjectPtr<UStaticMeshComponent>(Part)); }
 		if (Index == 2) { Debris = Part; }
@@ -172,6 +183,11 @@ bool APWFractureMode::BuildZone()
 		FloorBox->SetCollisionProfileName(TEXT("BlockAll"));
 		FloorBox->SetGenerateOverlapEvents(false);
 		FloorBox->RegisterComponent();
+	}
+	if (bArcadia)
+	{
+		LightArcadia();
+		return true;
 	}
 	UDirectionalLightComponent* Key = PWFracture::Place<UDirectionalLightComponent>(GetWorld(), FVector(0., 0., 3000.));
 	Key->SetWorldRotation(FRotator(-48., 38., 0.));
@@ -235,6 +251,74 @@ bool APWFractureMode::BuildZone()
 	return true;
 }
 
+void APWFractureMode::LightArcadia()
+{
+	// Each bay is 28 metres across. Limit the spill between adjacent rooms.
+	const FLinearColor Tubes[] =
+	{
+		FLinearColor(1.f, .028f, .28f), FLinearColor(.016f, .83f, 1.f),
+		FLinearColor(1.f, .42f, .12f), FLinearColor(.33f, .035f, 1.f)
+	};
+	const FIntPoint Bays[] =
+	{
+		{0, 0}, {1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 0}, {-1, 1}, {-1, -1}
+	};
+	for (int32 Bay = 0; Bay < int32(UE_ARRAY_COUNT(Bays)); ++Bay)
+	{
+		const FVector Centre(2800. * Bays[Bay].X, 2800. * Bays[Bay].Y, 0.);
+		for (int32 Corner = 0; Corner <= 4; ++Corner)
+		{
+			const FVector Delta = Corner == 4 ? FVector(0., 0., 388.) :
+				FVector((Corner & 2) ? 700. : -700., (Corner & 1) ? 700. : -700., 390.);
+			UPointLightComponent* Tube = PWFracture::Place<UPointLightComponent>(GetWorld(), Centre + Delta);
+			Tube->SetCastShadows(false);
+			Tube->SetAttenuationRadius(1310.f);
+			Tube->SetLightColor(Corner == 4 ? FLinearColor(1.f, .78f, .7f) : Tubes[(Bay + Corner) % 4]);
+			Tube->SetIntensity(Corner != 4 ? 3800.f : (Bay == 2 || Bay == 4 || Bay == 6 ? 660.f : 2100.f));
+			Tube->RegisterComponent();
+		}
+	}
+	if (APostProcessVolume* MallLook = GetWorld()->SpawnActor<APostProcessVolume>())
+	{
+		MallLook->bUnbound = true;
+		FPostProcessSettings& Grade = MallLook->Settings;
+		Grade.bOverride_AutoExposureMinBrightness = Grade.bOverride_AutoExposureMaxBrightness = true;
+		Grade.AutoExposureMinBrightness = Grade.AutoExposureMaxBrightness = .86f;
+		Grade.bOverride_BloomIntensity = true;
+		Grade.BloomIntensity = .49f;
+	}
+}
+
+void APWFractureMode::UpdateArcadia()
+{
+	APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
+	APawn* Visitor = Viewer ? Viewer->GetPawn() : nullptr;
+	if (!Visitor) { return; }
+	const FVector Here = Visitor->GetActorLocation();
+	if (Here.Z < -360. || Here.Z > 2450. || FMath::Abs(Here.X) > 4380. || FMath::Abs(Here.Y) > 4380.)
+	{
+		if (UPawnMovementComponent* Motion = Visitor->GetMovementComponent()) { Motion->StopMovementImmediately(); }
+		Visitor->SetActorLocation(PWFracture::MallEntry, false, nullptr, ETeleportType::TeleportPhysics);
+		Viewer->SetControlRotation(FRotator::ZeroRotator);
+		LastRoom = INDEX_NONE;
+		return;
+	}
+	const int32 Row = FMath::Clamp(FMath::RoundToInt(Here.X / 2800.), -1, 1);
+	const int32 Column = FMath::Clamp(FMath::RoundToInt(Here.Y / 2800.), -1, 1);
+	const int32 Room = (Row + 1) * 3 + Column + 1;
+	if (LastRoom != Room && FMath::Abs(Here.X - 2800. * Row) < 1320. && FMath::Abs(Here.Y - 2800. * Column) < 1320.)
+	{
+		static const TCHAR* RoomNames[] =
+		{
+			TEXT("THE SKYLIGHT"), TEXT("SERVICE  /  SECURITY"), TEXT("MODE 87"),
+			TEXT("FOOD COURT"), TEXT("ARCADIA GALLERIA  /  11:47 PM"), TEXT("GALAXY ARCADE"),
+			TEXT("FUTURE WORLD"), TEXT("NEON PROMENADE"), TEXT("MIDNIGHT CINEMA")
+		};
+		LastRoom = Room;
+		ShowMessage(RoomNames[Room], FLinearColor(.1f, .95f, 1.f), 2.4f);
+	}
+}
+
 void APWFractureMode::BeginPlay()
 {
 	if (!APWPlayerState::IsPsychicPreview()) { Super::BeginPlay(); return; }
@@ -243,20 +327,34 @@ void APWFractureMode::BeginPlay()
 	bZoneReady = BuildZone();
 	if (!bZoneReady)
 	{
-		UE_LOG(LogTemp, Error, TEXT("Fracture scene or material missing. Run the Fracture launcher again."));
-		ShowMessage(TEXT("Fracture failed to load. Exit with Alt+F4 and check the log."), FLinearColor::Red, 60.f);
+		UE_LOG(LogTemp, Error, TEXT("Preview scene or material missing. Run the matching launcher again."));
+		ShowMessage(TEXT("Preview failed to load. Exit with Alt+F4 and check the log."), FLinearColor::Red, 60.f);
 		return;
 	}
 	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 	{
-		if (APawn* HeroPawn = PC->GetPawn()) { HeroPawn->SetActorLocation(PWFracture::Landing, false, nullptr, ETeleportType::TeleportPhysics); }
+		if (APawn* HeroPawn = PC->GetPawn()) { HeroPawn->SetActorLocation(bArcadia ? PWFracture::MallEntry : PWFracture::Landing, false, nullptr, ETeleportType::TeleportPhysics); }
 		PC->SetControlRotation(FRotator::ZeroRotator);
 	}
-	ShowMessage(TEXT("THE FRACTURE    |    F to fly    |    Enter a ring to cross the void"), FLinearColor(1.f,.44f,.78f), 8.f);
-	GetWorldTimerManager().SetTimer(FractureTimer, this, &APWFractureMode::UpdateFracture, .033f, true);
+	if (bArcadia)
+	{
+		GetWorldTimerManager().SetTimer(FractureTimer, this, &APWFractureMode::UpdateArcadia, .15f, true);
+		if (!FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest")))
+		{
+			if (USoundWave* Tape = LoadObject<USoundWave>(nullptr, TEXT("/Game/PW/Arcadia01/AfterClosing.AfterClosing")))
+			{
+				UGameplayStatics::PlaySound2D(this, Tape, .48f);
+			}
+		}
+	}
+	else
+	{
+		ShowMessage(TEXT("THE FRACTURE    |    F to fly    |    Enter a ring to cross the void"), FLinearColor(1.f,.44f,.78f), 8.f);
+		GetWorldTimerManager().SetTimer(FractureTimer, this, &APWFractureMode::UpdateFracture, .033f, true);
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWFracturePostcards")))
 	{
-		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Screenshots/FractureV3") / FGuid::NewGuid().ToString());
+		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bArcadia ? TEXT("Screenshots/Arcadia01") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
 		if (IFileManager::Get().MakeDirectory(*PostcardFolder, true))
 		{
 			PostcardCamera = GetWorld()->SpawnActor<ACameraActor>();
@@ -320,6 +418,18 @@ void APWFractureMode::UpdatePostcards()
 		FVector Aim;
 		float Lens;
 	};
+	static const FFractureShot MallShots[] =
+	{
+		{ TEXT("Atrium"), FVector(-909, 218, 293), FVector(460, 0, 443), 16.f },
+		{ TEXT("Promenade"), FVector(1640, -29, 214), FVector(3200, 0, 438), 18.f },
+		{ TEXT("Arcade"), FVector(-1192, 2876, 178), FVector(640, 2800, 292), 21.f },
+		{ TEXT("Food-Court"), FVector(-1235, -3088, 196), FVector(854, -2836, 324), 18.f },
+		{ TEXT("Cinema"), FVector(1460, 2724, 157), FVector(2400, 2800, 348), 15.f },
+		{ TEXT("Electronics"), FVector(1790, -2800, 163), FVector(3500, -2800, 249), 20.f },
+		{ TEXT("Service"), FVector(-1662, 78, 171), FVector(-3600, 0, 187), 22.f },
+		{ TEXT("Department"), FVector(-3800, 2833, 155), FVector(-2000, 2800, 282), 20.f },
+		{ TEXT("Skylight"), FVector(-3900, -2900, 151), FVector(-2300, -2800, 670), 18.f }
+	};
 	static const FFractureShot Shots[] =
 	{
 		{ TEXT("Ground-Zero"), FVector(-876, 148, 142), FVector(7000, 0, 1600), 26.f },
@@ -331,13 +441,14 @@ void APWFractureMode::UpdatePostcards()
 	};
 	APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
 	if (!Viewer || !PostcardCamera.IsValid() || FScreenshotRequest::IsScreenshotRequested()) { return; }
-	if (PostcardStep >= 2 * int32(UE_ARRAY_COUNT(Shots)))
+	const int32 TotalShots = bArcadia ? int32(UE_ARRAY_COUNT(MallShots)) : int32(UE_ARRAY_COUNT(Shots));
+	if (PostcardStep >= 2 * TotalShots)
 	{
 		GetWorldTimerManager().ClearTimer(PostcardTimer);
 		Viewer->ConsoleCommand(TEXT("quit"));
 		return;
 	}
-	const FFractureShot& Shot = Shots[PostcardStep / 2];
+	const FFractureShot& Shot = bArcadia ? MallShots[PostcardStep / 2] : Shots[PostcardStep / 2];
 	if (PostcardStep % 2 == 0)
 	{
 		PostcardCamera->SetActorLocationAndRotation(Shot.Eye, (Shot.Aim - Shot.Eye).Rotation());
