@@ -193,6 +193,8 @@ nothing selected they go to the enemy under the crosshair, which then becomes yo
 
 ## Psychic preview
 
+For a local Ajax costume, import the private skinned mesh with the same skeleton as the configured player and set PreviewHero in DefaultGame.ini. Leave local assets out of Git. Use -PWPsychicPreview -PWAjax in a development game to start in the last costume slot. F6 wraps to standard Phase. Missing or incompatible meshes fall back to the standard model. The optional material parameter Trailing receives a world-space offset in centimeters. Add -PWSelfTest to check the loaded mesh and the return to Phase.
+
 FX 4 adds per-power lens and sound responses, illustrated impact holds, cast afterimages and ground fragments.
 Run the generator again to make eight original accents and a temporary ground mark in the test project.
 Use `pw.PsiWeight 0` for FX 3 on new casts, `pw.PsiRecoil 0` for no added lens motion or

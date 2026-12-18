@@ -179,6 +179,7 @@ public:
 	bool ConsumeCreationOffer();
 	bool WasLoadedFromSave() const { return bLoadedFromSave; }
 	static int32 GetNumCostumes();
+	static bool IsAjaxPreview();
 	static FString GetCostumeName(int32 Index);
 	int32 GetCostume() const { return FMath::Clamp(Costume, 0, GetNumCostumes() - 1); }
 	void SetCostume(int32 Index);

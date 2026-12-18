@@ -491,6 +491,19 @@ void UPWSelfTestSubsystem::BuildSteps()
 				if (Power && H->GetAbilitySystemComponent()->FindAbilitySpecFromClass(Power)) { Seen.Add(Power.Get()); }
 			}
 			Check(Seen.Num() == 18, TEXT("All eighteen distinct powers are granted"));
+			if (FParse::Param(FCommandLine::Get(), TEXT("PWAjax")))
+			{
+				USkeletalMesh* AjaxAsset = H->GetMesh()->GetSkeletalMeshAsset();
+				USkeletalMesh* PhaseAsset = UPWAssetSettings::Get()->Player.Mesh.LoadSynchronous();
+				Check(AjaxAsset && AjaxAsset != PhaseAsset && AjaxAsset == UPWAssetSettings::Get()->PreviewHero.Get()
+					&& PhaseAsset && AjaxAsset->GetSkeleton() == PhaseAsset->GetSkeleton() && H->GetMesh()->GetAnimInstance()
+					&& H->GetCostumePaintedParts() == 1, TEXT("Ajax uses the Phase skeleton and animation instance"));
+				const int32 AjaxSlot = PS->GetCostume();
+				PS->SetCostume((AjaxSlot + 1) % APWPlayerState::GetNumCostumes());
+				Check(PhaseAsset && H->GetMesh()->GetSkeletalMeshAsset() == PhaseAsset, TEXT("Ajax cycles to Phase"));
+				PS->SetCostume(AjaxSlot);
+				Check(H->GetMesh()->GetSkeletalMeshAsset() == AjaxAsset && H->GetMesh()->GetAnimInstance(), TEXT("Ajax can be reselected"));
+			}
 			Shot(TEXT("Preview_first"));
 		});
 		if (FParse::Param(FCommandLine::Get(), TEXT("PWPsiBrushCheck")))

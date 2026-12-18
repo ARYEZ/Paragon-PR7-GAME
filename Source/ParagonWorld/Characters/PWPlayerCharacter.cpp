@@ -1,4 +1,6 @@
 #include "Characters/PWPlayerCharacter.h"
+#include "Engine/SkeletalMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraTypes.h"
 #include "HAL/IConsoleManager.h"
@@ -338,6 +340,15 @@ void APWPlayerCharacter::UpdateTips()
 void APWPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (AjaxInk)
+	{
+		// Follow movement on the masked coat hem and hair tips only.
+		const float AjaxStep = FMath::Clamp(DeltaSeconds, 0.f, 0.032f);
+		const FVector TrailingGoal = GetVelocity().GetClampedToMaxSize(900.f) * -0.013;
+		AjaxSpringSpeed += ((TrailingGoal - AjaxOffset) * 95.0 - AjaxSpringSpeed * 14.0) * AjaxStep;
+		AjaxOffset += AjaxSpringSpeed * AjaxStep;
+		AjaxInk->SetVectorParameterValue(TEXT("Trailing"), FLinearColor(float(AjaxOffset.X), float(AjaxOffset.Y), float(AjaxOffset.Z), 1.f));
+	}
 	UpdateHeroAnimation();
 	UpdateTips();
 	SafeGroundTimer -= DeltaSeconds;
@@ -881,6 +892,12 @@ void APWPlayerCharacter::UpdateSafeGround()
 
 USkeletalMesh* APWPlayerCharacter::GetCostumeMesh(int32 Index)
 {
+	if (APWPlayerState::IsAjaxPreview() && Index == APWPlayerState::GetNumCostumes() - 1)
+	{
+		USkeletalMesh* AjaxMesh = UPWAssetSettings::Get()->PreviewHero.LoadSynchronous();
+		USkeletalMesh* PhaseMesh = UPWAssetSettings::Get()->Player.Mesh.LoadSynchronous();
+		return AjaxMesh && PhaseMesh && PhaseMesh->GetSkeleton() && AjaxMesh->GetSkeleton() == PhaseMesh->GetSkeleton() ? AjaxMesh : nullptr;
+	}
 	const TArray<FPWCostume>& Extra = UPWAssetSettings::Get()->Costumes;
 	if (!Extra.IsValidIndex(Index - 1))
 	{
@@ -904,9 +921,21 @@ void APWPlayerCharacter::ApplyCostume()
 	{
 		Wanted = Standard;
 	}
+	if (APWPlayerState::IsAjaxPreview())
+	{
+		GetMesh()->EmptyOverrideMaterials();
+		AjaxInk = nullptr;
+		AjaxOffset = AjaxSpringSpeed = FVector::ZeroVector;
+	}
 	if (GetMesh()->GetSkeletalMeshAsset() != Wanted)
 	{
 		GetMesh()->SetSkeletalMeshAsset(Wanted);
+	}
+	if (APWPlayerState::IsAjaxPreview() && Wanted == UPWAssetSettings::Get()->PreviewHero.Get())
+	{
+		AjaxInk = GetMesh()->CreateDynamicMaterialInstance(0);
+		CostumePaintedParts = AjaxInk ? 1 : 0;
+		return;
 	}
 	// Several costumes are one model in different colours.
 	const TArray<FPWCostume>& Extra = UPWAssetSettings::Get()->Costumes;
