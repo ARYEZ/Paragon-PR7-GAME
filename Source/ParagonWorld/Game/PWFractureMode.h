@@ -18,7 +18,14 @@ public:
 
 	bool HasV3Layers() const;
 
+	bool IsArcadiaReady() const { return bArcadia && bZoneReady && MallLayerCount == 10; }
+
 private:
+	bool bArcadia = false;
+	int32 MallLayerCount = 0;
+	int32 LastRoom = INDEX_NONE;
+	void LightArcadia();
+	void UpdateArcadia();
 	void UpdateFracture();
 	void UpdatePostcards();
 	FTimerHandle PostcardTimer;

@@ -617,7 +617,39 @@ void UPWSelfTestSubsystem::BuildSteps()
 				}
 			});
 		}
-		if (FParse::Param(FCommandLine::Get(), TEXT("PWFracture")))
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWArcadia")))
+		{
+			Add(TEXT("Arcadia public floors"), .5f, [this]()
+			{
+				APWFractureMode* MallMode = GetWorld()->GetAuthGameMode<APWFractureMode>();
+				Check(MallMode && MallMode->IsArcadiaReady(), TEXT("Arcadia scenery loaded"));
+				APWPlayerCharacter* Guest = Hero();
+				if (!Guest || !MallMode || !MallMode->IsArcadiaReady()) { return; }
+				int32 Decks = 0;
+				for (int32 North = -1; North <= 1; ++North)
+				{
+					for (int32 East = -1; East <= 1; ++East)
+					{
+						const FVector Site(2800. * North - 900., 2800. * East, 0.);
+						FHitResult DeckHit;
+						if (GetWorld()->LineTraceSingleByChannel(DeckHit, Site + FVector(0., 0., 150.), Site - FVector(0., 0., 80.),
+							ECC_Visibility, FCollisionQueryParams(NAME_None, false, Guest)) && FMath::Abs(DeckHit.ImpactPoint.Z) < 1.)
+						{
+							++Decks;
+						}
+					}
+				}
+				Check(Decks == 9, TEXT("Arcadia has nine solid floors"));
+				Guest->SetActorLocation(FVector(0., 0., -850.), false, nullptr, ETeleportType::TeleportPhysics);
+			});
+			Add(TEXT("Arcadia recovery"), .75f, [this]()
+			{
+				APWPlayerCharacter* Guest = Hero();
+				Check(Guest && FVector::Dist(Guest->GetActorLocation(), FVector(-900., 0., 112.)) < 125.,
+					TEXT("Arcadia returns a falling visitor"));
+			});
+		}
+		else if (FParse::Param(FCommandLine::Get(), TEXT("PWFracture")))
 		{
 			Add(TEXT("Fracture landing"), 0.5f, [this]()
 			{
