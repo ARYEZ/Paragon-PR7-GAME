@@ -9,6 +9,7 @@ class USceneComponent;
 /**
  * Sound effects. The sounds are made by Tools/make_sounds.py and live in /Game/PW/Sounds. Each is asked for by a short
  * name ("HitHeavy"); the table in PWSound.cpp says how loud it is, how far it carries and how often it may play.
+ * A sound of the same name in /Game/PW/SoundsLicensed (mixed from a bought library, never in the repository) is used instead.
  * Nothing here changes the game, and a missing sound is simply silent.
  */
 namespace PWSound
@@ -40,6 +41,8 @@ namespace PWSound
 	int32 GetNumPlayed(FName Key);
 	/** Names in the table whose sound files are missing. */
 	TArray<FString> GetMissing();
+	/** Names whose sound comes from the bought library instead of Tools/make_sounds.py. Empty when it is not installed. */
+	TArray<FString> GetLicensed();
 	/** Effects that name a sound the table does not know. */
 	TArray<FString> GetUnknown();
 }

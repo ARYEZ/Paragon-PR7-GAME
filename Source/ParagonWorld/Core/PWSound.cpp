@@ -133,6 +133,8 @@ namespace PWSoundTable
 	}
 
 	static int32 NumPlayed = 0;
+	static const int32 MaxLicensed = 6; // S_<Name>, or S_<Name>_1.._6
+	static TSet<FName> Licensed;
 	static TMap<FName, int32> Counts;
 	static TMap<FName, double> LastTime;
 
@@ -151,6 +153,23 @@ namespace PWSoundTable
 		TArray<USoundWave*> Waves;
 		if (const FRow* Row = GetRows().Find(Key))
 		{
+			// Sounds mixed from a bought sound library (Tools/make_licensed_sounds.py) take the place of our own when
+			// they are there. They are never part of the repository, so the game must do without them too.
+			for (int32 i = 0; i <= MaxLicensed && PWSound::Get().bUseLicensed; ++i)
+			{
+				const FString Name = i ? FString::Printf(TEXT("S_%s_%d"), *Key.ToString(), i) : FString::Printf(TEXT("S_%s"), *Key.ToString());
+				if (USoundWave* Wave = LoadObject<USoundWave>(nullptr, *FString::Printf(TEXT("/Game/PW/SoundsLicensed/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet))
+				{
+					Wave->AddToRoot();
+					Waves.Add(Wave);
+				}
+				else if (i > 0) { break; }
+			}
+			if (Waves.Num() > 0)
+			{
+				Licensed.Add(Key);
+				return Loaded.Add(Key, MoveTemp(Waves));
+			}
 			for (int32 i = 1; i <= Row->Variants; ++i)
 			{
 				const FString Name = Row->Variants > 1 ? FString::Printf(TEXT("S_%s_%d"), *Key.ToString(), i) : FString::Printf(TEXT("S_%s"), *Key.ToString());
@@ -327,8 +346,19 @@ TArray<FString> PWSound::GetMissing()
 	TArray<FString> Out;
 	for (const TPair<FName, PWSoundTable::FRow>& Row : PWSoundTable::GetRows())
 	{
-		if (PWSoundTable::FindWaves(Row.Key).Num() < Row.Value.Variants) { Out.Add(Row.Key.ToString()); }
+		const int32 Found = PWSoundTable::FindWaves(Row.Key).Num();
+		// (A licensed sound may come in any number.)
+		if (Found < (PWSoundTable::Licensed.Contains(Row.Key) ? 1 : Row.Value.Variants)) { Out.Add(Row.Key.ToString()); }
 	}
+	return Out;
+}
+
+TArray<FString> PWSound::GetLicensed()
+{
+	Preload();
+	TArray<FString> Out;
+	for (const FName& Key : PWSoundTable::Licensed) { Out.Add(Key.ToString()); }
+	Out.Sort();
 	return Out;
 }
 

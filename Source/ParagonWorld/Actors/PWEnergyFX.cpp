@@ -110,6 +110,7 @@ APWEnergyFX::FPiece& APWEnergyFX::AddShape(const TCHAR* Shape, float Delay, floa
 	Piece.Mesh = Mesh;
 	Piece.Paint = Paint;
 	Piece.bBall = !bFlash && (FCString::Strcmp(Shape, TEXT("Orb")) == 0 || FCString::Strcmp(Shape, TEXT("Burst")) == 0);
+	Piece.bShell = !bFlash && FCString::Strcmp(Shape, TEXT("Ring")) == 0;
 	if (!bFlash && FCString::Strcmp(Shape, TEXT("Ring")) == 0)
 	{
 		// Waves are brightest at their running edge and fade away behind it.
@@ -348,8 +349,9 @@ void APWEnergyFX::PlacePieces(float DeltaSeconds)
 		const float ToEye = FVector::Dist(Eye, Place);
 		// Never a screen full of white: flashes stay smaller than the view, and a ball the camera is inside of goes thin.
 		float Near = 1.f;
-		if (Piece.bFaceViewer) { Size = Size.ComponentMin(FVector(FMath::Max(0.1f, ToEye * 0.009f))); }
-		else if (Piece.bBall) { Near = FMath::Lerp(0.12f, 1.f, FMath::SmoothStep(0.9f, 1.5f, ToEye / FMath::Max(1.f, static_cast<float>(Size.Y) * 50.f))); }
+		if (Piece.bFaceViewer) { Size = Size.ComponentMin(FVector(FMath::Max(0.1f, ToEye * (Piece.bFlatShape ? 0.0055f : 0.009f)))); }
+		else if (Piece.bBall) { Near = FMath::Lerp(0.05f, 1.f, FMath::SmoothStep(1.f, 1.7f, ToEye / FMath::Max(1.f, static_cast<float>(Size.Y) * 50.f))); }
+		else if (Piece.bShell) { Near = FMath::Lerp(0.05f, 1.f, FMath::SmoothStep(250.f, 600.f, FMath::Abs(ToEye - static_cast<float>(Size.Y) * 50.f))); }
 		FQuat Turn;
 		if (Piece.bFaceViewer)
 		{
@@ -364,6 +366,8 @@ void APWEnergyFX::PlacePieces(float DeltaSeconds)
 		Mesh->SetWorldTransform(FTransform(Turn, Place, Size));
 		const float Light = FMath::Clamp(T / FMath::Max(0.001f, Piece.Rise), 0.f, 1.f) * (1.f - FMath::Pow(T, Piece.Power));
 		Paint->SetScalarParameterValue(TEXT("Fade"), Light * Piece.Bright * Cut * Near * Piece.Blink);
+		// (Inked shapes are one flat tone however dim they are, so thinning them needs a word of its own.)
+		if (Piece.bBall || Piece.bShell) { Paint->SetScalarParameterValue(TEXT("Thin"), Near); }
 		Paint->SetScalarParameterValue(TEXT("Dissolve"), FMath::Lerp(Piece.DissolveA, Piece.DissolveB, T));
 	}
 
@@ -385,7 +389,8 @@ void APWEnergyFX::PlacePieces(float DeltaSeconds)
 				S.Speed *= FMath::Exp(-2.2f * DeltaSeconds);
 				S.Speed.Z -= Gravity * DeltaSeconds;
 				S.Place += S.Speed * DeltaSeconds;
-				const float Left = (1.f - T) * Cut;
+				// (A splinter flying past the camera would fill the view: those go thin.)
+				const float Left = (1.f - T) * Cut * FMath::SmoothStep(200.f, 650.f, static_cast<float>(FVector::Dist(Eye, S.Place)));
 				At = FTransform(S.Speed.ToOrientationQuat(), S.Place, FVector(S.Size * (0.35f + S.Speed.Size() / 1500.f), S.Size * Left, S.Size * Left).ComponentMax(FVector(0.001f)));
 			}
 		}
@@ -711,7 +716,7 @@ APWEnergyFX* APWEnergyFX::Explosion(const UObject* WorldContext, const FVector& 
 		FX->SetPaint(Splash, TEXT("AcrossCount"), 22.f);
 		FX->SetPaint(Splash, TEXT("Flow"), 5.f);
 	}
-	FX->AddPow(FVector::ZeroVector, Radius * 2.2f, 0.28f);
+	FX->AddPow(FVector::ZeroVector, FMath::Min(Radius * 2.2f, 1100.f), 0.28f);
 	FX->AddArcs(9, FMath::Min(Radius * 0.6f, 240.f), FMath::Min(Radius * 1.3f, 480.f), FVector::ForwardVector, 88.f, 0.f, 0.5f);
 	FX->AddRubble(12, 400.f, 950.f, 1.f);
 	FX->AddSplinters(38, 180.f, Radius * 1.2f, Radius * 4.f, 0.3f, 0.75f, 0.42f);
@@ -754,7 +759,7 @@ APWEnergyFX* APWEnergyFX::Nova(const UObject* WorldContext, const FVector& Where
 	FX->AddArcs(10, 260.f, 520.f, FVector::ForwardVector, 88.f, 0.08f, 0.95f);
 	FX->AddRubble(18, 500.f, 1200.f, 1.3f);
 	FX->AddSplinters(60, 180.f, Radius * 1.f, Radius * 4.5f, 0.5f, 1.2f, 0.5f);
-	FX->SetLamp(60000.f, Radius * 4.f);
+	FX->SetLamp(32000.f, Radius * 4.f);
 	FX->PlacePieces(0.f);
 	return FX;
 }

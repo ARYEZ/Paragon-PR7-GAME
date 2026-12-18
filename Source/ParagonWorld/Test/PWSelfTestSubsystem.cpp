@@ -6875,6 +6875,10 @@ void UPWSelfTestSubsystem::BuildSteps()
 		V->SetMaxVitals(100000.f, 100.f, true);
 		const TArray<FString> Missing = PWSound::GetMissing(), Unknown = PWSound::GetUnknown();
 		Check(Missing.IsEmpty() && Unknown.IsEmpty(), FString::Printf(TEXT("Every sound in the table has its files (missing: %s; unknown: %s)"), *FString::Join(Missing, TEXT(" ")), *FString::Join(Unknown, TEXT(" "))));
+		// Sounds mixed from a bought library replace ours where they are installed; the game is whole without them.
+		const TArray<FString> Licensed = PWSound::GetLicensed();
+		const bool bArcWhole = !Missing.ContainsByPredicate([](const FString& Name) { return Name.StartsWith(TEXT("Arc")); });
+		Check(bArcWhole, FString::Printf(TEXT("Arclight has every one of its sounds (%d sounds come from the bought library: %s)"), Licensed.Num(), *FString::Join(Licensed, TEXT(" "))));
 	});
 	Add(TEXT("Feel: a light hit, then a heavy one"), 0.8f, [this]()
 	{

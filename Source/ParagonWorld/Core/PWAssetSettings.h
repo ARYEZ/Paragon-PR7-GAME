@@ -478,6 +478,10 @@ struct FPWSoundSettings
 	UPROPERTY(EditAnywhere, Category = "Sound")
 	float Volume = 1.f;
 
+	/** Use the sounds mixed from a bought sound library where they are installed. Off = always our own. */
+	UPROPERTY(EditAnywhere, Category = "Sound")
+	bool bUseLicensed = true;
+
 	/** Blows, powers, landings and falling bodies. */
 	UPROPERTY(EditAnywhere, Category = "Sound")
 	float Fights = 1.f;

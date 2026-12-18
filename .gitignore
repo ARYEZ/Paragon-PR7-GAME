@@ -64,3 +64,6 @@ Content/CityCars/
 
 # Linhi character pack
 Content/Linhi/
+
+# Sounds mixed from a bought sound library by Tools/make_licensed_sounds.py
+Content/PW/SoundsLicensed/

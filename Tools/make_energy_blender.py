@@ -121,25 +121,27 @@ def star(name, seed, spikes, inner, ragged):
 
 
 def crackle(name, seed, count):
-    """Crackle dots: a loose swarm of round dots, big ones near the middle and specks at the edge."""
+    """Crackle dots: a loose swarm of small angular dots, the bigger ones near the middle and specks at the edge."""
     rnd = random.Random(seed)
     bm = bmesh.new()
     uv = bm.loops.layers.uv.verify()
     placed = []
     tries = 0
-    while len(placed) < count and tries < 4000:
+    while len(placed) < count and tries < 20000:
         tries += 1
         a = rnd.uniform(0, 2 * math.pi)
         d = 50.0 * rnd.uniform(0.05, 1.0) ** 0.8
-        r = max(0.9, 7.5 * (1.0 - d / 50.0) ** 1.4 * rnd.uniform(0.5, 1.2))
+        r = max(0.45, 3.6 * (1.0 - d / 50.0) ** 1.2 * rnd.uniform(0.4, 1.25))
         y, z = math.cos(a) * d, math.sin(a) * d * rnd.uniform(0.6, 1.0)
         if any((y - py) ** 2 + (z - pz) ** 2 < (r + pr) ** 2 * 0.8 for py, pz, pr in placed):
             continue
         placed.append((y, z, r))
         hub = bm.verts.new((0, y, z))
-        ring = [bm.verts.new((0, y + math.cos(2 * math.pi * s / 12) * r, z + math.sin(2 * math.pi * s / 12) * r)) for s in range(12)]
-        for s in range(12):
-            face = bm.faces.new((hub, ring[s], ring[(s + 1) % 12]))
+        sides = 7 if r > 1.2 else 5
+        turn = rnd.uniform(0, 6.28)
+        ring = [bm.verts.new((0, y + math.cos(turn + 2 * math.pi * s / sides) * r * rnd.uniform(0.8, 1.15), z + math.sin(turn + 2 * math.pi * s / sides) * r * rnd.uniform(0.8, 1.15))) for s in range(sides)]
+        for s in range(sides):
+            face = bm.faces.new((hub, ring[s], ring[(s + 1) % sides]))
             for loop in face.loops:
                 loop[uv].uv = (d / 50.0, (a / (2 * math.pi)) % 1.0)
     save(from_bmesh(bm, name), name, flat=True)
@@ -233,8 +235,8 @@ for index, (seed, forks) in enumerate(((3, 2), (8, 3), (15, 1), (21, 4))):
     arc('Arc%d' % (index + 1), seed, forks)
 star('Star1', 5, 16, 13.0, 0.2)
 star('Star2', 9, 22, 9.0, 0.35)
-crackle('Crackle1', 2, 46)
-crackle('Crackle2', 6, 30)
+crackle('Crackle1', 2, 130)
+crackle('Crackle2', 6, 90)
 ragged_beam()
 dome()
 crown()

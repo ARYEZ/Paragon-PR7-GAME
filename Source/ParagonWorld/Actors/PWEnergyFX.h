@@ -72,6 +72,7 @@ protected:
 		bool bFaceViewer = false;
 		bool bFlatShape = false;   // a flat shape of ours (it faces X) and not the engine's card
 		bool bBall = false;        // thins out when the camera is inside it
+		bool bShell = false;       // a ring: thins out while its wall passes the camera
 		float Flicker = 0.f;       // times a second it jumps to another turn (lightning never holds still)
 		float Roll = 0.f;
 		float Blink = 1.f;

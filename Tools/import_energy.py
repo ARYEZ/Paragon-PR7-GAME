@@ -49,8 +49,9 @@ float Line = step(0.05, Body);
 float Mid = step(0.2, Body / max(Fade, 0.001));
 float Heart = step(0.5, Body) * saturate(Hot);
 float3 Flat = lerp(Tint * (1.15 * Mid) + 0.02 * Mid, float3(0.82, 0.94, 1.0) * 1.6, Heart);
-float3 Light = lerp(Soft, Flat, Ink) * Strength / max(Exposure, 0.0001);
-return float4(Light, lerp(saturate(Body * Cover), Line * lerp(0.88, 1.0, Mid), Ink));
+// (The blend adds the light whatever the cover is, so thinning has to dim it as well.)
+float3 Light = lerp(Soft, Flat * Thin, Ink) * Strength / max(Exposure, 0.0001);
+return float4(Light, lerp(saturate(Body * Cover), Line * lerp(0.88, 1.0, Mid) * Thin, Ink));
 '''
 # ---- the flash: a round glow with rays, always turned to the viewer ----
 FLARE = '''
@@ -124,7 +125,7 @@ def material(name, code, scalars, with_view):
     return mat
 
 
-energy = material('M_PW_Energy', ENERGY, dict(Strength=4, Hot=1, Fade=1, Cover=0.45, Rim=0, Detail=1, Dissolve=-0.2, Flow=1.5, AlongCount=4, AcrossCount=6, SoftEnds=0, StartSoft=0.2, EndSoft=0.2, Ink=0), True)
+energy = material('M_PW_Energy', ENERGY, dict(Strength=4, Hot=1, Fade=1, Cover=0.45, Rim=0, Detail=1, Dissolve=-0.2, Flow=1.5, AlongCount=4, AcrossCount=6, SoftEnds=0, StartSoft=0.2, EndSoft=0.2, Ink=0, Thin=1), True)
 material('M_PW_Flare', FLARE, dict(Strength=4, Hot=1, Fade=1, Cover=0.4, Turn=0, RayAmount=1, Ink=0), False)
 material('M_PW_Ink', INK, dict(Strength=4, Fade=1, Cover=1), False)
 

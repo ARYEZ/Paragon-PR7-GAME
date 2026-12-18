@@ -3,8 +3,11 @@
 import os
 import unreal as u
 
-SRC = os.path.join(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir()), 'Sounds')
-DST = '/Game/PW/Sounds'
+# PW_SOUNDS=Licensed brings in the mixes of Tools/make_licensed_sounds.py instead: Saved/SoundsLicensed to
+# Content/PW/SoundsLicensed, a folder that git ignores.
+kind = os.environ.get('PW_SOUNDS', '')
+SRC = os.path.join(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir()), 'Sounds' + kind)
+DST = '/Game/PW/Sounds' + kind
 only = os.environ.get('PW_ONLY', '')  # set to the start of a name to bring in just those
 names = sorted(f[:-4] for f in os.listdir(SRC) if f.endswith('.wav') and f.startswith(only))
 tasks = []
