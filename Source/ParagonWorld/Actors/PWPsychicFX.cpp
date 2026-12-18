@@ -23,6 +23,8 @@
 
 namespace PWPsiArt
 {
+	static TAutoConsoleVariable<int32> QualitySetting(TEXT("pw.PsiFX"), 2,
+		TEXT("New effects: 0 previous artwork, 1 balanced, 2 cinematic."));
 	static TAutoConsoleVariable<int32> BrushEnabled(TEXT("pw.PsiBrush"), 1,
 		TEXT("0: original strokes. 1: add animated psychic artwork at full detail."));
 	static TAutoConsoleVariable<int32> Detail(TEXT("pw.PsiDetail"), 2,
@@ -33,8 +35,20 @@ namespace PWPsiArt
 		return FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.);
 	}
 
-	static FLinearColor Tint(EPWPsi Style)
+	static FLinearColor Tint(EPWPsi Style, int32 Level)
 	{
+		if (Level > 0)
+		{
+			switch (Style)
+			{
+			case EPWPsi::Storm: case EPWPsi::Lance: return {0.47f, 0.105f, 1.f};
+			case EPWPsi::Nightmare: case EPWPsi::Dread: return {0.21f, 0.012f, 0.48f};
+			case EPWPsi::Lift: case EPWPsi::Burst: return {1.f, 0.32f, 0.045f};
+			case EPWPsi::Turn: case EPWPsi::Hit: return {1.f, 0.044f, 0.49f};
+			case EPWPsi::Drain: case EPWPsi::Mend: return {0.04f, 1.f, 0.49f};
+			default: break;
+			}
+		}
 		switch (Style)
 		{
 		case EPWPsi::Mend: case EPWPsi::Drain: return {0.12f, 1.f, 0.68f};
@@ -85,7 +99,7 @@ APWPsychicFX::APWPsychicFX()
 }
 
 APWPsychicFX* APWPsychicFX::Play(AActor* Context, EPWPsi Style, FVector Origin, float Seconds,
-	float Size, FVector Destination, AActor* Follow, float HalfAngle)
+	float Size, FVector Destination, AActor* Follow, float HalfAngle, AActor* ImpactSubject)
 {
 	UWorld* World = Context ? Context->GetWorld() : nullptr;
 	if (!World || World->GetNetMode() == NM_DedicatedServer || (Follow && !IsValid(Follow))) { return nullptr; }
@@ -93,13 +107,17 @@ APWPsychicFX* APWPsychicFX::Play(AActor* Context, EPWPsi Style, FVector Origin, 
 	if (!FX) { return nullptr; }
 	FX->Kind = Style;
 	FX->OriginPoint = FX->Here = Origin;
-	FX->EndPoint = Destination;
+	FX->EndPoint = Style == EPWPsi::Familiar ? Context->GetActorLocation() : Destination;
 	FX->Anchor = Follow;
 	FX->bFollowing = Follow != nullptr;
 	FX->Life = FMath::Max(Seconds, 0.01f);
 	FX->Radius = Size;
 	FX->Angle = FMath::DegreesToRadians(HalfAngle);
 	FX->bFine = PWPsiArt::Detail.GetValueOnGameThread() >= 2;
+	FX->Quality = FX->bFine ? FMath::Clamp(PWPsiArt::QualitySetting.GetValueOnGameThread(), 0, 2) : 0;
+	FX->Caster = Cast<APWCharacterBase>(Context);
+	FX->Subject = Cast<APWCharacterBase>(ImpactSubject);
+	if (FX->Quality && Style == EPWPsi::Bolt) { FX->History.Add(Origin); }
 	// The project's energy shader supports instancing. Keep the basic glow for a bare checkout.
 	static TWeakObjectPtr<UMaterialInterface> Energy;
 	if (!Energy.IsValid())
@@ -114,31 +132,43 @@ APWPsychicFX* APWPsychicFX::Play(AActor* Context, EPWPsi Style, FVector Origin, 
 	}
 	if (FX->bEnergy)
 	{
-		FX->Wash->SetVectorParameterValue(TEXT("Tint"), PWPsiArt::Tint(Style));
+		FX->Wash->SetVectorParameterValue(TEXT("Tint"), PWPsiArt::Tint(Style, FX->Quality));
 		FX->Wash->SetScalarParameterValue(TEXT("Hot"), 0.32f);
 		FX->Hot->SetVectorParameterValue(TEXT("Tint"), FLinearColor(1.f, 0.72f, 1.f));
 		FX->Hot->SetScalarParameterValue(TEXT("Cover"), 0.85f);
 	}
 	else
 	{
-		FX->Wash = APWPowerVisual::ApplyGlow(FX->Ink, PWPsiArt::Tint(Style), 0.65f);
+		FX->Wash = APWPowerVisual::ApplyGlow(FX->Ink, PWPsiArt::Tint(Style, FX->Quality), 0.65f);
 		FX->Hot = APWPowerVisual::ApplyGlow(FX->Core, FLinearColor::White, 0.9f);
 	}
 	if (APWCharacterBase* Pawn = Cast<APWCharacterBase>(Follow))
 	{
 		FX->PreviousHealth = Pawn->GetHealth();
 	}
-	if (FX->bFine && (Style == EPWPsi::Storm || Style == EPWPsi::Burst || Style == EPWPsi::Lance || Style == EPWPsi::Mend))
+	FX->bNewLight = FX->Quality == 2 && (Style == EPWPsi::Bolt || Style == EPWPsi::Scream ||
+		Style == EPWPsi::Dread || Style == EPWPsi::Flare || Style == EPWPsi::Familiar ||
+		Style == EPWPsi::Drain || (Style == EPWPsi::Hit && Size > 55.f));
+	if (FX->bNewLight || (FX->bFine && (Style == EPWPsi::Storm || Style == EPWPsi::Burst || Style == EPWPsi::Lance || Style == EPWPsi::Mend)))
 	{
 		FX->Light = NewObject<UPointLightComponent>(FX);
 		FX->Light->SetupAttachment(FX->GetRootComponent());
 		FX->Light->SetCastShadows(false);
 		FX->Light->SetIntensityUnits(ELightUnits::Unitless);
 		FX->Light->SetAttenuationRadius(550.f);
-		FX->Light->SetLightColor(PWPsiArt::Tint(Style));
+		FX->Light->SetLightColor(PWPsiArt::Tint(Style, FX->Quality));
 		FX->Light->RegisterComponent();
 	}
 	FX->InitBrush();
+	if (FX->Quality)
+	{
+		FX->InitVolume();
+		if (FX->Quality == 2 && FX->Subject.IsValid())
+		{
+			FX->CapturePose();
+			FX->ShowPose(0.9f);
+		}
+	}
 	FX->Draw();
 	return FX;
 }
@@ -150,7 +180,7 @@ bool APWPsychicFX::HasStrokes() const
 
 void APWPsychicFX::CapturePose()
 {
-	APWCharacterBase* Pawn = Cast<APWCharacterBase>(Anchor.Get());
+	APWCharacterBase* Pawn = Subject.IsValid() ? Subject.Get() : Cast<APWCharacterBase>(Anchor.Get());
 	USkeletalMeshComponent* Body = Pawn ? Pawn->GetMesh() : nullptr;
 	if (!bFine || !Body || !Body->GetSkeletalMeshAsset()) { return; }
 	if (!Ghost)
@@ -164,6 +194,15 @@ void APWPsychicFX::CapturePose()
 		Ghost->RegisterComponent();
 		UMaterialInterface* Glass = LoadObject<UMaterialInterface>(nullptr,
 			TEXT("/Engine/EngineDebugMaterials/M_SimpleUnlitTranslucent.M_SimpleUnlitTranslucent"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (Quality == 2)
+		{
+			if (UMaterialInterface* Film = LoadObject<UMaterialInterface>(nullptr,
+				TEXT("/Game/PW/Psychic/M_PW_PsiShell03.M_PW_PsiShell03"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+			{
+				Glass = Film;
+				bShellPose = true;
+			}
+		}
 		if (Glass)
 		{
 			Silhouette = UMaterialInstanceDynamic::Create(Glass, this);
@@ -181,6 +220,7 @@ void APWPsychicFX::CapturePose()
 void APWPsychicFX::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (bTail) { DrawTail(DeltaSeconds); return; }
 	Age += DeltaSeconds;
 	RippleAge += DeltaSeconds;
 	PoseAge += DeltaSeconds;
@@ -242,16 +282,48 @@ void APWPsychicFX::Tick(float DeltaSeconds)
 			break;
 		default: break;
 		}
+		if (Quality && (Kind == EPWPsi::Bolt || Kind == EPWPsi::Hit || Kind == EPWPsi::Storm ||
+			Kind == EPWPsi::Burst || Kind == EPWPsi::Lance || Kind == EPWPsi::Drain ||
+			Kind == EPWPsi::Flare || Kind == EPWPsi::Scream || Kind == EPWPsi::Mend))
+		{
+			bTail = true;
+			if (Brush) { Brush->SetVisibility(false); }
+			if (Volume) { Volume->SetVisibility(false); }
+			if (Ghost) { Ghost->SetVisibility(false); }
+			if (Light) { Light->SetVisibility(false); }
+			DrawTail(0.f);
+			return;
+		}
 		Destroy();
 		return;
 	}
-	if (Kind == EPWPsi::Veil || Kind == EPWPsi::Echo)
+	if (Quality && Kind == EPWPsi::Bolt)
+	{
+		TrailClock += DeltaSeconds;
+		if (TrailClock >= 0.016f)
+		{
+			TrailClock = 0.f;
+			if (History.Num() >= 14) { History.RemoveAt(0); }
+			History.Add(Here);
+		}
+	}
+	if (Kind == EPWPsi::Hit && Ghost) { ShowPose(FMath::Max(0.f, 0.9f - Age * 5.f)); }
+	if (Quality == 2 && Kind == EPWPsi::Echo)
+	{
+		CapturePose();
+		ShowPose(0.72f);
+	}
+	else if (Kind == EPWPsi::Veil || Kind == EPWPsi::Echo)
 	{
 		if (PoseAge >= 0.22f && FVector::DistSquared(Here, LastPose) > 900.f) { CapturePose(); }
 		if (Ghost && Silhouette)
 		{
-			Ghost->SetVisibility(PoseAge < 0.19f);
-			Silhouette->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.42f, 2.f, FMath::Max(0.f, 0.22f - PoseAge * 1.16f)));
+			if (bShellPose) { ShowPose(FMath::Max(0.f, 0.85f - PoseAge * 4.5f)); }
+			else
+			{
+				Ghost->SetVisibility(PoseAge < 0.19f);
+				Silhouette->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.42f, 2.f, FMath::Max(0.f, 0.22f - PoseAge * 1.16f)));
+			}
 		}
 	}
 	Draw();
@@ -282,7 +354,7 @@ void APWPsychicFX::InitBrush()
 	Brush->SetStaticMesh(Plane);
 	Brush->RegisterComponent();
 	Paint = Brush->CreateDynamicMaterialInstance(0, Material.Get());
-	if (Paint) { Paint->SetVectorParameterValue(TEXT("Tint"), PWPsiArt::Tint(Kind)); }
+	if (Paint) { Paint->SetVectorParameterValue(TEXT("Tint"), PWPsiArt::Tint(Kind, Quality)); }
 }
 
 bool APWPsychicFX::HasBrush() const
@@ -710,8 +782,14 @@ void APWPsychicFX::Draw()
 		if (T < 0.75f) { Arc(Here, Y, Z, 115.f * (1.f - T / 0.75f), 6.f, false, T * 8.f, 5.4f); }
 		break;
 	}
-	FLinearColor Color = PWPsiArt::Tint(Kind) * (Strength * 3.f);
+	FLinearColor Color = PWPsiArt::Tint(Kind, Quality) * (Strength * 3.f);
 	DrawBrush(Fade, U, Fast, H);
+	if (Quality)
+	{
+		DrawCast();
+		DrawDetail(U, Fast, H);
+		DrawVolume(Fade, U, Fast, H);
+	}
 	Color.A = Fade * Strength * 0.68f;
 	if (bEnergy)
 	{
@@ -723,7 +801,483 @@ void APWPsychicFX::Draw()
 		if (Wash) { Wash->SetVectorParameterValue(TEXT("Color"), Color); }
 		if (Hot) { Hot->SetVectorParameterValue(TEXT("Color"), FLinearColor(3.f, 2.4f, 3.f, Fade * 0.84f)); }
 	}
-	if (Light) { Light->SetIntensity(4200.f * FMath::Square(1.f - Fast)); }
+	if (Light)
+	{
+		const float Pulse = Kind == EPWPsi::Bolt ? 0.48f : FMath::Square(1.f - Fast);
+		const float Bright = bNewLight ? (Kind == EPWPsi::Familiar ? FMath::Max(0.f, 1.f - T * 1.6f) : Pulse) : Pulse;
+		if (Quality)
+		{
+			FVector Lamp = Here;
+			if (Kind == EPWPsi::Storm || Kind == EPWPsi::Burst) { Lamp += Z * 95.f; }
+			if (Kind == EPWPsi::Drain) { Lamp += (EndPoint - Here) * U; }
+			if (Kind == EPWPsi::Scream) { Lamp += (EndPoint - Here).GetSafeNormal2D() * Radius * U * 0.55f; }
+			Light->SetWorldLocation(Lamp);
+			Light->SetVisibility(Bright > 0.01f);
+		}
+		Light->SetIntensity((bNewLight ? 2100.f : 4200.f) * Bright);
+	}
 	PWPsiArt::Flush(Ink, OuterLines);
 	PWPsiArt::Flush(Core, InnerLines);
+}
+
+void APWPsychicFX::ShowPose(float Opacity)
+{
+	if (!Ghost || !Silhouette) { return; }
+	Ghost->SetVisibility(Opacity > 0.f);
+	if (bShellPose)
+	{
+		Silhouette->SetVectorParameterValue(TEXT("Tint"), PWPsiArt::Tint(Kind, Quality));
+		Silhouette->SetScalarParameterValue(TEXT("Seconds"), Age);
+		Silhouette->SetScalarParameterValue(TEXT("Opacity"), Opacity);
+		Silhouette->SetScalarParameterValue(TEXT("Motif"), 4.f);
+	}
+	else { Silhouette->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.3f, 2.f, Opacity * 0.3f)); }
+}
+
+void APWPsychicFX::InitVolume()
+{
+	const bool bLens = Kind == EPWPsi::Lift || Kind == EPWPsi::Veil;
+	if (!bLens && Kind != EPWPsi::Barrier && Kind != EPWPsi::Burst && Kind != EPWPsi::Familiar &&
+		Kind != EPWPsi::Hush && Kind != EPWPsi::Storm && Kind != EPWPsi::Scream &&
+		Kind != EPWPsi::Dread && Kind != EPWPsi::Bolt && Kind != EPWPsi::Aura) { return; }
+	if (Quality == 1 && Kind != EPWPsi::Barrier && Kind != EPWPsi::Familiar && Kind != EPWPsi::Burst) { return; }
+	UMaterialInterface* Film = LoadObject<UMaterialInterface>(nullptr, bLens ?
+		TEXT("/Game/PW/Psychic/M_PW_PsiLens03.M_PW_PsiLens03") :
+		TEXT("/Game/PW/Psychic/M_PW_PsiShell03.M_PW_PsiShell03"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (!Film || !Sphere) { return; }
+	Volume = NewObject<UStaticMeshComponent>(this);
+	Volume->SetupAttachment(GetRootComponent());
+	Volume->SetCanEverAffectNavigation(false);
+	Volume->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Volume->SetGenerateOverlapEvents(false);
+	Volume->SetCastShadow(false);
+	Volume->SetReceivesDecals(false);
+	Volume->SetVisibility(false);
+	Volume->SetStaticMesh(Sphere);
+	Volume->RegisterComponent();
+	Surface = Volume->CreateDynamicMaterialInstance(0, Film);
+	if (Surface) { Surface->SetVectorParameterValue(TEXT("Tint"), PWPsiArt::Tint(Kind, Quality)); }
+}
+
+bool APWPsychicFX::HasVolume() const
+{
+	return Surface && Volume && Volume->IsRegistered() && Volume->IsVisible() && !Volume->IsCollisionEnabled();
+}
+
+void APWPsychicFX::DrawVolume(float Fade, float U, float Fast, float H)
+{
+	if (!Surface) { return; }
+	const FVector Z = FVector::UpVector;
+	FVector Center = Here;
+	FVector Extent(1.f);
+	FQuat Rotation = FQuat::Identity;
+	float Pattern = 0.f, Opacity = Fade, Pulse = 0.f;
+	switch (Kind)
+	{
+	case EPWPsi::Bolt:
+		Extent = FVector(23.f * Radius);
+		Pulse = 0.52f;
+		break;
+	case EPWPsi::Barrier:
+		Extent = FVector(H + 14.f);
+		Pulse = FMath::Max(0.f, 1.f - RippleAge / 0.38f);
+		Opacity *= 0.52f + 0.46f * Pulse;
+		break;
+	case EPWPsi::Lift:
+	case EPWPsi::Veil:
+		Pattern = 1.f;
+		Extent = FVector(60.f, 58.f, H + 8.f);
+		Surface->SetScalarParameterValue(TEXT("Bend"), 1.f + Fade * (0.021f + 0.007f * FMath::Sin(Age * 7.f)));
+		break;
+	case EPWPsi::Burst:
+		Extent = FVector(Radius * (0.06f + 0.94f * Fast));
+		if (Angle <= 0.f) { Extent.Z *= 0.49; Pattern = 5.f; }
+		Opacity *= 0.48f;
+		break;
+	case EPWPsi::Hush:
+	case EPWPsi::Dread:
+		Pattern = 2.f;
+		Center += Z * 18.f;
+		Extent = FVector(Radius * (0.06f + 0.94f * (Kind == EPWPsi::Hush ? U : Fast)));
+		Extent.Z = 86.f;
+		break;
+	case EPWPsi::Scream:
+	{
+		const FVector Axis = (EndPoint - Here).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+		Center += Axis * Radius * U * 0.62f + Z * 45.f;
+		float R = 32.f + Radius * U * 0.22f;
+		Extent = FVector(R, R * 0.75f, 19.f);
+		Rotation = FRotationMatrix::MakeFromZ(Axis).ToQuat();
+		Opacity *= 0.55f;
+		break;
+	}
+	case EPWPsi::Storm:
+		Pattern = 3.f;
+		Center += Z * 472.f;
+		Extent = FVector(Radius * 0.54f * FMath::Min(1.f, 0.25f + 4.f * U));
+		Extent.Z = 48.f;
+		break;
+	case EPWPsi::Familiar:
+	{
+		if (Age >= 0.86f) { Volume->SetVisibility(false); return; }
+		Pattern = 3.f;
+		const FVector Face = (EndPoint - Here).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+		Center -= Face * 57.f;
+		Rotation = FRotationMatrix::MakeFromZX(Face, FVector::CrossProduct(Z, Face)).ToQuat();
+		const float Open = FMath::Min(1.f, FMath::Min(Age * 7.f, (0.86f - Age) * 3.4f));
+		Extent = FVector(85.f * Open + 1.f, H + 34.f, 12.f);
+		Opacity *= Open;
+		break;
+	}
+	case EPWPsi::Aura:
+		Pattern = 2.f;
+		Center -= Z * H * 0.56f;
+		Extent = FVector(77.f, 77.f, 64.f);
+		break;
+	default: return;
+	}
+	Volume->SetVisibility(Opacity > 0.01f);
+	Volume->SetWorldTransform(FTransform(Rotation, Center, Extent * 0.02));
+	Surface->SetScalarParameterValue(TEXT("Motif"), Pattern);
+	Surface->SetScalarParameterValue(TEXT("Seconds"), Age);
+	Surface->SetScalarParameterValue(TEXT("Opacity"), Opacity);
+	Surface->SetScalarParameterValue(TEXT("Surge"), Pulse);
+}
+
+void APWPsychicFX::DrawTail(float DeltaSeconds)
+{
+	TailAge += DeltaSeconds;
+	const float V = TailAge / (Kind == EPWPsi::Bolt ? 0.17f : 0.32f);
+	if (V >= 1.f) { Destroy(); return; }
+	OuterLines.Reset();
+	InnerLines.Reset();
+	const float Left = 1.f - V;
+	const FVector Z = FVector::UpVector;
+	if (Kind == EPWPsi::Bolt)
+	{
+		for (int32 i = 1; i < History.Num(); ++i)
+		{
+			Line(History[i-1], History[i], 5.f * FMath::Max(0.f, float(i) / History.Num() - V));
+		}
+	}
+	else
+	{
+		for (int32 i = 0; i < 16; ++i)
+		{
+			const FVector Dir = PWPsiArt::Radial(2.4f * i);
+			FVector Point = Here + Dir * (Radius * (0.62f + 0.31f * FMath::Sin(i * 8.f)));
+			if (Kind == EPWPsi::Lance || Kind == EPWPsi::Drain) { Point = Here + (EndPoint - Here) * ((i + V) / 16.f); }
+			if (Kind == EPWPsi::Scream) { Point = Here + (EndPoint - Here).GetSafeNormal2D() * Radius * 0.62f + Dir * 83.f; }
+			if (Kind == EPWPsi::Mend) { Point = Here + Dir * 48.f; }
+			Point += Z * (V * (29.f + 7.f * i)) + Dir * (V * 25.f);
+			Line(Point, Point + Z * (Left * 13.f), Left * 2.7f, i % 3 == 0);
+		}
+	}
+	if (bEnergy)
+	{
+		Wash->SetScalarParameterValue(TEXT("Fade"), 0.49f * Left);
+		Hot->SetScalarParameterValue(TEXT("Fade"), 0.42f * Left);
+	}
+	PWPsiArt::Flush(Ink, OuterLines);
+	PWPsiArt::Flush(Core, InnerLines);
+}
+
+// Subdivide the stroke in a local basis. The pattern changes in discrete frames,
+// independently of frame rate and the gameplay random stream.
+void APWPsychicFX::Fork(FVector Start, FVector End, float Spread, float Width, int32 Seed)
+{
+	const FVector Path = End - Start;
+	if (Path.Size() < 2.) { return; }
+	FVector A, B;
+	Path.GetSafeNormal().FindBestAxisVectors(A, B);
+	const float Frame = FMath::FloorToInt(Age * 17.f) + Seed * 27.f;
+	const int32 N = Quality == 2 ? 9 : 5;
+	FVector Last = Start;
+	for (int32 i = 1; i <= N; ++i)
+	{
+		const float V = float(i) / N;
+		const float K = Frame * 5.3f + i * 17.63f;
+		const FVector Offset = A * FMath::Sin(K) + B * FMath::Cos(K * 1.73f);
+		const FVector P = Start + Path * V + Offset * (Spread * FMath::Sin(PI * V));
+		const float W = Width * (1.f - 0.74f * V);
+		Line(Last, P, W);
+		if (Quality == 2)
+		{
+			Line(Last, P, W * 0.4f, true);
+			if (i == 3 || i == 6)
+			{
+				const FVector Joint = P + Offset * Spread * 1.75f + Path * 0.064f;
+				Line(P, Joint, W * 0.57f);
+				Line(Joint, Joint + Path * 0.072f + A * Spread * FMath::Cos(K), W * 0.25f, true);
+			}
+		}
+		Last = P;
+	}
+}
+
+void APWPsychicFX::DrawCast()
+{
+	const bool bFocus = Kind == EPWPsi::Focus;
+	if ((!bFocus && Age >= 0.23f) || Kind == EPWPsi::Hit || Kind == EPWPsi::Glance ||
+		Kind == EPWPsi::Break || Kind == EPWPsi::Nightmare || Kind == EPWPsi::Dream ||
+		Kind == EPWPsi::Flare) { return; }
+	const APWCharacterBase* Hero = Caster.Get();
+	if (!Hero || !Hero->IsPlayerHero()) { return; }
+	const USkeletalMeshComponent* Body = Hero->GetMesh();
+	const FVector Z = FVector::UpVector;
+	const FVector Front = Hero->GetActorForwardVector();
+	const FVector Side = Hero->GetActorRightVector();
+	const FVector Chest = Hero->GetActorLocation() + Z * (Hero->GetSimpleCollisionHalfHeight() * 0.48f);
+	const float V = FMath::Min(1.f, Age / 0.135f);
+	const float Glow = FMath::Max(bFocus ? 0.64f : 0.f, 1.f - FMath::Abs(Age - 0.135f) / 0.095f);
+	for (int32 Sign : {-1, 1})
+	{
+		const FName HandName = Sign < 0 ? TEXT("hand_l") : TEXT("hand_r");
+		const FName ArmName = Sign < 0 ? TEXT("lowerarm_l") : TEXT("lowerarm_r");
+		const FName EyeName = Sign < 0 ? TEXT("eye_l") : TEXT("eye_r");
+		const FVector Hand = Body && Body->DoesSocketExist(HandName) ? Body->GetSocketLocation(HandName) :
+			Chest + Front * 44.f + Side * (Sign * 29.f);
+		const FVector Arm = Body && Body->DoesSocketExist(ArmName) ? Body->GetSocketLocation(ArmName) :
+			Hand - Front * 28.f;
+		const FVector Eye = Body && Body->DoesSocketExist(EyeName) ? Body->GetSocketLocation(EyeName) :
+			Chest + Z * (Hero->GetSimpleCollisionHalfHeight() * 0.37f) + Front * 12.f + Side * (Sign * 3.7f);
+		Line(Eye, Eye + Front * 3.f + Side * (Sign * Glow * 8.f), 1.55f * Glow, true);
+		if (Glow > 0.12f) { Fork(Arm, Hand, 3.6f, 2.6f * Glow, Sign); }
+		for (int32 j = 0; j < 6; ++j)
+		{
+			const float AngleRad = j * 2.4f + Age * 12.f;
+			const FVector D = PWPsiArt::Radial(AngleRad) + Z * FMath::Sin(j * 3.8f);
+			const float R = 4.f + 43.f * (1.f - V * V);
+			Line(Hand + D * R, Hand + D * (R + 7.f), 1.9f * (1.f - V));
+		}
+		Line(Hand - Z * 9.f, Hand + Z * 9.f, 6.f * Glow, true);
+	}
+}
+
+void APWPsychicFX::DrawDetail(float U, float Fast, float H)
+{
+	using PWPsiArt::Radial;
+	const FVector X = FVector::ForwardVector, Y = FVector::RightVector, Z = FVector::UpVector;
+	const FVector Head = Here + Z * (0.86f * H);
+	const FVector Foot = Here - Z * (H - 6.f);
+	const float T = Age;
+	const int32 Count = Quality == 2 ? 16 : 8;
+	switch (Kind)
+	{
+	case EPWPsi::Bolt:
+		for (int32 i = 1; i < History.Num(); ++i)
+		{
+			Line(History[i-1], History[i], 5.f * i / History.Num());
+		}
+		if (History.Num() > 2) { Fork(Here, History[0], 16.f, 3.f, 7); }
+		break;
+	case EPWPsi::Lance:
+	case EPWPsi::Drain:
+	{
+		const FVector Path = EndPoint - Here;
+		if (Path.Size() < 1.) { break; }
+		FVector A, B;
+		Path.GetSafeNormal().FindBestAxisVectors(A, B);
+		if (Kind == EPWPsi::Lance)
+		{
+			Fork(Here, EndPoint, 53.f, 7.f, 1);
+			Fork(EndPoint, Here, 37.f, 5.f, 5);
+			for (int32 i = 0; i < 3; ++i)
+			{
+				const FVector P = Here + Path * (0.018f + U * 0.12f + i * 0.018f);
+				Arc(P, A, B, 22.f + i * 14.f, 5.f * (1.f - U), true, i * 2.f - T * 11.f, 3.9f);
+			}
+		}
+		else
+		{
+			for (int32 i = 0; i < 3; ++i)
+			{
+				const float V = FMath::Frac(U * 2.f + i / 3.f);
+				const float Phi = i * 2.094f + V * 11.f - T * 17.f;
+				const FVector Center = Here + Path * V + (A * FMath::Cos(Phi) + B * FMath::Sin(Phi)) * (52.f * FMath::Sin(PI * V));
+				Line(Center, Center - Path.GetSafeNormal() * 21.f, 12.f, true);
+				Arc(Center, A, B, 14.f, 2.7f, false, Phi, 4.7f);
+			}
+		}
+		break;
+	}
+	case EPWPsi::Hit:
+	case EPWPsi::Glance:
+	case EPWPsi::Break:
+	{
+		const FVector Axis = EndPoint.GetSafeNormal(UE_SMALL_NUMBER, Z);
+		FVector A, B;
+		Axis.FindBestAxisVectors(A, B);
+		const float Scale = Kind == EPWPsi::Glance ? 0.4f : 1.f;
+		for (int32 i = 0; i < Count; ++i)
+		{
+			const FVector Dir = A * FMath::Cos(i * 2.4f) + B * FMath::Sin(i * 2.4f) - Axis * (0.5f + 0.42f * FMath::Sin(float(i)));
+			const FVector P = Here + Dir * Radius * (0.24f + Fast * (1.f + 0.32f * FMath::Sin(6.9f * i)));
+			Line(P, P - Dir * Radius * 0.27f, Scale * 4.f * (1.f - U), i % 2 == 0);
+			if (i < 3) { Fork(Here, P, Radius * 0.12f, Scale * 3.6f, i); }
+		}
+		break;
+	}
+	case EPWPsi::Burst:
+	case EPWPsi::Flare:
+	case EPWPsi::Lift:
+	{
+		const bool Lifted = Kind == EPWPsi::Lift;
+		for (int32 i = 0; i < Count; ++i)
+		{
+			const float Phase = 2.4f * i;
+			const FVector D = Radial(Phase + (Lifted ? T * 2.4f : 0.f));
+			const float V = Lifted ? FMath::Frac(T * 0.73f + i * 0.38f) : U;
+			const float R = Lifted ? 69.f + 18.f * FMath::Sin(T + i) : Radius * Fast * (0.77f + 0.19f * FMath::Sin(float(i)));
+			const float Rise = Lifted ? 183.f * V : FMath::Sin(PI * V) * (77.f + 53.f * FMath::Cos(float(i)));
+			const FVector P = (Lifted ? Foot : Here) + D * R + Z * Rise;
+			const FVector Edge = Radial(Phase + T * 12.f) * (6.f + 4.f * FMath::Cos(float(i)));
+			Line(P - Edge, P + Edge, 4.f, i % 4 == 0);
+			Line(P + Edge, P + Z * 8.f, 2.1f);
+			if (i % 4 == 0) { Fork(P, P - D * 39.f - Z * 25.f, 7.f, 2.4f, i); }
+		}
+		if (Kind == EPWPsi::Burst)
+		{
+			for (int32 i = 0; i < 4; ++i)
+			{
+				Arc(Here, Radial(i * PI * 0.25f), Z * (Angle > 0.f ? 1.f : 0.49f), Radius * (0.06f + 0.94f * Fast), 3.4f, i == 1, 0.f, PI);
+			}
+		}
+		break;
+	}
+	case EPWPsi::Mend:
+	case EPWPsi::Aura:
+	case EPWPsi::Dream:
+	case EPWPsi::Hush:
+	{
+		const bool Fire = Kind == EPWPsi::Aura;
+		const bool Mist = Kind == EPWPsi::Hush;
+		for (int32 i = 0; i < Count; ++i)
+		{
+			const float V = FMath::Frac(T * (Fire ? 1.1f : 0.61f) + i * 0.382f);
+			const float Phi = i * 2.4f + V * (Fire ? 1.3f : 5.f);
+			const float R = Mist ? Radius * U * (0.61f + 0.32f * FMath::Sin(float(i))) : 47.f + 12.f * FMath::Sin(Phi);
+			const FVector P = (Mist ? Here : Foot) + Radial(Phi) * R + Z * (V * (Mist ? 95.f : H * 2.4f));
+			const float W = FMath::Sin(PI * V);
+			Line(P, P + Z * (Fire ? 17.f : 9.f), W * 3.f, i % 3 == 0);
+			if (Kind == EPWPsi::Mend) { Line(P - X * 5.f + Z * 4.f, P + X * 5.f + Z * 4.f, W * 2.6f, true); }
+			if (Fire && i % 4 == 0) { Fork(P, P + Z * 42.f + Radial(T + i) * 13.f, 6.f, W * 4.f, i); }
+		}
+		if (Kind == EPWPsi::Mend)
+		{
+			for (int32 j = 0; j < 2; ++j)
+			{
+				FVector Prev = Foot;
+				for (int32 i = 1; i <= 22; ++i)
+				{
+					const float V = i / 22.f;
+					const FVector P = Foot + Z * H * 2.25f * V * Fast + Radial(V * 8.f + T * 7.f + j * PI) * FMath::Sin(V * PI) * 62.f;
+					Line(Prev, P, 5.5f * (1.f - V), j == 1);
+					Prev = P;
+				}
+			}
+		}
+		break;
+	}
+	case EPWPsi::Scream:
+	{
+		const FVector Axis = (EndPoint - Here).GetSafeNormal2D();
+		const FVector Across = FVector::CrossProduct(Z, Axis);
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const float V = FMath::Clamp((U - i * 0.1f) / 0.84f, 0.f, 1.f);
+			if (V <= 0.f || V >= 1.f) { continue; }
+			const FVector P = Here + Axis * V * Radius * 0.77f + Z * 47.f;
+			Arc(P, Across, Z * 0.52f, V * Radius * FMath::Sin(Angle), 6.f * (1.f - V), i == 1, T * 9.f + i, 5.6f);
+		}
+		break;
+	}
+	case EPWPsi::Storm:
+		for (int32 j = 0; j < (Quality == 2 ? 5 : 3); ++j)
+		{
+			const FVector Top = Here + Z * 472.f + Radial(j * 2.4f + T * 5.f) * Radius * 0.52f;
+			const FVector Ground = Here + Radial(j * 2.4f + T * 2.f) * Radius * (0.6f + 0.23f * FMath::Cos(float(j)));
+			Fork(Top, Ground, 42.f, 9.f, j);
+			Fork(Top, Top + Radial(j * 2.4f + T * 5.f) * Radius * 0.43f, 23.f, 5.f, j + 5);
+			Line(Ground, Ground + Z * 39.f, 8.f, true);
+		}
+		break;
+	case EPWPsi::Barrier:
+		if (RippleAge < 0.38f)
+		{
+			FVector A, B;
+			RippleNormal.FindBestAxisVectors(A, B);
+			const FVector Contact = Here + RippleNormal * (H + 15.f);
+			for (int32 i = 0; i < 5; ++i)
+			{
+				const FVector D = A * FMath::Cos(i * 1.257f) + B * FMath::Sin(i * 1.257f);
+				Fork(Contact, Here + (RippleNormal + D * (0.27f + 2.f * RippleAge)).GetSafeNormal() * (H + 15.f),
+					8.f, 4.f * (1.f - RippleAge / 0.38f), i);
+			}
+		}
+		break;
+	case EPWPsi::Lock:
+		for (int32 i = 0; i < 12; ++i)
+		{
+			const float Phi = T * 0.7f + PI * i / 6.f;
+			const FVector D = Radial(Phi);
+			const FVector P = Head + D * (30.f + 46.f * FMath::Max(0.f, 1.f - T * 4.f)) + Z * FMath::Sin(Phi) * 8.f;
+			Arc(P, Radial(Phi + PI * 0.5f), (i % 2 ? D : Z) * 0.51f, 10.f, 2.f, i % 2 == 0);
+		}
+		break;
+	case EPWPsi::Dread:
+	case EPWPsi::Nightmare:
+	{
+		// Slanted eyes and an open jaw on each rising wraith.
+		const bool Wave = Kind == EPWPsi::Dread;
+		const APlayerCameraManager* Viewer = UGameplayStatics::GetPlayerCameraManager(this, 0);
+		const FVector Right = Viewer ? Viewer->GetActorRightVector() : Y;
+		for (int32 i = 0; i < (Wave ? 5 : 1); ++i)
+		{
+			const FVector P = Wave ? Here + Radial(i * 1.257f) * Radius * Fast * 0.82f + Z * (63.f + U * 108.f) : Head + Z * 61.f;
+			for (int32 Sign : {-1, 1})
+			{
+				Line(P + Right * (Sign * 5.f), P + Right * (Sign * 17.f) + Z * 7.f, 4.f, true);
+				Line(P + Right * (Sign * 19.f), P + Right * (Sign * 8.f) - Z * 37.f, 3.f);
+			}
+			Arc(P - Z * 17.f, Right * 0.51f, Z, 11.f + 2.f * FMath::Sin(10.f * T), 2.5f);
+		}
+		break;
+	}
+	case EPWPsi::Turn:
+	case EPWPsi::Focus:
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const FVector D = Radial(i * 1.57f + T * 2.f);
+			if (Kind == EPWPsi::Turn) { Fork(Head + D * 34.f + Z * 51.f, Here + D * 21.f, 12.f, 2.6f, i); }
+			else { Line(Head + D * 20.f, Head + D * 25.f + Z * (9.f + 5.f * FMath::Sin(T * 7.f)), 2.f, true); }
+		}
+		break;
+	case EPWPsi::Echo:
+	case EPWPsi::Veil:
+		for (int32 i = 0; i < Count; ++i)
+		{
+			const float V = FMath::Frac(T * 0.84f + i * 0.618f);
+			const FVector D = Radial(2.4f * i + 0.84f * T);
+			const FVector P = Foot + Z * (V * H * 2.2f) + D * (37.f + 14.f * V);
+			Line(P, P + D * 6.f + Z * 12.f, 1.83f * FMath::Sin(V * PI), Kind == EPWPsi::Echo && i % 4 == 0);
+		}
+		break;
+	case EPWPsi::Familiar:
+		if (T < 0.86f)
+		{
+			const FVector Face = (EndPoint - Here).GetSafeNormal2D(UE_SMALL_NUMBER, X);
+			const FVector Across = FVector::CrossProduct(Z, Face);
+			const float Open = FMath::Min(1.f, FMath::Min(T * 7.f, (0.86f - T) * 3.4f));
+			const FVector Gate = Here - Face * 57.f;
+			for (int32 i = 0; i < 10; ++i)
+			{
+				const float Phi = 0.62832f * i + T;
+				const FVector D = Across * (Open * 86.f * FMath::Cos(Phi)) + Z * ((H + 34.f) * FMath::Sin(Phi));
+				Fork(Gate + D, Gate + D * 1.41f + Face * 19.f, 9.f, Open * 4.f, i);
+			}
+		}
+		break;
+	}
 }

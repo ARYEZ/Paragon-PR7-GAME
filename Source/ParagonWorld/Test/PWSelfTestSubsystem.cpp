@@ -510,6 +510,15 @@ void UPWSelfTestSubsystem::BuildSteps()
 					if (It->GetStyle() == EPWPsi::Burst && It->HasBrush()) { bReady = true; break; }
 				}
 				Check(bReady, TEXT("Kinetic Burst has an active collision-free brush"));
+				if (FParse::Param(FCommandLine::Get(), TEXT("PWPsiVolumeCheck")))
+				{
+					bool bDome = false;
+					for (TActorIterator<APWPsychicFX> It(GetWorld()); It; ++It)
+					{
+						if (It->GetStyle() == EPWPsi::Burst && It->HasVolume()) { bDome = true; break; }
+					}
+					Check(bDome, TEXT("Slot three creates a visible collision-free pressure dome"));
+				}
 				Shot(TEXT("Preview_burst"));
 			});
 		}
@@ -539,6 +548,28 @@ void UPWSelfTestSubsystem::BuildSteps()
 			Check(H->TryActivatePower(UPWAbility_MindBolt::StaticClass()), TEXT("Second preview bolt without waiting"));
 			Check(H->GetEndurance() == H->GetMaxEndurance(), TEXT("Casting leaves preview endurance full"));
 		});
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWPsiVolumeCheck")))
+		{
+			Add(TEXT("Psychic artwork coverage"), 0.7f, [this]()
+			{
+				APWPlayerCharacter* H = Hero();
+				if (!H) { Check(false, TEXT("Missing preview hero")); return; }
+				// Isolate visual construction from target, hit and summon requirements.
+				const FVector P = H->GetActorLocation() + H->GetActorForwardVector() * 300.f;
+				for (EPWPsi Style : {EPWPsi::Bolt, EPWPsi::Lance, EPWPsi::Burst, EPWPsi::Lift,
+					EPWPsi::Mend, EPWPsi::Scream, EPWPsi::Storm, EPWPsi::Barrier, EPWPsi::Lock,
+					EPWPsi::Drain, EPWPsi::Dread, EPWPsi::Focus, EPWPsi::Echo, EPWPsi::Aura,
+					EPWPsi::Turn, EPWPsi::Hush, EPWPsi::Familiar, EPWPsi::Veil})
+				{
+					APWPsychicFX* FX = APWPsychicFX::Play(H, Style, P, 0.4f, Style == EPWPsi::Bolt ? 1.f : 160.f,
+						P + H->GetActorForwardVector() * 240.f, nullptr, 35.f);
+					const bool bLens = Style == EPWPsi::Lift || Style == EPWPsi::Veil;
+					Check(FX && FX->HasStrokes() && FX->HasBrush() && !FX->GetActorEnableCollision() &&
+						(!bLens || FX->HasVolume()), FString::Printf(TEXT("Preview visual style %d"), int32(Style)));
+					if (FX) { FX->Destroy(); }
+				}
+			});
+		}
 		Add(TEXT("Done"), 1.f, []() {});
 		return;
 	}

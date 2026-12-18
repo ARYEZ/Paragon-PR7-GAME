@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "PWPsychicFX.generated.h"
 
+class APWCharacterBase;
 class UInstancedStaticMeshComponent;
 class UStaticMeshComponent;
 class UPointLightComponent;
@@ -25,10 +26,11 @@ class APWPsychicFX : public AActor
 public:
 	APWPsychicFX();
 	static APWPsychicFX* Play(AActor* Context, EPWPsi Style, FVector Origin, float Seconds,
-		float Size = 1.f, FVector Destination = FVector::ZeroVector, AActor* Follow = nullptr, float HalfAngle = 0.f);
+		float Size = 1.f, FVector Destination = FVector::ZeroVector, AActor* Follow = nullptr, float HalfAngle = 0.f, AActor* ImpactSubject = nullptr);
 	virtual void Tick(float DeltaSeconds) override;
 	bool HasStrokes() const;
 	bool HasBrush() const;
+	bool HasVolume() const;
 	EPWPsi GetStyle() const { return Kind; }
 
 private:
@@ -40,6 +42,25 @@ private:
 		float Start = 0.f, float Sweep = 2.f * PI);
 	void Spray(FVector Center, float Distance, float Phase, int32 Count, float Rise);
 	void CapturePose();
+	void InitVolume();
+	void DrawVolume(float Fade, float U, float Fast, float H);
+	void DrawDetail(float U, float Fast, float H);
+	void DrawCast();
+	void Fork(FVector Start, FVector End, float Spread, float Width, int32 Seed);
+	void DrawTail(float DeltaSeconds);
+	void ShowPose(float Opacity);
+
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Volume;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Surface;
+	TWeakObjectPtr<APWCharacterBase> Caster;
+	TWeakObjectPtr<APWCharacterBase> Subject;
+	TArray<FVector> History;
+	float TrailClock = 0.f;
+	float TailAge = 0.f;
+	int32 Quality = 0;
+	bool bTail = false;
+	bool bShellPose = false;
+	bool bNewLight = false;
 
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Brush;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Paint;
