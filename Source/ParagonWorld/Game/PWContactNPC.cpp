@@ -53,7 +53,18 @@ void APWContactNPC::BeginPlay()
 
 	const UPWAssetSettings* Settings = UPWAssetSettings::Get();
 	const FPWCharacterVisual& Visual = (bRiftContact && !Settings->RiftContact.Mesh.IsNull()) ? Settings->RiftContact : Settings->Contact;
-	if (USkeletalMesh* SkelMesh = Visual.Mesh.LoadSynchronous())
+	if (bWatchContact && Settings->WatchContact.Mesh.LoadSynchronous())
+	{
+		// Her look is a costume: a model with its hair and clothes as further pieces.
+		Mesh->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -Capsule->GetUnscaledCapsuleHalfHeight()), FRotator(0.f, -90.f, 0.f));
+		PaintedParts = PWLook::Wear(Mesh, Settings->WatchContact, 1.f);
+		if (UAnimSequenceBase* Idle = Settings->WatchContact.IdleAnim.LoadSynchronous())
+		{
+			Mesh->PlayAnimation(Idle, true);
+		}
+		PlaceholderBody->SetVisibility(false);
+	}
+	else if (USkeletalMesh* SkelMesh = Visual.Mesh.LoadSynchronous())
 	{
 		Mesh->SetSkeletalMeshAsset(SkelMesh);
 		PaintedParts = PWLook::Paint(Mesh, Visual.Colors);

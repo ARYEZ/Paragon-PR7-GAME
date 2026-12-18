@@ -61,3 +61,6 @@ Content/ArianaCharacter/
 
 # Copies of the city pack's car paint, made by Tools/make_car_materials.py
 Content/CityCars/
+
+# Linhi character pack
+Content/Linhi/

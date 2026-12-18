@@ -3,7 +3,7 @@
 A single-player superhero action RPG in Unreal Engine 5.8 with C++ and the Gameplay Ability System.
 All gameplay is in C++, with no Blueprint frameworks and no required `.uasset` files: input, abilities,
 effects, AI and the HUD are all built in code. Fab assets (Paragon Phase / Minions / Grux /
-Lt. Belica / Murdock, Ariana Character, Infinity Blade: Effects, DownTown) are attached through **Project Settings → Game → Paragon World Assets**, and they are git-ignored.
+Lt. Belica / Murdock, Ariana Character, Linhi Character, Infinity Blade: Effects, DownTown) are attached through **Project Settings → Game → Paragon World Assets**, and they are git-ignored.
 
 ## Milestone 1 contents
 
@@ -119,6 +119,7 @@ Lt. Belica / Murdock, Ariana Character, Infinity Blade: Effects, DownTown) are a
 | Archetypes (`I` on the hero info screen): Adept (balanced), Striker (+15% damage, -15% health), Bulwark (+30% health, 15% less damage taken, -15% damage), Warden (powers cost 20% less endurance and recharge 15% faster, -10% damage). Free to change at level 1, the price of a respec after; saved | `Game/PWPlayerState`, `Characters/PWPlayerCharacter` |
 | Messages draw on top of open screens (at the top edge), so a "press again to confirm" line is never hidden | `UI/PWHUD` |
 | Second story arc, "What the Rift Remembers", from Dr. Maren Okafor (from her third job on): hunt the Burrower, rescue the lost surveyor, defeat the First Hunger. Its own saved progress, journal lines and souvenir; the journal lists both arcs | `Game/PWGameMode`, `Game/PWPlayerState` |
+| Third contact: Aiyana Redhorse of the Lamplight Watch, a neighbourhood watch that looks after its own streets. Placed by code in another quiet street, away from the other two; works with heroes from level 2. Her jobs go turn about: someone to bring home, then stolen clinic supplies to fetch back. She has no story arc and leaves the others' arcs alone. Her look is a costume (`WatchContact` in the asset settings: a model plus hair and clothes as pieces) from the Linhi character pack; without the pack she looks like the first contact | `Game/PWGameMode`, `Game/PWContactNPC`, `Core/PWAssetSettings.h` |
 | A ninth first-time tip points a level-1 hero at the archetype choice | `Game/PWPlayerState` |
 | Archetype signature traits: Striker lands critical hits (10% chance, half as much damage again, "CRITICAL!" floater); Warden's holds, sleeps and confusion last 25% longer; Bulwark makes melee attackers take 20% of their hit back | `GAS/PWCombatLibrary`, `GAS/PWPlayerPowers`, `Game/PWPlayerState` |
 | Enhancement drops: a defeated villain sometimes leaves a free enhancement (minions 3%, lieutenants 8%, bosses 30%, giant monsters always) | `Game/PWGameMode` |
@@ -267,6 +268,7 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
     "Summon Familiar" (shown as "Pet") calls a small blue wisp labelled "(your ally)". Check that it shoots
     at villains on its own, follows you when you walk or fly away, and vanishes after a minute.
     From level 4, open the map (`M`) and visit the second contact, Dr. Maren Okafor, for Hollow jobs.
+    From level 2, the map (`M`) also shows a third contact, Aiyana Redhorse. Her jobs are rescues and stolen crates, turn about.
 24. Villains shout when they spot you (speech bubble and combat log), and should now walk around fences and
     buildings to reach you instead of getting stuck on them.
 25. Watch the villains move (new, and only checked in still pictures): they should ease between standing, running

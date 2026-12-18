@@ -182,6 +182,10 @@ public:
 	/** The second contact, placed by code in a quiet corner away from the first. Null until it has been placed. */
 	APWContactNPC* GetRiftContact() const { return RiftContact.Get(); }
 	void SpawnRiftContact();
+	/** The third contact, in another quiet corner, away from the other two. Null until it has been placed. */
+	APWContactNPC* GetWatchContact() const { return WatchContact.Get(); }
+	void SpawnWatchContact();
+	int32 GetWatchJobsDone() const { return WatchJobsDone; }
 	/** The level ships with a handful of gang hangouts; this adds up to four more on quiet street corners, so the city is not empty between them. */
 	void SpawnExtraGangs();
 	int32 GetRiftJobsDone() const { return RiftJobsDone; }
@@ -240,6 +244,10 @@ protected:
 	TWeakObjectPtr<APWContactNPC> MissionContact;
 	TWeakObjectPtr<APWContactNPC> RiftContact;
 	int32 RiftJobsDone = 0;
+	TWeakObjectPtr<APWContactNPC> WatchContact;
+	int32 WatchJobsDone = 0;
+	/** A walkable street-level spot some way from the first contact, as far from the gangs (and from Avoid) as the streets allow. */
+	bool FindQuietSpot(const APWContactNPC* First, const AActor* Avoid, FVector& Best) const;
 
 	TWeakObjectPtr<APWEnemySpawnGroup> EventGroup;
 	TWeakObjectPtr<APWEnemyCharacter> EventMonster;

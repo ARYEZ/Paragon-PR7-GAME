@@ -141,6 +141,8 @@ void APWGameMode::BeginPlay()
 	GetWorldTimerManager().SetTimer(PlacesHandle, this, &APWGameMode::SpawnExplorationMarkers, 1.f, false);
 	FTimerHandle RiftHandle;
 	GetWorldTimerManager().SetTimer(RiftHandle, this, &APWGameMode::SpawnRiftContact, 2.f, false);
+	FTimerHandle WatchHandle;
+	GetWorldTimerManager().SetTimer(WatchHandle, this, &APWGameMode::SpawnWatchContact, 2.5f, false);
 	FTimerHandle GangsHandle;
 	GetWorldTimerManager().SetTimer(GangsHandle, this, &APWGameMode::SpawnExtraGangs, 3.f, false);
 
@@ -549,25 +551,10 @@ void APWGameMode::SpawnExtraGangs()
 	}
 }
 
-void APWGameMode::SpawnRiftContact()
+bool APWGameMode::FindQuietSpot(const APWContactNPC* First, const AActor* Avoid, FVector& Best) const
 {
-	if (RiftContact.IsValid())
-	{
-		return;
-	}
-	const APWContactNPC* First = nullptr;
-	for (TActorIterator<APWContactNPC> It(GetWorld()); It && !First; ++It)
-	{
-		First = *It;
-	}
-	if (!First)
-	{
-		return; // a level with no contact gets no second one either
-	}
-
 	// A walkable spot some way from the first contact, as far from the gangs' corners as the streets allow.
 	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
-	FVector Best = FVector::ZeroVector;
 	float BestScore = -1.f;
 	for (int32 Dir = 0; Dir < 16; ++Dir)
 	{
@@ -595,6 +582,10 @@ void APWGameMode::SpawnRiftContact()
 			{
 				Nearest = FMath::Min(Nearest, FVector::Dist2D(It->GetActorLocation(), OnNav.Location));
 			}
+			if (Avoid)
+			{
+				Nearest = FMath::Min(Nearest, FVector::Dist2D(Avoid->GetActorLocation(), OnNav.Location));
+			}
 			if (Nearest > BestScore)
 			{
 				BestScore = Nearest;
@@ -602,7 +593,27 @@ void APWGameMode::SpawnRiftContact()
 			}
 		}
 	}
-	if (BestScore < 0.f)
+	return BestScore >= 0.f;
+}
+
+void APWGameMode::SpawnRiftContact()
+{
+	if (RiftContact.IsValid())
+	{
+		return;
+	}
+	const APWContactNPC* First = nullptr;
+	for (TActorIterator<APWContactNPC> It(GetWorld()); It && !First; ++It)
+	{
+		First = *It;
+	}
+	if (!First)
+	{
+		return; // a level with no contact gets no second one either
+	}
+
+	FVector Best = FVector::ZeroVector;
+	if (!FindQuietSpot(First, nullptr, Best))
 	{
 		return;
 	}
@@ -618,6 +629,36 @@ void APWGameMode::SpawnRiftContact()
 		Rift->PlaceholderColor = FLinearColor(0.3f, 0.9f, 0.9f);
 		Rift->FinishSpawning(FTransform(Facing, Where));
 		RiftContact = Rift;
+	}
+}
+
+void APWGameMode::SpawnWatchContact()
+{
+	if (WatchContact.IsValid())
+	{
+		return;
+	}
+	const APWContactNPC* First = nullptr;
+	for (TActorIterator<APWContactNPC> It(GetWorld()); It && !First; ++It)
+	{
+		First = *It;
+	}
+	FVector Best = FVector::ZeroVector;
+	if (!First || !FindQuietSpot(First, RiftContact.Get(), Best))
+	{
+		return;
+	}
+	const FVector Where = Best + FVector(0.f, 0.f, 94.f);
+	const FRotator Facing(0.f, (First->GetActorLocation() - Where).Rotation().Yaw, 0.f);
+	APWContactNPC* Watch = GetWorld()->SpawnActorDeferred<APWContactNPC>(APWContactNPC::StaticClass(), FTransform(Facing, Where), this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (Watch)
+	{
+		Watch->ContactName = FText::FromString(TEXT("Aiyana Redhorse"));
+		Watch->bWatchContact = true;
+		Watch->MinLevel = 2;
+		Watch->PlaceholderColor = FLinearColor(0.95f, 0.6f, 0.2f);
+		Watch->FinishSpawning(FTransform(Facing, Where));
+		WatchContact = Watch;
 	}
 }
 
@@ -968,7 +1009,7 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 		}
 		else if (MissionType == EPWMissionType::Recover)
 		{
-			Say(TEXT("Every core accounted for. The lab owes you one, hero."));
+			Say(Contact->bWatchContact ? TEXT("Every crate, back where it belongs. The clinic opens on time tomorrow because of you.") : TEXT("Every core accounted for. The lab owes you one, hero."));
 		}
 		else if (MissionType == EPWMissionType::Defuse)
 		{
@@ -976,7 +1017,7 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 		}
 		else if (MissionType == EPWMissionType::Rescue)
 		{
-			Say(TEXT("Safe and sound. I will see they get home. That is one family sleeping easier tonight, hero."));
+			Say(Contact->bWatchContact ? TEXT("Home. Sit down, breathe, we have you now. And you, hero: this street will remember what you did.") : TEXT("Safe and sound. I will see they get home. That is one family sleeping easier tonight, hero."));
 		}
 		else if (Contact->bRiftContact)
 		{
@@ -1023,6 +1064,8 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 
 	// The rift researcher's jobs are all about the Hollow: a beast hunt, then a rescue, and round again.
 	const bool bRift = Contact && Contact->bRiftContact;
+	// The Lamplight Watch looks after its own streets: someone to bring home, then something stolen to fetch back. No story arc.
+	const bool bWatch = Contact && Contact->bWatchContact;
 
 	// A police-band job is always a small street sweep, outside the contacts' rotation and story arcs.
 	bPoliceBandJob = bPoliceBandNext;
@@ -1038,7 +1081,7 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	}
 
 	// 1) The authored mission, the first time.
-	if (Done == 0 && !bRift)
+	if (Done == 0 && !bRift && !bWatch)
 	{
 		if (APWEnemySpawnGroup* Authored = FindMissionTargetGroup())
 		{
@@ -1059,7 +1102,7 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	// (Each contact has one: the first from the tenth mission on, the rift researcher from her third job on.)
 	const int32 ArcDone = PS ? PS->GetArcParts(bRift) : StoryArcLength;
 	const bool bArcOpen = bRift ? RiftJobsDone >= 2 : Done >= 10;
-	const int32 ArcPart = (ArcDone < StoryArcLength && (ArcDone > 0 || bArcOpen || bForceArcNext)) ? ArcDone + 1 : 0;
+	const int32 ArcPart = (!bWatch && ArcDone < StoryArcLength && (ArcDone > 0 || bArcOpen || bForceArcNext)) ? ArcDone + 1 : 0;
 	bMissionArcRift = bRift;
 	bForceArcNext = false;
 	MissionArcPart = ArcPart;
@@ -1067,8 +1110,8 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 
 	const int32 Turn = Done % 3;
 	// Every other sweep slot is a bomb scare instead (but never straight after failing one).
-	const bool bWantDefuse = ArcPart == 0 && !bRift && Turn == 1 && ((Done / 3) % 2) == 1 && !bMissionFailed && Groups.Num() > 0;
-	const bool bWantSweep = ArcPart == 0 && !bRift && Turn == 1 && !bWantDefuse;
+	const bool bWantDefuse = ArcPart == 0 && !bRift && !bWatch && Turn == 1 && ((Done / 3) % 2) == 1 && !bMissionFailed && Groups.Num() > 0;
+	const bool bWantSweep = ArcPart == 0 && !bRift && !bWatch && Turn == 1 && !bWantDefuse;
 	auto MakeSweep = [this, Done]()
 	{
 		MissionType = EPWMissionType::Sweep;
@@ -1093,7 +1136,7 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	const TArray<APWEnemySpawnGroup*>& Pool = Preferred.Num() > 0 ? Preferred : Groups;
 
 	// Rescue: every other "crate" slot from the seventh mission on, a gang has grabbed someone instead.
-	if (ArcPart == 2 || (ArcPart == 0 && (bForceRescueNext || (bRift && (RiftJobsDone % 2) == 1) || (!bRift && Turn == 0 && Done >= 6 && ((Done / 3) % 2) == 0))))
+	if (ArcPart == 2 || (ArcPart == 0 && (bForceRescueNext || (bRift && (RiftJobsDone % 2) == 1) || (bWatch && (WatchJobsDone % 2) == 0) || (!bRift && !bWatch && Turn == 0 && Done >= 6 && ((Done / 3) % 2) == 0))))
 	{
 		bForceRescueNext = false;
 		static const TCHAR* const Citizens[] = {
@@ -1133,12 +1176,16 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 			{
 				return ArcTag + FString::Printf(TEXT("The ledger is in a cipher, and only one person outside the Circle can read it: their old bookkeeper, %s. They know it too. She is being held at %s. Get her out and walk her back to me."), *Taken->GetHostageName(), *Where);
 			}
+			if (bWatch)
+			{
+				return FString::Printf(TEXT("My people saw a gang drag %s into %s. Nobody else is coming for them, so we are. Deal with the captors, get them loose, and walk them back here to me."), *Taken->GetHostageName(), *Where);
+			}
 			return FString::Printf(TEXT("A gang has grabbed %s and is holding them at %s. Deal with the captors, get them loose, and walk them back here to me."), *Taken->GetHostageName(), *Where);
 		}
 	}
 
 	// Recover / defuse: crates or bombs hidden at up to three different hideouts.
-	if ((ArcPart == 1 && !bRift) || (ArcPart == 0 && !bRift && ((Turn == 0 && Done > 0) || bWantDefuse)))
+	if ((ArcPart == 1 && !bRift) || (ArcPart == 0 && !bRift && (bWatch || (Turn == 0 && Done > 0) || bWantDefuse)))
 	{
 		TArray<APWEnemySpawnGroup*> Hideouts = Pool;
 		for (int32 i = Hideouts.Num() - 1; i > 0; --i)
@@ -1179,6 +1226,10 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 			if (ArcPart == 1)
 			{
 				return ArcTag + FString::Printf(TEXT("The Gilt Circle pays for everything it does out of one set of books, and last night those books were moved. My source says the pages were split between %d crates at gang hideouts. Find them all: with the ledger, we can take the whole Circle apart."), RecoverTarget);
+			}
+			if (bWatch)
+			{
+				return FString::Printf(TEXT("The free clinic on my street was cleaned out last night. Every crate of medicine is gone, split between %d gang hideouts, and the people here cannot wait for an insurance cheque. Search each crate and bring it home."), RecoverTarget);
 			}
 			return FString::Printf(TEXT("A shipment of prototype shield cores was hijacked last night, and the gangs split the crates between %d hideouts. Search each crate and bring the cores home."), RecoverTarget);
 		}
@@ -1339,6 +1390,10 @@ void APWGameMode::CompleteMission(APWContactNPC* Contact)
 		if (Contact && Contact->bRiftContact)
 		{
 			++RiftJobsDone;
+		}
+		if (Contact && Contact->bWatchContact)
+		{
+			++WatchJobsDone;
 		}
 		// Some jobs leave the hero with a little something to use later.
 		if (MissionType == EPWMissionType::Defuse)

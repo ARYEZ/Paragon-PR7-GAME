@@ -611,6 +611,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual RiftContact;
 
+	/** The third contact (the Lamplight Watch). A whole look, since her model comes in pieces. Empty mesh = looks like the first contact. */
+	UPROPERTY(Config, EditAnywhere, Category = "Characters")
+	FPWCostume WatchContact;
+
 	/** Hostages in rescue missions. Empty mesh = looks like the first contact. Idle Anim while waiting, Move Anim while following. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual Hostage;

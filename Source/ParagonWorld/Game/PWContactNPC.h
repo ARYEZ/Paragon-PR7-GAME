@@ -52,6 +52,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Contact")
 	bool bRiftContact = false;
 
+	/** Runs a neighbourhood watch: her jobs are people to bring home and stolen goods to fetch back, turn about. */
+	UPROPERTY(EditAnywhere, Category = "Contact")
+	bool bWatchContact = false;
+
 	/** Placeholder body colour when no model is configured. */
 	FLinearColor PlaceholderColor = FLinearColor(0.2f, 0.9f, 0.4f);
 

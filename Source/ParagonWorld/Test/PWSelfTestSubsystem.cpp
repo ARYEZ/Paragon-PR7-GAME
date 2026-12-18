@@ -4190,6 +4190,94 @@ void UPWSelfTestSubsystem::BuildSteps()
 		GM()->AbandonMission();
 		RefillHero();
 	});
+
+	// --- Third contact: the Lamplight Watch, with jobs of her own and no story arc. ---
+	Add(TEXT("Third contact"), 0.8f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWPlayerState* PS = HeroState();
+		TActorIterator<APWContactNPC> First(GetWorld());
+		APWContactNPC* Rift = GM() ? GM()->GetRiftContact() : nullptr;
+		APWContactNPC* Watch = GM() ? GM()->GetWatchContact() : nullptr;
+		Check(Watch != nullptr && Watch->bWatchContact && !Watch->bRiftContact, TEXT("a third contact has set up elsewhere in the city"));
+		if (!H || !PS || !First || !Watch) { return; }
+		Check(*First != Watch && FVector::Dist(Watch->GetActorLocation(), First->GetActorLocation()) > 2500.f && FMath::Abs(Watch->GetActorLocation().Z - First->GetActorLocation().Z) < 120.f,
+			TEXT("at street level, well away from the first"));
+		Check(!Rift || FVector::Dist(Watch->GetActorLocation(), Rift->GetActorLocation()) > 1500.f,
+			FString::Printf(TEXT("and not on the second contact's doorstep (%.0f m apart)"), Rift ? FVector::Dist(Watch->GetActorLocation(), Rift->GetActorLocation()) / 100.f : 0.f));
+		const UPWAssetSettings* Settings = UPWAssetSettings::Get();
+		const USkeletalMeshComponent* Body = Watch->GetBodyMesh();
+		if (USkeletalMesh* Model = Settings->WatchContact.Mesh.LoadSynchronous())
+		{
+			int32 Pieces = 0;
+			for (const USceneComponent* Child : Body->GetAttachChildren()) { if (Cast<USkeletalMeshComponent>(Child) && Cast<USkeletalMeshComponent>(Child)->GetSkeletalMeshAsset()) { ++Pieces; } }
+			Check(Body->GetSkeletalMeshAsset() == Model && Pieces == Settings->WatchContact.Extras.Num() && Body->IsPlaying(),
+				FString::Printf(TEXT("she wears her own model with all %d of its pieces, and stands breathing (head bone %s)"), Pieces, Body->GetBoneIndex(TEXT("head")) != INDEX_NONE ? TEXT("found") : TEXT("not found")));
+		}
+		else
+		{
+			Note(TEXT("her character pack is not installed: she looks like the first contact, or a pillar"));
+		}
+		if (GM()->GetMissionState() == EPWMissionState::Active || GM()->GetMissionState() == EPWMissionState::ReturnToContact) { GM()->AbandonMission(); }
+		RefillHero();
+		H->BreakFree(30.f);
+		TeleportHero(Watch->GetActorLocation() + Watch->GetActorForwardVector() * 180.f);
+		const int32 RealMin = Watch->MinLevel;
+		Watch->MinLevel = 1;
+		const int32 ArcBefore = PS->GetArcParts(false);
+		GM()->TryInteract(H);
+		Watch->MinLevel = RealMin;
+		Check(GM()->GetMissionState() == EPWMissionState::Active && GM()->GetMissionType() == EPWMissionType::Rescue && GM()->GetHostage() != nullptr && GM()->GetMissionArcPart() == 0,
+			FString::Printf(TEXT("her first job is someone to bring home, outside the story arcs (%s)"), *GM()->GetMissionObjectiveText()));
+		Check(PS->GetArcParts(false) == ArcBefore, TEXT("she leaves the first contact's story where it was"));
+	});
+	Add(TEXT("Third contact: close-up"), 1.6f, [this]() { if (GM() && GM()->GetWatchContact()) { Shot(TEXT("74_third_contact_talk")); } });
+	Add(TEXT("Third contact: step back"), 0.3f, [this]()
+	{
+		APWContactNPC* Watch = GM() ? GM()->GetWatchContact() : nullptr;
+		if (!Watch || !Hero()) { return; }
+		Hero()->EndTalk();
+		TeleportHero(Watch->GetActorLocation() + Watch->GetActorForwardVector() * 420.f);
+		AimTarget = Watch;
+	});
+	Add(TEXT("Third contact: picture"), 0.8f, [this]()
+	{
+		if (GM() && GM()->GetWatchContact()) { Shot(TEXT("75_third_contact")); }
+		AimTarget = nullptr;
+	});
+	Add(TEXT("Third contact: free the hostage"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWContactNPC* Watch = GM() ? GM()->GetWatchContact() : nullptr;
+		APWHostage* Taken = GM() ? GM()->GetHostage() : nullptr;
+		if (!H || !Watch || !Taken || GM()->GetMissionType() != EPWMissionType::Rescue) { return; }
+		for (APWEnemyCharacter* Captor : AliveMembers(GM()->GetRescueGroup()))
+		{
+			UPWCombatLibrary::ApplyDamage(H, Captor, 100000000.f);
+		}
+		TeleportHero(Taken->GetActorLocation() + FVector(150.f, 0.f, 0.f));
+		GM()->TryInteract(H);
+		Check(Taken->IsFollowing() && GM()->GetObjectiveActor() == Watch, TEXT("once freed, the marker leads back to her and not to the first contact"));
+		TeleportHero(Watch->GetActorLocation() + Watch->GetActorForwardVector() * 180.f);
+	});
+	Add(TEXT("Third contact: the next job"), 2.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWContactNPC* Watch = GM() ? GM()->GetWatchContact() : nullptr;
+		if (!H || !Watch || GM()->GetMissionType() != EPWMissionType::Rescue) { return; }
+		H->BreakFree(5.f);
+		TeleportHero(Watch->GetActorLocation() + Watch->GetActorForwardVector() * 180.f);
+		GM()->TryInteract(H);
+		Check(GM()->GetMissionState() == EPWMissionState::Complete && GM()->GetWatchJobsDone() == 1, FString::Printf(TEXT("she pays out for her own job (%s)"), *GM()->GetMissionObjectiveText()));
+		const int32 RealMin = Watch->MinLevel;
+		Watch->MinLevel = 1;
+		GM()->TryInteract(H);
+		Watch->MinLevel = RealMin;
+		Check(GM()->GetMissionState() == EPWMissionState::Active && GM()->GetMissionType() == EPWMissionType::Recover && GM()->GetMissionArcPart() == 0,
+			FString::Printf(TEXT("her next job is stolen goods to fetch back (%s)"), *GM()->GetMissionObjectiveText()));
+		GM()->AbandonMission();
+		RefillHero();
+	});
 	Add(TEXT("Emotes"), 1.0f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
