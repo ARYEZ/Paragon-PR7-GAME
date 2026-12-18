@@ -18,6 +18,13 @@
 #include "Misc/Paths.h"
 #include "Serialization/MemoryReader.h"
 #include "TimerManager.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "HAL/FileManager.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Guid.h"
+#include "Misc/Parse.h"
+#include "UnrealClient.h"
 
 namespace PWFracture
 {
@@ -226,6 +233,15 @@ void APWFractureMode::BeginPlay()
 	}
 	ShowMessage(TEXT("THE FRACTURE    |    F to fly    |    Enter a ring to cross the void"), FLinearColor(1.f,.44f,.78f), 8.f);
 	GetWorldTimerManager().SetTimer(FractureTimer, this, &APWFractureMode::UpdateFracture, .033f, true);
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWFracturePostcards")))
+	{
+		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Screenshots/FractureV2") / FGuid::NewGuid().ToString());
+		if (IFileManager::Get().MakeDirectory(*PostcardFolder, true))
+		{
+			PostcardCamera = GetWorld()->SpawnActor<ACameraActor>();
+			GetWorldTimerManager().SetTimer(PostcardTimer, this, &APWFractureMode::UpdatePostcards, 2.5f, true, 8.f);
+		}
+	}
 }
 
 void APWFractureMode::UpdateFracture()
@@ -271,4 +287,46 @@ void APWFractureMode::UpdateFracture()
 	PC->SetControlRotation(FRotator(0., Facing, 0.));
 	NextGateTime = Now + 1.25;
 	ShowMessage(Label, FLinearColor(.88f, .62f, 1.f), 3.f);
+}
+
+// Opt-in only. Alternate settling and capture steps to allow temporal effects to converge.
+void APWFractureMode::UpdatePostcards()
+{
+	struct FFractureShot
+	{
+		const TCHAR* Title;
+		FVector Eye;
+		FVector Aim;
+		float Lens;
+	};
+	static const FFractureShot Shots[] =
+	{
+		{ TEXT("Ground-Zero"), FVector(-876,148,142), FVector(7000,0,1200), 28.f },
+		{ TEXT("Hollow"), FVector(-440,360,122), FVector(360,-680,360), 23.f },
+		{ TEXT("Spires"), FVector(1500,100,1200), FVector(3400,2300,2700), 21.f },
+		{ TEXT("Inversion"), FVector(600,400,2600), FVector(6600,-1700,8100), 20.f },
+		{ TEXT("Dead-Transit"), FVector(4800,4500,230), FVector(6000,5500,320), 25.f },
+		{ TEXT("Crossing"), FVector(-2900,-2500,5500), FVector(6900,200,700), 23.f }
+	};
+	APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
+	if (!Viewer || !PostcardCamera.IsValid() || FScreenshotRequest::IsScreenshotRequested()) { return; }
+	if (PostcardStep >= 2 * int32(UE_ARRAY_COUNT(Shots)))
+	{
+		GetWorldTimerManager().ClearTimer(PostcardTimer);
+		Viewer->ConsoleCommand(TEXT("quit"));
+		return;
+	}
+	const FFractureShot& Shot = Shots[PostcardStep / 2];
+	if (PostcardStep % 2 == 0)
+	{
+		PostcardCamera->SetActorLocationAndRotation(Shot.Eye, (Shot.Aim - Shot.Eye).Rotation());
+		PostcardCamera->GetCameraComponent()->SetFieldOfView(2.f * FMath::RadiansToDegrees(FMath::Atan(18.f / Shot.Lens)));
+		Viewer->SetViewTarget(PostcardCamera.Get());
+	}
+	else
+	{
+		const FString OutputPath = PostcardFolder / (FString(Shot.Title) + TEXT(".png"));
+		FScreenshotRequest::RequestScreenshot(OutputPath, false, false, false);
+	}
+	++PostcardStep;
 }

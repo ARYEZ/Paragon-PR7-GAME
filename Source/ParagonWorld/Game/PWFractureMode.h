@@ -20,6 +20,11 @@ public:
 
 private:
 	void UpdateFracture();
+	void UpdatePostcards();
+	FTimerHandle PostcardTimer;
+	TWeakObjectPtr<class ACameraActor> PostcardCamera;
+	FString PostcardFolder;
+	int32 PostcardStep = 0;
 	bool BuildZone();
 	bool bZoneReady = false;
 	FTimerHandle FractureTimer;
