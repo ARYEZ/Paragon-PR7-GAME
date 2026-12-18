@@ -198,13 +198,15 @@ F7 turns the comic-book ink on and off · F8 changes the city's look (afternoon,
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With
 nothing selected they go to the enemy under the crosshair, which then becomes your target.
 
-## The Fracture V2
+## The Fracture V3
 
-Capture The Fracture V2.cmd adds -PWFracturePostcards for six timed camera views. This separate session writes to Saved/Screenshots/FractureV2 under a new folder per run and quits. Normal play has no camera automation.
+The V3 kit bakes reusable Blender meshes into seven new geometry layers and imports the T_Foundry texture masks locally. Static architecture and the ink material are confined to this preview. No F7 toggle is needed.
 
-Use Play The Fracture V2.cmd from the private V2 kit. The PWF2 reader requires all 13 scene layers. V1 data is incompatible and stays in its own folder. Check The Fracture V2.cmd tests layer registration and the traversal route. The Hollow surrounds the landing, the Spires rise above the crossing, Dead Transit sits at the east relay, Ground Zero surrounds the main gate and the Inversion hangs overhead. Only the three original gates teleport. The smaller tears are scenery.
+Capture The Fracture V3.cmd adds -PWFracturePostcards for six timed camera views. This separate session writes to Saved/Screenshots/FractureV3 under a new folder per run and quits. Normal play has no camera automation.
 
-The private launcher supplies the scene data in Saved/FractureV2/Fracture.pwf and creates M_Fracture in /Game/PW/Fracture02. Use the launcher with the Ajax preview to open /Engine/Maps/Entry?game=/Script/ParagonWorld.PWFractureMode with -game -PWPsychicPreview -PWAjax -PWFracture. Add -PWSelfTest to check the landing, portal and fall recovery. F toggles flight. Walk through the large ring, then the west and east relays to complete the circuit. The city and its mission timers stay outside this exploration mode.
+Use Play The Fracture V3.cmd from the private V3 kit. The PWF3 reader requires all 20 scene layers. V1 and V2 use separate data folders. Check The Fracture V3.cmd tests layer registration and the traversal route. The Hollow surrounds the landing, the Spires rise above the crossing, Dead Transit sits at the east relay, Ground Zero surrounds the main gate and the Inversion hangs overhead. Only the three original gates teleport. The smaller tears are scenery.
+
+The private launcher supplies the scene data in Saved/FractureV3/Fracture.pwf and creates M_Fracture in /Game/PW/Fracture03. Use the launcher with the Ajax preview to open /Engine/Maps/Entry?game=/Script/ParagonWorld.PWFractureMode with -game -PWPsychicPreview -PWAjax -PWFracture. Add -PWSelfTest to check the landing, portal and fall recovery. F toggles flight. Walk through the large ring, then the west and east relays to complete the circuit. The city and its mission timers stay outside this exploration mode.
 
 ## Psychic preview
 
