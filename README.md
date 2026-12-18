@@ -198,9 +198,11 @@ F7 turns the comic-book ink on and off · F8 changes the city's look (afternoon,
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With
 nothing selected they go to the enemy under the crosshair, which then becomes your target.
 
-## The Fracture
+## The Fracture V2
 
-The private launcher supplies the scene data in Saved/Fracture/Fracture.pwf and creates M_Fracture in /Game/PW/Fracture01. Use the launcher with the Ajax preview to open /Engine/Maps/Entry?game=/Script/ParagonWorld.PWFractureMode with -game -PWPsychicPreview -PWAjax -PWFracture. Add -PWSelfTest to check the landing, portal and fall recovery. F toggles flight. Walk through the large ring, then the west and east relays to complete the circuit. The city and its mission timers stay outside this exploration mode.
+Use Play The Fracture V2.cmd from the private V2 kit. The PWF2 reader requires all 13 scene layers. V1 data is incompatible and stays in its own folder. Check The Fracture V2.cmd tests layer registration and the traversal route. The Hollow surrounds the landing, the Spires rise above the crossing, Dead Transit sits at the east relay, Ground Zero surrounds the main gate and the Inversion hangs overhead. Only the three original gates teleport. The smaller tears are scenery.
+
+The private launcher supplies the scene data in Saved/FractureV2/Fracture.pwf and creates M_Fracture in /Game/PW/Fracture02. Use the launcher with the Ajax preview to open /Engine/Maps/Entry?game=/Script/ParagonWorld.PWFractureMode with -game -PWPsychicPreview -PWAjax -PWFracture. Add -PWSelfTest to check the landing, portal and fall recovery. F toggles flight. Walk through the large ring, then the west and east relays to complete the circuit. The city and its mission timers stay outside this exploration mode.
 
 ## Psychic preview
 

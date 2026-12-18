@@ -623,6 +623,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 			{
 				APWFractureMode* ZoneMode = GetWorld()->GetAuthGameMode<APWFractureMode>();
 				Check(ZoneMode && ZoneMode->IsZoneReady(), TEXT("Fracture geometry loaded"));
+				Check(ZoneMode && ZoneMode->HasV2Layers(), TEXT("Fracture V2 scenery loaded"));
 				APWPlayerCharacter* Visitor = Hero();
 				if (!Visitor || !ZoneMode || !ZoneMode->IsZoneReady()) { return; }
 				FHitResult SurfaceHit;

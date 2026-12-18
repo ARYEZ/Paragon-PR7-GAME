@@ -5,6 +5,7 @@
 #include "GameFramework/PawnMovementComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/BoxComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/StaticMesh.h"
@@ -112,21 +113,33 @@ void APWFractureMode::InitGame(const FString& MapName, const FString& Options, F
 	}
 }
 
+bool APWFractureMode::HasV2Layers() const
+{
+	return Debris.IsValid() && StormBolts.IsValid() && GhostTowers.IsValid() && DriftSlabs.IsValid();
+}
+
 bool APWFractureMode::BuildZone()
 {
 	TArray<uint8> Bytes;
-	if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / TEXT("Fracture/Fracture.pwf")))) { return false; }
+	if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / TEXT("FractureV2/Fracture.pwf")))) { return false; }
 	FMemoryReader Input(Bytes);
 	uint32 Magic = 0;
 	Input << Magic;
-	if (Magic != 0x31465750u) { return false; }
-	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Fracture01/M_Fracture.M_Fracture"));
+	if (Magic != 0x32465750u) { return false; }
+	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Fracture02/M_Fracture.M_Fracture"));
 	if (!Surface) { return false; }
-	for (int32 Index = 0; Index < 4; ++Index)
+	for (int32 Index = 0; Index < 13; ++Index)
 	{
 		UStaticMeshComponent* Part = PWFracture::AddLayer(GetWorld(), Input, Surface, Index);
 		if (!Part) { return false; }
 		if (Index == 2) { Debris = Part; }
+		if (Index == 9) { StormBolts = Part; }
+		if (Index == 11) { GhostTowers = Part; }
+		if (Index == 12)
+		{
+			DriftSlabs = Part;
+			Part->SetBoundsScale(1.4f);
+		}
 	}
 	int32 Boxes = 0;
 	Input << Boxes;
@@ -161,6 +174,26 @@ bool APWFractureMode::BuildZone()
 			Glow->SetLightColor(Side < 0 ? FLinearColor(1.f, .015f, .31f) : FLinearColor(1.f, .22f, .03f));
 			Glow->SetIntensity(3400.f);
 			Glow->RegisterComponent();
+		}
+	}
+	// Keep distant silhouettes violet and the traversal lane clear.
+	UExponentialHeightFogComponent* ZoneMist = PWFracture::Place<UExponentialHeightFogComponent>(GetWorld(), FVector(0., 0., 150.));
+	ZoneMist->SetFogDensity(.016f);
+	ZoneMist->SetFogHeightFalloff(.16f);
+	ZoneMist->SetFogInscatteringColor(FLinearColor(.102f, .034f, .19f));
+	ZoneMist->SetStartDistance(550.f);
+	ZoneMist->SetFogMaxOpacity(.45f);
+	ZoneMist->RegisterComponent();
+	for (int32 Side : {-1, 1})
+	{
+		for (int32 Row : {0, 12, 40, 54, 92, 105})
+		{
+			UPointLightComponent* Marquee = PWFracture::Place<UPointLightComponent>(GetWorld(), FVector(Row * 100., Side * 608., 238.));
+			Marquee->SetCastShadows(false);
+			Marquee->SetAttenuationRadius(585.f);
+			Marquee->SetLightColor(Side < 0 ? FLinearColor(.15f, .55f, 1.f) : FLinearColor(1.f, .27f, .045f));
+			Marquee->SetIntensity(2400.f);
+			Marquee->RegisterComponent();
 		}
 	}
 	APostProcessVolume* LookVolume = GetWorld()->SpawnActor<APostProcessVolume>();
@@ -198,6 +231,16 @@ void APWFractureMode::BeginPlay()
 void APWFractureMode::UpdateFracture()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
+	// These layers are visual only. Collision and gate timing remain stationary.
+	if (StormBolts.IsValid())
+	{
+		const double PhaseTime = FMath::Fmod(Now, 11.7);
+		StormBolts->SetVisibility(PhaseTime < .32 || (PhaseTime > 6.4 && PhaseTime < 6.9));
+	}
+	if (GhostTowers.IsValid())
+	{
+		GhostTowers->SetWorldLocation(FVector(32. * FMath::Sin(Now * .84), 0., 55. * FMath::Sin(Now * .55)));
+	}
 	if (Debris.IsValid()) { Debris->SetWorldLocation(FVector(0., 0., 78. * FMath::Sin(Now * .62))); }
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	APawn* Traveller = PC ? PC->GetPawn() : nullptr;
