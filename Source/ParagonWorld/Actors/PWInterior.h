@@ -71,6 +71,10 @@ public:
 	int32 GetNumReachable() const { return NumReachable; }
 	/** A place under an open sky, hung above the city and lit by the city's own sun. */
 	bool IsOpenAir() const { return Def.bOpenAir && !bBare; }
+	/** How strong the light that goes with the hero is here (0: there is none). */
+	float GetFillLight() const;
+	void UpdateFill();
+	UStaticMeshComponent* AddGlow(const FVector& Centre, const FVector& Size, const FLinearColor& Color);
 	/** How many of those the hero can walk to but villains cannot path to from the way in. */
 	int32 GetNumHeroOnly() const { return NumHeroOnly; }
 	/**
@@ -121,6 +125,9 @@ protected:
 	FRotator EntryRotation = FRotator::ZeroRotator;
 	TArray<FPWInteriorSpot> Floor;
 	int32 NumReachable = 0;
+
+	/** Goes with the hero through rooms that have no lamps of their own. */
+	UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> Fill;
 	int32 NumHeroOnly = 0;
 	int32 NumLamps = 0;
 	int32 NumLampsFreed = 0;

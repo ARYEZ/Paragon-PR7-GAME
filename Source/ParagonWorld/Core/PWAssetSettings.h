@@ -573,6 +573,13 @@ struct FPWInteriorSettings
 	UPROPERTY(EditAnywhere, Category = "Interior")
 	bool bOwnSky = true;
 
+	/**
+	 * A soft light that goes with the hero, for a place with rooms that have no lamps of their own (they were lit by
+	 * lighting worked out ahead of time, which this game does not use). 0: none. 1: enough to see the room by.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Interior")
+	float FillLight = 0.f;
+
 	/** A place under an open sky: it is hung high above the city instead of put under the streets, where its sun cannot reach. */
 	UPROPERTY(EditAnywhere, Category = "Interior")
 	bool bOpenAir = false;

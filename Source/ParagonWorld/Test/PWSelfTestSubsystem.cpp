@@ -7584,6 +7584,14 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 			GM()->TryInteract(H);
 			const APWCityLook* Look = APWCityLook::Get(this);
 			Check(GM()->IsHeroInside() && In->Contains(H->GetActorLocation()) && FVector::Dist(H->GetActorLocation(), In->GetEntry()) < 400.f, FString::Printf(TEXT("Doors (%s): E at the door puts the hero inside, at the way in"), Job.Name));
+			if (j == 0)
+			{
+				Check(In->GetFillLight() > 0.f, TEXT("Doors: in a place with unlit rooms a soft light goes with the hero"));
+			}
+			if (Job.bBare)
+			{
+				Check(In->GetFillLight() == 0.f, TEXT("Doors: the plain rooms have lamps of their own and need no such light"));
+			}
 			if (In->IsOpenAir())
 			{
 				Check(Look && !Look->IsIndoors() && H->GetActorLocation().Z > 20000.f, FString::Printf(TEXT("Doors (%s): a place under an open sky hangs high above the city and keeps the city's sun"), Job.Name));
@@ -7634,7 +7642,7 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 				APWEnemySpawnGroup* Lair = GM()->GetMissionGroup();
 				APWEnemyCharacter* Boss = Lair ? Lair->GetBoss() : nullptr;
 				Check(Boss && Lair->IsIndoor() && In->Contains(Boss->GetActorLocation()), FString::Printf(TEXT("Doors (%s): the boss waits at the far end (%s)"), Job.Name, Boss ? *Boss->GetCharacterName().ToString() : TEXT("none")));
-				if (Boss) { Note(FString::Printf(TEXT("the boss is %.0f m on foot from the way in"), FVector::Dist(Boss->GetActorLocation(), In->GetEntry()) / 100.f)); }
+				if (Boss) { Note(FString::Printf(TEXT("the boss is %.0f m from the way in, in a straight line"), FVector::Dist(Boss->GetActorLocation(), In->GetEntry()) / 100.f)); }
 				for (APWEnemyCharacter* V : AliveMembers(Lair)) { UPWCombatLibrary::ApplyDamage(H, V, 100000000.f); }
 			}
 			else if (Job.Kind == 1)

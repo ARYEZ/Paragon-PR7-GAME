@@ -19,7 +19,10 @@
 #include "Engine/PostProcessVolume.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerStart.h"
+#include "Kismet/GameplayStatics.h"
+#include "Actors/PWPowerVisual.h"
 #include "GameFramework/WorldSettings.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
@@ -41,6 +44,22 @@ APWInterior::APWInterior()
 	{
 		BlockMesh = Cube.Object;
 	}
+	Fill = CreateDefaultSubobject<UPointLightComponent>(TEXT("Fill"));
+	Fill->SetupAttachment(RootComponent);
+	Fill->SetMobility(EComponentMobility::Movable);
+	Fill->SetCastShadows(false);
+	// The same on a wall four metres off as on the hero's shoulders: a glow about them, not a torch.
+	Fill->bUseInverseSquaredFalloff = false;
+	Fill->LightFalloffExponent = 2.2f;
+	Fill->SetAttenuationRadius(1200.f);
+	Fill->SetLightColor(FLinearColor(0.82f, 0.9f, 1.f));
+	Fill->SetIntensity(0.f);
+	Fill->SetVisibility(false);
+}
+
+float APWInterior::GetFillLight() const
+{
+	return Fill && Fill->IsVisible() ? Fill->Intensity : 0.f;
 }
 
 void APWInterior::Open(const FPWInteriorSettings& InDef)
@@ -78,10 +97,25 @@ void APWInterior::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+void APWInterior::UpdateFill()
+{
+	const APawn* Hero = bHeroInside && Def.FillLight > 0.f && !bBare ? UGameplayStatics::GetPlayerPawn(this, 0) : nullptr;
+	if (Fill->IsVisible() != (Hero != nullptr))
+	{
+		Fill->SetVisibility(Hero != nullptr);
+		Fill->SetIntensity(Hero ? 0.22f * Def.FillLight : 0.f);
+	}
+	if (Hero)
+	{
+		Fill->SetWorldLocation(Hero->GetActorLocation() + FVector(0.f, 0.f, 150.f));
+	}
+}
+
 void APWInterior::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	StateTime += DeltaSeconds;
+	UpdateFill();
 
 	if (State == EPWInteriorState::Loading)
 	{
@@ -229,12 +263,31 @@ UStaticMeshComponent* APWInterior::AddBlock(const FVector& Centre, const FVector
 	return Block;
 }
 
+UStaticMeshComponent* APWInterior::AddGlow(const FVector& Centre, const FVector& Size, const FLinearColor& Color)
+{
+	// A lit panel: seen, never bumped into.
+	UStaticMeshComponent* Block = NewObject<UStaticMeshComponent>(this);
+	Block->SetStaticMesh(BlockMesh);
+	Block->SetMobility(EComponentMobility::Movable);
+	Block->SetupAttachment(RootComponent);
+	Block->SetRelativeLocation(Centre);
+	Block->SetRelativeScale3D(Size / 100.f);
+	Block->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Block->SetCanEverAffectNavigation(false);
+	Block->SetCastShadow(false);
+	Block->RegisterComponent();
+	APWPowerVisual::ApplyGlow(Block, Color, 1.f);
+	return Block;
+}
+
 void APWInterior::BuildBare()
 {
 	bBare = true;
 	// Three rooms in a row, joined by wide doorways that are not in line, with a lamp in each.
 	const float Long = 5400.f, Wide = 3000.f, High = 480.f, Thick = 60.f;
-	const FLinearColor FloorColor(0.09f, 0.09f, 0.1f), WallColor(0.16f, 0.15f, 0.15f), TrimColor(0.5f, 0.12f, 0.08f);
+	const FLinearColor FloorColor(0.05f, 0.052f, 0.06f), WallColor(0.2f, 0.2f, 0.21f), TrimColor(0.5f, 0.12f, 0.08f);
+	const FLinearColor DadoColor(0.07f, 0.075f, 0.09f), CrateColor(0.22f, 0.15f, 0.07f), SteelColor(0.1f, 0.11f, 0.13f);
+	const FLinearColor White(1.f, 0.93f, 0.8f), Amber(1.f, 0.45f, 0.1f), Red(1.f, 0.12f, 0.08f);
 	AddBlock(FVector(0.f, 0.f, -Thick * 0.5f), FVector(Long, Wide, Thick), FloorColor);
 	AddBlock(FVector(0.f, 0.f, High + Thick * 0.5f), FVector(Long, Wide, Thick), WallColor);
 	AddBlock(FVector(0.f, Wide * 0.5f, High * 0.5f), FVector(Long, Thick, High), WallColor);
@@ -251,9 +304,33 @@ void APWInterior::BuildBare()
 		AddBlock(FVector(X, (Wide * 0.5f + RightStart) * 0.5f, High * 0.5f), FVector(Thick, Wide * 0.5f - RightStart, High), WallColor);
 		AddBlock(FVector(X, DoorY, High - 40.f), FVector(Thick + 10.f, Door, 80.f), TrimColor);
 	}
+	// A back-of-house look: a dark band along the foot of the long walls with a line of light over it, pillars against
+	// the walls, a painted line on the floor from door to door, and a lit panel under every lamp.
+	for (const float Side : { -1.f, 1.f })
+	{
+		const float Y = Side * (Wide * 0.5f - Thick * 0.5f - 6.f);
+		AddBlock(FVector(0.f, Y, 55.f), FVector(Long - Thick, 12.f, 110.f), DadoColor)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		AddGlow(FVector(0.f, Y - Side * 2.f, 116.f), FVector(Long - Thick * 2.f, 6.f, 5.f), Amber * 0.5f);
+		for (int32 p = 0; p < 6; ++p)
+		{
+			const float PX = -Long * 0.5f + (p + 0.5f) * Long / 6.f + (p % 2 == 0 ? -260.f : 260.f);
+			AddBlock(FVector(PX, Side * (Wide * 0.5f - Thick * 0.5f - 35.f), High * 0.5f), FVector(70.f, 70.f, High), SteelColor);
+		}
+	}
+	AddGlow(FVector(0.f, 0.f, 0.6f), FVector(Long - 700.f, 14.f, 1.2f), Amber * 0.25f);
+	// The far wall, where whoever the hero came for is waiting: a red sign over it.
+	AddGlow(FVector(Long * 0.5f - Thick * 0.5f - 4.f, 0.f, High - 110.f), FVector(6.f, 900.f, 46.f), Red * 0.6f);
 	for (int32 i = 0; i < 3; ++i)
 	{
 		const float X = (i - 1) * Long / 3.f;
+		AddGlow(FVector(X, 0.f, High - 6.f), FVector(520.f, 160.f, 8.f), i == 2 ? Red * 0.8f : White);
+		// Stores: crates in stacks of different heights, some against the walls and some out on the floor.
+		const float Turn = i == 1 ? -1.f : 1.f;
+		AddBlock(FVector(X - 520.f, Turn * 1150.f, 60.f), FVector(150.f, 150.f, 120.f), CrateColor);
+		AddBlock(FVector(X - 520.f, Turn * 1150.f, 170.f), FVector(120.f, 120.f, 100.f), CrateColor * 0.8f);
+		AddBlock(FVector(X - 360.f, Turn * 1190.f, 45.f), FVector(110.f, 110.f, 90.f), CrateColor * 1.15f);
+		AddBlock(FVector(X + 560.f, -Turn * 1100.f, 75.f), FVector(200.f, 320.f, 150.f), SteelColor);
+		AddBlock(FVector(X + 560.f, -Turn * 1100.f, 190.f), FVector(160.f, 150.f, 80.f), CrateColor);
 		// Something to fight around, and to hide behind.
 		AddBlock(FVector(X + 250.f, (i == 1 ? -1.f : 1.f) * 600.f, 60.f), FVector(260.f, 420.f, 120.f), TrimColor);
 		AddBlock(FVector(X - 420.f, (i == 1 ? 1.f : -1.f) * 800.f, 110.f), FVector(180.f, 180.f, 220.f), WallColor);
@@ -527,6 +604,7 @@ void APWInterior::SetHeroInside(bool bInside)
 		return;
 	}
 	bHeroInside = bInside;
+	UpdateFill();
 	// A place under an open sky, hung above the city, is lit by the city's own sun and sky: one look for the whole game.
 	const bool bShowSky = bInside && Def.bOwnSky && !Def.bOpenAir;
 	for (USceneComponent* Piece : SkyPieces)
