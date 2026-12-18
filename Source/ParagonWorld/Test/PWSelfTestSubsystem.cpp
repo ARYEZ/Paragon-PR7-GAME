@@ -7643,6 +7643,7 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 			else
 			{
 				Check(In->IsMoodOn(), FString::Printf(TEXT("Doors (%s): inside, the picture takes on the mood of the place"), Job.Name));
+				Check(In->GetKeyLight() > 0.f, FString::Printf(TEXT("Doors (%s): a light for people only is on, so nobody is a black shape in a lit room"), Job.Name));
 				if (Job.Map == 1) { Check(In->IsHazeOn() && In->GetNumDressing() > 0, FString::Printf(TEXT("Doors (%s): the Undercroft has haze in its air and our lamps and benches in its bare rooms (%d)"), Job.Name, In->GetNumDressing())); }
 				if (Job.Map == 2) { Check(!In->IsHazeOn(), TEXT("Doors: under the open sky the city's own fog is left alone")); }
 			}
@@ -7738,6 +7739,7 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 			APWInterior* In = GM() ? GM()->GetInterior() : nullptr;
 			if (!H || !In || !GM()->IsHeroInside()) { return; }
 			Check(In->Contains(H->GetActorLocation()) && !H->IsDead() && H->GetActorLocation().Z > In->GetEntry().Z - 100.f, FString::Printf(TEXT("Doors (%s): the hero stays inside, standing on the floor"), Job.Name));
+			if (!Job.bBare) { Check(In->GetNumKeyLit() >= 2 && H->GetMesh() && H->GetMesh()->LightingChannels.bChannel1, FString::Printf(TEXT("Doors (%s): that light falls on the hero and on the villains (%d people so far)"), Job.Name, In->GetNumKeyLit())); }
 			// Fight through to the back.
 			for (const TWeakObjectPtr<APWEnemySpawnGroup>& Group : GM()->GetInteriorGroups())
 			{

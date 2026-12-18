@@ -19,6 +19,9 @@
 #include "Engine/PostProcessVolume.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/MeshComponent.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
@@ -55,6 +58,19 @@ APWInterior::APWInterior()
 	Fill->SetLightColor(FLinearColor(0.82f, 0.9f, 1.f));
 	Fill->SetIntensity(0.f);
 	Fill->SetVisibility(false);
+
+	// The light for people only: it is on a channel of its own that only people are given.
+	KeyLamp = CreateDefaultSubobject<UPointLightComponent>(TEXT("Key"));
+	KeyLamp->SetupAttachment(RootComponent);
+	KeyLamp->SetMobility(EComponentMobility::Movable);
+	KeyLamp->SetCastShadows(false);
+	KeyLamp->bUseInverseSquaredFalloff = false;
+	KeyLamp->LightFalloffExponent = 1.6f;
+	KeyLamp->SetAttenuationRadius(2200.f);
+	KeyLamp->SetLightColor(FLinearColor(1.f, 0.96f, 0.9f));
+	KeyLamp->SetLightingChannels(false, true, false);
+	KeyLamp->SetIntensity(0.f);
+	KeyLamp->SetVisibility(false);
 
 	Haze = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("Haze"));
 	Haze->SetupAttachment(RootComponent);
@@ -230,8 +246,52 @@ void APWInterior::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+float APWInterior::GetKeyLight() const
+{
+	return KeyLamp && KeyLamp->IsVisible() ? KeyLamp->Intensity : 0.f;
+}
+
 void APWInterior::UpdateFill()
 {
+	const bool bKey = bHeroInside && Def.KeyLight > 0.f && !bBare;
+	if (KeyLamp->IsVisible() != bKey)
+	{
+		KeyLamp->SetVisibility(bKey);
+		KeyLamp->SetIntensity(bKey ? 1.1f * Def.KeyLight : 0.f);
+		KeyTime = 0.f;
+	}
+	if (bKey)
+	{
+		const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+		const APawn* Lit = UGameplayStatics::GetPlayerPawn(this, 0);
+		if (Camera && Lit)
+		{
+			// Over the camera's right shoulder: light from the front and a little to one side gives a face its shape.
+			const FRotator View(0.f, Camera->GetCameraRotation().Yaw, 0.f);
+			KeyLamp->SetWorldLocation(Lit->GetActorLocation() - View.Vector() * 320.f + FRotationMatrix(View).GetUnitAxis(EAxis::Y) * 220.f + FVector(0.f, 0.f, 190.f));
+		}
+		// Whoever is in here is put on that light's channel, now and then (villains come and go).
+		KeyTime -= GetWorld()->GetDeltaSeconds();
+		if (KeyTime <= 0.f)
+		{
+			KeyTime = 0.5f;
+			for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+			{
+				if (!Contains(It->GetActorLocation())) { continue; }
+				TInlineComponentArray<UMeshComponent*> Meshes(*It);
+				bool bNew = false;
+				for (UMeshComponent* Mesh : Meshes)
+				{
+					if (!Mesh->LightingChannels.bChannel1)
+					{
+						Mesh->SetLightingChannels(Mesh->LightingChannels.bChannel0, true, Mesh->LightingChannels.bChannel2);
+						bNew = true;
+					}
+				}
+				NumKeyLit += bNew ? 1 : 0;
+			}
+		}
+	}
 	const APawn* Hero = bHeroInside && Def.FillLight > 0.f && !bBare ? UGameplayStatics::GetPlayerPawn(this, 0) : nullptr;
 	if (Fill->IsVisible() != (Hero != nullptr))
 	{

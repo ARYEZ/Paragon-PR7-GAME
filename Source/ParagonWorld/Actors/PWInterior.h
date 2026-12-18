@@ -73,6 +73,10 @@ public:
 	bool IsOpenAir() const { return Def.bOpenAir && !bBare; }
 	/** How strong the light that goes with the hero is here (0: there is none). */
 	float GetFillLight() const;
+	/** How strong the light that falls on people only is (0: there is none). */
+	float GetKeyLight() const;
+	/** How many people that light has been set to fall on so far. */
+	int32 GetNumKeyLit() const { return NumKeyLit; }
 	void UpdateFill();
 	/** The picture grade and the haze of this place: on while the hero is in it. */
 	void UpdateMood();
@@ -140,6 +144,9 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> Fill;
 	UPROPERTY(Transient) TObjectPtr<APostProcessVolume> Mood;
 	UPROPERTY(Transient) TObjectPtr<class UExponentialHeightFogComponent> Haze;
+	UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> KeyLamp;
+	float KeyTime = 0.f;
+	int32 NumKeyLit = 0;
 	int32 NumHeroOnly = 0;
 	int32 NumLamps = 0;
 	int32 NumLampsFreed = 0;

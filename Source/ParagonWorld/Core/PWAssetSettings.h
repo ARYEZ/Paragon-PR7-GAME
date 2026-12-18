@@ -581,6 +581,13 @@ struct FPWInteriorSettings
 	float FillLight = 0.f;
 
 	/**
+	 * A light from over the camera's shoulder that falls on people only (the hero, villains, hostages), never on walls:
+	 * so nobody is a black shape against a lit room, and the room keeps its own light. 0: none. 1: plainly lit.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Interior")
+	float KeyLight = 0.f;
+
+	/**
 	 * The most banners, wall lamps and benches (our own models) put along the bare walls of this place. 0: none.
 	 * For a map whose walls are plain; they stand tight against a wall, out of everyone's way.
 	 */
