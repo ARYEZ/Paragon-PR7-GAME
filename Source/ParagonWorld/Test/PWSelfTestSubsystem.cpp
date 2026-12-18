@@ -1456,13 +1456,29 @@ void UPWSelfTestSubsystem::BuildSteps()
 		{
 			APWInterior* In = GM() ? GM()->GetInterior() : nullptr;
 			if (!In) { Note(TEXT("INTERIOR none")); return; }
-			Note(FString::Printf(TEXT("INTERIOR %s state=%d bare=%d bounds=%s .. %s floor=%d reachable=%d entry=%s yaw=%.0f sky=%d slot=%s"), *In->GetPlaceName(), (int32)In->GetState(), In->IsBare(),
-				*In->GetBounds().Min.ToCompactString(), *In->GetBounds().Max.ToCompactString(), In->GetFloor().Num(), In->GetNumReachable(), *In->GetEntry().ToCompactString(), In->GetEntryRotation().Yaw, In->GetNumSkyPieces(), *GM()->GetInteriorSlot().ToCompactString()));
+			Note(FString::Printf(TEXT("INTERIOR %s state=%d bare=%d bounds=%s .. %s floor=%d reachable=%d (hero only %d) entry=%s yaw=%.0f sky=%d slot=%s"), *In->GetPlaceName(), (int32)In->GetState(), In->IsBare(),
+				*In->GetBounds().Min.ToCompactString(), *In->GetBounds().Max.ToCompactString(), In->GetFloor().Num(), In->GetNumReachable(), In->GetNumHeroOnly(), *In->GetEntry().ToCompactString(), In->GetEntryRotation().Yaw, In->GetNumSkyPieces(), *GM()->GetInteriorSlot().ToCompactString()));
 			FString Csv;
-			for (const FPWInteriorSpot& Spot : In->GetFloor()) { Csv += FString::Printf(TEXT("%.0f,%.0f,%.0f,%.0f\n"), Spot.Location.X, Spot.Location.Y, Spot.Location.Z, Spot.Walk); }
+			for (const FPWInteriorSpot& Spot : In->GetFloor()) { Csv += FString::Printf(TEXT("%.0f,%.0f,%.0f,%.0f,%d\n"), Spot.Location.X, Spot.Location.Y, Spot.Location.Z, Spot.Walk, Spot.bHeroOnly ? 1 : 0); }
 			FFileHelper::SaveStringToFile(Csv, *(FPaths::ProjectSavedDir() / TEXT("SelfTest/interior_floor.csv")));
 			Spots = In->PickSpots(9, 900.f);
 			Spots.Insert(In->GetEntry(), 0);
+			{
+				// -PWSpots=x:y:z/x:y:z (the map's own coordinates) looks at chosen places instead.
+				FString Wanted;
+				if (FParse::Value(FCommandLine::Get(), TEXT("PWSpots="), Wanted))
+				{
+					TArray<FString> Parts;
+					Wanted.ParseIntoArray(Parts, TEXT("/"));
+					Spots.Reset();
+					for (const FString& Part : Parts)
+					{
+						TArray<FString> N;
+						Part.ParseIntoArray(N, TEXT(":"));
+						if (N.Num() == 3) { Spots.Add(In->GetActorLocation() + FVector(FCString::Atof(*N[0]), FCString::Atof(*N[1]), FCString::Atof(*N[2]))); }
+					}
+				}
+			}
 			for (const FVector& Spot : Spots) { Note(FString::Printf(TEXT("INTERIOR spot %s"), *Spot.ToCompactString())); }
 			In->SetHeroInside(true);
 			TeleportHero(In->GetEntry());
@@ -7488,6 +7504,7 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 		{ TEXT("raid"), 0, 1, false, TEXT("75_door_undercroft") },
 		{ TEXT("evidence"), 1, 0, false, TEXT("76_door_annex") },
 		{ TEXT("hostage"), 2, 1, false, TEXT("77_door_hostage") },
+		{ TEXT("raid under the open sky"), 0, 2, false, TEXT("79_door_terrace") },
 		{ TEXT("raid without the map packs"), 0, 0, true, TEXT("78_door_plain_rooms") } };
 	for (int32 j = 0; j < UE_ARRAY_COUNT(DoorJobs); ++j)
 	{
@@ -7561,7 +7578,14 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 			GM()->TryInteract(H);
 			const APWCityLook* Look = APWCityLook::Get(this);
 			Check(GM()->IsHeroInside() && In->Contains(H->GetActorLocation()) && FVector::Dist(H->GetActorLocation(), In->GetEntry()) < 400.f, FString::Printf(TEXT("Doors (%s): E at the door puts the hero inside, at the way in"), Job.Name));
-			Check(Look && Look->IsIndoors() && Look->GetNumOutdoorPieces() > 0, FString::Printf(TEXT("Doors (%s): the city's sun, sky and fog are off while the hero is inside"), Job.Name));
+			if (In->IsOpenAir())
+			{
+				Check(Look && !Look->IsIndoors() && H->GetActorLocation().Z > 20000.f, FString::Printf(TEXT("Doors (%s): a place under an open sky hangs high above the city and keeps the city's sun"), Job.Name));
+			}
+			else
+			{
+				Check(Look && Look->IsIndoors() && Look->GetNumOutdoorPieces() > 0, FString::Printf(TEXT("Doors (%s): the city's sun, sky and fog are off while the hero is inside"), Job.Name));
+			}
 			AActor* Marker = GM()->GetObjectiveActor();
 			Check(Marker && In->Contains(Marker->GetActorLocation()) && Marker != GM()->GetExitDoor(), FString::Printf(TEXT("Doors (%s): inside, the marker points at what the hero came for"), Job.Name));
 			H->AddDamageResistance(0.95f, 30.f);
@@ -7625,7 +7649,7 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 			APWPlayerCharacter* H = Hero();
 			APWContactNPC* Dask = GM() ? GM()->GetBreachContact() : nullptr;
 			if (!H || !Dask || !GM()->IsMissionInside()) { return; }
-			Check(!GM()->IsHeroInside() && H->GetActorLocation().Z > -2000.f && !H->IsDead(), FString::Printf(TEXT("Doors (%s): the hero is still on the street a moment later"), Job.Name));
+			Check(!GM()->IsHeroInside() && H->GetActorLocation().Z > -2000.f && H->GetActorLocation().Z < 20000.f && !H->IsDead(), FString::Printf(TEXT("Doors (%s): the hero is still on the street a moment later"), Job.Name));
 			H->BreakFree(5.f);
 			TeleportHero(Dask->GetActorLocation() + Dask->GetActorForwardVector() * 180.f);
 		});

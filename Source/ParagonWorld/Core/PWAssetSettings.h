@@ -572,6 +572,10 @@ struct FPWInteriorSettings
 	/** The map's own sun, sky and fog are used inside (for a map that is a place under an open sky). Off: only its lamps. */
 	UPROPERTY(EditAnywhere, Category = "Interior")
 	bool bOwnSky = true;
+
+	/** A place under an open sky: it is hung high above the city instead of put under the streets, where its sun cannot reach. */
+	UPROPERTY(EditAnywhere, Category = "Interior")
+	bool bOpenAir = false;
 };
 
 /**

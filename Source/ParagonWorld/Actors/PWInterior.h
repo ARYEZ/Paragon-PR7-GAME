@@ -30,6 +30,8 @@ struct FPWInteriorSpot
 	FVector Location = FVector::ZeroVector;
 	/** -1: cannot be reached from the way in. */
 	float Walk = -1.f;
+	/** The hero can walk here, but the widest villains cannot find a path here from the way in (a narrow door, a round tunnel). */
+	bool bHeroOnly = false;
 };
 
 /**
@@ -67,11 +69,15 @@ public:
 	/** Every piece of floor that was found, reachable or not. */
 	const TArray<FPWInteriorSpot>& GetFloor() const { return Floor; }
 	int32 GetNumReachable() const { return NumReachable; }
+	/** A place under an open sky, hung above the city and lit by the city's own sun. */
+	bool IsOpenAir() const { return Def.bOpenAir && !bBare; }
+	/** How many of those the hero can walk to but villains cannot path to from the way in. */
+	int32 GetNumHeroOnly() const { return NumHeroOnly; }
 	/**
 	 * Places for encounters: reachable from the way in, with room to stand, at least MinApart from each other
 	 * and from the way in. Nearest first on foot; the last one is the deepest point of the map.
 	 */
-	TArray<FVector> PickSpots(int32 Count, float MinApart) const;
+	TArray<FVector> PickSpots(int32 Count, float MinApart, bool bVillainPathOnly = false) const;
 
 	/** Switches between the city's sky and the map's own. */
 	void SetHeroInside(bool bInside);
@@ -86,6 +92,9 @@ public:
 	/** How deep under the streets the insides are put. */
 	static constexpr float Depth = 12000.f;
 
+	/** How high above the streets a place under an open sky is hung. */
+	static constexpr float Height = 45000.f;
+
 protected:
 	void OnMapIn();
 	void BuildBare();
@@ -93,6 +102,8 @@ protected:
 	void FindFloor();
 	/** Path length on foot, or -1. */
 	float WalkLength(const FVector& From, const FVector& To) const;
+	/** Spreads out from the way in as a person on foot would, and marks the floor that reaches. */
+	void WalkAsHero();
 
 	FPWInteriorSettings Def;
 	EPWInteriorState State = EPWInteriorState::Idle;
@@ -110,6 +121,7 @@ protected:
 	FRotator EntryRotation = FRotator::ZeroRotator;
 	TArray<FPWInteriorSpot> Floor;
 	int32 NumReachable = 0;
+	int32 NumHeroOnly = 0;
 	int32 NumLamps = 0;
 	int32 NumLampsFreed = 0;
 };

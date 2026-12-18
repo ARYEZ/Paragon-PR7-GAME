@@ -365,6 +365,13 @@ void APWInterior::FindFloor()
 	}
 	NumReachable = Measure(Start);
 	Entry = Start;
+	NumHeroOnly = 0;
+	// These maps were not built for wide villains: where their paths stop at a narrow door or a round tunnel, the hero can
+	// often simply walk on. Floor like that is used too, so more of the place gets played in.
+	if (NumReachable * 2 < Floor.Num())
+	{
+		WalkAsHero();
+	}
 	if (!bGiven)
 	{
 		// Look into the map: towards the middle of the floor that can be reached.
@@ -374,14 +381,105 @@ void APWInterior::FindFloor()
 	}
 }
 
-TArray<FVector> APWInterior::PickSpots(int32 Count, float MinApart) const
+void APWInterior::WalkAsHero()
+{
+	UWorld* World = GetWorld();
+	const float Cell = 60.f;
+	const float Layer = 150.f;
+	const int32 MaxCells = 70000;
+	const FBox Limit = Bounds.ExpandBy(100.f);
+	const FCollisionObjectQueryParams Solid(ECC_WorldStatic);
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(PWInteriorWalk), false);
+	const FCollisionShape Body = FCollisionShape::MakeCapsule(30.f, 75.f);
+
+	struct FStep { FVector At; float Walked; };
+	TMap<FIntVector, FVector2f> Seen;	// height of the floor there, and how far on foot from the way in
+	TArray<FStep> Queue;
+	auto KeyOf = [&](const FVector& P) { return FIntVector(FMath::RoundToInt32(P.X / Cell), FMath::RoundToInt32(P.Y / Cell), FMath::FloorToInt32(P.Z / Layer)); };
+
+	FHitResult Ground;
+	if (!World->LineTraceSingleByObjectType(Ground, Entry + FVector(0.f, 0.f, 80.f), Entry - FVector(0.f, 0.f, 150.f), Solid, Params))
+	{
+		return;
+	}
+	Queue.Add({ FVector(FMath::RoundToFloat(Entry.X / Cell) * Cell, FMath::RoundToFloat(Entry.Y / Cell) * Cell, Ground.ImpactPoint.Z), 0.f });
+	Seen.Add(KeyOf(Queue[0].At), FVector2f(Queue[0].At.Z, 0.f));
+	static const FVector Sides[] = { FVector(1.f, 0.f, 0.f), FVector(-1.f, 0.f, 0.f), FVector(0.f, 1.f, 0.f), FVector(0.f, -1.f, 0.f) };
+	for (int32 Head = 0; Head < Queue.Num() && Seen.Num() < MaxCells; ++Head)
+	{
+		const FStep From = Queue[Head];
+		for (const FVector& Side : Sides)
+		{
+			const FVector Over = From.At + Side * Cell;
+			if (!Limit.IsInside(Over))
+			{
+				continue;
+			}
+			// A step down, or up as high as a hero hops without thinking (a kerb, a rail, a crate), on to something flat enough to stand on...
+			FHitResult Under;
+			if (!World->LineTraceSingleByObjectType(Under, Over + FVector(0.f, 0.f, 105.f), Over - FVector(0.f, 0.f, 120.f), Solid, Params) || Under.bStartPenetrating || Under.ImpactNormal.Z < 0.6f)
+			{
+				continue;
+			}
+			const FVector To(Over.X, Over.Y, Under.ImpactPoint.Z);
+			const FIntVector Key = KeyOf(To);
+			if (Seen.Contains(Key))
+			{
+				continue;
+			}
+			// ...with room for a body there.
+			if (World->OverlapAnyTestByObjectType(To + FVector(0.f, 0.f, 75.f + 22.f), FQuat::Identity, Solid, Body, Params))
+			{
+				continue;
+			}
+			Seen.Add(Key, FVector2f(To.Z, From.Walked + Cell));
+			Queue.Add({ To, From.Walked + Cell });
+		}
+	}
+
+	for (FPWInteriorSpot& Spot : Floor)
+	{
+		if (Spot.Walk >= 0.f)
+		{
+			continue;
+		}
+		float Best = -1.f;
+		for (int32 dx = -1; dx <= 1; ++dx)
+		{
+			for (int32 dy = -1; dy <= 1; ++dy)
+			{
+				for (int32 dz = -1; dz <= 1; ++dz)
+				{
+					const FIntVector Key = KeyOf(Spot.Location) + FIntVector(dx, dy, dz);
+					const FVector2f* Cellar = Seen.Find(Key);
+					if (Cellar && FMath::Abs(Cellar->X - Spot.Location.Z) < 70.f && (Best < 0.f || Cellar->Y < Best))
+					{
+						Best = Cellar->Y;
+					}
+				}
+			}
+		}
+		if (Best >= 0.f)
+		{
+			// (A walk along a grid is longer than the real one: about a fifth, on average.)
+			Spot.Walk = Best * 0.8f;
+			Spot.bHeroOnly = true;
+			++NumHeroOnly;
+			++NumReachable;
+		}
+	}
+	UE_LOG(LogParagonWorld, Display, TEXT("Interior %s: on foot the hero reaches %d more pieces of floor than villains can path to (%d steps tried)"), *Def.Name, NumHeroOnly, Seen.Num());
+}
+
+TArray<FVector> APWInterior::PickSpots(int32 Count, float MinApart, bool bVillainPathOnly) const
 {
 	const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
 	// Room to stand a group: floor a stride away on every side.
 	TArray<FPWInteriorSpot> Open;
 	for (const FPWInteriorSpot& Spot : Floor)
 	{
-		if (Spot.Walk < MinApart)
+		// (In a big place the first gang stands further in, so the hero has a moment to look round.)
+		if (Spot.Walk < (NumReachable > 60 ? FMath::Max(MinApart, 1100.f) : MinApart) || (bVillainPathOnly && Spot.bHeroOnly))
 		{
 			continue;
 		}
@@ -429,7 +527,8 @@ void APWInterior::SetHeroInside(bool bInside)
 		return;
 	}
 	bHeroInside = bInside;
-	const bool bShowSky = bInside && Def.bOwnSky;
+	// A place under an open sky, hung above the city, is lit by the city's own sun and sky: one look for the whole game.
+	const bool bShowSky = bInside && Def.bOwnSky && !Def.bOpenAir;
 	for (USceneComponent* Piece : SkyPieces)
 	{
 		if (!Piece) { continue; }
@@ -443,6 +542,6 @@ void APWInterior::SetHeroInside(bool bInside)
 	}
 	if (APWCityLook* Look = APWCityLook::Get(this))
 	{
-		Look->SetIndoors(bInside);
+		Look->SetIndoors(bInside && !Def.bOpenAir);
 	}
 }

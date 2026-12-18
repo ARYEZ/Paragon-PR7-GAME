@@ -92,6 +92,8 @@ void APWGameMode::ExpandNavigation()
 	Area.Max.Z += 1200.f;
 	// The insides of mission doors are far below the streets, and villains have to find their way about down there too.
 	Area += FBox::BuildAABB(InteriorSlot, FVector(11000.f, 11000.f, 6500.f));
+	// ...and the ones under an open sky are far above them.
+	Area += FBox::BuildAABB(FVector(InteriorSlot.X, InteriorSlot.Y, APWInterior::Height), FVector(11000.f, 11000.f, 6500.f));
 
 	const FBox Current = Volume->GetComponentsBoundingBox(true);
 	if (!Current.IsValid || Current.IsInside(Area))
@@ -231,7 +233,7 @@ APWInterior* APWGameMode::OpenInterior(int32 Index)
 	{
 		Def.Name = TEXT("the back rooms");
 	}
-	Interior = GetWorld()->SpawnActor<APWInterior>(APWInterior::StaticClass(), FTransform(InteriorSlot));
+	Interior = GetWorld()->SpawnActor<APWInterior>(APWInterior::StaticClass(), FTransform(FVector(InteriorSlot.X, InteriorSlot.Y, Def.bOpenAir ? APWInterior::Height : InteriorSlot.Z)));
 	if (Interior)
 	{
 		Interior->Open(Def);
@@ -459,7 +461,10 @@ void APWGameMode::PopulateInterior()
 	{
 		if (!It->IsIndoor()) { Template = *It; }
 	}
-	TArray<FVector> Spots = Interior->PickSpots(4, 750.f);
+	// A bigger place holds more gangs. Someone who has to be walked out is kept where the way back is plain: no round
+	// tunnels or tight doors between them and the way out.
+	const int32 Wanted = FMath::Clamp(Interior->GetNumReachable() / 16, 3, 7);
+	TArray<FVector> Spots = Interior->PickSpots(Wanted, 750.f, MissionType == EPWMissionType::Rescue);
 	if (Spots.Num() == 0)
 	{
 		Spots.Add(Interior->GetEntry() + Interior->GetEntryRotation().Vector() * 800.f);
@@ -651,9 +656,9 @@ void APWGameMode::UpdateDoors()
 			MoveHero(Hero, Interior->GetEntry(), Interior->GetEntryRotation());
 			ShowMessage(TEXT("You fell through the floor. Back at the way in."), FLinearColor(1.f, 0.6f, 0.4f), 4.f);
 		}
-		else if (!Interior->Contains(At) && At.Z < -2000.f && !Hero->IsDead())
+		else if (!Interior->Contains(At) && FMath::Abs(At.Z - Interior->GetActorLocation().Z) < 9000.f && !Hero->IsDead())
 		{
-			// Flew out through a gap in a wall or roof: there is nothing out there but the dark under the city.
+			// Flew out through a gap in a wall or roof, or off the edge: there is nothing out there.
 			MoveHero(Hero, Interior->GetEntry(), Interior->GetEntryRotation());
 			ShowMessage(TEXT("There is nothing out there. Back at the way in."), FLinearColor(1.f, 0.6f, 0.4f), 4.f);
 		}
