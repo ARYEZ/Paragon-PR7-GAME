@@ -15,6 +15,8 @@ or any other game, film or comic. Invent them.
 
 - **Pull requests only.** Work on a new branch of your own and open a pull request. Never push to
   `claude/festive-hamilton-26b7mi`, which is the main branch, never force-push, and do not merge your own work.
+  The one exception is the owner's own Claude Code session on the owner's PC, which can build and test the game:
+  the owner has told it to commit finished, tested work straight to the main branch and push it.
 - **One small task per pull request.** Do not tidy, rename or reformat code the task does not need.
 - **Say what you did not check.** The project cannot be built or run without Unreal Engine 5.8 on Windows and the
   asset packs. If you could not build it, write "not built" in the pull request. Never claim a test passed that
