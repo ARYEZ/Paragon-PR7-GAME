@@ -170,6 +170,8 @@ public:
 
 	/** 0..1. The strongest shake wins: many small hits at once never add up to an earthquake. */
 	void ShakeCamera(float Strength) { CameraShake = FMath::Max(CameraShake, FMath::Clamp(Strength, 0.f, 1.f)); }
+	void PushPsychicBeat(float Lens, float Twist, float Duration);
+	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
 	float GetCameraShake() const { return CameraShake; }
 	float GetViewWidth() const;
 	/** 0 at a sprint or slower, 1 at full flight or Super Speed. */
@@ -268,6 +270,10 @@ protected:
 	/** The moment of the "FlyPose" animation that is held in fast flight. */
 	UPROPERTY(EditDefaultsOnly, Category = "Animation") float FlyPoseTime = 1.9f;
 	bool bCracksWarm = false;
+	float BeatLens = 0.f;
+	float BeatRoll = 0.f;
+	float BeatLife = 0.f;
+	double BeatStart = 0.;
 	float CameraDip = 0.f;
 	float CameraDipSpeed = 0.f;
 	float LastFacing = 0.f;

@@ -193,6 +193,12 @@ nothing selected they go to the enemy under the crosshair, which then becomes yo
 
 ## Psychic preview
 
+FX 4 adds per-power lens and sound responses, illustrated impact holds, cast afterimages and ground fragments.
+Run the generator again to make eight original accents and a temporary ground mark in the test project.
+Use `pw.PsiWeight 0` for FX 3 on new casts, `pw.PsiRecoil 0` for no added lens motion or
+`pw.PsiBass 0` to mute the extra accents. Set each to 1 to restore. Add `-PWPsiWeightCheck`
+to the brush and volume checks for Burst timing. Verify audio and motion in regular play.
+
 Psychic FX 3 adds branching currents, trails, pose flashes, light and animated shells to the 18 powers.
 Run the material generator below again for the new PsiShell03 and PsiLens03 assets.
 Use `pw.PsiFX 2` for cinematic (default), `pw.PsiFX 1` for balanced, or `pw.PsiFX 0`

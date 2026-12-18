@@ -206,7 +206,7 @@ else
 return float4(rgb*saturate(Opacity)/max(Exposure,.0001),saturate(coverage*Opacity));
 """
 
-def build(name, shell=False, refract=False):
+def build(name, shell=False, refract=False, scar=False):
     folder = '/Game/PW/Psychic'
     path = folder + '/' + name
     if ue.EditorAssetLibrary.does_asset_exist(path):
@@ -243,7 +243,7 @@ def build(name, shell=False, refract=False):
         scalar.set_editor_property('default_value', initial)
         inputs[key] = scalar
     node = expression(ue.MaterialExpressionCustom, -530, 0)
-    node.set_editor_property('code', (SHELL if shell else BRUSH).strip())
+    node.set_editor_property('code', (SCAR if scar else SHELL if shell else BRUSH).strip())
     node.set_editor_property('output_type', ue.CustomMaterialOutputType.CMOT_FLOAT4)
     pins = []
     for key in inputs:
@@ -278,3 +278,104 @@ def build(name, shell=False, refract=False):
 build('M_PW_Brush01')
 build('M_PW_PsiShell03', True)
 build('M_PW_PsiLens03', True, True)
+
+SCAR = r"""
+float2 p = UV*2.-1.;
+float r = length(p);
+float angle = atan2(p.y,p.x+.00001);
+float edge = r+.024*sin(angle*9.)+.013*sin(angle*21.)+.012*cos(angle*39.);
+float rim = 1.-smoothstep(.012,.049,abs(edge-.536));
+float cuts = 0.;
+[unroll] for(int j=0;j<11;j++)
+{
+    float a = j*2.39996;
+    float2 axis = float2(cos(a),sin(a));
+    float u = dot(p,axis);
+    float v = dot(p,float2(-axis.y,axis.x));
+    v += .029*sin(23.*u+a)+.014*sin(59.*u+a*3.);
+    float endAt = .74+.18*sin(7.*a);
+    float w = .017*saturate(1.-u/endAt);
+    float d = min(abs(v),abs(v+.57*max(0.,u-.44))+.004);
+    cuts = max(cuts,(1.-smoothstep(w,w+.006,d))*smoothstep(.09,.31,u)*(1.-smoothstep(endAt-.05,endAt,u)));
+}
+float pit = 1.-smoothstep(.22,.55,edge);
+float soot = (1.-smoothstep(.44,.87,edge))*(.33+.13*sin(p.x*147.)*sin(p.y*99.));
+float alpha = saturate(pit*.65+rim*.35+cuts+soot)*Opacity;
+float heat = exp(-Seconds*3.4)*(cuts*1.8+rim*.53+pit*.23);
+float3 col = Tint.rgb*heat*Opacity + float3(.036,.024,.034)*alpha;
+return float4(col / max(.0001,Exposure),alpha);
+"""
+build('M_PW_Scar04', scar=True)
+
+# Original mono one-shots. Each contains its own late reflections so one
+# impact consumes one voice. No runtime synthesizer or continuous loops.
+def pressure_pcm(kind):
+    from math import sin, exp, pi, tanh
+    import random
+    from array import array
+    rng = random.Random(418 + kind)
+    rate = 32000
+    base, fall, life, snap, ring = [
+        (79, 145, .125, .83, 885), (50, 205, .25, .9, 550),
+        (43, 102, .34, .59, 281), (38, 80, .55, .46, 167),
+        (91, 43, .26, .36, 1230), (132, -51, .37, .08, 396),
+        (60, -35, .34, .14, 231), (63, 82, .285, .45, 713)
+    ][kind]
+    output = array('h')
+    dry = []
+    air = bass = 0.
+    for i in range(int(rate*(life*3.4+.31))):
+        t = i/rate
+        n = rng.uniform(-1,1)
+        air += .31*(n-air)
+        bass += .041*(air-bass)
+        phase = 2*pi*(base*t + fall*.039*(1-exp(-t/.039)))
+        attack = min(1,t/(.064 if kind in (5,6) else .002))
+        low = .62*sin(phase)*exp(-t/life)
+        body = (.28*sin(phase*2.04)+.16*sin(phase*3.06)+.09*sin(phase*4.09)+1.35*bass)*exp(-t/(life*.62))
+        crack = snap*((n-air)*.46*exp(-t/.024)+air*.51*exp(-t/.115))
+        glass = .117*sin(2*pi*ring*t + 3.9*sin(43*t))*exp(-t/(.19+life*.35))
+        if kind in (2,3):
+            for delay in ([.135] if kind==2 else [.18,.42,.61]):
+                if t>delay:
+                    u = t-delay
+                    body += min(1,u*180)*(.34*sin(u*315)+bass*1.6)*exp(-u/.13)
+        if kind == 5:
+            glass += .14*sin(2*pi*594*t)*exp(-t/.32)
+        if kind == 6:
+            air_pull = .5-.5*sin(9*t)
+            body += air*air_pull*.49*exp(-t/.28)
+        dry.append(attack*(low+body+crack+glass))
+        value = dry[i]
+        for delay, gain in ((.053,.16),(.087,-.108),(.152,.086),(.241,.046)):
+            j = i-int(rate*delay)
+            if j >= 0:
+                value += gain*dry[j]
+        output.append(round(26300*tanh(value)*min(1.,max(0.,(life*3.4+.31-t)*35))))
+    return rate, output
+
+def make_pressure():
+    import os
+    import wave
+    folder = '/Game/PW/Psychic'
+    raw = os.path.abspath(ue.Paths.convert_relative_path_to_full(ue.Paths.project_saved_dir()))
+    raw = os.path.join(raw, 'PsiWeight04')
+    os.makedirs(raw, exist_ok=True)
+    for k in range(8):
+        name = 'S_PW_Weight04_' + str(k)
+        if ue.EditorAssetLibrary.does_asset_exist(folder+'/'+name):
+            continue
+        rate, pcm = pressure_pcm(k)
+        filename = os.path.join(raw,name+'.wav')
+        with wave.open(filename,'wb') as wav:
+            wav.setparams((1,2,rate,0,'NONE','not compressed'))
+            wav.writeframes(pcm.tobytes())
+        task = ue.AssetImportTask()
+        for key, value in [('filename', filename), ('destination_path', folder),
+                           ('automated', True), ('save', True), ('replace_existing', False)]:
+            task.set_editor_property(key,value)
+        ue.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+        if not ue.EditorAssetLibrary.does_asset_exist(folder+'/'+name):
+            raise RuntimeError('Audio import failed for '+name)
+
+make_pressure()

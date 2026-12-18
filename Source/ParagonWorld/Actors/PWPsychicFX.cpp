@@ -10,6 +10,10 @@
 #include "Components/PoseableMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/PWSound.h"
+#include "Core/PWAssetSettings.h"
+#include "Core/PWFeel.h"
+#include "Characters/PWPlayerCharacter.h"
+#include "Sound/SoundWave.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/SkeletalMesh.h"
 #include "Materials/MaterialInterface.h"
@@ -169,6 +173,7 @@ APWPsychicFX* APWPsychicFX::Play(AActor* Context, EPWPsi Style, FVector Origin, 
 			FX->ShowPose(0.9f);
 		}
 	}
+	FX->InitWeight();
 	FX->Draw();
 	return FX;
 }
@@ -178,9 +183,9 @@ bool APWPsychicFX::HasStrokes() const
 	return Ink->GetStaticMesh() && Wash && Hot && (Ink->GetInstanceCount() + Core->GetInstanceCount() > 0);
 }
 
-void APWPsychicFX::CapturePose()
+void APWPsychicFX::CapturePose(APWCharacterBase* Model)
 {
-	APWCharacterBase* Pawn = Subject.IsValid() ? Subject.Get() : Cast<APWCharacterBase>(Anchor.Get());
+	APWCharacterBase* Pawn = Model ? Model : Subject.IsValid() ? Subject.Get() : Cast<APWCharacterBase>(Anchor.Get());
 	USkeletalMeshComponent* Body = Pawn ? Pawn->GetMesh() : nullptr;
 	if (!bFine || !Body || !Body->GetSkeletalMeshAsset()) { return; }
 	if (!Ghost)
@@ -252,6 +257,7 @@ void APWPsychicFX::Tick(float DeltaSeconds)
 			if (Pawn->GetHealth() < PreviousHealth && !bDone)
 			{
 				RippleAge = 0.f;
+				ImpactBeat();
 				RippleNormal = (-Pawn->GetLastHitDirection()).GetSafeNormal(UE_SMALL_NUMBER, Pawn->GetActorForwardVector());
 				PWSound::Play(this, TEXT("Shield"), Here, 0.38f, 1.32f);
 			}
@@ -307,6 +313,7 @@ void APWPsychicFX::Tick(float DeltaSeconds)
 			History.Add(Here);
 		}
 	}
+	if (Age < Hold) { return; }
 	if (Kind == EPWPsi::Hit && Ghost) { ShowPose(FMath::Max(0.f, 0.9f - Age * 5.f)); }
 	if (Quality == 2 && Kind == EPWPsi::Echo)
 	{
@@ -328,6 +335,198 @@ void APWPsychicFX::Tick(float DeltaSeconds)
 	}
 	Draw();
 }
+
+namespace PWPsiWeight
+{
+	static TAutoConsoleVariable<int32> Enabled(TEXT("pw.PsiWeight"), 1, TEXT("0: FX 3. 1: impact pass on new casts."));
+	static TAutoConsoleVariable<float> Audio(TEXT("pw.PsiBass"), 1.f, TEXT("Additional psychic attack sound level, 0 to 1."));
+	struct FBeat
+	{
+		int32 Sound;
+		float Gain;
+		float Pitch;
+		float Lens;
+		float Twist;
+		float Duration;
+		float Hold;
+	};
+
+	static FBeat Profile(EPWPsi Style)
+	{
+		// Sound, mix, pitch, lens kick in degrees, roll, recovery, visual hold.
+		switch (Style)
+		{
+		case EPWPsi::Bolt:     return {0,.46f,1.13f,.85f,.13f,.17f,0.f};
+		case EPWPsi::Lance:    return {1,.71f,1.f,3.5f,-.47f,.32f,.060f};
+		case EPWPsi::Burst:    return {2,.78f,.98f,-2.9f,.55f,.42f,.060f};
+		case EPWPsi::Lift:     return {6,.42f,.86f,-1.2f,.19f,.36f,0.f};
+		case EPWPsi::Mend:     return {5,.24f,1.1f,-.36f,0.f,.55f,0.f};
+		case EPWPsi::Scream:   return {1,.51f,1.31f,2.2f,.32f,.39f,.035f};
+		case EPWPsi::Storm:    return {3,.82f,.95f,3.1f,.61f,.92f,.09f};
+		case EPWPsi::Barrier:  return {4,.47f,.82f,.83f,-.18f,.23f,0.f};
+		case EPWPsi::Lock:     return {4,.42f,1.16f,-.88f,.11f,.17f,0.f};
+		case EPWPsi::Drain:    return {6,.51f,1.15f,-1.5f,-.19f,.54f,0.f};
+		case EPWPsi::Dread:    return {3,.44f,.79f,-1.87f,-.22f,.58f,.05f};
+		case EPWPsi::Focus:    return {5,.24f,.73f,-.54f,0.f,.31f,0.f};
+		case EPWPsi::Echo:     return {7,.35f,1.24f,.73f,.23f,.27f,0.f};
+		case EPWPsi::Aura:     return {2,.29f,1.28f,.6f,.14f,.24f,0.f};
+		case EPWPsi::Turn:     return {7,.5f,.87f,-1.1f,-.36f,.31f,0.f};
+		case EPWPsi::Hush:     return {6,.24f,.65f,-.74f,0.f,.63f,0.f};
+		case EPWPsi::Familiar: return {7,.65f,.76f,1.87f,.32f,.49f,0.f};
+		case EPWPsi::Veil:     return {5,.17f,.61f,-.31f,0.f,.44f,0.f};
+		case EPWPsi::Hit:      return {0,.45f,.81f,.53f,-.11f,.16f,.03f};
+		case EPWPsi::Flare:    return {0,.18f,.71f,0.f,0.f,.2f,.03f};
+		default: return {-1,0.f,1.f,0.f,0.f,.1f,0.f};
+		}
+	}
+}
+
+void APWPsychicFX::ImpactBeat()
+{
+	using namespace PWPsiWeight;
+	if (!bWeighted || (Kind == EPWPsi::Hit && Radius < 50.f)) { return; }
+	FBeat Beat = Profile(Kind);
+	if (Beat.Sound < 0) { return; }
+	APWPlayerCharacter* Hero = Cast<APWPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	if (!Hero) { return; }
+	const FVector Contact = Here;
+	const float Reach = FMath::Clamp(1.f - float(FVector::Dist(Contact, Hero->GetActorLocation())) / 4300.f, 0.f, 1.f);
+	if (Reach <= 0.f) { return; }
+	// A piercing beam can hit many targets on one frame. Limit each accent independently.
+	static TWeakObjectPtr<UWorld> LastWorld;
+	static double Next[8] = {};
+	if (LastWorld.Get() != GetWorld())
+	{
+		LastWorld = GetWorld();
+		for (double& Time : Next) { Time = 0.; }
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now < Next[Beat.Sound]) { return; }
+	Next[Beat.Sound] = Now + (Kind == EPWPsi::Flare ? .32 : .065);
+	Hero->PushPsychicBeat(Beat.Lens * Reach, Beat.Twist * Reach, Beat.Duration);
+	const FPWSoundSettings& Mix = PWSound::Get();
+	const float Gain = Beat.Gain * Reach * FMath::Clamp(Mix.Volume * Mix.Fights, 0.f, 2.f)
+		* FMath::Clamp(PWPsiWeight::Audio.GetValueOnGameThread(), 0.f, 1.f);
+	if (Gain < 0.001f) { return; }
+	const FString Name = FString::Printf(TEXT("S_PW_Weight04_%d"), Beat.Sound);
+	if (USoundWave* Sound = LoadObject<USoundWave>(nullptr,
+		*FString::Printf(TEXT("/Game/PW/Psychic/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, Sound, Contact, Gain, Beat.Pitch);
+	}
+}
+
+void APWPsychicFX::InitWeight()
+{
+	bWeighted = Quality > 0 && PWPsiWeight::Enabled.GetValueOnGameThread() != 0;
+	if (!bWeighted) { return; }
+	Hold = PWPsiWeight::Profile(Kind).Hold;
+	if (Kind == EPWPsi::Hit && Radius < 50.f) { Hold = 0.f; }
+	ImpactBeat();
+	if (Kind != EPWPsi::Storm && !(Kind == EPWPsi::Burst && Angle <= 0.f)) { return; }
+	if (!PWFeel::FindGround(this, Here, Ground, GroundUp, 215.f)) { return; }
+	if (GroundUp.Z < 0.61) { return; }
+	GroundUp.FindBestAxisVectors(GroundA, GroundB);
+	if (UStaticMesh* Rock = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
+	{
+		Chips = NewObject<UInstancedStaticMeshComponent>(this);
+		Chips->SetupAttachment(GetRootComponent());
+		Chips->SetCanEverAffectNavigation(false);
+		Chips->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Chips->SetGenerateOverlapEvents(false);
+		Chips->SetCastShadow(false);
+		Chips->SetStaticMesh(Rock);
+		Chips->RegisterComponent();
+		if (UMaterialInterface* Stone = LoadObject<UMaterialInterface>(nullptr,
+			TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			if (UMaterialInstanceDynamic* Dark = Chips->CreateDynamicMaterialInstance(0, Stone))
+			{
+				Dark->SetVectorParameterValue(TEXT("Color"), FLinearColor(.075f,.063f,.085f));
+			}
+		}
+	}
+	UMaterialInterface* Mark = LoadObject<UMaterialInterface>(nullptr,
+		TEXT("/Game/PW/Psychic/M_PW_Scar04.M_PW_Scar04"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	if (!Mark || !Plane) { return; }
+	Scar = NewObject<UStaticMeshComponent>(this);
+	Scar->SetupAttachment(GetRootComponent());
+	Scar->SetCanEverAffectNavigation(false);
+	Scar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Scar->SetGenerateOverlapEvents(false);
+	Scar->SetCastShadow(false);
+	Scar->SetReceivesDecals(false);
+	Scar->SetStaticMesh(Plane);
+	Scar->SetVisibility(false);
+	Scar->RegisterComponent();
+	Scorch = Scar->CreateDynamicMaterialInstance(0, Mark);
+	if (Scorch) { Scorch->SetVectorParameterValue(TEXT("Tint"), PWPsiArt::Tint(Kind, Quality)); }
+}
+
+void APWPsychicFX::DrawGround(float Seconds)
+{
+	if (!Chips && !Scorch) { return; }
+	const float T = FMath::Max(0.f, Seconds - Hold);
+	const float Span = FMath::Clamp(Radius * 0.64f, 90.f, 340.f);
+	if (Scorch)
+	{
+		const float Scale = Span * .02f * FMath::Min(1.f, T * 9.f);
+		Scar->SetVisibility(Scale > .01f);
+		Scar->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZ(GroundUp).ToQuat(),
+			Ground + GroundUp * 1.8, FVector(Scale, Scale, 1.f)));
+		Scorch->SetScalarParameterValue(TEXT("Seconds"), T);
+		Scorch->SetScalarParameterValue(TEXT("Opacity"), FMath::Clamp((1.65f - T) * 1.8f, 0.f, 1.f));
+	}
+	if (!Chips) { return; }
+	if (T >= 1.17f) { Chips->SetVisibility(false); return; }
+	TArray<FTransform> Pieces;
+	const int32 Count = Quality == 2 ? 23 : 10;
+	Pieces.Reserve(Count);
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const float Phi = i * 2.39996f;
+		const float Duration = .37f + .31f * FMath::Frac(i * .618f);
+		const float V = T / Duration;
+		const float Size = (3.4f + 7.1f * FMath::Frac(i * .381f)) * FMath::Clamp((1.17f - T) * 4.f, 0.f, 1.f);
+		if (Size <= .01f) { continue; }
+		const float Hop = V < 1.f ? V : V < 1.36f ? V - 1.f : FMath::Min(.13f, V - 1.36f);
+		const float End = V < 1.f ? 1.f : V < 1.36f ? .36f : .13f;
+		const float Height = 660.f * Duration * Duration * Hop * (End - Hop);
+		const FVector Dir = GroundA * FMath::Cos(Phi) + GroundB * FMath::Sin(Phi);
+		const FVector P = Ground + Dir * Span * (.14f + .89f * (1.f - FMath::Square(1.f - FMath::Min(1.f,V*.65f))))
+			+ GroundUp * (Size * .42f + Height);
+		const float Spin = FMath::Min(V, 1.49f) * (255.f + i * 13.f);
+		Pieces.Emplace(FRotator(Spin, Phi * 57.f, Spin * .61f).Quaternion(), P - OriginPoint, FVector(.014f,.009f,.006f) * Size);
+	}
+	PWPsiArt::Flush(Chips, Pieces);
+}
+
+void APWPsychicFX::CastRecoil()
+{
+	if (Quality != 2 || (Kind != EPWPsi::Lance && Kind != EPWPsi::Burst &&
+		Kind != EPWPsi::Scream && Kind != EPWPsi::Storm)) { return; }
+	APWCharacterBase* Hero = Caster.Get();
+	if (!Hero || !Hero->IsPlayerHero() || Age >= .24f)
+	{
+		if (bCastPose && Ghost) { Ghost->SetVisibility(false); }
+		return;
+	}
+	if (!bCastPose && Age >= Hold)
+	{
+		CapturePose(Hero);
+		if (Ghost) { LastPose = Ghost->GetComponentLocation(); }
+		bCastPose = true;
+	}
+	if (!bCastPose || !Ghost || !Silhouette) { return; }
+	const float V = FMath::Clamp((Age - Hold) / (.24f - Hold), 0.f, 1.f);
+	const float Kick = FMath::Sin(PI * V);
+	// Offset only the spectral double. The live skeleton and its sockets remain unchanged.
+	const FVector Back = Hero->GetActorForwardVector() * (-14.f * Kick);
+	Ghost->SetWorldLocation(LastPose + Back + FVector::UpVector * (Kind == EPWPsi::Burst ? -8.f : 4.f) * Kick);
+	ShowPose(.49f * (1.f - V));
+}
+
 
 void APWPsychicFX::InitBrush()
 {
@@ -529,10 +728,11 @@ void APWPsychicFX::Draw()
 	OuterLines.Reset();
 	InnerLines.Reset();
 	const FVector X = FVector::ForwardVector, Y = FVector::RightVector, Z = FVector::UpVector;
-	const float T = Age;
+	// Hold the illustrated impact only. Age, actor movement and combat run normally.
+	const float T = Hold > 0.f ? Life * FMath::Max(0.f, Age - Hold) / FMath::Max(.001f, Life - Hold) : Age;
 	const bool bToggle = Kind == EPWPsi::Aura || Kind == EPWPsi::Veil;
 	const float U = bToggle ? 0.f : FMath::Clamp(T / Life, 0.f, 1.f);
-	const float Fast = 1.f - FMath::Square(1.f - U);
+	const float Fast = Hold > 0.f ? 1.f - FMath::Square(FMath::Square(1.f - U)) : 1.f - FMath::Square(1.f - U);
 	const float Fade = bToggle ? 1.f : FMath::Min(1.f, (Life - T) / FMath::Min(0.5f, Life * 0.64f));
 	const float Strength = ((Life > 2.f || bToggle) && Kind != EPWPsi::Bolt) ? 0.55f + 0.1f * FMath::Cos(4.f * T) : 1.f;
 	const APWCharacterBase* Pawn = Cast<APWCharacterBase>(Anchor.Get());
@@ -783,6 +983,11 @@ void APWPsychicFX::Draw()
 		break;
 	}
 	FLinearColor Color = PWPsiArt::Tint(Kind, Quality) * (Strength * 3.f);
+	if (bWeighted)
+	{
+		DrawGround(Age);
+		CastRecoil();
+	}
 	DrawBrush(Fade, U, Fast, H);
 	if (Quality)
 	{
@@ -949,6 +1154,16 @@ void APWPsychicFX::DrawTail(float DeltaSeconds)
 {
 	TailAge += DeltaSeconds;
 	const float V = TailAge / (Kind == EPWPsi::Bolt ? 0.17f : 0.32f);
+	if (Chips || Scorch)
+	{
+		DrawGround(Age + TailAge);
+		if (V >= 1.f && Age + TailAge < 1.78f)
+		{
+			Ink->SetVisibility(false);
+			Core->SetVisibility(false);
+			return;
+		}
+	}
 	if (V >= 1.f) { Destroy(); return; }
 	OuterLines.Reset();
 	InnerLines.Reset();
