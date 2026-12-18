@@ -1,4 +1,5 @@
 #include "Test/PWSelfTestSubsystem.h"
+#include "Game/PWFractureMode.h"
 #include "Engine/SkeletalMeshSocket.h"
 #include "GameFramework/HUD.h"
 #include "Camera/CameraComponent.h"
@@ -614,6 +615,33 @@ void UPWSelfTestSubsystem::BuildSteps()
 						(!bLens || FX->HasVolume()), FString::Printf(TEXT("Preview visual style %d"), int32(Style)));
 					if (FX) { FX->Destroy(); }
 				}
+			});
+		}
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWFracture")))
+		{
+			Add(TEXT("Fracture landing"), 0.5f, [this]()
+			{
+				APWFractureMode* ZoneMode = GetWorld()->GetAuthGameMode<APWFractureMode>();
+				Check(ZoneMode && ZoneMode->IsZoneReady(), TEXT("Fracture geometry loaded"));
+				APWPlayerCharacter* Visitor = Hero();
+				if (!Visitor || !ZoneMode || !ZoneMode->IsZoneReady()) { return; }
+				FHitResult SurfaceHit;
+				Check(GetWorld()->LineTraceSingleByChannel(SurfaceHit, FVector(-400.,0.,300.), FVector(-400.,0.,-300.),
+					ECC_Visibility, FCollisionQueryParams(NAME_None, false, Visitor)) && FMath::Abs(SurfaceHit.ImpactPoint.Z) < 1.,
+					TEXT("Fracture landing has a solid deck"));
+				Visitor->SetActorLocation(FVector(12200., 0., 112.), false, nullptr, ETeleportType::TeleportPhysics);
+			});
+			Add(TEXT("Fracture west"), 0.6f, [this]()
+			{
+				APWPlayerCharacter* Visitor = Hero();
+				Check(Visitor && Visitor->GetActorLocation().Y < -5000., TEXT("Fracture gate reaches west relay"));
+				if (Visitor) { Visitor->SetActorLocation(FVector(0., 0., -2100.), false, nullptr, ETeleportType::TeleportPhysics); }
+			});
+			Add(TEXT("Fracture return"), 0.6f, [this]()
+			{
+				APWPlayerCharacter* Visitor = Hero();
+				Check(Visitor && FVector::Dist(Visitor->GetActorLocation(), FVector(-400., 0., 112.)) < 100.,
+					TEXT("Fracture returns a falling hero to the causeway"));
 			});
 		}
 		Add(TEXT("Done"), 1.f, []() {});

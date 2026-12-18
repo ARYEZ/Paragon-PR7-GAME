@@ -198,6 +198,10 @@ F7 turns the comic-book ink on and off · F8 changes the city's look (afternoon,
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With
 nothing selected they go to the enemy under the crosshair, which then becomes your target.
 
+## The Fracture
+
+The private launcher supplies the scene data in Saved/Fracture/Fracture.pwf and creates M_Fracture in /Game/PW/Fracture01. Use the launcher with the Ajax preview to open /Engine/Maps/Entry?game=/Script/ParagonWorld.PWFractureMode with -game -PWPsychicPreview -PWAjax -PWFracture. Add -PWSelfTest to check the landing, portal and fall recovery. F toggles flight. Walk through the large ring, then the west and east relays to complete the circuit. The city and its mission timers stay outside this exploration mode.
+
 ## Psychic preview
 
 The synced Ajax V2 kit uses the local AjaxPreview02 folder. To try Arclight and door missions, add `-PWArcPreview` to `-PWPsychicPreview -PWAjax`. This separate development session starts at level two with the six Arclight powers in slots 1 through 6 and twelve psychic powers. Omit the extra flag for the full psychic trays. Both modes ignore saves and share the endurance and cooldown overrides. F6 cycles through the configured costumes, including Trailblazer when its pack is installed.
