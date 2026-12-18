@@ -475,6 +475,152 @@ void UPWSelfTestSubsystem::BuildSteps()
 	const TSubclassOf<UPWGameplayAbility> Lance = UPWAbility_PsionicLance::StaticClass();
 	const TSubclassOf<UPWGameplayAbility> Burst = UPWAbility_KineticBurst::StaticClass();
 
+#if !UE_BUILD_SHIPPING
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWPsychicPreview")))
+	{
+		Add(TEXT("Psychic preview"), 1.f, [this]()
+		{
+			APWPlayerCharacter* H = Hero();
+			APWPlayerState* PS = HeroState();
+			Check(H && PS && H->GetAbilitySystemComponent(), TEXT("Preview hero is ready"));
+			if (!H || !PS || !H->GetAbilitySystemComponent()) { return; }
+			Check(!APWPlayerState::IsSavingEnabled() && !PS->WasLoadedFromSave(), TEXT("Preview ignores saved heroes"));
+			if (APWPlayerState::IsAjaxPreview() && FParse::Param(FCommandLine::Get(), TEXT("PWArcPreview")))
+			{
+				Check(PS->GetHeroLevel() == 2 && PS->GetPowerSet() == 2 && PS->GetNumSetPicks() == 3,
+					TEXT("Arclight preview starts at level two with six Arclight powers"));
+			}
+			else
+			{
+				Check(PS->GetHeroLevel() == 1 && PS->GetPowerSet() == 0, TEXT("Preview starts at level one with psychic powers"));
+			}
+			Check(PS->GetPowers().Num() == 18 && H->GetTrayCount() == 2, TEXT("Both trays are full"));
+			TSet<UClass*> Seen;
+			for (const TSubclassOf<UPWGameplayAbility>& Power : PS->GetPowers())
+			{
+				if (Power && H->GetAbilitySystemComponent()->FindAbilitySpecFromClass(Power)) { Seen.Add(Power.Get()); }
+			}
+			Check(Seen.Num() == 18, TEXT("All eighteen distinct powers are granted"));
+			if (FParse::Param(FCommandLine::Get(), TEXT("PWAjax")))
+			{
+				USkeletalMesh* AjaxAsset = H->GetMesh()->GetSkeletalMeshAsset();
+				USkeletalMesh* PhaseAsset = UPWAssetSettings::Get()->Player.Mesh.LoadSynchronous();
+				Check(AjaxAsset && AjaxAsset != PhaseAsset && AjaxAsset == UPWAssetSettings::Get()->PreviewHero.Get()
+					&& PhaseAsset && AjaxAsset->GetSkeleton() == PhaseAsset->GetSkeleton() && H->GetMesh()->GetAnimInstance()
+					&& H->GetCostumePaintedParts() == 1, TEXT("Ajax uses the Phase skeleton and animation instance"));
+				const int32 AjaxSlot = PS->GetCostume();
+				PS->SetCostume((AjaxSlot + 1) % APWPlayerState::GetNumCostumes());
+				Check(PhaseAsset && H->GetMesh()->GetSkeletalMeshAsset() == PhaseAsset, TEXT("Ajax cycles to Phase"));
+				const TArray<FPWCostume>& PreviewLooks = UPWAssetSettings::Get()->Costumes;
+				for (int32 PreviewIndex = 0; PreviewIndex < PreviewLooks.Num(); ++PreviewIndex)
+				{
+					const FPWCostume& PreviewLook = PreviewLooks[PreviewIndex];
+					if (PreviewLook.Body.IdleAnim.IsNull() || !PreviewLook.Mesh.LoadSynchronous()) { continue; }
+					PS->SetCostume(PreviewIndex + 1);
+					Check(H->HasOwnBody() && H->GetMesh()->GetSkeletalMeshAsset() == PreviewLook.Mesh.Get(),
+						TEXT("Preview switches to a separate animation rig"));
+					break;
+				}
+				PS->SetCostume(AjaxSlot);
+				Check(!H->HasOwnBody() && !H->IsUsingSimpleAnim() && H->GetCostumePaintedParts() == 1,
+					TEXT("Ajax restores her animation blueprint and material"));
+				Check(H->GetMesh()->GetSkeletalMeshAsset() == AjaxAsset && H->GetMesh()->GetAnimInstance(), TEXT("Ajax can be reselected"));
+			}
+			Shot(TEXT("Preview_first"));
+		});
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWPsiBrushCheck")))
+		{
+			Add(TEXT("Kinetic Burst artwork"), 0.5f, [this]()
+			{
+				APWPlayerCharacter* H = Hero();
+				if (!H) { Check(false, TEXT("Missing hero for brush check")); return; }
+				PressKey(EKeys::Three, 0.06f);
+			});
+			Add(TEXT("Burst frame"), 0.12f, [this]()
+			{
+				Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Burst), TEXT("Slot three creates the original Burst strokes"));
+				bool bReady = false;
+				for (TActorIterator<APWPsychicFX> It(GetWorld()); It; ++It)
+				{
+					if (It->GetStyle() == EPWPsi::Burst && It->HasBrush()) { bReady = true; break; }
+				}
+				Check(bReady, TEXT("Kinetic Burst has an active collision-free brush"));
+				if (FParse::Param(FCommandLine::Get(), TEXT("PWPsiVolumeCheck")))
+				{
+					bool bDome = false;
+					bool bImpact = false;
+					for (TActorIterator<APWPsychicFX> It(GetWorld()); It; ++It)
+					{
+						if (It->GetStyle() == EPWPsi::Burst && It->HasVolume())
+						{
+							bDome = true;
+							bImpact = It->HasWeight();
+							break;
+						}
+					}
+					if (FParse::Param(FCommandLine::Get(), TEXT("PWPsiWeightCheck")))
+					{
+						Check(bImpact, TEXT("Kinetic Burst has cosmetic impact timing"));
+					}
+					Check(bDome, TEXT("Slot three creates a visible collision-free pressure dome"));
+				}
+				Shot(TEXT("Preview_burst"));
+			});
+		}
+		Add(TEXT("Second tray"), 0.6f, [this]()
+		{
+			if (APWPlayerCharacter* H = Hero())
+			{
+				H->SwapTray();
+				Check(H->GetActiveTray() == 1, TEXT("Y selects tray two"));
+				Shot(TEXT("Preview_second"));
+			}
+		});
+		Add(TEXT("Preview repeated casts"), 0.6f, [this]()
+		{
+			APWPlayerCharacter* H = Hero();
+			APWPlayerState* PS = HeroState();
+			if (!H || !PS) { Check(false, TEXT("Hero still present")); return; }
+			H->AddEndurance(-2.f * H->GetMaxEndurance());
+			Check(H->GetEndurance() == H->GetMaxEndurance(), TEXT("Sustained costs cannot drain preview endurance"));
+			for (const TSubclassOf<UPWGameplayAbility>& Power : PS->GetPowers())
+			{
+				H->StartCooldown(Power, 60.f);
+				Check(H->GetCooldownRemaining(Power) == 0.f && H->GetCooldownDuration(Power) == 0.f,
+					FString::Printf(TEXT("No preview cooldown on %s"), *GetNameSafe(Power)));
+			}
+			const TSubclassOf<UPWGameplayAbility> PreviewBolt = APWPlayerState::GetStarterPowers(PS->GetPowerSet())[0];
+			Check(H->TryActivatePower(PreviewBolt), TEXT("First preview bolt"));
+			Check(H->TryActivatePower(PreviewBolt), TEXT("Second preview bolt without waiting"));
+			Check(H->GetEndurance() == H->GetMaxEndurance(), TEXT("Casting leaves preview endurance full"));
+		});
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWPsiVolumeCheck")))
+		{
+			Add(TEXT("Psychic artwork coverage"), 0.7f, [this]()
+			{
+				APWPlayerCharacter* H = Hero();
+				if (!H) { Check(false, TEXT("Missing preview hero")); return; }
+				// Isolate visual construction from target, hit and summon requirements.
+				const FVector P = H->GetActorLocation() + H->GetActorForwardVector() * 300.f;
+				for (EPWPsi Style : {EPWPsi::Bolt, EPWPsi::Lance, EPWPsi::Burst, EPWPsi::Lift,
+					EPWPsi::Mend, EPWPsi::Scream, EPWPsi::Storm, EPWPsi::Barrier, EPWPsi::Lock,
+					EPWPsi::Drain, EPWPsi::Dread, EPWPsi::Focus, EPWPsi::Echo, EPWPsi::Aura,
+					EPWPsi::Turn, EPWPsi::Hush, EPWPsi::Familiar, EPWPsi::Veil})
+				{
+					APWPsychicFX* FX = APWPsychicFX::Play(H, Style, P, 0.4f, Style == EPWPsi::Bolt ? 1.f : 160.f,
+						P + H->GetActorForwardVector() * 240.f, nullptr, 35.f);
+					const bool bLens = Style == EPWPsi::Lift || Style == EPWPsi::Veil;
+					Check(FX && FX->HasStrokes() && FX->HasBrush() && !FX->GetActorEnableCollision() &&
+						(!bLens || FX->HasVolume()), FString::Printf(TEXT("Preview visual style %d"), int32(Style)));
+					if (FX) { FX->Destroy(); }
+				}
+			});
+		}
+		Add(TEXT("Done"), 1.f, []() {});
+		return;
+	}
+#endif
+
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWSaveProbe")))
 	{
 		// A different, short run, meant to be started twice with -PWSelfTestSave (the self-test's own save slot):

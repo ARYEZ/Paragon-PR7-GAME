@@ -469,6 +469,16 @@ bool APWPlayerState::Respec()
 // Saved progress
 // ---------------------------------------------------------------------------
 
+bool APWPlayerState::IsPsychicPreview()
+{
+#if UE_BUILD_SHIPPING
+	return false;
+#else
+	static const bool bPreview = FParse::Param(FCommandLine::Get(), TEXT("PWPsychicPreview"));
+	return bPreview;
+#endif
+}
+
 namespace
 {
 	// -PWSelfTestSave lets the automated playthrough exercise saving in its own throwaway slot.
@@ -481,7 +491,7 @@ bool APWPlayerState::IsSavingEnabled()
 	// The automated playthrough must always start from a fresh level 1 hero and must not
 	// overwrite the player's real progress.
 	static const bool bSelfTest = FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest"));
-	return !bSelfTest || bPWTestSlot;
+	return !IsPsychicPreview() && (!bSelfTest || bPWTestSlot);
 }
 
 int32 APWPlayerState::PatrolXPForHoursAway(double Hours, int32 XPForLevel)
@@ -731,6 +741,7 @@ bool APWPlayerState::LoadProgress()
 
 void APWPlayerState::EraseSavedProgress()
 {
+	if (IsPsychicPreview()) { return; }
 	UGameplayStatics::DeleteGameInSlot(PWSaveSlot, 0);
 }
 
@@ -745,13 +756,22 @@ bool APWPlayerState::ConsumeCreationOffer()
 	return true;
 }
 
+bool APWPlayerState::IsAjaxPreview()
+{
+	return IsPsychicPreview() && FParse::Param(FCommandLine::Get(), TEXT("PWAjax")) && !UPWAssetSettings::Get()->PreviewHero.IsNull();
+}
+
 int32 APWPlayerState::GetNumCostumes()
 {
-	return 1 + UPWAssetSettings::Get()->Costumes.Num();
+	return 1 + UPWAssetSettings::Get()->Costumes.Num() + (IsAjaxPreview() ? 1 : 0);
 }
 
 FString APWPlayerState::GetCostumeName(int32 Index)
 {
+	if (IsAjaxPreview() && Index == GetNumCostumes() - 1)
+	{
+		return TEXT("Ajax");
+	}
 	const TArray<FPWCostume>& Extra = UPWAssetSettings::Get()->Costumes;
 	if (Extra.IsValidIndex(Index - 1))
 	{
@@ -776,6 +796,26 @@ void APWPlayerState::PostInitializeComponents()
 	// Loaded this early so the hero pawn sees the right level and powers when it is possessed.
 	if (GetWorld() && GetWorld()->IsGameWorld())
 	{
+		if (IsPsychicPreview())
+		{
+			if (IsAjaxPreview())
+			{
+				Costume = GetNumCostumes() - 1;
+			}
+			// Leave the original psychic trays intact unless the separate Arclight preview is requested.
+			const bool bArcPreview = IsAjaxPreview() && FParse::Param(FCommandLine::Get(), TEXT("PWArcPreview"));
+			Powers = GetStarterPowers(bArcPreview ? 2 : 0);
+			if (bArcPreview)
+			{
+				HeroLevel = 2; // Captain Dask offers interior missions from level two.
+				Powers.Append(GetSetPicks(2));
+			}
+			for (const TSubclassOf<UPWGameplayAbility>& Power : PowerPool)
+			{
+				if (Power && Powers.Num() < MaxPowers) { Powers.AddUnique(Power); }
+			}
+			return;
+		}
 		bLoadedFromSave = LoadProgress();
 	}
 }

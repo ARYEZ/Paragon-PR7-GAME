@@ -1,5 +1,9 @@
 #include "Characters/PWPlayerCharacter.h"
+#include "Engine/SkeletalMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Camera/CameraActor.h"
+#include "Camera/CameraTypes.h"
+#include "HAL/IConsoleManager.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Game/PWContactNPC.h"
@@ -337,6 +341,15 @@ void APWPlayerCharacter::UpdateTips()
 void APWPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (AjaxInk)
+	{
+		// Follow movement on the masked coat hem and hair tips only.
+		const float AjaxStep = FMath::Clamp(DeltaSeconds, 0.f, 0.032f);
+		const FVector TrailingGoal = GetVelocity().GetClampedToMaxSize(900.f) * -0.013;
+		AjaxSpringSpeed += ((TrailingGoal - AjaxOffset) * 95.0 - AjaxSpringSpeed * 14.0) * AjaxStep;
+		AjaxOffset += AjaxSpringSpeed * AjaxStep;
+		AjaxInk->SetVectorParameterValue(TEXT("Trailing"), FLinearColor(float(AjaxOffset.X), float(AjaxOffset.Y), float(AjaxOffset.Z), 1.f));
+	}
 	UpdateHeroAnimation();
 	if (UPWSimpleAnimInstance* Simple = (OwnAirAnim && !bDead) ? GetSimpleAnim() : nullptr)
 	{
@@ -380,7 +393,15 @@ void APWPlayerCharacter::Tick(float DeltaSeconds)
 			// Checked here so a target that is too far or too costly does not spam "out of range" messages.
 			if (bInRange && GetCooldownRemaining(Power) <= 0.f && GetEndurance() >= CDO->EnduranceCost * GetPowerCostScale(Power))
 			{
-				TryActivatePower(Power);
+				// Manual preview casts are instant. Pace only automatic repeats to avoid firing every frame.
+				const bool bPreview = APWPlayerState::IsPsychicPreview();
+				if (!bPreview || GetWorld()->GetTimeSeconds() >= NextPreviewAutoShot)
+				{
+					if (TryActivatePower(Power) && bPreview)
+					{
+						NextPreviewAutoShot = GetWorld()->GetTimeSeconds() + FMath::Max(0.1f, CDO->CooldownDuration * GetPowerRechargeScale(Power));
+					}
+				}
 			}
 		}
 	}
@@ -661,6 +682,33 @@ void APWPlayerCharacter::Landed(const FHitResult& Hit)
 	}
 }
 
+static TAutoConsoleVariable<float> GPWPsiRecoil(TEXT("pw.PsiRecoil"), 1.f, TEXT("Psychic lens kick and roll from 0 to 1."));
+
+void APWPlayerCharacter::PushPsychicBeat(float Lens, float Twist, float Duration)
+{
+	if (!GetWorld() || Duration <= 0.f || Lens == 0.f) { return; }
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now - BeatStart < BeatLife * .35f && FMath::Abs(BeatLens) > FMath::Abs(Lens)) { return; }
+	BeatStart = Now;
+	BeatLife = Duration;
+	BeatLens = Lens;
+	BeatRoll = Twist;
+}
+
+void APWPlayerCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+	Super::CalcCamera(DeltaTime, OutResult);
+	if (!GetWorld() || BeatLife <= 0.f || bDead) { return; }
+	const float Phase = float(GetWorld()->GetTimeSeconds() - BeatStart) / BeatLife;
+	if (Phase < 0.f || Phase >= 1.f) { return; }
+	// Only the rendered lens and roll move. Preserve view origin, forward ray and controller.
+	const float Mix = FMath::Clamp(PWFeel::Get().Shake, 0.f, 1.f) * FMath::Clamp(GPWPsiRecoil.GetValueOnGameThread(), 0.f, 1.f);
+	const float Kick = FMath::Min(1.f, Phase * 14.f) * FMath::Square(1.f - Phase) * FMath::Cos(Phase * 7.9f - .48f);
+	const float Rumble = BeatLife > .8f ? .22f * FMath::Sin(Phase * 53.f) * (1.f - Phase) : 0.f;
+	OutResult.FOV += BeatLens * Mix * (Kick + Rumble);
+	OutResult.Rotation.Roll += BeatRoll * Mix * (Kick + 2.f * Rumble);
+}
+
 void APWPlayerCharacter::UpdateCameraFeel(float DeltaSeconds)
 {
 	const FPWFeelSettings& Feel = PWFeel::Get();
@@ -869,6 +917,12 @@ void APWPlayerCharacter::UpdateSafeGround()
 
 USkeletalMesh* APWPlayerCharacter::GetCostumeMesh(int32 Index)
 {
+	if (APWPlayerState::IsAjaxPreview() && Index == APWPlayerState::GetNumCostumes() - 1)
+	{
+		USkeletalMesh* AjaxMesh = UPWAssetSettings::Get()->PreviewHero.LoadSynchronous();
+		USkeletalMesh* PhaseMesh = UPWAssetSettings::Get()->Player.Mesh.LoadSynchronous();
+		return AjaxMesh && PhaseMesh && PhaseMesh->GetSkeleton() && AjaxMesh->GetSkeleton() == PhaseMesh->GetSkeleton() ? AjaxMesh : nullptr;
+	}
 	const TArray<FPWCostume>& Extra = UPWAssetSettings::Get()->Costumes;
 	if (!Extra.IsValidIndex(Index - 1))
 	{
@@ -886,6 +940,12 @@ void APWPlayerCharacter::ApplyCostume()
 	if (!PS || !Standard || !GetMesh())
 	{
 		return; // placeholder cylinder: nothing to dress
+	}
+	if (AjaxInk)
+	{
+		GetMesh()->EmptyOverrideMaterials();
+		AjaxInk = nullptr;
+		AjaxOffset = AjaxSpringSpeed = FVector::ZeroVector;
 	}
 	const UPWAssetSettings* Settings = UPWAssetSettings::Get();
 	const FPWCostume* Look = Settings->Costumes.IsValidIndex(PS->GetCostume() - 1) ? &Settings->Costumes[PS->GetCostume() - 1] : nullptr;
@@ -929,6 +989,13 @@ void APWPlayerCharacter::ApplyCostume()
 	if (GetMesh()->GetSkeletalMeshAsset() != Wanted)
 	{
 		GetMesh()->SetSkeletalMeshAsset(Wanted);
+	}
+	if (APWPlayerState::IsAjaxPreview() && Wanted == UPWAssetSettings::Get()->PreviewHero.Get())
+	{
+		GetMesh()->EmptyOverrideMaterials();
+		AjaxInk = GetMesh()->CreateDynamicMaterialInstance(0);
+		CostumePaintedParts = AjaxInk ? 1 : 0;
+		return;
 	}
 	// Several costumes are one model in different colours.
 	const TArray<FPWCostume>& Extra = UPWAssetSettings::Get()->Costumes;

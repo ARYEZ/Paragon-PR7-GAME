@@ -9,6 +9,7 @@
 enum class EPWHeroAnim : uint8 { None, Cast, Flinch, Stun, Knock, Gesture, Death, Fly };
 
 class USpringArmComponent;
+class UMaterialInstanceDynamic;
 class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
@@ -122,6 +123,11 @@ public:
 	bool bOwnBody = false;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequence> OwnAirAnim;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequence> OwnEmoteAnim;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> AjaxInk;
+	FVector AjaxOffset = FVector::ZeroVector;
+	FVector AjaxSpringSpeed = FVector::ZeroVector;
 	/** "Create your hero": shown once to a brand-new hero. I, F5 and F6 make the choices, Enter closes it. */
 	bool IsCreateScreenOpen() const { return bCreateScreen; }
 	void SetCreateScreenOpen(bool bOpen) { bCreateScreen = bOpen; }
@@ -175,6 +181,8 @@ public:
 
 	/** 0..1. The strongest shake wins: many small hits at once never add up to an earthquake. */
 	void ShakeCamera(float Strength) { CameraShake = FMath::Max(CameraShake, FMath::Clamp(Strength, 0.f, 1.f)); }
+	void PushPsychicBeat(float Lens, float Twist, float Duration);
+	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
 	float GetCameraShake() const { return CameraShake; }
 	/** 0..1. One shove of the view, back and wide, that is over in a fifth of a second: the recoil of a big shot. */
 	void KickCamera(float Strength) { CameraKick = FMath::Max(CameraKick, FMath::Clamp(Strength, 0.f, 1.f)); }
@@ -278,6 +286,10 @@ protected:
 	/** The moment of the "FlyPose" animation that is held in fast flight. */
 	UPROPERTY(EditDefaultsOnly, Category = "Animation") float FlyPoseTime = 1.9f;
 	bool bCracksWarm = false;
+	float BeatLens = 0.f;
+	float BeatRoll = 0.f;
+	float BeatLife = 0.f;
+	double BeatStart = 0.;
 	float CameraDip = 0.f;
 	float CameraDipSpeed = 0.f;
 	float LastFacing = 0.f;
@@ -352,6 +364,7 @@ protected:
 	bool bInfoScreen = false;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> AutoAttackAction;
 	bool bAutoAttack = false;
+	double NextPreviewAutoShot = 0.0;
 	int32 EnhanceSelection = 0;
 	/** Fraction of maximum health / endurance recovered per second while resting. */
 	UPROPERTY(EditDefaultsOnly, Category = "Rest") float RestHealthPerSecond = 0.06f;

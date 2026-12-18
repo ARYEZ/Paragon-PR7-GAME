@@ -139,7 +139,7 @@ bool UPWAbility_PsionicLance::ExecutePower(APWCharacterBase* Character)
 			APWPowerVisual::SpawnEffect(Character, StruckEffect, Target->GetActorLocation());
 			if (GetClass() == UPWAbility_PsionicLance::StaticClass())
 			{
-				APWPsychicFX::Play(Character, EPWPsi::Hit, Hit.ImpactPoint, 0.31f, 81.f);
+				APWPsychicFX::Play(Character, EPWPsi::Hit, Hit.ImpactPoint, 0.31f, 81.f, End - Start, nullptr, 0.f, Target);
 			}
 			if (APWCharacterBase* Struck = BurnSeconds > 0 ? Cast<APWCharacterBase>(Target) : nullptr) { Struck->AddPoison(BurnPerSecond, BurnSeconds, Character, true); }
 		}
@@ -148,7 +148,7 @@ bool UPWAbility_PsionicLance::ExecutePower(APWCharacterBase* Character)
 	if (GetClass() == UPWAbility_PsionicLance::StaticClass())
 	{
 		APWPsychicFX::Play(Character, EPWPsi::Lance, Start, 0.38f, 1.f, End);
-		if (WallHit.bBlockingHit) { APWPsychicFX::Play(Character, EPWPsi::Hit, End, 0.4f, 128.f); }
+		if (WallHit.bBlockingHit) { APWPsychicFX::Play(Character, EPWPsi::Hit, End, 0.4f, 128.f, End - Start); }
 	}
 	else
 	{
