@@ -420,3 +420,9 @@ Run Play Blacksite Omega V4.1.cmd with the same original project. This revision 
 Extract the V5 kit and run Record then Play.cmd with your original project closed. This preview branch uses the existing -PWBlacksiteV4 mode switch to retain Ajax, travel and recording behavior. The launcher checks for V5 assembly in the log. It links the existing local Props directory plus both indoor packs, Phase and Infinity Blade Effects. A three-minute camera pass with a timed stereo mix precedes free exploration. Use Home to return to Security.
 
 Add -PWSelfTest to a play run to check the 11 passage frames, 720 deck and overhead panels, eight ceiling fans, twelve ambient emitters and prop clearances. Check the reactor arch orientation, lighting, steam, cabinet doors and overhead wiring visually in Unreal. Search the log for Omega5 and check Module-report.txt for counts and skips. No pack files need editing.
+
+### Blacksite Omega V5.1 | correction 1
+
+Test the isolated preview with the same V5 arguments. Confirm the V5.1 utilities log line. In the test checkout, link the installed PW/Props subfolder separately alongside the existing packs before launch. Do not link all of PW or overwrite local content. The older V5 launcher pins the previous revision. Use the PR head for this test.
+
+The fitout check now requires 22 pipe runs, 11 cabinets and 11 devices. A missing or rejected utility increments omissions. Compare Research against Security under the shared D finish, inspect Maintenance and Reactor, check floor readability in flight and verify that the city objective stays hidden in this preview. The original V5 assembly marker remains for recorder compatibility.

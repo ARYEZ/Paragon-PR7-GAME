@@ -1,4 +1,6 @@
 #include "UI/PWHUD.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Actors/PWHostage.h"
 #include "GAS/PWPlayerPowers.h"
 #include "AI/PWEnemyAIController.h"
@@ -198,7 +200,7 @@ void APWHUD::DrawHUD()
 		DrawRadar(Hero, GM);
 		DrawInteractPrompt(Hero, GM);
 	}
-	if (GM)
+	if (GM && !FParse::Param(FCommandLine::Get(), TEXT("PWBlacksiteV4")))
 	{
 		DrawMission(Hero, GM);
 	}

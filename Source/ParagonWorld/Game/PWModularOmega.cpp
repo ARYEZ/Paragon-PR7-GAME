@@ -465,14 +465,19 @@ namespace PWOmegaFour
 			Lettering->RegisterComponent();
 		}
 
-		void Hardware(UStaticMesh* Mesh, const FVector& At, double Yaw, double Limit, bool OnFloor)
+		int32 PipeRuns = 0;
+		int32 Cabinets = 0;
+		int32 Devices = 0;
+
+		bool Hardware(UStaticMesh* Mesh, const FVector& At, double Yaw, double Limit, bool OnFloor)
 		{
-			if (!Mesh) { return; }
+			if (!Mesh) { ++Omitted; return false; }
 			const FBox Box = Mesh->GetBoundingBox();
 			if (!Box.IsValid || Box.GetSize().GetMax() > Limit)
 			{
 				UE_LOG(LogTemp, Warning, TEXT("Omega5 utility too large %s size=%s"), *Mesh->GetName(), *Box.GetSize().ToString());
-				return;
+				++Omitted;
+				return false;
 			}
 			FRotator Orientation(0,Yaw,0);
 			if (Mesh == Pipes)
@@ -488,7 +493,13 @@ namespace PWOmegaFour
 			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Part->SetCanEverAffectNavigation(false);
 			Part->RegisterComponent();
+			if (!Part->IsRegistered() || Part->GetStaticMesh() != Mesh)
+			{
+				++Omitted;
+				return false;
+			}
 			UE_LOG(LogTemp, Display, TEXT("Omega5 utility %s"), *Mesh->GetName());
+			return true;
 		}
 
 		void Services()
@@ -523,14 +534,15 @@ namespace PWOmegaFour
 				for (int32 Side : {-1,1})
 				{
 					const FVector Rail = Base+Right*(Side*174.)+FVector(0,0,460);
-					Hardware(Pipes,Rail,Link.Z,410.,false);
+					if (Hardware(Pipes,Rail,Link.Z,410.,false)) { ++PipeRuns; }
 					const FVector Wire = Size(TEXT("UWires01"));
 					if (Wire.Z<170. && FMath::Min(Wire.X,Wire.Y)<200. && Wire.GetMax()<600.)
 					{
 						Put(TEXT("UWires01"),Rail+FVector(0,0,92.-Wire.Z*.5),Link.Z+(Wire.Y>Wire.X ? 90. : 0.));
 					}
 				}
-				Hardware(Cabinet,Base+Right*220.,Link.Z-90.,150.,true);
+				// The 196 cm cabinet has an integral duct reaching 334 cm.
+				if (Hardware(Cabinet,Base+Right*268.,Link.Z-90.,350.,true)) { ++Cabinets; }
 				Put(TEXT("UStorage01"),Base-Right*247.+FVector(0,0,105),Link.Z+90.);
 				Solid(Base-Right*247.+FVector(0,0,105),FVector(68,68,210));
 				Put(TEXT("UVent01"),Base+FVector(0,0,Height-38.),Link.Z);
@@ -568,7 +580,7 @@ namespace PWOmegaFour
 				}
 				const FVector Front = Hub+FVector(0,307,0);
 				Label(Front+FVector(0,0,272),90.,K==2 ? TEXT("R-03    /    QUARANTINE") : TEXT("CORE 07    /    OVERLOAD"),19.f,K==2 ? Ice : Amber);
-				Glow(Hub+FVector(0,0,195),K==2 ? FLinearColor(.05f,.88f,1.f) : FLinearColor(1.f,.14f,.025f),5300.f,605.f,true);
+				Glow(Hub+FVector(0,0,195),K==2 ? FLinearColor(.05f,.88f,1.f) : FLinearColor(1.f,.14f,.025f),3100.f,510.f,true);
 				if (K==6)
 				{
 					for (int32 Side : {-1,1})
@@ -693,7 +705,7 @@ namespace PWOmegaFour
 					const int32 J = 2*Tile.Y + (Corner/2);
 					const FVector At((I-.5)*D.X,(J-.5)*D.Y,Z);
 					const bool Service = Tile.Zone==4 || Tile.Zone==6;
-					const int32 Index = Top ? (Service ? 3 : 2) : (Service ? 1 : 0);
+					const int32 Index = Top ? 2 : (Service ? 1 : 0);
 					Put(Key,At,Top ? 90. : 0.,0.,Top ? 180. : 0.,Finishes[Index]);
 					++Panels;
 				}
@@ -719,7 +731,7 @@ namespace PWOmegaFour
 				const FVector Along(-Out.Y,Out.X,0.);
 				const FVector Mid = FVector(E.X*Pitch,E.Y*Pitch,0) + Out * (.5*Pitch);
 				const TCHAR* Choice = WallTypes[(E.Zone*3+Serial++) % UE_ARRAY_COUNT(WallTypes)];
-				if (E.Zone == 4 || E.Zone == 6) { Choice = TEXT("UBunker_Wall_Straight01"); }
+				if ((E.Zone == 4 || E.Zone == 6) && Serial%3==0) { Choice = TEXT("UBunker_Wall_Straight01"); }
 				const FVector Alt = Size(Choice);
 				if (FMath::Abs(FMath::Max(Alt.X,Alt.Y)-Width) > 1. || FMath::Abs(Alt.Z-D.Z) > 1.) { Choice = Basic; }
 				const FVector A = Size(Choice);
@@ -730,6 +742,11 @@ namespace PWOmegaFour
 					for (int32 J = 0; J < Rows; ++J)
 					{
 						const FVector Where = Mid + Along*((I+.5)*Width-Pitch*.5) + FVector(0,0,(J+.5)*D.Z);
+						if (J > 0)
+						{
+							Put(Basic, Where + Out * (.5*FMath::Min(D.X,D.Y)), E.Face*90.+90.);
+							continue;
+						}
 						Put(Choice, Where + Out * (.5*Depth), Yaw);
 						if (Depth < 2.) { Put(Choice, Where + Out * (Depth+1.), Yaw+180.); }
 					}
@@ -790,7 +807,7 @@ namespace PWOmegaFour
 					const FVector Bench(At.X,At.Y,D.Z);
 					const FVector Across = FRotator(0,P.Yaw,0).Vector();
 					Put(TEXT("UHoloCanon"),Bench+Across*42.+FVector(0,0,12),P.Yaw);
-					Hardware(Device,Bench-Across*36.,P.Yaw,66.,true);
+					if (Hardware(Device,Bench-Across*36.,P.Yaw,100.,true)) { ++Devices; }
 				}
 				if (FCString::Strcmp(P.Key,TEXT("UStorage01"))==0)
 				{
@@ -819,13 +836,13 @@ namespace PWOmegaFour
 				const TCHAR* Fixture = T.Zone>=4 ? (Cool ? TEXT("ULamp01") : TEXT("ULamp02")) : TEXT("SLight02");
 				const FVector D = Size(Fixture);
 				if (D.Z < Height*.31 && D.GetMax() < Pitch) { Put(Fixture,Ceiling-FVector(0,0,D.Z*.5),T.Zone%2*90.); }
-				const FLinearColor Tint = Cool ? FLinearColor(.75f,.87f,1.f) : FLinearColor::LerpUsingHSV(Hue[T.Zone],FLinearColor::White,.33f);
-				Glow(Ceiling-FVector(0,0,Height*.30), Tint, Focus ? 8700.f : (Cool ? 5200.f : 3750.f), float(Pitch*1.45), Focus);
+				const FLinearColor Tint = Cool ? FLinearColor(.75f,.87f,1.f) : FLinearColor::LerpUsingHSV(Hue[T.Zone],FLinearColor::White,.70f);
+				Glow(Ceiling-FVector(0,0,Height*.48), Tint, Focus ? 5900.f : (Cool ? 4100.f : 3400.f), float(Pitch*1.45), Focus);
 				if (Focus)
 				{
 					const FVector Accent(T.X*Pitch,T.Y*Pitch,85.);
-					Glow(Accent + FVector(0,.44*Pitch,0),Hue[T.Zone],1870.f,float(Pitch*.87),false);
-					Glow(Accent - FVector(0,.44*Pitch,0),Hue[T.Zone],1870.f,float(Pitch*.87),false);
+					Glow(Accent + FVector(0,.44*Pitch,0),Hue[T.Zone],1250.f,float(Pitch*.87),false);
+					Glow(Accent - FVector(0,.44*Pitch,0),Hue[T.Zone],1250.f,float(Pitch*.87),false);
 				}
 			}
 			for (int32 K=0; K<8; ++K)
@@ -881,7 +898,9 @@ void APWFractureMode::StartModularOmega()
 	Kit.Dress();
 	Kit.Services();
 	Kit.Illuminate();
-	bOmegaFitout = Kit.Gates==11 && Kit.Panels==720 && Kit.Vents==8 && Kit.Omitted==0 && Kit.Effects==12;
+	const bool bUtilitiesReady = Kit.PipeRuns==22 && Kit.Cabinets==11 && Kit.Devices==11;
+	UE_LOG(LogTemp, Display, TEXT("Omega5 V5.1 utilities pipes=%d/22 cabinets=%d/11 devices=%d/11"), Kit.PipeRuns, Kit.Cabinets, Kit.Devices);
+	bOmegaFitout = bUtilitiesReady && Kit.Gates==11 && Kit.Panels==720 && Kit.Vents==8 && Kit.Omitted==0 && Kit.Effects==12;
 	UE_LOG(LogTemp, Display, TEXT("Omega5 fitout gates=%d panels=%d fans=%d effects=%d finishes=%d"),Kit.Gates,Kit.Panels,Kit.Vents,Kit.Effects,Kit.Finishes.Num());
 	if (APostProcessVolume* Look = GetWorld()->SpawnActor<APostProcessVolume>())
 	{
