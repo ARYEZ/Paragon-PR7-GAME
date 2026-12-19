@@ -40,13 +40,13 @@ namespace PWFracture
 	{
 		int32 Count = 0;
 		Input << Count;
-		if (Count <= 0 || Count > 150000 || Input.TotalSize() - Input.Tell() < int64(Count) * (bMallSurface ? 144 : 72)) { return nullptr; }
+		if (Count <= 0 || Count > 150000 || Input.TotalSize() - Input.Tell() < int64(Count) * (bMallSurface ? 156 : 72)) { return nullptr; }
 		FMeshDescription Data;
 		FStaticMeshAttributes Attr(Data);
 		Attr.Register();
 		auto Positions = Attr.GetVertexPositions();
 		auto UVs = Attr.GetVertexInstanceUVs();
-		UVs.SetNumChannels(bMallSurface ? 5 : 2);
+		UVs.SetNumChannels(bMallSurface ? 7 : 2);
 		auto Normals = Attr.GetVertexInstanceNormals();
 		auto Tangents = Attr.GetVertexInstanceTangents();
 		auto Signs = Attr.GetVertexInstanceBinormalSigns();
@@ -55,11 +55,11 @@ namespace PWFracture
 		TArray<FVertexInstanceID> Corners;
 		for (int32 Face = 0; Face < Count; ++Face)
 		{
-			float Raw[3][12] = {};
+			float Raw[3][13] = {};
 			FVector3f P[3];
 			for (int32 J = 0; J < 3; ++J)
 			{
-				Input.Serialize(Raw[J], (bMallSurface ? 12 : 6) * sizeof(float));
+				Input.Serialize(Raw[J], (bMallSurface ? 13 : 6) * sizeof(float));
 				for (float Value : Raw[J])
 				{
 					if (!FMath::IsFinite(Value) || FMath::Abs(Value) > 1500.f) { return nullptr; }
@@ -82,7 +82,20 @@ namespace PWFracture
 				UVs.Set(I, 1, FVector2f(Raw[J][5], float(Layer)));
 				if (bMallSurface)
 				{
-					// AGL5 reserves negative blue for prints, water and sky. Preserve
+					// Match the planar axes used by the atlas. Slot 8 keeps the original shader.
+					const float FinishId = Raw[J][12];
+					if (FinishId < 0.f || FinishId > 8.f || FinishId != Raw[0][12] || FinishId != float(int32(FinishId))) { return nullptr; }
+					const bool bDeck = FMath::Abs(N.Z) > .65f;
+					const bool bAlongX = bDeck || FMath::Abs(N.X) <= FMath::Abs(N.Y);
+					const FVector3f AxisU = bAlongX ? FVector3f(1, 0, 0) : FVector3f(0, 1, 0);
+					const FVector3f AxisV = bDeck ? FVector3f(0, 1, 0) : FVector3f(0, 0, 1);
+					const FVector3f Along = (AxisU - N * FVector3f::DotProduct(N, AxisU)).GetSafeNormal();
+					Tangents[I] = Along;
+					Signs[I] = FVector3f::DotProduct(FVector3f::CrossProduct(N, Along), AxisV) < 0.f ? -1.f : 1.f;
+					UVs.Set(I, 5, FVector2f(FVector3f::DotProduct(P[J], AxisU), FVector3f::DotProduct(P[J], AxisV)) * .01f);
+					UVs.Set(I, 6, FVector2f(FinishId, 0.f));
+
+					// AGL6 reserves negative blue for prints, water and sky. Preserve
 					// signed UV values and keep surface properties on separate channels.
 					UVs.Set(I, 2, FVector2f(Raw[J][6], Raw[J][7]));
 					UVs.Set(I, 3, FVector2f(Raw[J][8], Raw[J][9]));
@@ -147,13 +160,13 @@ bool APWFractureMode::HasV3Layers() const
 bool APWFractureMode::BuildZone()
 {
 	TArray<uint8> Bytes;
-	const TCHAR* SceneFile = bArcadia ? TEXT("Arcadia05/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
+	const TCHAR* SceneFile = bArcadia ? TEXT("Arcadia06/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
 	if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / SceneFile))) { return false; }
 	FMemoryReader Input(Bytes);
 	uint32 Magic = 0;
 	Input << Magic;
-	if (Magic != (bArcadia ? 0x354c4741u : 0x33465750u)) { return false; }
-	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, bArcadia ? TEXT("/Game/PW/Arcadia05/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
+	if (Magic != (bArcadia ? 0x364c4741u : 0x33465750u)) { return false; }
+	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, bArcadia ? TEXT("/Game/PW/Arcadia06/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
 	if (!Surface) { return false; }
 	for (int32 Index = 0; Index < (bArcadia ? 10 : 20); ++Index)
 	{
@@ -347,7 +360,7 @@ void APWFractureMode::StartArcadiaAudio()
 	bArcadiaSoundReady = true;
 	for (const FMallLoop& Entry : Loops)
 	{
-		const FString ClipPath = FString::Printf(TEXT("/Game/PW/Arcadia05/%s.%s"), Entry.Clip, Entry.Clip);
+		const FString ClipPath = FString::Printf(TEXT("/Game/PW/Arcadia06/%s.%s"), Entry.Clip, Entry.Clip);
 		USoundWave* Wave = LoadObject<USoundWave>(nullptr, *ClipPath);
 		if (!Wave || !Wave->bLooping)
 		{
@@ -436,7 +449,7 @@ void APWFractureMode::BeginPlay()
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWFracturePostcards")))
 	{
-		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bArcadia ? TEXT("Screenshots/Arcadia05") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
+		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bArcadia ? TEXT("Screenshots/Arcadia06") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
 		if (IFileManager::Get().MakeDirectory(*PostcardFolder, true))
 		{
 			PostcardCamera = GetWorld()->SpawnActor<ACameraActor>();
