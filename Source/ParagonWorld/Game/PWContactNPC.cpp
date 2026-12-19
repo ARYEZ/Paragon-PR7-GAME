@@ -4,6 +4,11 @@
 #include "Animation/AnimInstance.h"
 #include "Components/CapsuleComponent.h"
 #include "Animation/AnimSequenceBase.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/PWSimpleAnimInstance.h"
+#include "GameFramework/Pawn.h"
+#include "Kismet/GameplayStatics.h"
+#include "TimerManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
@@ -50,6 +55,7 @@ void APWContactNPC::BeginPlay()
 {
 	Super::BeginPlay();
 	HomeYaw = GetActorRotation().Yaw;
+	GetWorldTimerManager().SetTimer(NoticeTimer, this, &APWContactNPC::Notice, 0.3f, true, FMath::FRandRange(0.5f, 0.8f));
 
 	const UPWAssetSettings* Settings = UPWAssetSettings::Get();
 	const FPWCharacterVisual& Visual = (bRiftContact && !Settings->RiftContact.Mesh.IsNull()) ? Settings->RiftContact
@@ -75,7 +81,19 @@ void APWContactNPC::BeginPlay()
 		}
 		else if (UAnimSequenceBase* Idle = Visual.IdleAnim.LoadSynchronous())
 		{
-			Mesh->PlayAnimation(Idle, true); // a contact only ever stands and waits
+			GreetAnim = Cast<UAnimSequence>(Visual.GreetAnim.LoadSynchronous());
+			UAnimSequence* IdleSequence = Cast<UAnimSequence>(Idle);
+			if (GreetAnim && IdleSequence)
+			{
+				// (With a greeting to give, the idle and the greeting are blended by our own animation class.)
+				Mesh->SetAnimInstanceClass(UPWSimpleAnimInstance::StaticClass());
+				if (UPWSimpleAnimInstance* Simple = Cast<UPWSimpleAnimInstance>(Mesh->GetAnimInstance())) { Simple->SetLocomotion(IdleSequence, nullptr); }
+			}
+			else
+			{
+				GreetAnim = nullptr;
+				Mesh->PlayAnimation(Idle, true); // a contact with no greeting only ever stands and waits
+			}
 		}
 		Mesh->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -Capsule->GetUnscaledCapsuleHalfHeight() + Visual.ZOffset), FRotator(0.f, Visual.YawOffset, 0.f));
 		Mesh->SetRelativeScale3D(FVector(Visual.Scale));
@@ -89,11 +107,43 @@ void APWContactNPC::BeginPlay()
 	}
 }
 
+static int32 GTotalNotices = 0;
+static int32 GTotalGreets = 0;
+
+int32 APWContactNPC::GetTotalNotices()
+{
+	return GTotalNotices;
+}
+
+int32 APWContactNPC::GetTotalGreets()
+{
+	return GTotalGreets;
+}
+
+void APWContactNPC::Notice()
+{
+	// A hero walking up is seen coming: the contact turns to them, with a greeting if they have one. Once per visit.
+	const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
+	const float Dist = Hero ? FVector::Dist(Hero->GetActorLocation(), GetActorLocation()) : TNumericLimits<float>::Max();
+	if (!bNoticed && Dist < NoticeRange)
+	{
+		bNoticed = true;
+		++GTotalNotices;
+		Face(Hero);
+		UPWSimpleAnimInstance* Simple = GreetAnim ? Cast<UPWSimpleAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
+		if (Simple && Simple->PlayAction(GreetAnim, 0, 0.3f, 0.35f)) { ++GTotalGreets; }
+	}
+	else if (bNoticed && Dist > NoticeRange * 1.6f)
+	{
+		bNoticed = false;
+	}
+}
+
 void APWContactNPC::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	const AActor* Who = Facing.Get();
-	if (Who && FVector::Dist2D(Who->GetActorLocation(), GetActorLocation()) > InteractRange * 2.f)
+	if (Who && FVector::Dist2D(Who->GetActorLocation(), GetActorLocation()) > FMath::Max(InteractRange * 2.f, NoticeRange * 1.4f))
 	{
 		Facing = nullptr;
 		Who = nullptr;

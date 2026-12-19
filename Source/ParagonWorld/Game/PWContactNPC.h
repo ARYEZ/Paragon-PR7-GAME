@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/TimerHandle.h"
 #include "GameFramework/Actor.h"
 #include "PWContactNPC.generated.h"
 
@@ -21,6 +22,9 @@ public:
 	bool IsInRange(const AActor* Other) const;
 	/** Turns round to whoever is speaking to them, and back again once they have gone. */
 	void Face(const AActor* Who) { Facing = Who; SetActorTickEnabled(true); }
+	/** How many times any contact has turned to a hero walking up, and how many of those came with a greeting. */
+	static int32 GetTotalNotices();
+	static int32 GetTotalGreets();
 	const FText& GetContactName() const { return ContactName; }
 	/** The model this contact wears and how many of its parts were recoloured (for the self-test). */
 	USkeletalMeshComponent* GetBodyMesh() const { return Mesh; }
@@ -67,6 +71,14 @@ protected:
 	virtual void BeginPlay() override;
 	int32 PaintedParts = 0;
 	TWeakObjectPtr<const AActor> Facing;
+	/** Looks for a hero walking up, a few times a second. */
+	void Notice();
+	FTimerHandle NoticeTimer;
+	bool bNoticed = false;
+	UPROPERTY()
+	TObjectPtr<class UAnimSequence> GreetAnim;
+	/** From how far a contact turns to a hero coming their way. */
+	float NoticeRange = 900.f;
 	float HomeYaw = 0.f;
 
 	UPROPERTY(VisibleAnywhere, Category = "Contact")

@@ -298,6 +298,10 @@ struct FPWCharacterVisual
 	UPROPERTY(EditAnywhere, Category = "Simple Animation")
 	TArray<TSoftObjectPtr<UAnimSequenceBase>> IdleEmotes;
 
+	/** A contact's greeting (a salute, a wave), played once when a hero walks up to them. */
+	UPROPERTY(EditAnywhere, Category = "Simple Animation")
+	TSoftObjectPtr<UAnimSequenceBase> GreetAnim;
+
 	/** Looped while the character is held or asleep. */
 	UPROPERTY(EditAnywhere, Category = "Simple Animation")
 	TSoftObjectPtr<UAnimSequenceBase> StunAnim;
