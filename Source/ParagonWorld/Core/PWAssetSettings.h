@@ -807,4 +807,20 @@ public:
 	/** Hero emotes (J cycles through them): plain animation sequences, played in the same slot as the power montages. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	TArray<TSoftObjectPtr<class UAnimSequence>> HeroEmotes;
+
+	/** Optional standalone preview. These packages resolve on the local test machine only. */
+	UPROPERTY(Config, EditAnywhere, Category = "Lazarus")
+	FString LazarusRoot;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Lazarus")
+	FString LazarusKit;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Lazarus")
+	TMap<FName, TSoftObjectPtr<class UStaticMesh>> LazarusProps;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Lazarus")
+	TSoftObjectPtr<class UParticleSystem> LazarusDust;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Lazarus")
+	TSoftObjectPtr<class UParticleSystem> LazarusSteam;
 };

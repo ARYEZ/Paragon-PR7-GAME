@@ -30,6 +30,7 @@
 #include "Characters/PWPlayerCharacter.h"
 #include "Game/PWContactNPC.h"
 #include "Game/PWGameMode.h"
+#include "Game/PWLazarusMode.h"
 #include "Game/PWPlayerState.h"
 #include "GAS/PWCombatLibrary.h"
 #include "GAS/PWPlayerPowers.h"
@@ -471,6 +472,29 @@ void UPWSelfTestSubsystem::Tick(float DeltaTime)
 
 void UPWSelfTestSubsystem::BuildSteps()
 {
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWLazarus")))
+	{
+		Add(TEXT("Lazarus preview"), 3.f, [this]()
+		{
+			const APWLazarusMode* Institute = GetWorld()->GetAuthGameMode<APWLazarusMode>();
+			Check(Institute && Institute->IsInstituteReady(), TEXT("Institute geometry, lights and materials loaded"));
+			Check(Institute && Institute->HasDressing(), TEXT("All core props, local accents and ambient effects present"));
+			Check(Institute && Institute->HasAmbience(), TEXT("Four sound loops started"));
+			Check(!APWPlayerState::IsSavingEnabled(), TEXT("Institute has no access to hero saves"));
+			Check(Hero() && FVector::Dist2D(Hero()->GetActorLocation(), FVector(-2600,0,0)) < 180., TEXT("Arrived at Admissions"));
+			for (const FVector& Sample : { FVector(-2300,0,0), FVector(-1800,-2200,0), FVector(0,-550,0),
+				FVector(0,-2200,0), FVector(1600,-2200,0), FVector(1600,0,0), FVector(1600,2200,0),
+				FVector(0,2200,0), FVector(-1800,2200,0) })
+			{
+				FHitResult FloorHit;
+				const bool bFound = GetWorld()->LineTraceSingleByChannel(FloorHit, Sample + FVector(0,0,65),
+					Sample - FVector(0,0,35), ECC_WorldStatic);
+				Check(bFound && FMath::Abs(FloorHit.ImpactPoint.Z) < 2., FString::Printf(TEXT("Floor at %s"), *Sample.ToString()));
+			}
+		});
+		return;
+	}
+
 	const TSubclassOf<UPWGameplayAbility> Bolt = UPWAbility_MindBolt::StaticClass();
 	const TSubclassOf<UPWGameplayAbility> Lance = UPWAbility_PsionicLance::StaticClass();
 	const TSubclassOf<UPWGameplayAbility> Burst = UPWAbility_KineticBurst::StaticClass();
