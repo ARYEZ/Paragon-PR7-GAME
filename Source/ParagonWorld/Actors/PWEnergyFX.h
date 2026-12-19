@@ -7,6 +7,7 @@
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
+class UNiagaraComponent;
 class UStaticMeshComponent;
 
 /**
@@ -52,6 +53,20 @@ public:
 	/** 0: soft glows. 1: inked, with hard edges and a dark line (the console's pw.ArcInk). */
 	static float GetInk(const UObject* WorldContext);
 	static TArray<FString> GetMissing();
+
+private:
+	// One ribbon and one brief emission at most. Both components belong to this effect.
+	void AddLaserCore(int32 Style, float Length, float Seconds);
+	void AddLaserBurst(int32 Style, bool bHit, float Scale);
+	void UpdateLaser(float Cut);
+	float TrailReach() const;
+	TWeakObjectPtr<UNiagaraComponent> LaserCore;
+	TWeakObjectPtr<UNiagaraComponent> LaserBurst;
+	float CoreSeconds = 0.f;
+	float BurstSeconds = 0.f;
+	bool bDualCore = false;
+	bool bWorldEnd = false;
+	bool bImpactBurst = false;
 
 protected:
 	/** One shape and what happens to it over its life. */
