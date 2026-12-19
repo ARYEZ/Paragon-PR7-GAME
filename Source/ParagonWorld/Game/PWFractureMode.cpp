@@ -1,4 +1,6 @@
 #include "Game/PWFractureMode.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundAttenuation.h"
 #include "Game/PWPlayerState.h"
 #include "GameFramework/PlayerStart.h"
 #include "GameFramework/PlayerController.h"
@@ -38,13 +40,13 @@ namespace PWFracture
 	{
 		int32 Count = 0;
 		Input << Count;
-		if (Count <= 0 || Count > 150000 || Input.TotalSize() - Input.Tell() < int64(Count) * (bMallSurface ? 108 : 72)) { return nullptr; }
+		if (Count <= 0 || Count > 150000 || Input.TotalSize() - Input.Tell() < int64(Count) * (bMallSurface ? 144 : 72)) { return nullptr; }
 		FMeshDescription Data;
 		FStaticMeshAttributes Attr(Data);
 		Attr.Register();
 		auto Positions = Attr.GetVertexPositions();
 		auto UVs = Attr.GetVertexInstanceUVs();
-		UVs.SetNumChannels(bMallSurface ? 4 : 2);
+		UVs.SetNumChannels(bMallSurface ? 5 : 2);
 		auto Normals = Attr.GetVertexInstanceNormals();
 		auto Tangents = Attr.GetVertexInstanceTangents();
 		auto Signs = Attr.GetVertexInstanceBinormalSigns();
@@ -53,11 +55,11 @@ namespace PWFracture
 		TArray<FVertexInstanceID> Corners;
 		for (int32 Face = 0; Face < Count; ++Face)
 		{
-			float Raw[3][9] = {};
+			float Raw[3][12] = {};
 			FVector3f P[3];
 			for (int32 J = 0; J < 3; ++J)
 			{
-				Input.Serialize(Raw[J], (bMallSurface ? 9 : 6) * sizeof(float));
+				Input.Serialize(Raw[J], (bMallSurface ? 12 : 6) * sizeof(float));
 				for (float Value : Raw[J])
 				{
 					if (!FMath::IsFinite(Value) || FMath::Abs(Value) > 1500.f) { return nullptr; }
@@ -80,10 +82,11 @@ namespace PWFracture
 				UVs.Set(I, 1, FVector2f(Raw[J][5], float(Layer)));
 				if (bMallSurface)
 				{
-					// AGL4 reserves negative blue for prints, water and sky. Preserve
+					// AGL5 reserves negative blue for prints, water and sky. Preserve
 					// signed UV values and keep surface properties on separate channels.
 					UVs.Set(I, 2, FVector2f(Raw[J][6], Raw[J][7]));
-					UVs.Set(I, 3, FVector2f(Raw[J][8], 0.f));
+					UVs.Set(I, 3, FVector2f(Raw[J][8], Raw[J][9]));
+					UVs.Set(I, 4, FVector2f(Raw[J][10], Raw[J][11]));
 				}
 				Corners.Add(I);
 			}
@@ -144,13 +147,13 @@ bool APWFractureMode::HasV3Layers() const
 bool APWFractureMode::BuildZone()
 {
 	TArray<uint8> Bytes;
-	const TCHAR* SceneFile = bArcadia ? TEXT("Arcadia04/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
+	const TCHAR* SceneFile = bArcadia ? TEXT("Arcadia05/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
 	if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / SceneFile))) { return false; }
 	FMemoryReader Input(Bytes);
 	uint32 Magic = 0;
 	Input << Magic;
-	if (Magic != (bArcadia ? 0x344c4741u : 0x33465750u)) { return false; }
-	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, bArcadia ? TEXT("/Game/PW/Arcadia04/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
+	if (Magic != (bArcadia ? 0x354c4741u : 0x33465750u)) { return false; }
+	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, bArcadia ? TEXT("/Game/PW/Arcadia05/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
 	if (!Surface) { return false; }
 	for (int32 Index = 0; Index < (bArcadia ? 10 : 20); ++Index)
 	{
@@ -315,6 +318,65 @@ void APWFractureMode::LightArcadia()
 	}
 }
 
+
+// Mono loops use PlayWhenSilent so walking back into range preserves their phase.
+void APWFractureMode::StartArcadiaAudio()
+{
+	struct FMallLoop
+	{
+		const TCHAR* Clip;
+		FVector SourcePoint;
+		float Gain;
+		float InnerCm;
+		float FadeCm;
+	};
+	const FMallLoop Loops[] = {
+		{ TEXT("AfterClosing"), FVector::ZeroVector, .39f, 0.f, 0.f },
+		{ TEXT("S_AG_Air"), FVector::ZeroVector, .036f, 0.f, 0.f },
+		{ TEXT("S_AG_Water"), FVector(0, 0, 125), .15f, 400.f, 1320.f },
+		{ TEXT("S_AG_Chime"), FVector(2800, 0, 350), .075f, 520.f, 1100.f },
+		{ TEXT("S_AG_Arcade"), FVector(-670, 3080, 156), .115f, 530.f, 1210.f },
+		{ TEXT("S_AG_Carousel"), FVector(-636, -3545, 185), .14f, 500.f, 1250.f },
+		{ TEXT("S_AG_Projector"), FVector(2320, 2800, 330), .105f, 560.f, 940.f },
+		{ TEXT("S_AG_Shop"), FVector(2880, -2800, 155), .067f, 440.f, 950.f },
+		{ TEXT("S_AG_Fan"), FVector(-3300, 280, 225), .103f, 510.f, 1090.f },
+		{ TEXT("S_AG_Rift"), FVector(-2300, -2800, 520), .225f, 640.f, 1330.f }
+	};
+	const bool bCheckOnly = FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest")) || FParse::Param(FCommandLine::Get(), TEXT("nosound"));
+	const bool bMuteTape = FParse::Param(FCommandLine::Get(), TEXT("PWArcadiaNoMusic"));
+	bArcadiaSoundReady = true;
+	for (const FMallLoop& Entry : Loops)
+	{
+		const FString ClipPath = FString::Printf(TEXT("/Game/PW/Arcadia05/%s.%s"), Entry.Clip, Entry.Clip);
+		USoundWave* Wave = LoadObject<USoundWave>(nullptr, *ClipPath);
+		if (!Wave || !Wave->bLooping)
+		{
+			bArcadiaSoundReady = false;
+			UE_LOG(LogTemp, Warning, TEXT("Missing or non-looping Arcadia sound %s"), *ClipPath);
+			continue;
+		}
+		if (bCheckOnly || (bMuteTape && FCString::Strcmp(Entry.Clip, TEXT("AfterClosing")) == 0)) { continue; }
+		if (Entry.FadeCm <= 0.f)
+		{
+			UGameplayStatics::PlaySound2D(this, Wave, Entry.Gain);
+			continue;
+		}
+		UAudioComponent* Emitter = PWFracture::Place<UAudioComponent>(GetWorld(), Entry.SourcePoint);
+		Emitter->SetAutoActivate(false);
+		Emitter->SetSound(Wave);
+		Emitter->SetVolumeMultiplier(Entry.Gain);
+		FSoundAttenuationSettings Spatial;
+		Spatial.bAttenuate = true;
+		Spatial.bSpatialize = true;
+		Spatial.AttenuationShape = EAttenuationShape::Sphere;
+		Spatial.AttenuationShapeExtents = FVector(Entry.InnerCm, 0., 0.);
+		Spatial.FalloffDistance = Entry.FadeCm;
+		Emitter->AdjustAttenuation(Spatial);
+		Emitter->RegisterComponent();
+		Emitter->Play();
+	}
+}
+
 void APWFractureMode::UpdateArcadia()
 {
 	APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
@@ -365,13 +427,7 @@ void APWFractureMode::BeginPlay()
 	if (bArcadia)
 	{
 		GetWorldTimerManager().SetTimer(FractureTimer, this, &APWFractureMode::UpdateArcadia, .15f, true);
-		if (!FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest")))
-		{
-			if (USoundWave* Tape = LoadObject<USoundWave>(nullptr, TEXT("/Game/PW/Arcadia04/AfterClosing.AfterClosing")))
-			{
-				UGameplayStatics::PlaySound2D(this, Tape, .48f);
-			}
-		}
+		StartArcadiaAudio();
 	}
 	else
 	{
@@ -380,7 +436,7 @@ void APWFractureMode::BeginPlay()
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWFracturePostcards")))
 	{
-		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bArcadia ? TEXT("Screenshots/Arcadia04") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
+		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bArcadia ? TEXT("Screenshots/Arcadia05") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
 		if (IFileManager::Get().MakeDirectory(*PostcardFolder, true))
 		{
 			PostcardCamera = GetWorld()->SpawnActor<ACameraActor>();
