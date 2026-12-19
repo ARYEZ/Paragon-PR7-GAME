@@ -30,6 +30,13 @@ class APWPlayerCharacter : public APWCharacterBase
 public:
 	APWPlayerCharacter();
 
+	bool HasAjaxMetaHuman() const;
+	void SetAjaxComparison(bool bUseAjax);
+	void PrepareAjaxMetaHuman();
+	TWeakObjectPtr<class UChildActorComponent> AjaxVisual;
+	TWeakObjectPtr<class USkeletalMeshComponent> AjaxBody;
+	bool bAjaxVisible = false;
+
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual FVector GetAimPoint() const override;

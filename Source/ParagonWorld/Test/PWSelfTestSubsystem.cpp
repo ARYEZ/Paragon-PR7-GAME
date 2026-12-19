@@ -28,6 +28,7 @@
 #include "AI/PWEnemySpawnGroup.h"
 #include "Characters/PWEnemyCharacter.h"
 #include "Characters/PWPlayerCharacter.h"
+#include "Misc/Parse.h"
 #include "Game/PWContactNPC.h"
 #include "Game/PWGameMode.h"
 #include "Game/PWPlayerState.h"
@@ -471,6 +472,23 @@ void UPWSelfTestSubsystem::Tick(float DeltaTime)
 
 void UPWSelfTestSubsystem::BuildSteps()
 {
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWAjaxMH")))
+	{
+		Add(TEXT("Ajax MetaHuman"), 3.f, [this]()
+		{
+			APWPlayerCharacter* PlayerHero = Hero();
+			Check(!APWPlayerState::IsSavingEnabled(), TEXT("Ajax preview save isolation"));
+			Check(PlayerHero && PlayerHero->HasAjaxMetaHuman(), TEXT("Ajax body and Phase retarget instance attached"));
+			if (PlayerHero && PlayerHero->HasAjaxMetaHuman())
+			{
+				PlayerHero->SetAjaxComparison(false);
+				Check(!PlayerHero->bAjaxVisible, TEXT("Phase comparison selected"));
+				PlayerHero->SetAjaxComparison(true);
+				Check(PlayerHero->bAjaxVisible, TEXT("Ajax comparison restored"));
+			}
+		});
+		return;
+	}
 	const TSubclassOf<UPWGameplayAbility> Bolt = UPWAbility_MindBolt::StaticClass();
 	const TSubclassOf<UPWGameplayAbility> Lance = UPWAbility_PsionicLance::StaticClass();
 	const TSubclassOf<UPWGameplayAbility> Burst = UPWAbility_KineticBurst::StaticClass();

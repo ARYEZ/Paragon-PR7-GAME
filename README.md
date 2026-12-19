@@ -350,3 +350,7 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
 Purchased content folders (`Content/Paragon*`, `Content/ArianaCharacter`, `Content/InfinityBlade*`, `Content/PolyPixel`, `Content/Fab`, ...), the car paints copied from the city pack (`Content/CityCars`), the city level copied from the DownTown demo map (`Content/Maps/Lvl_City.umap`) and all build
 output are ignored in `.gitignore`. If you add maps or other binary assets of your own, consider Git LFS
 for `*.uasset` and `*.umap`.
+
+### Ajax MetaHuman local experiment
+
+See [the local setup and visual checklist](Tools/AjaxMH.md). In an isolated development checkout, -PWAjaxMH enables a visual comparison with Backslash and disables hero persistence. Add -PWSelfTest for the separate attachment check. Generated character and retarget assets stay local. Missing assets leave the standard hero available.
