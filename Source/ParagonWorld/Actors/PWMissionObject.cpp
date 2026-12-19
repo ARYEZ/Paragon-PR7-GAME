@@ -2,6 +2,7 @@
 #include "Actors/PWPowerVisual.h"
 #include "Characters/PWCharacterBase.h"
 #include "Game/PWGameMode.h"
+#include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -47,6 +48,21 @@ APWMissionObject::APWMissionObject()
 		Part->SetVisibility(false);
 		(i == 0 ? Body : Lights) = Part;
 	}
+
+	// The model's bulk, for people only: shots, the camera and a click on a villain behind it go through as before.
+	Solid = CreateDefaultSubobject<UBoxComponent>(TEXT("Solid"));
+	Solid->SetupAttachment(Mesh);
+	Solid->SetUsingAbsoluteScale(true);
+	Solid->SetUsingAbsoluteRotation(true);
+	Solid->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Solid->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Solid->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	Solid->SetCanEverAffectNavigation(false);
+}
+
+bool APWMissionObject::IsSolid() const
+{
+	return Solid && Solid->GetCollisionEnabled() != ECollisionEnabled::NoCollision;
 }
 
 void APWMissionObject::Dress()
@@ -58,6 +74,7 @@ void APWMissionObject::Dress()
 	Mesh->SetVisibility(!bModel, false);
 	Body->SetVisibility(bModel);
 	Lights->SetVisibility(bModel);
+	Solid->SetCollisionEnabled(bModel ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 	if (!bModel)
 	{
 		return;
@@ -89,6 +106,10 @@ void APWMissionObject::Dress()
 		LightsPaint->SetVectorParameterValue(TEXT("Color"), bBomb ? FLinearColor(1.f, 0.1f, 0.06f) : FLinearColor(1.f, 0.5f, 0.06f));
 	}
 	Light->SetWorldLocation(Ground + FVector(0.f, 0.f, 110.f));
+	// A little inside the model's outline, so nobody catches on a corner.
+	const FBoxSphereBounds Bounds = Shape->GetBounds();
+	Solid->SetBoxExtent(FVector(Bounds.BoxExtent.X * 0.85f, Bounds.BoxExtent.Y * 0.85f, Bounds.BoxExtent.Z));
+	Solid->SetWorldLocationAndRotation(Ground + Turn.RotateVector(FVector(Bounds.Origin.X, Bounds.Origin.Y, 0.f)) + FVector(0.f, 0.f, Bounds.BoxExtent.Z), Turn);
 }
 
 void APWMissionObject::BeginPlay()

@@ -7767,6 +7767,11 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 			});
 			Add(TEXT("Doors: a case"), 0.3f, [this]()
 			{
+				const TArray<TWeakObjectPtr<APWMissionObject>> Cases = GM() ? GM()->GetMissionObjects() : TArray<TWeakObjectPtr<APWMissionObject>>();
+				if (Hero() && GM() && GM()->IsHeroInside() && Cases.Num() > 0 && Cases[0].IsValid() && Cases[0]->HasModel())
+				{
+					Check(Cases[0]->IsSolid() && FVector::Dist2D(Hero()->GetActorLocation(), Cases[0]->GetActorLocation()) > 60.f, FString::Printf(TEXT("A case is a thing in the way, and the hero stands beside it, not in it (%.0f cm off)"), FVector::Dist2D(Hero()->GetActorLocation(), Cases[0]->GetActorLocation())));
+				}
 				if (GM() && GM()->IsHeroInside()) { Shot(TEXT("76b_door_case")); }
 			});
 		}

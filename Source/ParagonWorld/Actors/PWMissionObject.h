@@ -5,6 +5,7 @@
 #include "PWMissionObject.generated.h"
 
 class APWCharacterBase;
+class UBoxComponent;
 class UPointLightComponent;
 class UStaticMeshComponent;
 
@@ -29,6 +30,8 @@ public:
 	/** Turns the crate into a ticking bomb for "defuse" missions: red, urgent, and slower to deal with. */
 	void MakeBomb();
 	bool IsBomb() const { return bBomb; }
+	/** The model is a thing in the way: people walk round it, not through it. */
+	bool IsSolid() const;
 	/** Wearing our own model (a case, or a device), not the glowing block that stands in when it is missing. */
 	bool HasModel() const { return bModel; }
 	float GetSearchProgress() const { return SearchTime > 0.f ? FMath::Clamp(Elapsed / SearchTime, 0.f, 1.f) : 0.f; }
@@ -43,6 +46,7 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Object") TObjectPtr<UPointLightComponent> Light;
 	UPROPERTY(VisibleAnywhere, Category = "Object") TObjectPtr<UStaticMeshComponent> Body;
 	UPROPERTY(VisibleAnywhere, Category = "Object") TObjectPtr<UStaticMeshComponent> Lights;
+	UPROPERTY(VisibleAnywhere, Category = "Object") TObjectPtr<UBoxComponent> Solid;
 	UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> LightsPaint;
 
 	UPROPERTY(EditAnywhere, Category = "Object") float SearchTime = 1.5f;
