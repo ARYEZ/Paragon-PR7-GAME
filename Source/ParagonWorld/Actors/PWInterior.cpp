@@ -275,9 +275,9 @@ void APWInterior::UpdateFill()
 		if (KeyTime <= 0.f)
 		{
 			KeyTime = 0.5f;
-			for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+			for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 			{
-				if (!Contains(It->GetActorLocation())) { continue; }
+				if (!APWCityLook::IsPerson(*It) || !Contains(It->GetActorLocation())) { continue; }
 				TInlineComponentArray<UMeshComponent*> Meshes(*It);
 				bool bNew = false;
 				for (UMeshComponent* Mesh : Meshes)

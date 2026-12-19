@@ -1243,7 +1243,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 			if (GM()) { GM()->CancelEvents(); }
 			if (APWPlayerCharacter* H = Hero()) { H->AddDamageResistance(0.99f, 600.f); }
 		});
-		for (int32 i = 0; i < 2; ++i)
+		for (int32 i = 0; i < 4; ++i)
 		{
 			for (int32 k = 0; k < 4; ++k)
 			{
@@ -1252,7 +1252,18 @@ void UPWSelfTestSubsystem::BuildSteps()
 					Shot(FString::Printf(TEXT("E_night%d_%d"), i, k));
 					APWPlayerCharacter* H = Hero();
 					if (!H) { return; }
-					if (k == 3 && i == 0) { TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 300.f); } }
+					if (k == 3)
+					{
+						// On to the next contact: stand in front of them, looking at them.
+						int32 Skip = i;
+						for (TActorIterator<APWContactNPC> Contact(GetWorld()); Contact; ++Contact)
+						{
+							if (Skip-- > 0) { continue; }
+							TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 300.f);
+							if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-4.f, (-Contact->GetActorForwardVector()).Rotation().Yaw, 0.f)); }
+							return;
+						}
+					}
 					if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-4.f, ((k + 1) % 4) * 90.f, 0.f)); }
 				});
 			}
@@ -7241,6 +7252,18 @@ void UPWSelfTestSubsystem::BuildSteps()
 			Check(Look->GetLampBrightness() > 100.f * Looks[2].LampScale * 0.5f, FString::Printf(TEXT("The street lamps are turned up (%d lamps at %.0f)"), Look->GetNumLamps(), Look->GetLampBrightness()));
 		}
 		if (Looks.IsValidIndex(2) && Looks[2].KeyLight > 0.f) { Check(Look->GetKeyLight() > 0.f && Hero() && Hero()->GetMesh()->LightingChannels.bChannel1, TEXT("In a dark look a light for people only is on, and falls on the hero")); }
+		{
+			// (The contact the hero is nearest to is lit by it as well: contacts are not pawns.)
+			int32 Lit = 0, Near = 0;
+			for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It)
+			{
+				if (!Hero() || FVector::Dist(It->GetActorLocation(), Hero()->GetActorLocation()) > 3000.f) { continue; }
+				++Near;
+				TInlineComponentArray<UMeshComponent*> Meshes(*It);
+				for (UMeshComponent* Mesh : Meshes) { if (Mesh->LightingChannels.bChannel1) { ++Lit; break; } }
+			}
+			if (Near > 0 && Looks.IsValidIndex(2) && Looks[2].KeyLight > 0.f) { Check(Lit == Near, FString::Printf(TEXT("That light falls on contacts near the hero too (%d of %d)"), Lit, Near)); }
+		}
 		Shot(TEXT("67_look_three"));
 		if (Looks.IsValidIndex(2) && Looks[2].WindowLight > 1.f && Look->GetNumWindows() > 0)
 		{

@@ -1,4 +1,7 @@
 #include "Actors/PWCityLook.h"
+#include "Actors/PWCityLife.h"
+#include "Actors/PWHostage.h"
+#include "Game/PWContactNPC.h"
 #include "ParagonWorld.h"
 #include "Core/PWAssetSettings.h"
 #include "Misc/ConfigCacheIni.h"
@@ -51,6 +54,11 @@ APWCityLook::APWCityLook()
 	KeyLamp->SetVisibility(false);
 }
 
+bool APWCityLook::IsPerson(const AActor* Actor)
+{
+	return Actor && (Actor->IsA<APawn>() || Actor->IsA<APWContactNPC>() || Actor->IsA<APWHostage>() || Actor->IsA<APWPedestrian>());
+}
+
 float APWCityLook::GetKeyLight() const
 {
 	return KeyLamp && KeyLamp->IsVisible() ? KeyLamp->Intensity : 0.f;
@@ -77,9 +85,9 @@ void APWCityLook::Tick(float DeltaSeconds)
 	if (KeyTime <= 0.f)
 	{
 		KeyTime = 0.5f;
-		for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 		{
-			if (FVector::DistSquared(It->GetActorLocation(), Hero->GetActorLocation()) > FMath::Square(3200.f)) { continue; }
+			if (!IsPerson(*It) || FVector::DistSquared(It->GetActorLocation(), Hero->GetActorLocation()) > FMath::Square(3200.f)) { continue; }
 			TInlineComponentArray<UMeshComponent*> Meshes(*It);
 			for (UMeshComponent* Mesh : Meshes)
 			{

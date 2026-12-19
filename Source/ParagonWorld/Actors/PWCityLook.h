@@ -47,6 +47,8 @@ public:
 	bool IsDark() const;
 
 	virtual void Tick(float DeltaSeconds) override;
+	/** Someone the light for people falls on: heroes and villains, and also contacts, hostages and passers-by. */
+	static bool IsPerson(const AActor* Actor);
 	/** How strong the light for people only is right now (0: off). */
 	float GetKeyLight() const;
 	/** A mission's inside has such a light of its own: the city's stands down meanwhile. */
