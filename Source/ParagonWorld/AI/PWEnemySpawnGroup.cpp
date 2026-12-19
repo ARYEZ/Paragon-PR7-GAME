@@ -1,4 +1,5 @@
 #include "AI/PWEnemySpawnGroup.h"
+#include "Components/CapsuleComponent.h"
 #include "Game/PWGameMode.h"
 #include "AI/PWEnemyAIController.h"
 #include "ParagonWorld.h"
@@ -356,6 +357,68 @@ void APWEnemySpawnGroup::SpawnOne(EPWEnemyRank Rank, int32 Level, const FVector&
 	{
 		// Indoors a gang holds its own room: it does not come running from the far end of a hall the moment the door opens.
 		Mind->SetAggroRadius(1100.f);
+	}
+	if (bIndoor && Rank == EPWEnemyRank::Boss)
+	{
+		// A boss is built for the street. Under a low ceiling it is made to fit: head clear of the roof, and not so wide
+		// that it fills the room and pins the hero in a corner.
+		FCollisionQueryParams Params(FName(TEXT("PWCeiling")), false, Enemy);
+		// How much room there is over a spot: measured from chest height, over the spot and at four points round it, so a
+		// bench or a planter on the floor is not taken for a roof. A point behind a wall is another room's ceiling.
+		auto RoomOver = [this, &Params](const FVector& Spot, float& FloorZ)
+		{
+			float Room = 100000.f;
+			FHitResult Floor;
+			if (!GetWorld()->LineTraceSingleByChannel(Floor, Spot + FVector(0.f, 0.f, 40.f), Spot - FVector(0.f, 0.f, 400.f), ECC_Visibility, Params))
+			{
+				return -1.f;
+			}
+			FloorZ = Floor.ImpactPoint.Z;
+			const FVector Chest = Floor.ImpactPoint + FVector(0.f, 0.f, 150.f);
+			for (int32 Probe = 0; Probe < 5; ++Probe)
+			{
+				const FVector At = Chest + (Probe == 0 ? FVector::ZeroVector : FRotator(0.f, Probe * 90.f, 0.f).Vector() * 250.f);
+				FHitResult Wall, Roof;
+				if (Probe > 0 && GetWorld()->LineTraceSingleByChannel(Wall, Chest, At, ECC_Visibility, Params)) { continue; }
+				if (GetWorld()->LineTraceSingleByChannel(Roof, At, At + FVector(0.f, 0.f, 3000.f), ECC_Visibility, Params) && !Roof.bStartPenetrating)
+				{
+					Room = FMath::Min(Room, Roof.ImpactPoint.Z - Floor.ImpactPoint.Z);
+				}
+			}
+			return Room;
+		};
+		const float Tall = Enemy->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() * 2.f * 1.3f; // (the model's head and shoulders stand above its capsule)
+		float FloorZ = Location.Z;
+		float Clearance = RoomOver(Location, FloorZ);
+		if (Clearance >= 0.f && Clearance < Tall + 40.f)
+		{
+			// Under a stair or an awning with open floor beside it, the boss steps out from under it sooner than shrink.
+			const FVector Feet(Location.X, Location.Y, FloorZ);
+			for (int32 Try = 0; Try < 8; ++Try)
+			{
+				const FVector Side = Feet + FRotator(0.f, Try * 90.f + 45.f, 0.f).Vector() * (Try < 4 ? 350.f : 600.f);
+				FHitResult Wall;
+				if (GetWorld()->LineTraceSingleByChannel(Wall, Feet + FVector(0.f, 0.f, 150.f), Side + FVector(0.f, 0.f, 150.f), ECC_Visibility, Params)) { continue; }
+				float SideZ = FloorZ;
+				const float SideRoom = RoomOver(Side, SideZ);
+				if (SideRoom >= Tall + 40.f && FMath::Abs(SideZ - FloorZ) < 30.f)
+				{
+					Enemy->AddActorWorldOffset(FVector(Side.X - Feet.X, Side.Y - Feet.Y, SideZ - FloorZ));
+					Clearance = SideRoom;
+					break;
+				}
+			}
+		}
+		if (Clearance < 0.f) { Clearance = 100000.f; }
+		IndoorBossClearance = Clearance;
+		UE_LOG(LogParagonWorld, Display, TEXT("Indoor boss: %.0f cm of room where it waits"), FMath::Min(Clearance, 9999.f));
+		// (40 cm of air is left over its head: a head that just touches the roof still looks jammed in.)
+		IndoorBossScale = FMath::Clamp((Clearance - 40.f) / Tall, 0.6f, 1.f);
+		if (IndoorBossScale < 0.98f)
+		{
+			Enemy->SetActorScale3D(FVector(IndoorBossScale));
+			Enemy->AddActorWorldOffset(FVector(0.f, 0.f, -Enemy->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight() * (1.f - IndoorBossScale)));
+		}
 	}
 	Members.Add(Enemy);
 }

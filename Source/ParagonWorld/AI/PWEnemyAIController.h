@@ -114,6 +114,7 @@ protected:
 	bool bFleeRolled = false;
 	double KiteUntil = 0.0;
 	double NextKiteTime = 0.0;
+	double NextGiveGroundTime = 0.0;
 	double NextWanderTime = 0.0;
 	float SavedWalkSpeed = 0.f;
 
@@ -137,6 +138,8 @@ public:
 	bool IsWatching() const { return bWatching; }
 	/** How many times any villain has turned to watch a hero come near. */
 	static int32 GetTotalWatches();
+	/** How many times any villain has stepped back from a hero it had pressed against a wall. */
+	static int32 GetTotalGiveGrounds();
 	/** Every hop or sidestep by any villain since the game started (for the self-test). */
 	static int32 GetTotalUnsticks();
 };

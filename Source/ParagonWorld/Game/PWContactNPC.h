@@ -27,6 +27,9 @@ public:
 	/** How many times any contact has turned to a hero walking up, and how many of those came with a greeting. */
 	static int32 GetTotalNotices();
 	static int32 GetTotalGreets();
+	int32 GetNumIdleGestures() const { return IdleGestures.Num(); }
+	/** Plays one of the waiting gestures now (the self-test's way in); false with none to play. */
+	bool PlayIdleGesture();
 	const FText& GetContactName() const { return ContactName; }
 	/** The model this contact wears and how many of its parts were recoloured (for the self-test). */
 	USkeletalMeshComponent* GetBodyMesh() const { return Mesh; }
@@ -79,6 +82,10 @@ protected:
 	bool bNoticed = false;
 	UPROPERTY()
 	TObjectPtr<class UAnimSequence> GreetAnim;
+	/** Small things done while waiting, and the time until the next one. */
+	UPROPERTY()
+	TArray<TObjectPtr<class UAnimSequence>> IdleGestures;
+	float GestureTime = 6.f;
 	/** From how far a contact turns to a hero coming their way. */
 	float NoticeRange = 900.f;
 	float HomeYaw = 0.f;

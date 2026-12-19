@@ -6,6 +6,7 @@
 #include "Animation/AnimSequenceBase.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/PWSimpleAnimInstance.h"
+#include "ParagonWorld.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
@@ -67,7 +68,23 @@ void APWContactNPC::BeginPlay()
 		PaintedParts = PWLook::Wear(Mesh, Settings->WatchContact, 1.f);
 		if (UAnimSequenceBase* Idle = Settings->WatchContact.IdleAnim.LoadSynchronous())
 		{
-			Mesh->PlayAnimation(Idle, true);
+			// (Her greeting is fitted to her from another library by Tools/import_mixamo.py: it may not be on this PC.)
+			GreetAnim = Cast<UAnimSequence>(Settings->WatchContact.GreetAnim.LoadSynchronous());
+			UAnimSequence* IdleSequence = Cast<UAnimSequence>(Idle);
+			if (GreetAnim && IdleSequence)
+			{
+				Mesh->SetAnimInstanceClass(UPWSimpleAnimInstance::StaticClass());
+				if (UPWSimpleAnimInstance* Simple = Cast<UPWSimpleAnimInstance>(Mesh->GetAnimInstance())) { Simple->SetLocomotion(IdleSequence, nullptr); }
+				for (const TSoftObjectPtr<UAnimSequenceBase>& Gesture : Settings->WatchContact.IdleGestures)
+				{
+					if (UAnimSequence* Loaded = Cast<UAnimSequence>(Gesture.LoadSynchronous())) { IdleGestures.Add(Loaded); }
+				}
+			}
+			else
+			{
+				GreetAnim = nullptr;
+				Mesh->PlayAnimation(Idle, true);
+			}
 		}
 		PlaceholderBody->SetVisibility(false);
 	}
@@ -128,8 +145,24 @@ void APWContactNPC::Face(const AActor* Who)
 	if (UPWSimpleAnimInstance* Simple = GreetAnim ? Cast<UPWSimpleAnimInstance>(Mesh->GetAnimInstance()) : nullptr) { Simple->StopAction(GreetAnim); }
 }
 
+bool APWContactNPC::PlayIdleGesture()
+{
+	UPWSimpleAnimInstance* Simple = IdleGestures.Num() > 0 ? Cast<UPWSimpleAnimInstance>(Mesh->GetAnimInstance()) : nullptr;
+	return Simple && Simple->PlayAction(IdleGestures[FMath::RandRange(0, IdleGestures.Num() - 1)], 0, 0.4f, 0.5f);
+}
+
 void APWContactNPC::Notice()
 {
+	// Waiting about, a contact with gestures shifts their weight or looks away now and then (only with somebody near enough to see).
+	GestureTime -= 0.3f;
+	if (GestureTime <= 0.f)
+	{
+		GestureTime = FMath::FRandRange(9.f, 20.f);
+		static const bool bAllowed = PWRandomBehavioursEnabled(); // (a scripted test run keeps its contacts still)
+		const APawn* Watcher = UGameplayStatics::GetPlayerPawn(this, 0);
+		if (bAllowed && !Facing.IsValid() && Watcher && FVector::DistSquared(Watcher->GetActorLocation(), GetActorLocation()) < FMath::Square(4000.f)) { PlayIdleGesture(); }
+	}
+
 	// A hero walking up is seen coming: the contact turns to them, with a greeting if they have one. Once per visit.
 	const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
 	const float Dist = Hero ? FVector::Dist(Hero->GetActorLocation(), GetActorLocation()) : TNumericLimits<float>::Max();

@@ -68,6 +68,9 @@ public:
 	/** How many of this gang were stood facing in towards its middle when they were put down. */
 	int32 GetNumFacingIn() const { return NumFacingIn; }
 	int32 NumFacingIn = 0;
+	/** Indoors: how much room there is over the boss's head (cm, floor to ceiling), and the size it was given to fit. */
+	float IndoorBossClearance = 0.f;
+	float IndoorBossScale = 1.f;
 
 protected:
 	virtual void BeginPlay() override;

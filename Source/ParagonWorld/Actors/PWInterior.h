@@ -97,6 +97,9 @@ public:
 	/** How many of the map's sky, sun, fog and picture-grade pieces are switched with the hero. */
 	int32 GetNumSkyPieces() const { return SkyPieces.Num() + SkyGrades.Num(); }
 	int32 GetNumLamps() const { return NumLamps; }
+	int32 GetNumCapturesOff() const { return NumCapturesOff; }
+	/** Whether bounced light is being worked out the lighter way (while the hero is in a place under the open sky). */
+	bool IsLightTracing() const { return bLightTracing; }
 	/** Banners, wall lamps and benches put along this place's bare walls. */
 	int32 GetNumDressing() const { return Dressing.Num(); }
 	const TArray<FVector>& GetDressing() const { return Dressing; }
@@ -150,6 +153,11 @@ protected:
 	int32 NumHeroOnly = 0;
 	int32 NumLamps = 0;
 	int32 NumLampsFreed = 0;
+	/** Mirrors and cameras of the map's own that drew the place a second time, switched off. */
+	int32 NumCapturesOff = 0;
+	void SetLightTracing(bool bLighter);
+	bool bLightTracing = false;
+	int32 SavedTracing = 1;
 	/** Where each piece of wall dressing is (the foot of the wall). */
 	TArray<FVector> Dressing;
 };

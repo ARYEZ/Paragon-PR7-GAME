@@ -368,6 +368,14 @@ struct FPWCostume
 	UPROPERTY(EditAnywhere, Category = "Costume")
 	TSoftObjectPtr<class UAnimSequenceBase> MoveAnim;
 
+	/** For a contact: the greeting (a wave) played once when a hero walks up. */
+	UPROPERTY(EditAnywhere, Category = "Costume")
+	TSoftObjectPtr<class UAnimSequenceBase> GreetAnim;
+
+	/** For a contact: small things done while waiting (a shift of weight, a look away), one now and then. Needs a Greet Anim. */
+	UPROPERTY(EditAnywhere, Category = "Costume")
+	TArray<TSoftObjectPtr<class UAnimSequenceBase>> IdleGestures;
+
 	/** For people on the sidewalk: how it walks. */
 	UPROPERTY(EditAnywhere, Category = "Costume")
 	TSoftObjectPtr<class UAnimSequenceBase> WalkAnim;

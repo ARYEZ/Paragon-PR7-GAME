@@ -9,6 +9,7 @@
 #include "Components/ShapeComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SceneCaptureComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -28,6 +29,7 @@
 #include "Actors/PWPowerVisual.h"
 #include "GameFramework/WorldSettings.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/PackageName.h"
 #include "Misc/Parse.h"
@@ -231,8 +233,31 @@ void APWInterior::Open(const FPWInteriorSettings& InDef)
 	State = EPWInteriorState::Settling;
 }
 
+void APWInterior::SetLightTracing(bool bLighter)
+{
+	// A place under the open sky hangs over the city, and both are lit at once. Bounced light traced on the graphics card
+	// then has two cities to trace through, and on a big picture the game slows to a crawl. While the hero is up there the
+	// lighter way of working out bounced light is used; it goes back as they leave.
+	static IConsoleVariable* Tracing = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.HardwareRayTracing"));
+	if (!Tracing || bLighter == bLightTracing)
+	{
+		return;
+	}
+	if (bLighter)
+	{
+		SavedTracing = Tracing->GetInt();
+		Tracing->Set(0, ECVF_SetByCode);
+	}
+	else
+	{
+		Tracing->Set(SavedTracing, ECVF_SetByCode);
+	}
+	bLightTracing = bLighter;
+}
+
 void APWInterior::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	SetLightTracing(false);
 	if (bHeroInside)
 	{
 		SetHeroInside(false);
@@ -381,6 +406,17 @@ void APWInterior::OnMapIn()
 				Light->SetCastShadows(false);
 			}
 			++NumLamps;
+		}
+		// A mirror pool or a screen that films the place draws the whole place a second time, every frame: on a big picture
+		// that alone brings the game to a crawl. They are switched off; the water keeps its ordinary reflections.
+		TInlineComponentArray<USceneCaptureComponent*> Captures(Actor);
+		for (USceneCaptureComponent* Capture : Captures)
+		{
+			Capture->bCaptureEveryFrame = false;
+			Capture->bCaptureOnMovement = false;
+			Capture->SetVisibility(false, false);
+			Capture->Deactivate();
+			++NumCapturesOff;
 		}
 		// Markers that only mean something in the editor.
 		TInlineComponentArray<UPrimitiveComponent*> Prims(Actor);
@@ -985,6 +1021,7 @@ void APWInterior::SetHeroInside(bool bInside)
 	bHeroInside = bInside;
 	UpdateFill();
 	UpdateMood();
+	SetLightTracing(bInside && IsOpenAir());
 	// A place under an open sky, hung above the city, is lit by the city's own sun and sky: one look for the whole game.
 	const bool bShowSky = bInside && Def.bOwnSky && !Def.bOpenAir;
 	for (USceneComponent* Piece : SkyPieces)

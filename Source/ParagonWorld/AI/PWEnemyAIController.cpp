@@ -1,4 +1,5 @@
 #include "AI/PWEnemyAIController.h"
+#include "Components/CapsuleComponent.h"
 #include "NavigationData.h"
 #include "EngineUtils.h"
 #include "GAS/PWEnemyPowers.h"
@@ -45,6 +46,12 @@ APWCharacterBase* APWEnemyAIController::FindPlayerTarget() const
 
 static int32 GTotalUnsticks = 0;
 static int32 GTotalWatches = 0;
+static int32 GTotalGiveGrounds = 0;
+
+int32 APWEnemyAIController::GetTotalGiveGrounds()
+{
+	return GTotalGiveGrounds;
+}
 
 int32 APWEnemyAIController::GetTotalWatches()
 {
@@ -676,6 +683,26 @@ void APWEnemyAIController::TickCombat(float DeltaSeconds)
 	}
 
 	SetFocus(Victim);
+
+	// A brawler that has walked its target into a wall or a corner gives ground: body to body with a wall behind them, the
+	// hero could not step out from under a boss, and the fight was over without a blow.
+	if (!Enemy->IsRanged() && Now >= NextGiveGroundTime && Dist2D < Enemy->GetCapsuleComponent()->GetScaledCapsuleRadius() + Victim->GetCapsuleComponent()->GetScaledCapsuleRadius() + 35.f)
+	{
+		const FVector Push = ToTarget.GetSafeNormal2D();
+		const float Behind = Victim->GetCapsuleComponent()->GetScaledCapsuleRadius() + 110.f;
+		FCollisionQueryParams WallParams(FName(TEXT("PWPinned")), false, Enemy);
+		WallParams.AddIgnoredActor(Victim);
+		FHitResult Wall;
+		if (GetWorld()->LineTraceSingleByChannel(Wall, Victim->GetActorLocation(), Victim->GetActorLocation() + Push * Behind, ECC_WorldStatic, WallParams) && !Cast<APawn>(Wall.GetActor()))
+		{
+			++GTotalGiveGrounds;
+			NextGiveGroundTime = Now + 3.0;
+			KiteUntil = Now + 0.8;
+			MoveAway(320.f);
+			return;
+		}
+		NextGiveGroundTime = Now + 0.3; // (not a trace every frame)
+	}
 
 	// Gunners do not like company: step back, then carry on shooting.
 	if (Enemy->IsRanged() && Dist2D < KiteDistance && Now >= NextKiteTime)

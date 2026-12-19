@@ -1247,10 +1247,16 @@ void UPWSelfTestSubsystem::BuildSteps()
 		{
 			for (int32 k = 0; k < 4; ++k)
 			{
+				if (k == 0 && i > 0)
+				{
+					Add(TEXT("Night probe: greeting"), 1.7f, [this, i]() { Shot(FString::Printf(TEXT("E_greet%d"), i)); });
+					Add(TEXT("Night probe: greeting, later"), 1.0f, [this, i]() { Shot(FString::Printf(TEXT("E_greet%db"), i)); });
+				}
 				Add(TEXT("Night probe: look"), k == 0 ? 6.f : 0.9f, [this, i, k]()
 				{
-					Shot(FString::Printf(TEXT("E_night%d_%d"), i, k));
 					APWPlayerCharacter* H = Hero();
+					if (H) { H->SetActorHiddenInGame(false); }
+					Shot(FString::Printf(TEXT("E_night%d_%d"), i, k));
 					if (!H) { return; }
 					if (k == 3)
 					{
@@ -1260,6 +1266,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 						{
 							if (Skip-- > 0) { continue; }
 							TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 300.f);
+							H->SetActorHiddenInGame(true); // (out of the picture of the contact's greeting; back for the looks round)
 							if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-4.f, (-Contact->GetHomeForward()).Rotation().Yaw, 0.f)); }
 							return;
 						}
@@ -4497,7 +4504,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		{
 			int32 Pieces = 0;
 			for (const USceneComponent* Child : Body->GetAttachChildren()) { if (Cast<USkeletalMeshComponent>(Child) && Cast<USkeletalMeshComponent>(Child)->GetSkeletalMeshAsset()) { ++Pieces; } }
-			Check(Body->GetSkeletalMeshAsset() == Model && Pieces == Settings->WatchContact.Extras.Num() && Body->IsPlaying(),
+			Check(Body->GetSkeletalMeshAsset() == Model && Pieces == Settings->WatchContact.Extras.Num() && (Body->IsPlaying() || Cast<UPWSimpleAnimInstance>(Body->GetAnimInstance())), // (with a greeting to give, her idle is played by our own animation class)
 				FString::Printf(TEXT("she wears her own model with all %d of its pieces, and stands breathing (head bone %s)"), Pieces, Body->GetBoneIndex(TEXT("head")) != INDEX_NONE ? TEXT("found") : TEXT("not found")));
 		}
 		else
@@ -7650,6 +7657,7 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 		{ TEXT("evidence"), 1, 0, false, TEXT("76_door_annex") },
 		{ TEXT("hostage"), 2, 1, false, TEXT("77_door_hostage") },
 		{ TEXT("raid under the open sky"), 0, 2, false, TEXT("79_door_terrace") },
+		{ TEXT("raid in low rooms"), 0, 0, false, TEXT("76c_door_annex_raid") },
 		{ TEXT("raid without the map packs"), 0, 0, true, TEXT("78_door_plain_rooms") } };
 	Add(TEXT("Doors: walk up to the captain"), 0.8f, [this]()
 	{
@@ -7751,6 +7759,12 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 			GM()->TryInteract(H);
 			const APWCityLook* Look = APWCityLook::Get(this);
 			Check(GM()->IsHeroInside() && In->Contains(H->GetActorLocation()) && FVector::Dist(H->GetActorLocation(), In->GetEntry()) < 400.f, FString::Printf(TEXT("Doors (%s): E at the door puts the hero inside, at the way in"), Job.Name));
+			if (const IConsoleVariable* Tracing = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.HardwareRayTracing")))
+			{
+				// Two cities at once are too much to trace light through on a big picture: under the open sky the lighter way is used.
+				Check(In->IsLightTracing() == In->IsOpenAir() && (!In->IsOpenAir() || Tracing->GetInt() == 0),
+					FString::Printf(TEXT("Doors (%s): bounced light is worked out the lighter way only under the open sky (%s, %d of the map's own mirrors off)"), Job.Name, In->IsLightTracing() ? TEXT("lighter") : TEXT("as in the city"), In->GetNumCapturesOff()));
+			}
 			if (j == 0)
 			{
 				Check(In->GetFillLight() > 0.f, TEXT("Doors: in a place with unlit rooms a soft light goes with the hero"));
@@ -7877,6 +7891,13 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 				APWEnemyCharacter* Boss = Lair ? Lair->GetBoss() : nullptr;
 				Check(Boss && Lair->IsIndoor() && In->Contains(Boss->GetActorLocation()), FString::Printf(TEXT("Doors (%s): the boss waits at the far end (%s)"), Job.Name, Boss ? *Boss->GetCharacterName().ToString() : TEXT("none")));
 				if (Boss) { Note(FString::Printf(TEXT("the boss is %.0f m from the way in, in a straight line"), FVector::Dist(Boss->GetActorLocation(), In->GetEntry()) / 100.f)); }
+				if (Boss)
+				{
+					// (A boss is sized to the room it waits in: its capsule, at the size it was given, stands clear of the ceiling.)
+					const float Tall = Boss->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 2.f;
+					Check(FMath::IsNearlyEqual(Boss->GetActorScale3D().Z, Lair->IndoorBossScale, 0.01f) && (Tall * 1.25f <= Lair->IndoorBossClearance || Lair->IndoorBossScale <= 0.61f) && (!In->IsOpenAir() || Lair->IndoorBossClearance > 400.f),
+						FString::Printf(TEXT("Doors (%s): the boss fits under the ceiling (%.0f cm tall at %.0f%% size, %.0f cm of room)"), Job.Name, Tall, Lair->IndoorBossScale * 100.f, FMath::Min(Lair->IndoorBossClearance, 9999.f)));
+				}
 				for (APWEnemyCharacter* V : AliveMembers(Lair)) { UPWCombatLibrary::ApplyDamage(H, V, 100000000.f); }
 			}
 			else if (Job.Kind == 1)
@@ -7908,6 +7929,10 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 			const APWCityLook* Look = APWCityLook::Get(this);
 			Check(!GM()->IsHeroInside() && Street && FVector::Dist(H->GetActorLocation(), Street->GetStandPoint()) < 400.f && Look && !Look->IsIndoors(),
 				FString::Printf(TEXT("Doors (%s): E at the way out puts the hero back in the street by the door, under the city's sky"), Job.Name));
+			if (const IConsoleVariable* Tracing = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.HardwareRayTracing")))
+			{
+				Check(Tracing->GetInt() != 0, FString::Printf(TEXT("Doors (%s): back in the street the city's own way of working out bounced light is back"), Job.Name));
+			}
 			if (Job.Kind == 2 && GM()->GetHostage())
 			{
 				Check(FVector::Dist(GM()->GetHostage()->GetActorLocation(), H->GetActorLocation()) < 600.f, FString::Printf(TEXT("Doors (%s): the hostage comes out through the door with the hero"), Job.Name));
@@ -7986,6 +8011,20 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 		}
 		Check(APWContactNPC::GetTotalNotices() > 0, FString::Printf(TEXT("Contacts turn to a hero who walks up to them (%d times this run, %d with a greeting)"), APWContactNPC::GetTotalNotices(), APWContactNPC::GetTotalGreets()));
 		if (!UPWAssetSettings::Get()->Contact.GreetAnim.IsNull() && UPWAssetSettings::Get()->Contact.GreetAnim.LoadSynchronous()) { Check(APWContactNPC::GetTotalGreets() > 0, TEXT("A contact with a greeting gives it")); }
+		if (UPWAssetSettings::Get()->WatchContact.GreetAnim.LoadSynchronous())
+		{
+			// (Her greeting and gestures are fitted from another library by Tools/import_mixamo.py; they are not on every PC.)
+			int32 WithGestures = 0, Played = 0;
+			for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It)
+			{
+				if (It->GetNumIdleGestures() > 0) { ++WithGestures; Played += It->PlayIdleGesture() ? 1 : 0; }
+			}
+			Check(WithGestures > 0 && Played == WithGestures, FString::Printf(TEXT("A contact with waiting gestures plays one (%d of %d)"), Played, WithGestures));
+		}
+		else
+		{
+			Note(TEXT("the fitted greeting for the watch contact is not on this PC: she only turns to the hero"));
+		}
 		Check(APWEnemyAIController::GetTotalWatches() > 0, FString::Printf(TEXT("Villains turn to watch a hero who comes near but not near enough to fight (%d times this run)"), APWEnemyAIController::GetTotalWatches()));
 	});
 }
