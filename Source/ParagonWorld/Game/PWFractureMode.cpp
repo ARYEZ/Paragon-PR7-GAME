@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PawnMovementComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PointLightComponent.h"
@@ -95,7 +96,7 @@ namespace PWFracture
 					UVs.Set(I, 5, FVector2f(FVector3f::DotProduct(P[J], AxisU), FVector3f::DotProduct(P[J], AxisV)) * .01f);
 					UVs.Set(I, 6, FVector2f(FinishId, 0.f));
 
-					// AGL6 reserves negative blue for prints, water and sky. Preserve
+					// AGL7 reserves negative blue for prints, water and sky. Preserve
 					// signed UV values and keep surface properties on separate channels.
 					UVs.Set(I, 2, FVector2f(Raw[J][6], Raw[J][7]));
 					UVs.Set(I, 3, FVector2f(Raw[J][8], Raw[J][9]));
@@ -124,6 +125,111 @@ namespace PWFracture
 		Part->RegisterComponent();
 		return Part;
 	}
+
+	// ACP7 stores one local mesh and a list of placements for each prop.
+	// The coordinate swap matches AddLayer. Rotation around Z reverses on that swap.
+	static bool BuildMallProps(UWorld* World)
+	{
+		TArray<uint8> Bytes;
+		if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / TEXT("Arcadia07/ArcadiaProps.pw7"))) || Bytes.Num() < 8) { return false; }
+		FMemoryReader Input(Bytes);
+		uint32 Magic = 0;
+		int32 BatchCount = 0;
+		Input << Magic << BatchCount;
+		if (Magic != 0x37504341u || BatchCount < 1 || BatchCount > 128) { return false; }
+		UMaterialInterface* Finish = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Arcadia07/M_Shops.M_Shops"));
+		if (!Finish) { return false; }
+		for (int32 Batch = 0; Batch < BatchCount; ++Batch)
+		{
+			if (Input.TotalSize() - Input.Tell() < 4) { return false; }
+			int32 Faces = 0;
+			Input << Faces;
+			if (Faces < 1 || Faces > 50000 || Input.TotalSize() - Input.Tell() < int64(Faces) * 108 + 4) { return false; }
+			FMeshDescription Data;
+			FStaticMeshAttributes Attr(Data);
+			Attr.Register();
+			auto Positions = Attr.GetVertexPositions();
+			auto UVs = Attr.GetVertexInstanceUVs();
+			UVs.SetNumChannels(2);
+			auto Normals = Attr.GetVertexInstanceNormals();
+			auto Tangents = Attr.GetVertexInstanceTangents();
+			auto Signs = Attr.GetVertexInstanceBinormalSigns();
+			const FPolygonGroupID Group = Data.CreatePolygonGroup();
+			Attr.GetPolygonGroupMaterialSlotNames()[Group] = FName(TEXT("Shop"));
+			TArray<FVertexInstanceID> Corners;
+			int32 ValidFaces = 0;
+			for (int32 Face = 0; Face < Faces; ++Face)
+			{
+				float Raw[3][9];
+				Input.Serialize(Raw, sizeof(Raw));
+				FVector3f P[3];
+				for (int32 J = 0; J < 3; ++J)
+				{
+					for (float Value : Raw[J])
+					{
+						if (!FMath::IsFinite(Value) || FMath::Abs(Value) > 50.f) { return false; }
+					}
+					P[J] = FVector3f(Raw[J][1], Raw[J][0], Raw[J][2]) * 100.f;
+				}
+				const FVector3f Flat = FVector3f::CrossProduct(P[2] - P[0], P[1] - P[0]).GetSafeNormal();
+				if (Flat.IsNearlyZero()) { continue; }
+				Corners.Reset(3);
+				for (int32 J = 0; J < 3; ++J)
+				{
+					const FVertexID V = Data.CreateVertex();
+					Positions[V] = P[J];
+					const FVertexInstanceID I = Data.CreateVertexInstance(V);
+					const FVector3f Smooth = FVector3f(Raw[J][4], Raw[J][3], Raw[J][5]).GetSafeNormal();
+					const FVector3f N = Smooth.IsNearlyZero() ? Flat : Smooth;
+					const FVector3f Reference = FMath::Abs(N.Z) > .9f ? FVector3f(0, 1, 0) : FVector3f(0, 0, 1);
+					Normals[I] = N;
+					Tangents[I] = FVector3f::CrossProduct(Reference, N).GetSafeNormal();
+					Signs[I] = 1.f;
+					UVs.Set(I, 0, FVector2f(Raw[J][6], Raw[J][7]));
+					UVs.Set(I, 1, FVector2f(Raw[J][8], 0.f));
+					Corners.Add(I);
+				}
+				Data.CreateTriangle(Group, Corners);
+				++ValidFaces;
+			}
+			int32 Copies = 0;
+			Input << Copies;
+			if (!ValidFaces || Copies < 1 || Copies > 2048 || Input.TotalSize() - Input.Tell() < int64(Copies) * 20) { return false; }
+			TArray<FTransform> Placements;
+			for (int32 Copy = 0; Copy < Copies; ++Copy)
+			{
+				float Fields[5];
+				Input.Serialize(Fields, sizeof(Fields));
+				for (float Value : Fields)
+				{
+					if (!FMath::IsFinite(Value) || FMath::Abs(Value) > 720.f) { return false; }
+				}
+				if (Fields[3] <= 0.f || Fields[3] > 10.f) { return false; }
+				Placements.Emplace(FRotator(0., -Fields[4], 0.), FVector(Fields[1], Fields[0], Fields[2]) * 100., FVector(Fields[3]));
+			}
+			AActor* Host = World->SpawnActor<AActor>();
+			if (!Host) { return false; }
+			UStaticMesh* Mesh = NewObject<UStaticMesh>(Host);
+			Mesh->GetStaticMaterials().Add(FStaticMaterial(Finish, TEXT("Shop"), TEXT("Shop")));
+			UStaticMesh::FBuildMeshDescriptionsParams Params;
+			Params.bBuildSimpleCollision = false;
+			Params.bFastBuild = true;
+			Params.bCommitMeshDescription = false;
+			TArray<const FMeshDescription*> Parts = { &Data };
+			if (!Mesh->BuildFromMeshDescriptions(Parts, Params)) { return false; }
+			UInstancedStaticMeshComponent* Props = NewObject<UInstancedStaticMeshComponent>(Host);
+			Host->SetRootComponent(Props);
+			Props->SetMobility(EComponentMobility::Movable);
+			Props->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Props->SetCanEverAffectNavigation(false);
+			Props->SetStaticMesh(Mesh);
+			Props->AddInstances(Placements, false, false, false);
+			Props->RegisterComponent();
+			if (Props->GetInstanceCount() != Copies) { return false; }
+		}
+		return Input.Tell() == Input.TotalSize();
+	}
+
 
 	template<class T>
 	static T* Place(UWorld* World, const FVector& At)
@@ -160,13 +266,13 @@ bool APWFractureMode::HasV3Layers() const
 bool APWFractureMode::BuildZone()
 {
 	TArray<uint8> Bytes;
-	const TCHAR* SceneFile = bArcadia ? TEXT("Arcadia06/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
+	const TCHAR* SceneFile = bArcadia ? TEXT("Arcadia07/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
 	if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / SceneFile))) { return false; }
 	FMemoryReader Input(Bytes);
 	uint32 Magic = 0;
 	Input << Magic;
-	if (Magic != (bArcadia ? 0x364c4741u : 0x33465750u)) { return false; }
-	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, bArcadia ? TEXT("/Game/PW/Arcadia06/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
+	if (Magic != (bArcadia ? 0x374c4741u : 0x33465750u)) { return false; }
+	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, bArcadia ? TEXT("/Game/PW/Arcadia07/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
 	if (!Surface) { return false; }
 	for (int32 Index = 0; Index < (bArcadia ? 10 : 20); ++Index)
 	{
@@ -209,6 +315,7 @@ bool APWFractureMode::BuildZone()
 	}
 	if (bArcadia)
 	{
+		if (!PWFracture::BuildMallProps(GetWorld())) { return false; }
 		LightArcadia();
 		return true;
 	}
@@ -360,7 +467,7 @@ void APWFractureMode::StartArcadiaAudio()
 	bArcadiaSoundReady = true;
 	for (const FMallLoop& Entry : Loops)
 	{
-		const FString ClipPath = FString::Printf(TEXT("/Game/PW/Arcadia06/%s.%s"), Entry.Clip, Entry.Clip);
+		const FString ClipPath = FString::Printf(TEXT("/Game/PW/Arcadia07/%s.%s"), Entry.Clip, Entry.Clip);
 		USoundWave* Wave = LoadObject<USoundWave>(nullptr, *ClipPath);
 		if (!Wave || !Wave->bLooping)
 		{
@@ -449,7 +556,7 @@ void APWFractureMode::BeginPlay()
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWFracturePostcards")))
 	{
-		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bArcadia ? TEXT("Screenshots/Arcadia06") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
+		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bArcadia ? TEXT("Screenshots/Arcadia07") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
 		if (IFileManager::Get().MakeDirectory(*PostcardFolder, true))
 		{
 			PostcardCamera = GetWorld()->SpawnActor<ACameraActor>();
