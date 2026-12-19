@@ -123,6 +123,9 @@ protected:
 	float EmoteTime = 0.f;
 	/** Somebody is coming, not yet close enough to fight: the villain turns to watch them. */
 	bool bWatching = false;
+	/** Which way they stood before turning to watch, to turn back to once the hero has gone. */
+	float YawBeforeWatch = 0.f;
+	bool bTurningBack = false;
 	float WatchCheckTime = 0.f;
 	double SidestepUntil = 0.0;
 	FVector SidestepDir = FVector::ZeroVector;

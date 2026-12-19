@@ -83,7 +83,8 @@ public:
 	bool IsEnraged() const { return bEnraged && GetDamageBoostRemaining() > 0.f; }
 
 	/** Shouts a battle cry over its head (and into the combat log). Throttled unless bForce. */
-	bool Bark(bool bForce = false);
+	/** Shouts a line. Wary: the quieter kind, for a hero seen coming who is not yet close enough to fight. */
+	bool Bark(bool bForce = false, bool bWary = false);
 	EPWFaction GetFaction() const { return Faction; }
 	static FString GetFactionName(EPWFaction InFaction);
 	APWEnemySpawnGroup* GetSpawnGroup() const { return SpawnGroup.Get(); }

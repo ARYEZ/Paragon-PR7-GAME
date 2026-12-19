@@ -21,7 +21,9 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	bool IsInRange(const AActor* Other) const;
 	/** Turns round to whoever is speaking to them, and back again once they have gone. */
-	void Face(const AActor* Who) { Facing = Who; SetActorTickEnabled(true); }
+	void Face(const AActor* Who);
+	/** Which way they face when nobody is about (they turn to a hero who comes near). */
+	FVector GetHomeForward() const { return HasActorBegunPlay() ? FRotator(0.f, HomeYaw, 0.f).Vector() : GetActorForwardVector(); }
 	/** How many times any contact has turned to a hero walking up, and how many of those came with a greeting. */
 	static int32 GetTotalNotices();
 	static int32 GetTotalGreets();

@@ -42,7 +42,7 @@ void APWEnemyCharacter::SetupEnemy(EPWEnemyRank InRank, int32 InLevel, APWEnemyS
 	Faction = InFaction;
 }
 
-bool APWEnemyCharacter::Bark(bool bForce)
+bool APWEnemyCharacter::Bark(bool bForce, bool bWary)
 {
 	static double LastBarkTime = -100.0;
 	const double Now = GetWorld()->GetTimeSeconds();
@@ -61,8 +61,23 @@ bool APWEnemyCharacter::Bark(bool bForce)
 	static const TCHAR* const BossLines[] = {
 		TEXT("I'll break you myself!"), TEXT("So you're the one causing trouble."), TEXT("This city is mine, hero!"),
 	};
+	static const TCHAR* const ScrapWary[] = {
+		TEXT("Heads up. Cape."), TEXT("We got company."), TEXT("Keep walking, hero."), TEXT("You lost?"), TEXT("Eyes on that one."),
+	};
+	static const TCHAR* const GiltWary[] = {
+		TEXT("One approaches."), TEXT("Be still. It watches us."), TEXT("Let it come."), TEXT("The Circle has been found."),
+	};
+	static const TCHAR* const HollowWary[] = { TEXT("*sniffing*"), TEXT("*a low, wet growl*"), TEXT("*clicking*") };
 	FString Line;
-	switch (Rank)
+	if (bWary)
+	{
+		if (Rank == EPWEnemyRank::Monster) { return false; } // (a monster does not wait and mutter)
+		Line = Faction == EPWFaction::Hollow ? HollowWary[FMath::RandRange(0, UE_ARRAY_COUNT(HollowWary) - 1)]
+			: Rank == EPWEnemyRank::Boss ? TEXT("Come closer, hero.")
+			: Faction == EPWFaction::Gilt ? GiltWary[FMath::RandRange(0, UE_ARRAY_COUNT(GiltWary) - 1)]
+			: ScrapWary[FMath::RandRange(0, UE_ARRAY_COUNT(ScrapWary) - 1)];
+	}
+	else switch (Rank)
 	{
 	case EPWEnemyRank::Monster: Line = TEXT("RRRAAAAGH!"); break;
 	case EPWEnemyRank::Boss:    Line = Faction == EPWFaction::Hollow ? TEXT("GRRRAAAOOOR!") : BossLines[FMath::RandRange(0, UE_ARRAY_COUNT(BossLines) - 1)]; break;

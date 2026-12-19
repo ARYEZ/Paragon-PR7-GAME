@@ -120,6 +120,14 @@ int32 APWContactNPC::GetTotalGreets()
 	return GTotalGreets;
 }
 
+void APWContactNPC::Face(const AActor* Who)
+{
+	Facing = Who;
+	SetActorTickEnabled(true);
+	// (Spoken to in the middle of a greeting: the arm comes down, so the close-up is of a face and not of a salute.)
+	if (UPWSimpleAnimInstance* Simple = GreetAnim ? Cast<UPWSimpleAnimInstance>(Mesh->GetAnimInstance()) : nullptr) { Simple->StopAction(GreetAnim); }
+}
+
 void APWContactNPC::Notice()
 {
 	// A hero walking up is seen coming: the contact turns to them, with a greeting if they have one. Once per visit.

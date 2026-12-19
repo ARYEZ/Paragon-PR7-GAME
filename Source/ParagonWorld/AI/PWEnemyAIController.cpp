@@ -450,7 +450,14 @@ void APWEnemyAIController::TickIdle()
 		{
 			WatchCheckTime = 0.4f;
 			const bool bNow = Dist <= AggroRadius * Player->GetNoticeScale() * 1.9f && !Player->IsDead() && LineOfSightTo(Player);
-			if (bNow && !bWatching) { ++GTotalWatches; }
+			if (bNow && !bWatching)
+			{
+				++GTotalWatches;
+				if (!bTurningBack) { YawBeforeWatch = Enemy->GetActorRotation().Yaw; }
+				static const bool bMutter = PWRandomBehavioursEnabled(); // (a scripted test run keeps its villains quiet until the fight)
+				if (bMutter) { Enemy->Bark(false, true); }
+			}
+			bTurningBack = bNow ? false : (bWatching || bTurningBack);
 			bWatching = bNow;
 		}
 		if (bWatching && Enemy->GetVelocity().SizeSquared2D() < 100.f)
@@ -459,6 +466,13 @@ void APWEnemyAIController::TickIdle()
 			const FRotator Want(0.f, (Player->GetActorLocation() - Enemy->GetActorLocation()).Rotation().Yaw, 0.f);
 			Enemy->SetActorRotation(FMath::RInterpTo(Now, Want, DeltaSeconds, 2.5f));
 			return; // (no shuffling off while keeping an eye on somebody)
+		}
+		if (bTurningBack)
+		{
+			// The hero has gone: back to the huddle.
+			const FRotator Now = Enemy->GetActorRotation();
+			if (Enemy->GetVelocity().SizeSquared2D() > 100.f || FMath::Abs(FMath::FindDeltaAngleDegrees(Now.Yaw, YawBeforeWatch)) < 2.f) { bTurningBack = false; }
+			else { Enemy->SetActorRotation(FMath::RInterpTo(Now, FRotator(0.f, YawBeforeWatch, 0.f), DeltaSeconds, 2.5f)); }
 		}
 		TickWander();
 	}

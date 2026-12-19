@@ -1259,8 +1259,8 @@ void UPWSelfTestSubsystem::BuildSteps()
 						for (TActorIterator<APWContactNPC> Contact(GetWorld()); Contact; ++Contact)
 						{
 							if (Skip-- > 0) { continue; }
-							TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 300.f);
-							if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-4.f, (-Contact->GetActorForwardVector()).Rotation().Yaw, 0.f)); }
+							TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 300.f);
+							if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-4.f, (-Contact->GetHomeForward()).Rotation().Yaw, 0.f)); }
 							return;
 						}
 					}
@@ -3556,7 +3556,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!H || !Nav || !Nav->GetDefaultNavDataInstance()) { Note(TEXT("no navmesh")); return; }
 		// From a known open spot: the step before can leave the hero on a pocket of pavement (a planter, a car roof)
 		// that no walking route reaches, and then this check and the ambush after it fail for no fault of the navmesh.
-		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { Note(FString::Printf(TEXT("hero was at %s; moved in front of the contact for the route checks"), *H->GetActorLocation().ToCompactString())); TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { Note(FString::Printf(TEXT("hero was at %s; moved in front of the contact for the route checks"), *H->GetActorLocation().ToCompactString())); TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 400.f); } }
 		const FBox Bounds = Nav->GetDefaultNavDataInstance()->GetBounds();
 		Note(FString::Printf(TEXT("navmesh bounds min=%s max=%s"), *Bounds.Min.ToCompactString(), *Bounds.Max.ToCompactString()));
 		Note(FString::Printf(TEXT("navmesh build in progress=%d, remaining tasks=%d"), Nav->IsNavigationBuildInProgress() ? 1 : 0, Nav->GetNumRemainingBuildTasks()));
@@ -3736,7 +3736,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!Contact) { Note(TEXT("no contact - skipped")); return; }
 		RefillHero();
 		H->AddDamageResistance(1.f, 4.f);
-		H->SetActorLocation(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 150.f, false, nullptr, ETeleportType::TeleportPhysics);
+		H->SetActorLocation(Contact->GetActorLocation() + Contact->GetHomeForward() * 150.f, false, nullptr, ETeleportType::TeleportPhysics);
 		Check(GM()->GetMissionState() == EPWMissionState::Complete && PS->GetMissionsCompleted() == 3, TEXT("three missions done before this one"));
 		GM()->TryInteract(H);
 		Check(GM()->GetMissionType() == EPWMissionType::Recover && GM()->GetMissionState() == EPWMissionState::Active, FString::Printf(TEXT("fourth mission is a recover mission (%s)"), *GM()->GetMissionObjectiveText()));
@@ -3795,7 +3795,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(GM()->GetMissionState() == EPWMissionState::ReturnToContact && GM()->GetMissionObjects().Num() == 0, TEXT("all crates found: return to the contact"));
 		TActorIterator<APWContactNPC> Contact(GetWorld());
 		if (!Contact) { return; }
-		H->SetActorLocation(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 150.f, false, nullptr, ETeleportType::TeleportPhysics);
+		H->SetActorLocation(Contact->GetActorLocation() + Contact->GetHomeForward() * 150.f, false, nullptr, ETeleportType::TeleportPhysics);
 		GM()->TryInteract(H);
 		Check(GM()->GetMissionState() == EPWMissionState::Complete && PS->GetMissionsCompleted() == 4, FString::Printf(TEXT("four missions completed (%d)"), PS->GetMissionsCompleted()));
 		Check(PS->GetTempPower() == EPWTempPower::ShieldCore && PS->GetTempCharges() == 3, FString::Printf(TEXT("the recover mission pays a temporary power: %s x%d"), *APWPlayerState::GetTempPowerName(PS->GetTempPower()), PS->GetTempCharges()));
@@ -3807,7 +3807,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		TActorIterator<APWContactNPC> Contact(GetWorld());
 		if (!H || !Contact) { return; }
 		H->GetCharacterMovement()->StopMovementImmediately();
-		H->SetActorLocation(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 450.f + FVector(0.f, 0.f, 40.f), false, nullptr, ETeleportType::TeleportPhysics);
+		H->SetActorLocation(Contact->GetActorLocation() + Contact->GetHomeForward() * 450.f + FVector(0.f, 0.f, 40.f), false, nullptr, ETeleportType::TeleportPhysics);
 		H->GetController()->SetControlRotation((Contact->GetActorLocation() - H->GetActorLocation()).Rotation());
 		AimTarget = nullptr;
 	});
@@ -3858,7 +3858,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (TActorIterator<APWContactNPC> Contact(GetWorld()); Contact)
 		{
 			H->GetCharacterMovement()->StopMovementImmediately();
-			H->SetActorLocation(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 150.f, false, nullptr, ETeleportType::TeleportPhysics);
+			H->SetActorLocation(Contact->GetActorLocation() + Contact->GetHomeForward() * 150.f, false, nullptr, ETeleportType::TeleportPhysics);
 		}
 		GM()->TryInteract(H);
 		Check(GM()->GetMissionType() == EPWMissionType::Defuse && GM()->GetMissionState() == EPWMissionState::Active, FString::Printf(TEXT("fifth mission is a bomb scare (%s)"), *GM()->GetMissionObjectiveText()));
@@ -3941,7 +3941,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWPlayerCharacter* H = Hero();
 		TActorIterator<APWContactNPC> Contact(GetWorld());
 		if (!H || !GM() || !Contact || !GM()->HasMissionFailed()) { return; }
-		H->SetActorLocation(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 150.f, false, nullptr, ETeleportType::TeleportPhysics);
+		H->SetActorLocation(Contact->GetActorLocation() + Contact->GetHomeForward() * 150.f, false, nullptr, ETeleportType::TeleportPhysics);
 		GM()->TryInteract(H);
 		Check(!GM()->HasMissionFailed() && GM()->GetMissionState() == EPWMissionState::Active && GM()->GetMissionType() == EPWMissionType::Sweep,
 			FString::Printf(TEXT("the contact has a different job after a failure (%s)"), *GM()->GetMissionObjectiveText()));
@@ -4140,7 +4140,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		}
 		RefillHero();
 		H->BreakFree(20.f);
-		TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 180.f);
+		TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 180.f);
 		GM()->bForceRescueNext = true;
 		GM()->TryInteract(H);
 		APWHostage* Taken = GM()->GetHostage();
@@ -4181,7 +4181,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(Taken->GetDistanceWalked() > 300.f && FVector::Dist2D(Taken->GetActorLocation(), H->GetActorLocation()) < 500.f,
 			FString::Printf(TEXT("the hostage walks after the hero (%.0f cm covered, %.0f cm away)"), Taken->GetDistanceWalked(), FVector::Dist2D(Taken->GetActorLocation(), H->GetActorLocation())));
 		Shot(TEXT("36_rescue_following"));
-		TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 180.f);
+		TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 180.f);
 	});
 	Add(TEXT("Rescue mission: home safe"), 2.5f, [this]()
 	{
@@ -4842,7 +4842,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		}
 		RefillHero();
 		H->BreakFree(20.f);
-		TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 180.f);
+		TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 180.f);
 		GM()->TryInteract(H);
 		Check(GM()->GetMissionState() == EPWMissionState::Active && GM()->GetMissionArcPart() == 1 && GM()->GetMissionType() == EPWMissionType::Recover,
 			FString::Printf(TEXT("arc part 1 is offered: the ledger pages (%s)"), *GM()->GetMissionObjectiveText()));
@@ -4867,7 +4867,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		}
 		RefillHero();
 		H->BreakFree(20.f);
-		TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 180.f);
+		TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 180.f);
 		GM()->TryInteract(H);
 		Check(GM()->GetMissionState() == EPWMissionState::Active && GM()->GetMissionArcPart() == 2 && GM()->GetMissionType() == EPWMissionType::Rescue,
 			FString::Printf(TEXT("arc part 2 is offered: the bookkeeper (%s)"), *GM()->GetMissionObjectiveText()));
@@ -4892,7 +4892,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		}
 		RefillHero();
 		H->BreakFree(20.f);
-		TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 180.f);
+		TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 180.f);
 		GM()->TryInteract(H);
 		Check(GM()->GetMissionState() == EPWMissionState::Active && GM()->GetMissionArcPart() == 3 && GM()->GetMissionType() == EPWMissionType::BossHunt,
 			FString::Printf(TEXT("arc part 3 is offered: the Ledgerkeeper (%s)"), *GM()->GetMissionObjectiveText()));
@@ -5084,7 +5084,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!H || !PS || !GM()) { return; }
 		GM()->CancelEvents();
 		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
-		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 400.f); } }
 		RefillHero();
 		H->BreakFree(10.f);
 		// Two villains fighting a turned gang-mate (as they would fight a pet), standing 3 m apart.
@@ -5137,7 +5137,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!H || !GM()) { return; }
 		GM()->CancelEvents();
 		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
-		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 400.f); } }
 		H->BreakFree(10.f);
 	});
 	Add(TEXT("Under the street: drop"), 1.5f, [this]()
@@ -5200,7 +5200,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!H || !GM()) { return; }
 		GM()->CancelEvents();
 		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
-		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 400.f); } }
 		RefillHero();
 		H->BreakFree(60.f);
 		H->AddDamageResistance(1.f, 60.f);
@@ -5292,7 +5292,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		GM()->CancelEvents();
 		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
 		H->ClearDamageResistance();
-		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 400.f); } }
 		RefillHero();
 	});
 	Add(TEXT("Defensive inspirations"), 0.8f, [this]()
@@ -5395,7 +5395,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!H || !PS || !GM()) { return; }
 		GM()->CancelEvents();
 		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
-		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 400.f); } }
 		PS->AddInfluence(100000);
 		const int32 Known = PS->GetPowers().Num();
 		const TSubclassOf<UPWGameplayAbility> OldFirst = PS->GetPowers()[0];
@@ -5466,7 +5466,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		TActorIterator<APWContactNPC> Contact(Test->GetWorld());
 		if (!H || !Contact) { return nullptr; }
 		for (TActorIterator<APWEnemyCharacter> It(Test->GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
-		Test->TeleportHero(Contact->GetActorLocation() - Contact->GetActorForwardVector() * 190.f); // behind them
+		Test->TeleportHero(Contact->GetActorLocation() - Contact->GetHomeForward() * 190.f); // behind them
 		H->GetCharacterMovement()->StopMovementImmediately();
 		Test->RefillHero();
 		return *Contact;
@@ -5585,7 +5585,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWPlayerState* PS = HeroState();
 		if (!H || !PS || !GM()) { return; }
 		GM()->CancelEvents();
-		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 400.f); } }
 		float Best = 0.f;
 		for (int32 i = 0; i < 16; ++i)
 		{
@@ -5732,7 +5732,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!H || !GM()) { return; }
 		GM()->CancelEvents();
 		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
-		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 400.f); } }
 		H->GrantAbility(UPWAbility_MindVeil::StaticClass());
 		RefillHero();
 		H->BreakFree(12.f);
@@ -6395,7 +6395,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWPlayerState* PS = HeroState();
 		if (!H || !PS) { return; }
 		H->SetResting(false); if (H->IsPowerActive(H->GetTravelPower())) { H->TryActivatePower(H->GetTravelPower()); }
-		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 400.f); } }
 		H->BreakFree(20.f); SavedA = H->GetActorLocation().X; SavedB = H->GetActorLocation().Y;
 		PressKey(EKeys::W, 0.45f);
 	});
@@ -6502,7 +6502,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		if (!H || !PS) { return; }
 		Check(H->IsPowerActive(H->GetTravelPower()), TEXT("the F key switches the travel power on")); if (H->IsPowerActive(H->GetTravelPower())) { H->TryActivatePower(H->GetTravelPower()); }
 		// Back on the ground by the contact: the next checks need a hero who is standing, not falling.
-		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 400.f); } }
 		H->GetCharacterMovement()->StopMovementImmediately(); // (a super jump would otherwise carry on upwards from here)
 	});
 	Add(TEXT("Keys: land"), 1.5f, [this]()
@@ -6730,7 +6730,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		const float Dropped = SavedA - H->GetActorLocation().Z;
 		Check(SavedB > 0.f && Dropped > 60.f, FString::Printf(TEXT("the C key flies down (%.0f cm lower after 0.6 s; flying %d)"), Dropped, SavedB > 0.f ? 1 : 0));
 		if (H->IsPowerActive(H->GetTravelPower())) { H->TryActivatePower(H->GetTravelPower()); }
-		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 400.f); } }
 		H->GetCharacterMovement()->StopMovementImmediately();
 		H->BreakFree(30.f); H->AddDamageResistance(1.f, 45.f);
 	});
@@ -6758,7 +6758,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		const float Dropped = SavedA - H->GetActorLocation().Z;
 		Check(SavedB > 0.f && Dropped > 60.f, FString::Printf(TEXT("the Ctrl key flies down too (%.0f cm lower after 0.6 s; flying %d)"), Dropped, SavedB > 0.f ? 1 : 0));
 		if (H->IsPowerActive(H->GetTravelPower())) { H->TryActivatePower(H->GetTravelPower()); }
-		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 400.f); } }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 400.f); } }
 		H->GetCharacterMovement()->StopMovementImmediately();
 		H->BreakFree(30.f); H->AddDamageResistance(1.f, 45.f);
 	});
@@ -6784,7 +6784,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWPlayerState* PS = HeroState();
 		if (!H || !PS) { return; }
 		if (GM() && GM()->GetMissionState() == EPWMissionState::Active) { GM()->AbandonMission(); }
-		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 180.f); } }
+		{ TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetHomeForward() * 180.f); } }
 		PressKey(EKeys::E, 0.12f);
 	});
 	Add(TEXT("Keys: E talks to the contact (result)"), 0.6f, [this]()
