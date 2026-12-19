@@ -129,16 +129,16 @@ namespace PWFracture
 
 	// ACP9 stores one local mesh and a list of placements for each prop.
 	// The coordinate swap matches AddLayer. Rotation around Z reverses on that swap.
-	static bool BuildMallProps(UWorld* World)
+	static bool BuildMallProps(UWorld* World, int32 SiteNumber)
 	{
 		TArray<uint8> Bytes;
-		if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / TEXT("Arcadia09/ArcadiaProps.pw9"))) || Bytes.Num() < 8) { return false; }
+		if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / (SiteNumber ? FString::Printf(TEXT("Sites01/S%02d.pw9"), SiteNumber) : FString(TEXT("Arcadia09/ArcadiaProps.pw9"))))) || Bytes.Num() < 8) { return false; }
 		FMemoryReader Input(Bytes);
 		uint32 Magic = 0;
 		int32 BatchCount = 0;
 		Input << Magic << BatchCount;
 		if (Magic != 0x39504341u || BatchCount < 1 || BatchCount > 128) { return false; }
-		UMaterialInterface* Finish = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Arcadia09/M_Shops.M_Shops"));
+		UMaterialInterface* Finish = LoadObject<UMaterialInterface>(nullptr, SiteNumber ? TEXT("/Game/PW/Sites01/M_Props.M_Props") : TEXT("/Game/PW/Arcadia09/M_Shops.M_Shops"));
 		if (!Finish) { return false; }
 		for (int32 Batch = 0; Batch < BatchCount; ++Batch)
 		{
@@ -265,7 +265,12 @@ void APWFractureMode::InitGame(const FString& MapName, const FString& Options, F
 	Super::InitGame(MapName, Options, ErrorMessage);
 	if (APWPlayerState::IsPsychicPreview())
 	{
-		bArcadia = FParse::Param(FCommandLine::Get(), TEXT("PWArcadia"));
+		int32 RequestedSite = 0;
+		if (FParse::Value(FCommandLine::Get(), TEXT("PWSite="), RequestedSite) && RequestedSite >= 1 && RequestedSite <= 20)
+		{
+			SiteNumber = RequestedSite;
+		}
+		bArcadia = SiteNumber != 0 || FParse::Param(FCommandLine::Get(), TEXT("PWArcadia"));
 		GetWorld()->SpawnActor<APlayerStart>(bArcadia ? PWFracture::MallEntry : PWFracture::Landing, FRotator::ZeroRotator);
 	}
 }
@@ -283,21 +288,22 @@ bool APWFractureMode::HasV3Layers() const
 bool APWFractureMode::BuildZone()
 {
 	TArray<uint8> Bytes;
-	const TCHAR* SceneFile = bArcadia ? TEXT("Arcadia09/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
+	const FString SceneFile = SiteNumber ? FString::Printf(TEXT("Sites01/S%02d.pwf"), SiteNumber) : bArcadia ? TEXT("Arcadia09/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
 	if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / SceneFile))) { return false; }
 	FMemoryReader Input(Bytes);
 	uint32 Magic = 0;
 	Input << Magic;
 	if (Magic != (bArcadia ? 0x394c4741u : 0x33465750u)) { return false; }
-	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, bArcadia ? TEXT("/Game/PW/Arcadia09/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
+	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, SiteNumber ? TEXT("/Game/PW/Sites01/M_Site.M_Site") : bArcadia ? TEXT("/Game/PW/Arcadia09/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
 	if (!Surface) { return false; }
-	for (int32 Index = 0; Index < (bArcadia ? 10 : 20); ++Index)
+	for (int32 Index = 0; Index < (SiteNumber ? 1 : bArcadia ? 10 : 20); ++Index)
 	{
 		UStaticMeshComponent* Part = PWFracture::AddLayer(GetWorld(), Input, Surface, Index, bArcadia);
 		if (!Part) { return false; }
 		if (bArcadia)
 		{
 			ArchitecturalLayers.Add(TWeakObjectPtr<UStaticMeshComponent>(Part));
+			if (SiteNumber == 11) { Part->SetBoundsScale(1.8f); }
 			if (Index == 9) { Part->SetBoundsScale(1.35f); }
 			++MallLayerCount;
 			continue;
@@ -315,7 +321,7 @@ bool APWFractureMode::BuildZone()
 	}
 	int32 Boxes = 0;
 	Input << Boxes;
-	if (Boxes < 15 || Boxes > 4096 || Input.TotalSize() - Input.Tell() != int64(Boxes) * 24) { return false; }
+	if (Boxes < 15 || Boxes > 4096 || Input.TotalSize() - Input.Tell() != int64(Boxes) * 24 + (SiteNumber ? 6 * 7 * 4 : 0)) { return false; }
 	for (int32 I = 0; I < Boxes; ++I)
 	{
 		float B[6];
@@ -333,7 +339,8 @@ bool APWFractureMode::BuildZone()
 	}
 	if (bArcadia)
 	{
-		if (!PWFracture::BuildMallProps(GetWorld())) { return false; }
+		if (!PWFracture::BuildMallProps(GetWorld(), SiteNumber)) { return false; }
+		if (SiteNumber) { return LoadSiteLighting(Input); }
 		LightArcadia();
 		return true;
 	}
@@ -397,6 +404,48 @@ bool APWFractureMode::BuildZone()
 	Post.bOverride_BloomIntensity = true;
 	Post.BloomIntensity = .44f;
 	return true;
+}
+
+bool APWFractureMode::LoadSiteLighting(FMemoryReader& Input)
+{
+	const bool bLow = FParse::Param(FCommandLine::Get(), TEXT("PWArcadiaLow"));
+	FLinearColor Air = FLinearColor::Black;
+	for (int32 J = 0; J < 6; ++J)
+	{
+		float LampData[7];
+		Input.Serialize(LampData, sizeof(LampData));
+		if (Input.IsError()) { return false; }
+		for (float ComponentValue : LampData)
+		{
+			if (!FMath::IsFinite(ComponentValue) || FMath::Abs(ComponentValue) > 100.f) { return false; }
+		}
+		const FVector LocationCm(LampData[1] * 100., LampData[0] * 100., LampData[2] * 100.);
+		const FLinearColor LampTint(LampData[3], LampData[4], LampData[5]);
+		if (J == 0) { Air = LampTint * .065f; }
+		UPointLightComponent* Light = PWFracture::Place<UPointLightComponent>(GetWorld(), LocationCm);
+		Light->SetLightColor(LampTint);
+		Light->SetSourceRadius(92.f);
+		Light->SetAttenuationRadius(2200.f);
+		Light->SetIntensity(7800.f * LampData[6]);
+		Light->SetCastShadows(J >= 4 && !bLow);
+		Light->RegisterComponent();
+	}
+	UExponentialHeightFogComponent* Mist = PWFracture::Place<UExponentialHeightFogComponent>(GetWorld(), FVector::ZeroVector);
+	Mist->SetFogDensity(.012f);
+	Mist->SetFogInscatteringColor(Air);
+	Mist->SetVolumetricFog(!bLow);
+	Mist->SetVolumetricFogDistance(5400.f);
+	Mist->RegisterComponent();
+	if (APostProcessVolume* Look = GetWorld()->SpawnActor<APostProcessVolume>())
+	{
+		Look->bUnbound = true;
+		FPostProcessSettings& Grade = Look->Settings;
+		Grade.bOverride_AutoExposureMinBrightness = Grade.bOverride_AutoExposureMaxBrightness = true;
+		Grade.AutoExposureMinBrightness = Grade.AutoExposureMaxBrightness = .86f;
+		Grade.bOverride_BloomIntensity = true;
+		Grade.BloomIntensity = .22f;
+	}
+	return Input.Tell() == Input.TotalSize();
 }
 
 void APWFractureMode::LightArcadia()
@@ -604,7 +653,7 @@ void APWFractureMode::UpdateArcadia()
 	APawn* Visitor = Viewer ? Viewer->GetPawn() : nullptr;
 	if (!Visitor) { return; }
 	const FVector Here = Visitor->GetActorLocation();
-	if (Here.Z < -360. || Here.Z > 2450. || FMath::Abs(Here.X) > 4380. || FMath::Abs(Here.Y) > 4380.)
+	if (Here.Z < -360. || Here.Z > (SiteNumber ? 4200. : 2450.) || FMath::Abs(Here.X) > 4380. || FMath::Abs(Here.Y) > 4380.)
 	{
 		if (UPawnMovementComponent* Motion = Visitor->GetMovementComponent()) { Motion->StopMovementImmediately(); }
 		Visitor->SetActorLocation(PWFracture::MallEntry, false, nullptr, ETeleportType::TeleportPhysics);
@@ -612,6 +661,7 @@ void APWFractureMode::UpdateArcadia()
 		LastRoom = INDEX_NONE;
 		return;
 	}
+	if (SiteNumber) { return; }
 	const int32 Row = FMath::Clamp(FMath::RoundToInt(Here.X / 2800.), -1, 1);
 	const int32 Column = FMath::Clamp(FMath::RoundToInt(Here.Y / 2800.), -1, 1);
 	const int32 Room = (Row + 1) * 3 + Column + 1;
@@ -701,6 +751,38 @@ void APWFractureMode::BeginPlay()
 	{
 		GetWorldTimerManager().SetTimer(FractureTimer, this, &APWFractureMode::UpdateArcadia, .15f, true);
 		bProfileMall = FParse::Param(FCommandLine::Get(), TEXT("PWArcadiaProfile"));
+		if (SiteNumber)
+		{
+			static const TCHAR* SiteTitles[] = {
+				TEXT("Blacksite Omega"),
+				TEXT("The Lazarus Institute"),
+				TEXT("Neon Cathedral"),
+				TEXT("Helios Tower"),
+				TEXT("Platform Zero"),
+				TEXT("The Deep"),
+				TEXT("Saint Mercy General"),
+				TEXT("Ironworks District"),
+				TEXT("The Grand Dominion"),
+				TEXT("Starfall Observatory"),
+				TEXT("Happyland"),
+				TEXT("Project Eden"),
+				TEXT("The Ninth Precinct"),
+				TEXT("The Empyrean"),
+				TEXT("Dead Air"),
+				TEXT("The Ashen Basilica"),
+				TEXT("Port Meridian"),
+				TEXT("Vault 13"),
+				TEXT("The Hollow City"),
+				TEXT("Yesterday's Tomorrow")
+			};
+			ShowMessage(SiteTitles[SiteNumber - 1], FLinearColor(.3f,.94f,1.f), 3.f);
+			const FString AudioPath = FString::Printf(TEXT("/Game/PW/Sites01/S%02d.S%02d"), SiteNumber, SiteNumber);
+			if (USoundWave* Ambience = LoadObject<USoundWave>(nullptr, *AudioPath))
+			{
+				UGameplayStatics::PlaySound2D(this, Ambience, .52f);
+			}
+			return;
+		}
 		StartArcadiaAudio();
 	}
 	else

@@ -24,6 +24,8 @@ public:
 	bool IsArcadiaReady() const { return bArcadia && bZoneReady && MallLayerCount == 10; }
 
 private:
+	int32 SiteNumber = 0;
+	bool LoadSiteLighting(class FMemoryReader& Input);
 	bool bArcadia = false;
 	int32 MallLayerCount = 0;
 	UPROPERTY(Transient)
