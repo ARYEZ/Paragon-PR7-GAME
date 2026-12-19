@@ -1891,6 +1891,8 @@ void UPWSelfTestSubsystem::BuildSteps()
 				}
 			});
 			Add(TEXT("Looks: idle"), 1.2f, [this, Group]() { Shot(FString::Printf(TEXT("a%d_1_idle"), Group + 1)); });
+			Add(TEXT("Looks: something to do"), 0.3f, [this]() { for (auto& V : Row) { if (V.IsValid()) { Note(FString::Printf(TEXT("LOOKS emote: %s has %d, played=%d"), *V->GetCharacterName().ToString(), V->GetNumSimpleEmotes(), V->PlayIdleEmote())); } } });
+			Add(TEXT("Looks: emote picture"), 1.6f, [this, Group]() { Shot(FString::Printf(TEXT("a%d_1b_emote"), Group + 1)); for (auto& V : Row) { if (V.IsValid()) { V->StopIdleEmote(); } } });
 			Add(TEXT("Looks: attack"), 0.4f, [this]() { for (auto& V : Row) { if (V.IsValid()) { V->PlayMontageByKey(V->GetRank() == EPWEnemyRank::Monster ? TEXT("BossSlam") : TEXT("MinionMelee")); } } });
 			Add(TEXT("Looks: attack picture"), 0.45f, [this, Group]()
 			{
@@ -6835,6 +6837,13 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(V->GetSimpleAnim() != nullptr, TEXT("Villains use the cross-fading animation player"));
 		Check(V->GetNumSimpleAttacks() >= 2 && V->GetNumSimpleDeaths() >= 2, FString::Printf(TEXT("A villain has several attacks and falls to pick from (%d attacks, %d falls)"), V->GetNumSimpleAttacks(), V->GetNumSimpleDeaths()));
 		Check(V->GetNumSimpleHits() == 4 && V->HasSimpleStun() && V->HasSimpleKnock(), FString::Printf(TEXT("A villain has flinches from four sides, a stun and a knock-back (%d flinches)"), V->GetNumSimpleHits()));
+		if (V->GetNumSimpleEmotes() > 0)
+		{
+			const bool bPlayed = V->PlayIdleEmote();
+			Check(bPlayed && V->GetSimpleAnim()->IsActionPlaying() && V->GetNumEmotesPlayed() == 1, FString::Printf(TEXT("A villain with nobody to fight has something to do (%d to pick from)"), V->GetNumSimpleEmotes()));
+			V->StopIdleEmote();
+		}
+		else { Note(TEXT("this villain has no idle emotes set")); }
 		V->PlayMontageByKey(TEXT("MinionMelee"));
 	});
 	Add(TEXT("Villain animation: attack"), 0.3f, [this]()

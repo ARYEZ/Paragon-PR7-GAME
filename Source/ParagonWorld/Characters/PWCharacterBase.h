@@ -61,6 +61,12 @@ public:
 	FVector GetLastHitDirection() const { return LastHitDirection; }
 	int32 GetNumSimpleAttacks() const { return SimpleAttacks.Num(); }
 	int32 GetNumSimpleDeaths() const { return SimpleDeaths.Num(); }
+	int32 GetNumSimpleEmotes() const { return SimpleEmotes.Num(); }
+	int32 GetNumEmotesPlayed() const { return NumEmotesPlayed; }
+	/** Something to do while standing about. False if there is nothing to play or something else is playing. */
+	bool PlayIdleEmote();
+	/** Drop it at once: there is a fight. */
+	void StopIdleEmote();
 	int32 GetNumSimpleHits() const;
 	bool HasSimpleStun() const { return SimpleStun != nullptr; }
 	bool HasSimpleKnock() const { return SimpleKnock != nullptr; }
@@ -300,6 +306,9 @@ protected:
 	/** Front, back, left, right (any may be missing). */
 	UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequence>> SimpleHits;
 	UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequence>> SimpleDeaths;
+	UPROPERTY(Transient) TArray<TObjectPtr<UAnimSequence>> SimpleEmotes;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequence> CurrentEmote;
+	int32 NumEmotesPlayed = 0;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequence> SimpleStun;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequence> SimpleKnock;
 	bool bUseSimpleAnim = false;

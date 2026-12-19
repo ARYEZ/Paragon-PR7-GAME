@@ -119,6 +119,8 @@ protected:
 
 	/** Snagged on a bollard or a fence post while trying to move: hop over it, or step sideways and path again. */
 	float StuckTime = 0.f;
+	/** Until the next thing to do while standing about. */
+	float EmoteTime = 0.f;
 	double SidestepUntil = 0.0;
 	FVector SidestepDir = FVector::ZeroVector;
 	bool bSidestepLeft = false;

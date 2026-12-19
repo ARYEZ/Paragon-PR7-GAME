@@ -140,6 +140,7 @@ void APWEnemyAIController::Aggro(AActor* Attacker, bool bAlertGroup)
 	{
 		return; // (includes a turned villain struck by the hero: it does not hit back)
 	}
+	Enemy->StopIdleEmote(); // there is a fight
 	if (bEscaping)
 	{
 		return; // the bagman does not stop to fight
@@ -384,6 +385,16 @@ bool APWEnemyAIController::StayWithLeader()
 void APWEnemyAIController::TickIdle()
 {
 	APWEnemyCharacter* Enemy = GetEnemy();
+	// Standing about with nobody to fight, a villain finds something to do now and then (not all of a gang at once).
+	if (EmoteTime <= 0.f) { EmoteTime = FMath::FRandRange(2.f, 14.f); }
+	EmoteTime -= GetWorld()->GetDeltaSeconds();
+	if (EmoteTime <= 0.f)
+	{
+		EmoteTime = FMath::FRandRange(8.f, 18.f);
+		static const bool bAllowed = PWRandomBehavioursEnabled(); // (a scripted test run keeps its villains still)
+		if (bAllowed && !Enemy->IsSummoned() && !Enemy->IsConfused() && Enemy->GetVelocity().SizeSquared2D() < 100.f) { Enemy->PlayIdleEmote(); }
+	}
+	if (Enemy->GetVelocity().SizeSquared2D() > 900.f) { Enemy->StopIdleEmote(); } // nobody leans on a gun while walking
 	if (Enemy->IsSummoned() && StayWithLeader())
 	{
 		return;

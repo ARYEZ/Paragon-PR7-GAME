@@ -294,6 +294,10 @@ struct FPWCharacterVisual
 	UPROPERTY(EditAnywhere, Category = "Simple Animation")
 	TArray<TSoftObjectPtr<UAnimSequenceBase>> DeathAnims;
 
+	/** Things to do while standing about with nobody to fight (lean on the gun, look around, a war cry): one now and then. */
+	UPROPERTY(EditAnywhere, Category = "Simple Animation")
+	TArray<TSoftObjectPtr<UAnimSequenceBase>> IdleEmotes;
+
 	/** Looped while the character is held or asleep. */
 	UPROPERTY(EditAnywhere, Category = "Simple Animation")
 	TSoftObjectPtr<UAnimSequenceBase> StunAnim;

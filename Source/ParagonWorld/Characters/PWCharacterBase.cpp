@@ -67,6 +67,32 @@ UAbilitySystemComponent* APWCharacterBase::GetAbilitySystemComponent() const
 	return AbilitySystem;
 }
 
+bool APWCharacterBase::PlayIdleEmote()
+{
+	UPWSimpleAnimInstance* Simple = GetSimpleAnim();
+	if (!Simple || SimpleEmotes.Num() == 0 || bDead || Simple->IsActionPlaying())
+	{
+		return false;
+	}
+	UAnimSequence* Emote = SimpleEmotes[FMath::RandHelper(SimpleEmotes.Num())];
+	if (!Emote || !Simple->PlayAction(Emote, 0, 0.3f, 0.35f))
+	{
+		return false;
+	}
+	CurrentEmote = Emote;
+	++NumEmotesPlayed;
+	return true;
+}
+
+void APWCharacterBase::StopIdleEmote()
+{
+	if (CurrentEmote)
+	{
+		if (UPWSimpleAnimInstance* Simple = GetSimpleAnim()) { Simple->StopAction(CurrentEmote); }
+		CurrentEmote = nullptr;
+	}
+}
+
 void APWCharacterBase::BeginPlay()
 {
 	Super::BeginPlay();
@@ -987,6 +1013,7 @@ void APWCharacterBase::ApplyVisual(const FPWCharacterVisual& Visual, const FLine
 			SimpleMove = Load(Visual.MoveAnim);
 			LoadAll(Visual.AttackAnim, Visual.AttackAnims, SimpleAttacks, true);
 			LoadAll(Visual.DeathAnim, Visual.DeathAnims, SimpleDeaths, false);
+			LoadAll(TSoftObjectPtr<UAnimSequenceBase>(), Visual.IdleEmotes, SimpleEmotes, false);
 			SimpleHeavyAttack = Load(Visual.HeavyAttackAnim, true);
 			SimpleStun = Load(Visual.StunAnim);
 			SimpleKnock = Load(Visual.KnockAnim);
