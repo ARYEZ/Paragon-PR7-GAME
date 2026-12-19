@@ -2,6 +2,7 @@
 #include "Core/PWAssetSettings.h"
 #include "Game/PWPlayerState.h"
 #include "Camera/CameraActor.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Camera/CameraComponent.h"
 #include "Components/LightComponentBase.h"
 #include "Components/StaticMeshComponent.h"
@@ -171,6 +172,7 @@ void APWFractureMode::StartBlacksite()
 		FinishOmegaTour();
 		return;
 	}
+	if (PC->PlayerCameraManager) { PC->PlayerCameraManager->SetManualCameraFade(1.f, FLinearColor::Black, false); }
 	Hero->GetCharacterMovement()->DisableMovement();
 	Hero->SetActorEnableCollision(false);
 	StopLevelCinematics();
@@ -243,6 +245,10 @@ void APWFractureMode::SurveyBlacksite()
 	UE_LOG(LogTemp, Display, TEXT("Blacksite V3 native %s meshes=%d lamps=%d promoted=%d floor=%d shots=%d"), *Def.Map.GetLongPackageName(), MeshCount, LightCount, DynamicCount, Survey.Floor.Num(), BlacksiteFrom.Num());
 	bZoneReady = true;
 	RecallBlacksite();
+	if (PC->PlayerCameraManager)
+	{
+		PC->PlayerCameraManager->StartCameraFade(1.f, 0.f, .65f, FLinearColor::Black, false, false);
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWRecordOmega")))
 	{
 		StartOmegaTour();

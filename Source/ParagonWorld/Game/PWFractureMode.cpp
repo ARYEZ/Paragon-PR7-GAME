@@ -275,7 +275,15 @@ void APWFractureMode::InitGame(const FString& MapName, const FString& Options, F
 	Super::InitGame(MapName, Options, ErrorMessage);
 	if (APWPlayerState::IsPsychicPreview())
 	{
-		if (FParse::Param(FCommandLine::Get(), TEXT("PWBlacksiteV3"))) { return; }
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWBlacksiteV3")))
+		{
+			// A showcase level can ship without a spawn. Park above the set until the floor scan finishes.
+			if (!UGameplayStatics::GetActorOfClass(GetWorld(), APlayerStart::StaticClass()))
+			{
+				GetWorld()->SpawnActor<APlayerStart>(FVector(0,0,30000), FRotator::ZeroRotator);
+			}
+			return;
+		}
 		int32 RequestedSite = 0;
 		if (FParse::Value(FCommandLine::Get(), TEXT("PWSite="), RequestedSite) && RequestedSite >= 1 && RequestedSite <= 20)
 		{
