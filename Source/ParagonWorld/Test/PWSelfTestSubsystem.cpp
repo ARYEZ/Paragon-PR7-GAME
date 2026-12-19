@@ -480,6 +480,14 @@ void UPWSelfTestSubsystem::BuildSteps()
 #if !UE_BUILD_SHIPPING
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWPsychicPreview")))
 	{
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWOmegaV2")))
+		{
+			Add(TEXT("Omega environment"), .5f, [this]()
+			{
+				APWFractureMode* OmegaMode = GetWorld()->GetAuthGameMode<APWFractureMode>();
+				Check(OmegaMode && OmegaMode->HasOmegaTour(), TEXT("Eight sectors and all 270 Fab placements loaded"));
+			});
+		}
 		Add(TEXT("Psychic preview"), 1.f, [this]()
 		{
 			APWPlayerCharacter* H = Hero();
