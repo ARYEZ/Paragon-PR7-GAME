@@ -7979,6 +7979,11 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 		GM()->ForceDoorKind = -1;
 		GM()->ForceInterior = -1;
 		RefillHero();
+		{
+			int32 Huddled = 0;
+			for (TActorIterator<APWEnemySpawnGroup> It(GetWorld()); It; ++It) { Huddled += It->GetNumFacingIn(); }
+			Check(Huddled > 0, FString::Printf(TEXT("A gang stands in a huddle: those round its outside were put down facing in (%d villains)"), Huddled));
+		}
 		Check(APWContactNPC::GetTotalNotices() > 0, FString::Printf(TEXT("Contacts turn to a hero who walks up to them (%d times this run, %d with a greeting)"), APWContactNPC::GetTotalNotices(), APWContactNPC::GetTotalGreets()));
 		if (!UPWAssetSettings::Get()->Contact.GreetAnim.IsNull() && UPWAssetSettings::Get()->Contact.GreetAnim.LoadSynchronous()) { Check(APWContactNPC::GetTotalGreets() > 0, TEXT("A contact with a greeting gives it")); }
 		Check(APWEnemyAIController::GetTotalWatches() > 0, FString::Printf(TEXT("Villains turn to watch a hero who comes near but not near enough to fight (%d times this run)"), APWEnemyAIController::GetTotalWatches()));

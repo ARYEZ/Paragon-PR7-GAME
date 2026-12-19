@@ -65,6 +65,9 @@ public:
 	void SetupIndoor(const APWEnemySpawnGroup* Template, const FText& InLocationName, EPWFaction InFaction, float InRadius);
 	/** Inside a mission door: not part of the city's streets (no street events, no map pin, no hangout missions). */
 	bool IsIndoor() const { return bIndoor; }
+	/** How many of this gang were stood facing in towards its middle when they were put down. */
+	int32 GetNumFacingIn() const { return NumFacingIn; }
+	int32 NumFacingIn = 0;
 
 protected:
 	virtual void BeginPlay() override;

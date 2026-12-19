@@ -333,7 +333,14 @@ FVector APWEnemySpawnGroup::FindSpawnPoint(int32 Index, int32 Count, float HalfH
 
 void APWEnemySpawnGroup::SpawnOne(EPWEnemyRank Rank, int32 Level, const FVector& Location, const FText& NameOverride)
 {
-	const FRotator Facing(0.f, FMath::FRandRange(0.f, 360.f), 0.f);
+	// A gang hangs about in a huddle: those round the outside face in towards the middle, give or take, not any which way.
+	FRotator Facing(0.f, FMath::FRandRange(0.f, 360.f), 0.f);
+	const FVector In = GetActorLocation() - Location;
+	if (In.SizeSquared2D() > FMath::Square(60.f))
+	{
+		Facing.Yaw = In.Rotation().Yaw + (Facing.Yaw / 360.f - 0.5f) * 50.f;
+		++NumFacingIn;
+	}
 	const FTransform Transform(Facing, Location);
 
 	APWEnemyCharacter* Enemy = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(
