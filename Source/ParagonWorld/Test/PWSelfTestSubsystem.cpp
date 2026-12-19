@@ -486,7 +486,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 			{
 				APWFractureMode* ModularMode = GetWorld()->GetAuthGameMode<APWFractureMode>();
 				Check(ModularMode && ModularMode->HasModularOmega(), TEXT("Ajax, both modular kits and 24 camera paths ready"));
-				Check(ModularMode && ModularMode->HasOmegaFitout(), TEXT("Blacksite V5 passage frames, decks, clearance and ambient effects ready"));
+				Check(ModularMode && ModularMode->HasOmegaFitout(), TEXT("Blacksite V5.1 fitout including 22 pipe runs, 11 cabinets and 11 devices ready"));
 			});
 		}
 		if (FParse::Param(FCommandLine::Get(), TEXT("PWBlacksiteV3")))
