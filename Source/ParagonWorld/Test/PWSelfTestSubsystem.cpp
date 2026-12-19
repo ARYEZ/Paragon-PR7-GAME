@@ -624,10 +624,11 @@ void UPWSelfTestSubsystem::BuildSteps()
 			{
 				APWFractureMode* MallMode = GetWorld()->GetAuthGameMode<APWFractureMode>();
 				Check(MallMode && MallMode->IsArcadiaReady(), TEXT("Arcadia scenery loaded"));
-				Check(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Arcadia05/M_Arcadia.M_Arcadia")) != nullptr, TEXT("Arcadia V5 material loaded"));
-				Check(LoadObject<UTexture2D>(nullptr, TEXT("/Game/PW/Arcadia05/T_ArcadiaPrint.T_ArcadiaPrint")) != nullptr, TEXT("Arcadia print texture loaded"));
+				Check(LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Arcadia06/M_Arcadia.M_Arcadia")) != nullptr, TEXT("Arcadia V6 material loaded"));
+				Check(LoadObject<UTexture2D>(nullptr, TEXT("/Game/PW/Arcadia06/T_ArcadiaPrint.T_ArcadiaPrint")) != nullptr, TEXT("Arcadia print texture loaded"));
 				Check(MallMode && MallMode->IsArcadiaSoundReady(), TEXT("Arcadia spatial loops loaded"));
-				Check(LoadObject<UTexture2D>(nullptr, TEXT("/Game/PW/Arcadia05/T_MallFinish.T_MallFinish")) != nullptr, TEXT("Arcadia finish texture loaded"));
+				Check(LoadObject<UTexture2D>(nullptr, TEXT("/Game/PW/Arcadia06/T_MallFinish.T_MallFinish")) != nullptr, TEXT("Arcadia finish texture loaded"));
+				Check(LoadObject<UTexture2D>(nullptr, TEXT("/Game/PW/Arcadia06/T_PHDetail.T_PHDetail")) != nullptr, TEXT("Arcadia surface maps loaded"));
 				Check(APWCityLook::Get(this) == nullptr, TEXT("Arcadia skips the city ink actor"));
 				for (const TCHAR* SettingName : { TEXT("r.DynamicGlobalIlluminationMethod"), TEXT("r.ReflectionMethod"), TEXT("r.Shadow.Virtual.Enable") })
 				{
