@@ -410,3 +410,7 @@ Use Play Blacksite Omega V3.cmd with both original indoor packs. Page Down trans
 ### Blacksite Omega V4 modular preview
 
 Run Play Blacksite Omega V4.cmd from the V4 kit. PWFractureMode builds an original eight-sector layout in /Engine/Maps/Entry with -PWPsychicPreview -PWAjax -PWBlacksiteV4. The first two interior settings supply the pack roots. No demonstration levels are opened. The builder reads actual bounds, places native-size meshes, and logs per-module counts. Use Home for the entrance. The recorder follows 24 camera moves in a single 3600-frame pass with the original environmental mix. Use -PWSelfTest on the play launch to check readiness. The optional kit requires installed packs and leaves normal play alone.
+
+### Blacksite Omega V4.1 rendering check
+
+Run Play Blacksite Omega V4.1.cmd with the same original project. This revision uses individual static mesh components with native material slots and logs their paths under Omega41. It lights the lower half of each bay more directly. Check the floor at Security and the tubes in Research and Reactor. If checkerboards remain, use Collect Unreal Errors.cmd from the extracted kit after closing the game. Review the report for local paths before sharing it.

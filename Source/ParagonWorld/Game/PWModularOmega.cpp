@@ -4,7 +4,9 @@
 #include "Engine/World.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/PostProcessVolume.h"
-#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInterface.h"
+#include "Materials/Material.h"
 #include "Components/BoxComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/PointLightComponent.h"
@@ -238,22 +240,22 @@ namespace PWOmegaFour
 		{ TEXT("SBed01"), 5.0600000000000005, -0.95, 90, 1 },
 		{ TEXT("SShelf01"), 3.05, -1.15, 90, 1 },
 		{ TEXT("SChair01"), 4.57, -0.95, 0, 1 },
-		{ TEXT("UGlassTube01"), 3.14, -5.03, 0, 2 },
+		{ TEXT("UGlassTube01"), 3.18, -5.32, 0, 2 },
 		{ TEXT("UBunker_Bed_01"), 7.05, -5.0600000000000005, -90, 3 },
 		{ TEXT("SFramePillar01"), 7.41, -4.76, 0, 3 },
 		{ TEXT("UStorage01"), 11.06, -5.98, 90, 4 },
-		{ TEXT("UHoloTube01"), 7.71, -0.24, 0, 6 },
-		{ TEXT("UGlassTube01"), 4.0, -5.03, 0, 2 },
+		{ TEXT("UHoloTube01"), 7.68, -0.6, 0, 6 },
+		{ TEXT("UGlassTube01"), 4.0, -5.32, 0, 2 },
 		{ TEXT("UBunker_Bed_01"), 8.0, -5.0600000000000005, -90, 3 },
 		{ TEXT("SFramePillar01"), 8.36, -4.76, 0, 3 },
 		{ TEXT("UStorage01"), 12.0, -5.98, 90, 4 },
 		{ TEXT("SChair01"), 12.35, -1.15, 180, 5 },
-		{ TEXT("UHoloTube01"), 8.0, -0.24, 0, 6 },
-		{ TEXT("UGlassTube01"), 4.86, -5.03, 0, 2 },
+		{ TEXT("UHoloTube01"), 8.0, -0.6, 0, 6 },
+		{ TEXT("UGlassTube01"), 4.82, -4.9399999999999995, 0, 2 },
 		{ TEXT("UBunker_Bed_01"), 8.95, -5.0600000000000005, -90, 3 },
 		{ TEXT("SFramePillar01"), 9.31, -4.76, 0, 3 },
 		{ TEXT("UStorage01"), 12.94, -5.98, 90, 4 },
-		{ TEXT("UHoloTube01"), 8.29, -0.24, 0, 6 },
+		{ TEXT("UHoloTube01"), 8.32, -0.6, 0, 6 },
 		{ TEXT("STable01"), 3.09, -3.32, 90, 2 },
 		{ TEXT("UShelves01"), 10.879999999999999, -4.72, 0, 4 },
 		{ TEXT("UDesk01"), 11.48, -0.94, 0, 5 },
@@ -269,14 +271,14 @@ namespace PWOmegaFour
 		{ TEXT("SChair01"), 4.57, 0.95, 0, 1 },
 		{ TEXT("UBunker_Bed_01"), 7.05, -2.94, 90, 3 },
 		{ TEXT("SFramePillar01"), 7.41, -3.24, 0, 3 },
-		{ TEXT("UHoloTube01"), 7.71, 0.24, 0, 6 },
+		{ TEXT("UHoloTube01"), 7.68, 0.6, 0, 6 },
 		{ TEXT("UBunker_Bed_01"), 8.0, -2.94, 90, 3 },
 		{ TEXT("SFramePillar01"), 8.36, -3.24, 0, 3 },
 		{ TEXT("SChair01"), 12.35, 1.15, 180, 5 },
-		{ TEXT("UHoloTube01"), 8.0, 0.24, 0, 6 },
+		{ TEXT("UHoloTube01"), 8.0, 0.6, 0, 6 },
 		{ TEXT("UBunker_Bed_01"), 8.95, -2.94, 90, 3 },
 		{ TEXT("SFramePillar01"), 9.31, -3.24, 0, 3 },
-		{ TEXT("UHoloTube01"), 8.29, 0.24, 0, 6 },
+		{ TEXT("UHoloTube01"), 8.32, 0.6, 0, 6 },
 		{ TEXT("STable01"), 4.91, -3.32, 90, 2 },
 		{ TEXT("UShelves01"), 13.120000000000001, -4.72, 180, 4 },
 		{ TEXT("UDesk01"), 11.48, 0.94, 0, 5 },
@@ -290,7 +292,7 @@ namespace PWOmegaFour
 		{ TEXT("UVent01"), 12.42, -4.97, 0, 4 },
 		{ TEXT("UHoloCanon"), 13, 0, 180, 5 },
 		{ TEXT("UGlassTube01"), 8, 0, 0, 6 },
-		{ TEXT("UBunkerDoor01"), 8, 6.3100000000000005, -90, 7 },
+		{ TEXT("UBunkerDoor01"), 8, 6.41, 180, 7 },
 		{ TEXT("UShelves01"), 4.08, 3.12, 0, 7 }
 	};
 	static const FMove Moves[] = {
@@ -397,7 +399,8 @@ namespace PWOmegaFour
 	struct FKit
 	{
 		AActor* Host;
-		TMap<FString, UInstancedStaticMeshComponent*> Batches;
+		TMap<FString, UStaticMesh*> Meshes;
+		TMap<FString, int32> Counts;
 		double Pitch = 500.;
 		double Height = 440.;
 		int32 Instances = 0;
@@ -429,23 +432,42 @@ namespace PWOmegaFour
 					UE_LOG(LogTemp, Error, TEXT("V4 missing mesh or material slots: %s"), *Ref);
 					return false;
 				}
-				auto* Group = Node<UInstancedStaticMeshComponent>(FVector::ZeroVector);
-				Group->SetStaticMesh(Mesh);
-				Group->SetCanEverAffectNavigation(false);
-				Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-				Group->RegisterComponent();
-				Batches.Add(FString(Key), Group);
+				Meshes.Add(FString(Key), Mesh);
+				Counts.Add(FString(Key), 0);
+				for (int32 Slot = 0; Slot < Mesh->GetStaticMaterials().Num(); ++Slot)
+				{
+					UMaterialInterface* Mat = Mesh->GetMaterial(Slot);
+					if (!Mat || Mat == UMaterial::GetDefaultMaterial(MD_Surface))
+					{
+						UE_LOG(LogTemp, Warning, TEXT("Omega41 missing/default material %s slot=%d"), *Ref, Slot);
+					}
+					else
+					{
+						UE_LOG(LogTemp, Display, TEXT("Omega41 material %s slot=%d %s"), Key, Slot, *Mat->GetPathName());
+					}
+				}
 			}
 			return true;
 		}
 
-		FBox Bounds(const TCHAR* Key) const { return Batches.FindChecked(FString(Key))->GetStaticMesh()->GetBoundingBox(); }
+		FBox Bounds(const TCHAR* Key) const { return Meshes.FindChecked(FString(Key))->GetBoundingBox(); }
 		FVector Size(const TCHAR* Key) const { return Bounds(Key).GetSize(); }
-		void Put(const TCHAR* Key, const FVector& At, double Yaw)
+		void Put(const TCHAR* Key, const FVector& At, double Yaw, double Tilt = 0.)
 		{
-			auto* Batch = Batches.FindChecked(FString(Key));
-			const FQuat Turn = FRotator(0,Yaw,0).Quaternion();
-			Batch->AddInstance(FTransform(Turn, At - Turn.RotateVector(Bounds(Key).GetCenter()), FVector::OneVector));
+			// Keep the native material path even for packs without instanced shader permutations.
+			const FQuat Turn = FRotator(Tilt,Yaw,0).Quaternion();
+			auto* Part = Node<UStaticMeshComponent>(At - Turn.RotateVector(Bounds(Key).GetCenter()));
+			Part->SetRelativeRotation(Turn);
+			Part->SetStaticMesh(Meshes.FindChecked(FString(Key)));
+			Part->SetCanEverAffectNavigation(false);
+			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Part->RegisterComponent();
+			if (!Part->IsRegistered())
+			{
+				UE_LOG(LogTemp, Error, TEXT("Omega41 component registration failed %s"), Key);
+				return;
+			}
+			++Counts.FindChecked(FString(Key));
 			++Instances;
 		}
 
@@ -470,21 +492,21 @@ namespace PWOmegaFour
 			++Lamps;
 		}
 
-		// Whole modules run past the outside of the perimeter. Only their inside faces are visible.
+		// Lay four native panels per occupied bay. Skip unused space outside the walls.
 		bool Deck(bool Top)
 		{
 			const TCHAR* Key = Top ? TEXT("SCeiling01") : TEXT("SFloor01");
 			const FVector D = Size(Key);
 			if (D.X < 75. || D.Y < 75. || D.Z > FMath::Max(D.X,D.Y)) { return false; }
 			const double Z = Top ? Height + D.Z*.5 : -D.Z*.5;
-			const int32 Nx = FMath::CeilToInt(15.*Pitch / D.X);
-			const int32 Ny = FMath::CeilToInt(13.*Pitch / D.Y);
-			if (Nx * Ny > 18000) { return false; }
-			for (int32 I = 0; I < Nx; ++I)
+			if (FMath::Abs(2.*D.X-Pitch)>.1 || FMath::Abs(2.*D.Y-Pitch)>.1) { return false; }
+			for (const FTile& Tile : Tiles)
 			{
-				for (int32 J = 0; J < Ny; ++J)
+				for (int32 Corner = 0; Corner < 4; ++Corner)
 				{
-					const FVector At(-1.5*Pitch + (I+.5)*D.X, -6.5*Pitch + (J+.5)*D.Y,Z);
+					const int32 I = 2*Tile.X + (Corner%2);
+					const int32 J = 2*Tile.Y + (Corner/2);
+					const FVector At((I-.5)*D.X,(J-.5)*D.Y,Z);
 					const TCHAR* Variant = Key;
 					if (!Top)
 					{
@@ -537,10 +559,9 @@ namespace PWOmegaFour
 					const TCHAR* Plates[] = { TEXT("SPanelDecal01"), TEXT("SPanelDecal04"), TEXT("SPanelDecal12"), TEXT("SPanelDecal24") };
 					const TCHAR* Plate = Plates[(Serial + E.Zone) % 4];
 					const FVector PlateSize = Size(Plate);
-					if (PlateSize.Z < .54*Height && PlateSize.GetMax() < Pitch*.84 && FMath::Min(PlateSize.X,PlateSize.Y)<25.)
+					if (PlateSize.Z < 1. && PlateSize.GetMax() < Pitch*.84)
 					{
-						const double Facing = E.Face*90. + (PlateSize.Y >= PlateSize.X ? 180. : 90.);
-						Put(Plate,Mid+FVector(0,0,Height*.42)-Out*(2.+.5*FMath::Min(PlateSize.X,PlateSize.Y)),Facing);
+						Put(Plate,Mid+FVector(0,0,155.)-Out*1.5,E.Face*90.,90.);
 					}
 				}
 			}
@@ -614,13 +635,13 @@ namespace PWOmegaFour
 				const TCHAR* Fixture = T.Zone>=4 ? (Cool ? TEXT("ULamp01") : TEXT("ULamp02")) : (Cool ? TEXT("SLight01") : TEXT("SLight02"));
 				const FVector D = Size(Fixture);
 				if (D.Z < Height*.31 && D.GetMax() < Pitch) { Put(Fixture,Ceiling-FVector(0,0,D.Z*.5),T.Zone%2*90.); }
-				const FLinearColor Tint = Cool ? FLinearColor(.69f,.84f,1.f) : Hue[T.Zone];
-				Glow(Ceiling-FVector(0,0,FMath::Clamp(D.Z+25.,60.,Height*.38)), Tint, Focus ? 6100.f : 2700.f, float(Pitch*1.33), Focus);
+				const FLinearColor Tint = Cool ? FLinearColor(.75f,.87f,1.f) : FLinearColor::LerpUsingHSV(Hue[T.Zone],FLinearColor::White,.5f);
+				Glow(Ceiling-FVector(0,0,Height*.39), Tint, Focus ? 11500.f : 8500.f, float(Pitch*1.58), Focus);
 				if (Focus)
 				{
 					const FVector Accent(T.X*Pitch,T.Y*Pitch,85.);
-					Glow(Accent + FVector(0,.44*Pitch,0),Hue[T.Zone],1450.f,float(Pitch*.87),false);
-					Glow(Accent - FVector(0,.44*Pitch,0),Hue[T.Zone],1450.f,float(Pitch*.87),false);
+					Glow(Accent + FVector(0,.44*Pitch,0),Hue[T.Zone],2400.f,float(Pitch*.87),false);
+					Glow(Accent - FVector(0,.44*Pitch,0),Hue[T.Zone],2400.f,float(Pitch*.87),false);
 				}
 			}
 			for (int32 K=0; K<8; ++K)
@@ -680,15 +701,15 @@ void APWFractureMode::StartModularOmega()
 		Look->bUnbound = true;
 		FPostProcessSettings& Grade = Look->Settings;
 		Grade.bOverride_AutoExposureMinBrightness = Grade.bOverride_AutoExposureMaxBrightness = true;
-		Grade.AutoExposureMinBrightness = Grade.AutoExposureMaxBrightness = .86f;
+		Grade.AutoExposureMinBrightness = Grade.AutoExposureMaxBrightness = .25f;
 		Grade.bOverride_BloomIntensity = true;
 		Grade.BloomIntensity = .24f;
 	}
 	int32 FirstKit = 0;
 	int32 SecondKit = 0;
-	for (const auto& Pair : Kit.Batches)
+	for (const auto& Pair : Kit.Counts)
 	{
-		const int32 Count = Pair.Value->GetInstanceCount();
+		const int32 Count = Pair.Value;
 		if (Pair.Key.StartsWith(TEXT("S"))) { FirstKit += Count; } else { SecondKit += Count; }
 		UE_LOG(LogTemp, Display, TEXT("V4 module %s count=%d size=%s"), *Pair.Key, Count, *Kit.Size(*Pair.Key).ToString());
 	}
