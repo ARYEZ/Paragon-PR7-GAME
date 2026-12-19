@@ -26,6 +26,7 @@
 #include "Game/PWPlayerState.h"
 #include "GAS/PWPlayerPowers.h"
 #include "Camera/CameraComponent.h"
+#include "Components/MeshComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -688,6 +689,39 @@ void APWPlayerCharacter::UpdateCameraFeel(float DeltaSeconds)
 	FollowCamera->SetFieldOfView(CameraBaseView + 6.f * Kick);
 	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, 450.f + 60.f * Rush, DeltaSeconds, 3.f);
 	FollowCamera->PostProcessSettings.MotionBlurAmount = 0.1f + 0.2f * Rush;
+
+	// Anyone the camera is standing inside of is not drawn (their shadow stays): a giant between the camera and the hero
+	// is otherwise a screen full of the inside of its back.
+	CameraHideTime -= DeltaSeconds;
+	if (CameraHideTime <= 0.f)
+	{
+		CameraHideTime = 0.1f;
+		NumCameraHidden = 0;
+		const FVector Eye = FollowCamera->GetComponentLocation();
+		for (TActorIterator<APWCharacterBase> It(GetWorld()); It; ++It)
+		{
+			if (*It == this)
+			{
+				continue;
+			}
+			const UCapsuleComponent* Capsule = It->GetCapsuleComponent();
+			const FVector Extent = It->GetMesh() ? It->GetMesh()->Bounds.BoxExtent : FVector::ZeroVector;
+			// (The model of a big villain reaches well past its capsule; its bounds are generous, so only part of them counts.)
+			const float Reach = FMath::Max(Capsule->GetScaledCapsuleRadius() + 45.f, 0.6f * FMath::Min(Extent.X, Extent.Y));
+			const FVector Off = Eye - It->GetActorLocation();
+			const bool bInside = Off.SizeSquared2D() < FMath::Square(Reach) && FMath::Abs(Off.Z) < FMath::Max(Capsule->GetScaledCapsuleHalfHeight(), Extent.Z) + 40.f;
+			NumCameraHidden += bInside ? 1 : 0;
+			TInlineComponentArray<UMeshComponent*> Meshes(*It);
+			for (UMeshComponent* Part : Meshes)
+			{
+				if (Part->bRenderInMainPass == bInside)
+				{
+					Part->SetRenderInMainPass(!bInside);
+					Part->SetRenderInDepthPass(!bInside);
+				}
+			}
+		}
+	}
 }
 
 void APWPlayerCharacter::SetSprinting(bool bEnable)

@@ -4229,6 +4229,23 @@ void UPWSelfTestSubsystem::BuildSteps()
 		}
 		if (Victim.IsValid()) { Shot(TEXT("37_hollow_boss")); }
 	});
+	Add(TEXT("Camera: a villain where the camera is"), 0.4f, [this]()
+	{
+		const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+		if (!Victim.IsValid() || !Camera) { return; }
+		if (AController* C = Victim->GetController()) { C->StopMovement(); }
+		Victim->GetCharacterMovement()->DisableMovement(); // (it would walk out of the camera before the look)
+		Victim->SetActorLocation(Camera->GetCameraLocation(), false, nullptr, ETeleportType::TeleportPhysics);
+	});
+	Add(TEXT("Camera: it is not drawn"), 0.2f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!Victim.IsValid() || !H) { return; }
+		Check(H->GetNumCameraHidden() >= 1 && !Victim->GetMesh()->bRenderInMainPass && H->GetMesh()->bRenderInMainPass,
+			FString::Printf(TEXT("A villain the camera is inside of is not drawn, and the hero still is (%d hidden)"), H->GetNumCameraHidden()));
+		Shot(TEXT("37b_camera_inside"));
+		Victim->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	});
 	Add(TEXT("Hollow boss: venom and the cure"), 0.5f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();

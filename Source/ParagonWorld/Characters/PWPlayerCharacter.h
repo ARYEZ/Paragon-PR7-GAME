@@ -56,6 +56,8 @@ public:
 	void SetEnhanceScreenOpen(bool bOpen) { bEnhanceScreen = bOpen; }
 	/** Emotes (J): plays the next gesture from the asset settings. Moving or using a power cuts it short. */
 	bool PlayEmote(int32 Index);
+	/** How many people are not drawn right now because the camera is inside them. */
+	int32 GetNumCameraHidden() const { return NumCameraHidden; }
 	bool IsEmoting() const;
 
 	// The hero's own animations (Project Settings > Hero Anims), played over the Animation Blueprint.
@@ -274,6 +276,9 @@ protected:
 	float WindLoudness = 0.f;
 	float CameraShake = 0.f;
 	float CameraKick = 0.f;
+	/** Until the next look at who the camera is standing inside of, and how many that was. */
+	float CameraHideTime = 0.f;
+	int32 NumCameraHidden = 0;
 	float CameraBaseView = 90.f;
 	/** The moment of the "FlyPose" animation that is held in fast flight. */
 	UPROPERTY(EditDefaultsOnly, Category = "Animation") float FlyPoseTime = 1.9f;
