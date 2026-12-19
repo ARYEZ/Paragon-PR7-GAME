@@ -5,6 +5,8 @@
 #include "PWFractureMode.generated.h"
 
 class UStaticMeshComponent;
+class USoundWave;
+class UAudioComponent;
 
 UCLASS()
 class APWFractureMode : public APWGameMode
@@ -24,6 +26,13 @@ public:
 private:
 	bool bArcadia = false;
 	int32 MallLayerCount = 0;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USoundWave>> MallSteps;
+	TWeakObjectPtr<UAudioComponent> MallPA;
+	FVector StepAnchor = FVector::ZeroVector;
+	bool bHaveStepAnchor = false;
+	bool bProfileMall = false;
+	double NextMallReport = 0.;
 	int32 LastRoom = INDEX_NONE;
 	bool bArcadiaSoundReady = false;
 	void StartArcadiaAudio();
