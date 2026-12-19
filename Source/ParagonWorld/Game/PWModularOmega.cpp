@@ -562,19 +562,31 @@ namespace PWOmegaFour
 
 		void Dress()
 		{
+			TArray<FBox> Occupied;
 			for (const FProp& P : Props)
 			{
 				const FVector Raw = Size(P.Key);
 				const FVector D = FMath::Abs(P.Yaw)==90. ? FVector(Raw.Y,Raw.X,Raw.Z) : Raw;
 				const FVector At(P.X*Pitch,P.Y*Pitch,D.Z*.5);
 				bool Fits = D.Z < Height && D.GetMax() < 1.65*Pitch;
+				const FBox Footprint = FBox::BuildAABB(At,D*.5 + FVector(2.));
+				for (const FBox& Taken : Occupied)
+				{
+					if (Footprint.Intersect(Taken)) { Fits = false; break; }
+				}
+				for (const FEdge& Edge : Edges)
+				{
+					const FVector Out = FRotator(0,90.*Edge.Face,0).Vector();
+					const FVector Centre = FVector(Edge.X*Pitch,Edge.Y*Pitch,Height*.5) + Out*(Pitch*.5);
+					const FVector Extent = Edge.Face%2 ? FVector(Pitch*.5,2.,Height*.5) : FVector(2.,Pitch*.5,Height*.5);
+					if (Footprint.Intersect(FBox::BuildAABB(Centre,Extent))) { Fits = false; break; }
+				}
 				for (const FMove& M : Moves)
 				{
-					const FVector Start(M.X*Pitch,M.Y*Pitch,M.Z);
-					const FVector End(M.EX*Pitch,M.EY*Pitch,M.EZ);
-					const FVector Gap = FMath::ClosestPointOnSegment(At,Start,End)-At;
-					if (FMath::LineBoxIntersection(FBox::BuildAABB(At,D*.5+FVector(24.)),Start,End,End-Start)) { Fits=false; }
-					if (FMath::Abs(Gap.X)<D.X*.5+24. && FMath::Abs(Gap.Y)<D.Y*.5+24. && Gap.Z<D.Z*.5+25.) { Fits = false; }
+					FBox Path(ForceInit);
+					Path += FVector(M.X*Pitch,M.Y*Pitch,M.Z);
+					Path += FVector(M.EX*Pitch,M.EY*Pitch,M.EZ);
+					if (Footprint.Intersect(Path.ExpandBy(25.))) { Fits = false; break; }
 				}
 				if (!Fits)
 				{
@@ -582,6 +594,7 @@ namespace PWOmegaFour
 					++Omitted;
 					continue;
 				}
+				Occupied.Add(Footprint);
 				Put(P.Key,At,P.Yaw);
 				if (D.GetMin()>5.) { Solid(At,D*.93); }
 			}
