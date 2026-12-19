@@ -286,8 +286,9 @@ void APWFractureMode::UpdateBlacksite()
 
 void APWFractureMode::MoveBlacksiteCamera()
 {
-	const int32 I = OmegaFrameIndex / 150;
-	const double T = double(OmegaFrameIndex % 150) / 149.;
+	const int32 FramesInMove = bOmegaUHD ? 225 : 150;
+	const int32 I = OmegaFrameIndex / FramesInMove;
+	const double T = double(OmegaFrameIndex % FramesInMove) / double(FramesInMove - 1);
 	const double U = T * T * (3. - 2. * T);
 	const FVector Eye = FMath::Lerp(BlacksiteFrom[I], BlacksiteTo[I], U);
 	const double Pan = (U - .5) * (I % 2 ? -1. : 1.) * (FVector::Dist(BlacksiteFrom[I], BlacksiteTo[I]) < 70. ? 54. : 13.);

@@ -47,6 +47,7 @@ private:
 	void MoveBlacksiteCamera();
 	TArray<TWeakObjectPtr<UStaticMeshComponent>> OmegaParts;
 	void* OmegaPipe = nullptr;
+	bool bOmegaUHD = false;
 	int32 OmegaFrameIndex = 0;
 	int32 OmegaSettle = 120;
 	int32 OmegaWaitTicks = 0;
