@@ -10,6 +10,7 @@
 #include "Components/BoxComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -96,7 +97,7 @@ namespace PWFracture
 					UVs.Set(I, 5, FVector2f(FVector3f::DotProduct(P[J], AxisU), FVector3f::DotProduct(P[J], AxisV)) * .01f);
 					UVs.Set(I, 6, FVector2f(FinishId, 0.f));
 
-					// AGL7 reserves negative blue for prints, water and sky. Preserve
+					// AGL8 reserves negative blue for prints, water and sky. Preserve
 					// signed UV values and keep surface properties on separate channels.
 					UVs.Set(I, 2, FVector2f(Raw[J][6], Raw[J][7]));
 					UVs.Set(I, 3, FVector2f(Raw[J][8], Raw[J][9]));
@@ -126,18 +127,18 @@ namespace PWFracture
 		return Part;
 	}
 
-	// ACP7 stores one local mesh and a list of placements for each prop.
+	// ACP8 stores one local mesh and a list of placements for each prop.
 	// The coordinate swap matches AddLayer. Rotation around Z reverses on that swap.
 	static bool BuildMallProps(UWorld* World)
 	{
 		TArray<uint8> Bytes;
-		if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / TEXT("Arcadia07/ArcadiaProps.pw7"))) || Bytes.Num() < 8) { return false; }
+		if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / TEXT("Arcadia08/ArcadiaProps.pw8"))) || Bytes.Num() < 8) { return false; }
 		FMemoryReader Input(Bytes);
 		uint32 Magic = 0;
 		int32 BatchCount = 0;
 		Input << Magic << BatchCount;
-		if (Magic != 0x37504341u || BatchCount < 1 || BatchCount > 128) { return false; }
-		UMaterialInterface* Finish = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Arcadia07/M_Shops.M_Shops"));
+		if (Magic != 0x38504341u || BatchCount < 1 || BatchCount > 128) { return false; }
+		UMaterialInterface* Finish = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Arcadia08/M_Shops.M_Shops"));
 		if (!Finish) { return false; }
 		for (int32 Batch = 0; Batch < BatchCount; ++Batch)
 		{
@@ -150,7 +151,7 @@ namespace PWFracture
 			Attr.Register();
 			auto Positions = Attr.GetVertexPositions();
 			auto UVs = Attr.GetVertexInstanceUVs();
-			UVs.SetNumChannels(2);
+			UVs.SetNumChannels(3);
 			auto Normals = Attr.GetVertexInstanceNormals();
 			auto Tangents = Attr.GetVertexInstanceTangents();
 			auto Signs = Attr.GetVertexInstanceBinormalSigns();
@@ -158,6 +159,7 @@ namespace PWFracture
 			Attr.GetPolygonGroupMaterialSlotNames()[Group] = FName(TEXT("Shop"));
 			TArray<FVertexInstanceID> Corners;
 			int32 ValidFaces = 0;
+			bool bMoves = false;
 			for (int32 Face = 0; Face < Faces; ++Face)
 			{
 				float Raw[3][9];
@@ -187,6 +189,9 @@ namespace PWFracture
 					Signs[I] = 1.f;
 					UVs.Set(I, 0, FVector2f(Raw[J][6], Raw[J][7]));
 					UVs.Set(I, 1, FVector2f(Raw[J][8], 0.f));
+					// Local metres keep fan blades rotating around their own hub.
+					UVs.Set(I, 2, FVector2f(Raw[J][0], Raw[J][1]));
+					bMoves = bMoves || Raw[J][8] >= 7.f;
 					Corners.Add(I);
 				}
 				Data.CreateTriangle(Group, Corners);
@@ -223,6 +228,11 @@ namespace PWFracture
 			Props->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Props->SetCanEverAffectNavigation(false);
 			Props->SetStaticMesh(Mesh);
+			if (bMoves) { Props->SetBoundsScale(1.8f); }
+			if (Mesh->GetBounds().SphereRadius < 115.f)
+			{
+				Props->SetCullDistances(3150, 3650);
+			}
 			Props->AddInstances(Placements, false, false, false);
 			Props->RegisterComponent();
 			if (Props->GetInstanceCount() != Copies) { return false; }
@@ -266,13 +276,13 @@ bool APWFractureMode::HasV3Layers() const
 bool APWFractureMode::BuildZone()
 {
 	TArray<uint8> Bytes;
-	const TCHAR* SceneFile = bArcadia ? TEXT("Arcadia07/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
+	const TCHAR* SceneFile = bArcadia ? TEXT("Arcadia08/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
 	if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / SceneFile))) { return false; }
 	FMemoryReader Input(Bytes);
 	uint32 Magic = 0;
 	Input << Magic;
-	if (Magic != (bArcadia ? 0x374c4741u : 0x33465750u)) { return false; }
-	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, bArcadia ? TEXT("/Game/PW/Arcadia07/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
+	if (Magic != (bArcadia ? 0x384c4741u : 0x33465750u)) { return false; }
+	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, bArcadia ? TEXT("/Game/PW/Arcadia08/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
 	if (!Surface) { return false; }
 	for (int32 Index = 0; Index < (bArcadia ? 10 : 20); ++Index)
 	{
@@ -406,12 +416,45 @@ void APWFractureMode::LightArcadia()
 				FVector((Corner & 2) ? 700. : -700., (Corner & 1) ? 700. : -700., FMath::Min(540.f, Heights[Bay] - 50.f));
 			UPointLightComponent* Tube = PWFracture::Place<UPointLightComponent>(GetWorld(), Centre + Delta);
 			Tube->SetCastShadows(bOverhead);
-			Tube->SetSourceRadius(bOverhead ? 125.f : 108.f);
+			Tube->SetSourceRadius(bOverhead ? 152.f : 88.f);
 			Tube->SetAttenuationRadius(bOverhead ? 1850.f : 1220.f);
 			Tube->SetLightColor(bOverhead ? TopColour : Tubes[(Bay + Corner) % 4]);
-			Tube->SetIntensity(bOverhead ? Powers[Bay] * 4.5f : 3870.f);
+			const float Accent = (Corner == 1 || Corner == 3) ? 3110.f : 2190.f;
+			Tube->SetIntensity((Bay == 6 ? .63f : 1.f) * (bOverhead ? Powers[Bay] * 4.1f : Accent));
 			Tube->RegisterComponent();
 		}
+	}
+	// Restrict volumetric shafts to the two tall skylights.
+	UExponentialHeightFogComponent* Haze = PWFracture::Place<UExponentialHeightFogComponent>(GetWorld(), FVector::ZeroVector);
+	Haze->SetFogDensity(.005f);
+	Haze->SetFogMaxOpacity(.24f);
+	Haze->SetFogInscatteringColor(FLinearColor(.041f, .046f, .083f));
+	Haze->SetVolumetricFog(true);
+	Haze->SetVolumetricFogDistance(4100.f);
+	Haze->RegisterComponent();
+	for (int32 Court = 0; Court < 2; ++Court)
+	{
+		const FVector Upper = Court == 0 ? FVector(365., 440., 1480.) : FVector(-2420., -2400., 1270.);
+		USpotLightComponent* Shaft = PWFracture::Place<USpotLightComponent>(GetWorld(), Upper);
+		Shaft->SetWorldRotation(FRotator(-68., -132., 0.));
+		Shaft->SetCastShadows(true);
+		Shaft->SetInnerConeAngle(11.f);
+		Shaft->SetOuterConeAngle(24.f);
+		Shaft->SetLightColor(Court == 0 ? FLinearColor(.59f,.79f,1.f) : FLinearColor(1.f,.21f,.55f));
+		Shaft->SetVolumetricScatteringIntensity(2.8f);
+		Shaft->SetIntensity(29600.f);
+		Shaft->SetAttenuationRadius(2320.f);
+		Shaft->RegisterComponent();
+	}
+	for (int32 Side = -1; Side <= 1; Side += 2)
+	{
+		UPointLightComponent* Spill = PWFracture::Place<UPointLightComponent>(GetWorld(), FVector(-2410., -2800. + Side * 465., 415.));
+		Spill->SetLightColor(Side > 0 ? FLinearColor(1.f,.22f,.025f) : FLinearColor(.59f,.049f,1.f));
+		Spill->SetIntensity(7100.f);
+		Spill->SetSourceRadius(96.f);
+		Spill->SetCastShadows(false);
+		Spill->SetAttenuationRadius(1020.f);
+		Spill->RegisterComponent();
 	}
 	// Local fixtures keep the window displays readable under the balconies.
 	for (const FVector& FixtureLocation : {
@@ -434,7 +477,7 @@ void APWFractureMode::LightArcadia()
 		Grade.bOverride_AutoExposureMinBrightness = Grade.bOverride_AutoExposureMaxBrightness = true;
 		Grade.AutoExposureMinBrightness = Grade.AutoExposureMaxBrightness = .86f;
 		Grade.bOverride_BloomIntensity = true;
-		Grade.BloomIntensity = .23f;
+		Grade.BloomIntensity = .18f;
 	}
 }
 
@@ -460,14 +503,22 @@ void APWFractureMode::StartArcadiaAudio()
 		{ TEXT("S_AG_Projector"), FVector(2320, 2800, 330), .105f, 560.f, 940.f },
 		{ TEXT("S_AG_Shop"), FVector(2880, -2800, 155), .067f, 440.f, 950.f },
 		{ TEXT("S_AG_Fan"), FVector(-3300, 280, 225), .103f, 510.f, 1090.f },
-		{ TEXT("S_AG_Rift"), FVector(-2300, -2800, 520), .225f, 640.f, 1330.f }
+		{ TEXT("S_AG_Rift"), FVector(-2300, -2800, 520), .225f, 640.f, 1560.f },
+		{ TEXT("S_AG_Drive"), FVector(-350, 578, 113), .092f, 295.f, 910.f },
+		{ TEXT("S_AG_Drive"), FVector(2460, 577, 135), .068f, 300.f, 870.f },
+		{ TEXT("S_AG_Video"), FVector(1723, -3067, 165), .053f, 210.f, 790.f },
+		{ TEXT("S_AG_Transformer"), FVector(-2670, 224, 187), .115f, 210.f, 1130.f },
+		{ TEXT("S_AG_Leak"), FVector(-2140, -180, 88), .102f, 330.f, 1160.f },
+		{ TEXT("S_AG_Crash"), FVector(-3740, 100, 270), .121f, 286.f, 1490.f },
+		{ TEXT("S_AG_Stress"), FVector(-2460, -2800, 734), .19f, 810.f, 1850.f },
+		{ TEXT("S_AG_Glass"), FVector(-3460, -2250, 243), .107f, 440.f, 1490.f }
 	};
 	const bool bCheckOnly = FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest")) || FParse::Param(FCommandLine::Get(), TEXT("nosound"));
 	const bool bMuteTape = FParse::Param(FCommandLine::Get(), TEXT("PWArcadiaNoMusic"));
 	bArcadiaSoundReady = true;
 	for (const FMallLoop& Entry : Loops)
 	{
-		const FString ClipPath = FString::Printf(TEXT("/Game/PW/Arcadia07/%s.%s"), Entry.Clip, Entry.Clip);
+		const FString ClipPath = FString::Printf(TEXT("/Game/PW/Arcadia08/%s.%s"), Entry.Clip, Entry.Clip);
 		USoundWave* Wave = LoadObject<USoundWave>(nullptr, *ClipPath);
 		if (!Wave || !Wave->bLooping)
 		{
@@ -488,6 +539,10 @@ void APWFractureMode::StartArcadiaAudio()
 		FSoundAttenuationSettings Spatial;
 		Spatial.bAttenuate = true;
 		Spatial.bSpatialize = true;
+		Spatial.bEnableOcclusion = true;
+		Spatial.OcclusionLowPassFilterFrequency = 1150.f;
+		Spatial.OcclusionVolumeAttenuation = .42f;
+		Spatial.OcclusionInterpolationTime = .28f;
 		Spatial.AttenuationShape = EAttenuationShape::Sphere;
 		Spatial.AttenuationShapeExtents = FVector(Entry.InnerCm, 0., 0.);
 		Spatial.FalloffDistance = Entry.FadeCm;
@@ -556,7 +611,7 @@ void APWFractureMode::BeginPlay()
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWFracturePostcards")))
 	{
-		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bArcadia ? TEXT("Screenshots/Arcadia07") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
+		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bArcadia ? TEXT("Screenshots/Arcadia08") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
 		if (IFileManager::Get().MakeDirectory(*PostcardFolder, true))
 		{
 			PostcardCamera = GetWorld()->SpawnActor<ACameraActor>();
