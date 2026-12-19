@@ -275,7 +275,7 @@ void APWFractureMode::InitGame(const FString& MapName, const FString& Options, F
 	Super::InitGame(MapName, Options, ErrorMessage);
 	if (APWPlayerState::IsPsychicPreview())
 	{
-		if (FParse::Param(FCommandLine::Get(), TEXT("PWBlacksiteV3")))
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWBlacksiteV3")) || FParse::Param(FCommandLine::Get(), TEXT("PWBlacksiteV4")))
 		{
 			// A showcase level can ship without a spawn. Park above the set until the floor scan finishes.
 			if (!UGameplayStatics::GetActorOfClass(GetWorld(), APlayerStart::StaticClass()))
@@ -829,6 +829,11 @@ void APWFractureMode::BeginPlay()
 	if (!APWPlayerState::IsPsychicPreview()) { Super::BeginPlay(); return; }
 	// Keep the hero and HUD. The city population and mission timers belong to the city.
 	AGameModeBase::BeginPlay();
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWBlacksiteV4")))
+	{
+		StartModularOmega();
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWBlacksiteV3")))
 	{
 		StartBlacksite();
@@ -1094,7 +1099,7 @@ void APWFractureMode::StartOmegaTour()
 #if PLATFORM_WINDOWS
 	FString SessionId;
 	FGuid ParsedId;
-	if ((!HasOmegaTour() && !HasNativeBlacksite()) || !FParse::Value(FCommandLine::Get(), TEXT("PWTourPipe="), SessionId)
+	if ((!HasOmegaTour() && !HasNativeBlacksite() && !HasModularOmega()) || !FParse::Value(FCommandLine::Get(), TEXT("PWTourPipe="), SessionId)
 		|| !FGuid::ParseExact(SessionId, EGuidFormats::Digits, ParsedId))
 	{
 		UE_LOG(LogTemp, Error, TEXT("Omega capture requires a validated level and a recorder session."));
@@ -1125,7 +1130,7 @@ void APWFractureMode::StartOmegaTour()
 	FApp::SetFixedDeltaTime(0.05);
 	FApp::SetUseFixedTimeStep(true);
 	OmegaProofDir = FPaths::ProjectSavedDir() / TEXT("OmegaProof") / SessionId;
-	if (!HasNativeBlacksite() && !IFileManager::Get().MakeDirectory(*OmegaProofDir, true)) { FinishOmegaTour(); return; }
+	if (!HasNativeBlacksite() && !HasModularOmega() && !IFileManager::Get().MakeDirectory(*OmegaProofDir, true)) { FinishOmegaTour(); return; }
 	TourPC->SetViewTarget(PostcardCamera.Get());
 	TourPC->GetWorld()->GetGameViewport()->OnScreenshotCaptured().AddUObject(this, &APWFractureMode::WriteOmegaFrame);
 	FCoreDelegates::OnBeginFrame.AddUObject(this, &APWFractureMode::StepOmegaTour);
@@ -1149,7 +1154,7 @@ void APWFractureMode::StepOmegaTour()
 		if (++OmegaWaitTicks > 120) { UE_LOG(LogTemp, Error, TEXT("Omega frame readback timed out.")); FinishOmegaTour(); }
 		return;
 	}
-	if (HasNativeBlacksite())
+	if (HasNativeBlacksite() || HasModularOmega())
 	{
 		MoveBlacksiteCamera();
 	}
