@@ -398,3 +398,7 @@ The standalone Ajax preview accepts -PWSite=1 through -PWSite=20 with -PWPsychic
 ## Blacksite Omega V2
 
 Use the separate Windows kit with the original UndergroundSciFi and SciFiRoomsCorridors folders installed. The pinned preview passes -PWSite=1 -PWOmegaV2 in psychic preview mode. Eight connected rooms share collision and include local mesh placements loaded from Saved/Sites01/Omega.csv. The launch log reports the mounted placements. Walk the central route, use the stairs to the observation gallery and pass either side of the reactor. Optional -PWFracturePostcards captures 24 viewpoints. This is an exploration build without encounters or objectives.
+
+### Blacksite walkthrough (Windows, isolated preview)
+
+Use Record Blacksite Omega.cmd in the recorder kit. It supplies -PWRecordOmega with a unique -PWTourPipe session, -PWSite=1 -PWOmegaV2 -PWPsychicPreview and a 1280x720 SDR viewport. The recorder requires all 270 component registrations. Each sector has a hidden/visible pair for visual checks, separate from the 3600 visible frames sent to FFmpeg. Audio comes from the timed tour mix. Use -PWSelfTest with the site and preview flags without recording to check the eight layers and component count. These are individual mesh placements in custom rooms, not the two complete demonstration levels.

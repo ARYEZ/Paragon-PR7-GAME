@@ -16,6 +16,8 @@ class APWFractureMode : public APWGameMode
 public:
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	bool HasOmegaTour() const;
 	bool IsZoneReady() const { return bZoneReady; }
 
 	bool HasV3Layers() const;
@@ -24,6 +26,19 @@ public:
 	bool IsArcadiaReady() const { return bArcadia && bZoneReady && MallLayerCount == 10; }
 
 private:
+	TArray<TWeakObjectPtr<UStaticMeshComponent>> OmegaParts;
+	void* OmegaPipe = nullptr;
+	int32 OmegaFrameIndex = 0;
+	int32 OmegaSettle = 120;
+	int32 OmegaWaitTicks = 0;
+	int32 OmegaProof = 0;
+	FString OmegaProofDir;
+	bool OmegaWaiting = false;
+	void StartOmegaTour();
+	void StepOmegaTour();
+	void WriteOmegaFrame(int32 PixelWidth, int32 PixelHeight, const TArray<FColor>& Pixels);
+	void CloseOmegaStream();
+	void FinishOmegaTour();
 	int32 SiteNumber = 0;
 	bool bOmega = false;
 	void UpdateOmegaSector(int32 SectorIndex);

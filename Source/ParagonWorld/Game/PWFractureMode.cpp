@@ -32,6 +32,15 @@
 #include "UnrealClient.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundWave.h"
+#include "Misc/CoreDelegates.h"
+#include "Engine/GameViewportClient.h"
+#include "GameFramework/HUD.h"
+#include "GameFramework/Pawn.h"
+#include "HAL/PlatformMisc.h"
+#include "Misc/App.h"
+#if PLATFORM_WINDOWS
+#include "Windows/WindowsHWrapper.h"
+#endif
 
 namespace PWFracture
 {
@@ -409,7 +418,7 @@ bool APWFractureMode::BuildZone()
 }
 
 // These paths identify locally mounted assets only. No marketplace files ship with the kit.
-static bool AttachOmegaKits(UWorld* World)
+static bool AttachOmegaKits(UWorld* World, TArray<TWeakObjectPtr<UStaticMeshComponent>>& LoadedParts)
 {
 	TArray<FString> Rows;
 	if (!FFileHelper::LoadFileToStringArray(Rows, *(FPaths::ProjectSavedDir() / TEXT("Sites01/Omega.csv"))) || Rows.Num() > 1024) { return false; }
@@ -455,7 +464,11 @@ static bool AttachOmegaKits(UWorld* World)
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part->SetCullDistance(4300.f);
 		Part->RegisterComponent();
-		++PlacedCount;
+		if (Part->IsRegistered() && Part->GetStaticMesh() == Piece)
+		{
+			LoadedParts.Add(TWeakObjectPtr<UStaticMeshComponent>(Part));
+			++PlacedCount;
+		}
 	}
 	UE_LOG(LogTemp, Display, TEXT("Omega V2 mounted %d of %d Fab placements"), PlacedCount, Rows.Num());
 	return true;
@@ -480,7 +493,7 @@ bool APWFractureMode::LoadSiteLighting(FMemoryReader& Input)
 {
 	const bool bLow = FParse::Param(FCommandLine::Get(), TEXT("PWArcadiaLow"));
 	FLinearColor Air = FLinearColor::Black;
-	if (bOmega && !AttachOmegaKits(GetWorld())) { return false; }
+	if (bOmega && !AttachOmegaKits(GetWorld(), OmegaParts)) { return false; }
 	for (int32 J = 0; J < (bOmega ? 48 : 6); ++J)
 	{
 		float LampData[7];
@@ -808,6 +821,11 @@ void APWFractureMode::BeginPlay()
 	// Keep the hero and HUD. The city population and mission timers belong to the city.
 	AGameModeBase::BeginPlay();
 	bZoneReady = BuildZone();
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWRecordOmega")))
+	{
+		StartOmegaTour();
+		return;
+	}
 	if (!bZoneReady)
 	{
 		UE_LOG(LogTemp, Error, TEXT("Preview scene or material missing. Run the matching launcher again."));
@@ -1006,4 +1024,211 @@ void APWFractureMode::UpdatePostcards()
 		FScreenshotRequest::RequestScreenshot(OutputPath, false, false, false);
 	}
 	++PostcardStep;
+}
+
+// A game-only viewport readback. No desktop, microphone or audio-device capture.
+namespace PWOmegaWalk
+{
+	struct FShot
+	{
+		FVector From;
+		FVector To;
+		FVector Aim;
+		float Lens;
+	};
+
+	static const FShot Shots[] =
+	{
+		{ FVector(-1135.00000, -90.00000, 166.00000), FVector(-557.00000, 48.00000, 193.00000), FVector(100.00000, 0.00000, 310.00000), 1.12000f },
+		{ FVector(-484.00000, 119.00000, 179.00000), FVector(-245.00000, 17.00000, 221.00000), FVector(-9.00000, 411.00000, 197.00000), 1.24000f },
+		{ FVector(-300.00000, 0.00000, 168.00000), FVector(670.00000, -28.00000, 160.00000), FVector(1200.00000, 0.00000, 305.00000), 1.08000f },
+		{ FVector(1230.00000, 63.00000, 163.00000), FVector(2000.00000, -64.00000, 169.00000), FVector(3100.00000, 0.00000, 250.00000), 1.04000f },
+		{ FVector(2000.00000, -17.00000, 148.00000), FVector(2243.00000, 40.00000, 171.00000), FVector(2400.00000, -383.00000, 171.00000), 1.39000f },
+		{ FVector(2421.00000, -45.00000, 249.00000), FVector(3282.00000, 28.00000, 166.00000), FVector(3600.00000, 0.00000, 305.00000), 1.04000f },
+		{ FVector(3700.00000, -65.00000, 165.00000), FVector(4452.00000, 33.00000, 225.00000), FVector(5300.00000, 0.00000, 305.00000), 1.04000f },
+		{ FVector(4500.00000, -6.00000, 152.00000), FVector(4641.00000, 142.00000, 186.00000), FVector(4800.00000, 398.00000, 198.00000), 1.37000f },
+		{ FVector(4730.00000, -40.00000, 183.00000), FVector(5650.00000, -11.00000, 162.00000), FVector(6000.00000, 0.00000, 312.00000), 1.03000f },
+		{ FVector(6020.00000, 24.00000, 159.00000), FVector(6782.00000, -56.00000, 219.00000), FVector(7800.00000, 0.00000, 370.00000), 1.00000f },
+		{ FVector(6925.00000, 20.00000, 246.00000), FVector(7362.00000, -67.00000, 210.00000), FVector(7200.00000, -546.00000, 355.00000), 0.88000f },
+		{ FVector(7390.00000, -44.00000, 160.00000), FVector(8044.00000, 17.00000, 182.00000), FVector(8400.00000, 0.00000, 324.00000), 1.06000f },
+		{ FVector(8456.00000, -65.00000, 177.00000), FVector(9114.00000, 21.00000, 162.00000), FVector(10500.00000, 0.00000, 345.00000), 1.02000f },
+		{ FVector(9149.00000, -14.00000, 150.00000), FVector(9343.00000, 51.00000, 192.00000), FVector(9457.00000, 349.00000, 228.00000), 1.05000f },
+		{ FVector(9619.00000, -46.00000, 172.00000), FVector(10662.00000, 11.00000, 482.00000), FVector(11000.00000, 0.00000, 583.00000), 1.00000f },
+		{ FVector(10862.00000, 39.00000, 470.00000), FVector(11539.00000, -61.00000, 490.00000), FVector(12500.00000, 0.00000, 604.00000), 0.96000f },
+		{ FVector(11679.00000, 46.00000, 454.00000), FVector(11797.00000, -129.00000, 491.00000), FVector(12020.00000, -431.00000, 453.00000), 1.24000f },
+		{ FVector(11933.00000, -28.00000, 470.00000), FVector(12982.00000, 23.00000, 462.00000), FVector(13700.00000, 0.00000, 594.00000), 1.00000f },
+		{ FVector(13204.00000, 41.00000, 466.00000), FVector(13761.00000, -24.00000, 211.00000), FVector(14520.00000, 0.00000, 691.00000), 0.74000f },
+		{ FVector(13954.00000, -426.00000, 190.00000), FVector(14685.00000, -636.00000, 251.00000), FVector(14519.00000, 0.00000, 417.00000), 0.89000f },
+		{ FVector(14696.00000, -649.00000, 182.00000), FVector(15271.00000, -151.00000, 205.00000), FVector(14541.00000, -10.00000, 551.00000), 0.98000f },
+		{ FVector(15614.00000, -45.00000, 166.00000), FVector(16279.00000, 22.00000, 161.00000), FVector(17200.00000, 0.00000, 248.00000), 1.08000f },
+		{ FVector(16293.00000, 26.00000, 162.00000), FVector(16916.00000, -32.00000, 159.00000), FVector(17171.00000, -369.00000, 204.00000), 1.02000f },
+		{ FVector(16938.00000, -32.00000, 172.00000), FVector(17734.00000, 18.00000, 153.00000), FVector(18000.00000, 0.00000, 259.00000), 1.10000f },
+	};
+
+	constexpr int32 FramesPerShot = 150;
+	constexpr int32 Total = 24 * FramesPerShot;
+	static_assert(UE_ARRAY_COUNT(Shots) * FramesPerShot == Total);
+}
+
+bool APWFractureMode::HasOmegaTour() const
+{
+	return bOmega && bZoneReady && MallLayerCount == 8 && OmegaParts.Num() == 270;
+}
+
+void APWFractureMode::StartOmegaTour()
+{
+#if PLATFORM_WINDOWS
+	FString SessionId;
+	FGuid ParsedId;
+	if (!HasOmegaTour() || !FParse::Value(FCommandLine::Get(), TEXT("PWTourPipe="), SessionId)
+		|| !FGuid::ParseExact(SessionId, EGuidFormats::Digits, ParsedId))
+	{
+		UE_LOG(LogTemp, Error, TEXT("Omega capture requires 270 placements, eight sectors and a recorder session."));
+		FinishOmegaTour();
+		return;
+	}
+	APlayerController* TourPC = GetWorld()->GetFirstPlayerController();
+	if (!TourPC || !TourPC->GetWorld()->GetGameViewport())
+	{
+		FinishOmegaTour();
+		return;
+	}
+	PostcardCamera = GetWorld()->SpawnActor<ACameraActor>();
+	if (!PostcardCamera.IsValid()) { FinishOmegaTour(); return; }
+	const FString PipePath = TEXT("\\\\.\\pipe\\PWBlacksite-") + ParsedId.ToString(EGuidFormats::Digits).ToLower();
+	OmegaPipe = ::CreateFileW(*PipePath, GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+	if (OmegaPipe == INVALID_HANDLE_VALUE)
+	{
+		OmegaPipe = nullptr;
+		UE_LOG(LogTemp, Error, TEXT("Could not connect to the Omega video encoder."));
+		FinishOmegaTour();
+		return;
+	}
+	if (APawn* TourPawn = TourPC->GetPawn()) { TourPawn->SetActorHiddenInGame(true); }
+	if (AHUD* TourHud = TourPC->GetHUD()) { TourHud->bShowHUD = false; }
+	TourPC->SetIgnoreMoveInput(true);
+	TourPC->SetIgnoreLookInput(true);
+	FApp::SetFixedDeltaTime(0.05);
+	FApp::SetUseFixedTimeStep(true);
+	OmegaProofDir = FPaths::ProjectSavedDir() / TEXT("OmegaProof") / SessionId;
+	if (!IFileManager::Get().MakeDirectory(*OmegaProofDir, true)) { FinishOmegaTour(); return; }
+	TourPC->SetViewTarget(PostcardCamera.Get());
+	TourPC->GetWorld()->GetGameViewport()->OnScreenshotCaptured().AddUObject(this, &APWFractureMode::WriteOmegaFrame);
+	FCoreDelegates::OnBeginFrame.AddUObject(this, &APWFractureMode::StepOmegaTour);
+	UE_LOG(LogTemp, Display, TEXT("Omega camera connected, warming up."));
+#else
+	FinishOmegaTour();
+#endif
+}
+
+void APWFractureMode::StepOmegaTour()
+{
+	if (!OmegaPipe) { return; }
+	if (OmegaFrameIndex >= PWOmegaWalk::Total || !PostcardCamera.IsValid())
+	{
+		FinishOmegaTour();
+		return;
+	}
+	if (OmegaWaiting)
+	{
+		if (++OmegaWaitTicks > 120) { UE_LOG(LogTemp, Error, TEXT("Omega frame readback timed out.")); FinishOmegaTour(); }
+		return;
+	}
+	const int32 ShotNumber = OmegaFrameIndex / PWOmegaWalk::FramesPerShot;
+	const int32 OffsetInShot = OmegaFrameIndex % PWOmegaWalk::FramesPerShot;
+	const PWOmegaWalk::FShot& PathShot = PWOmegaWalk::Shots[ShotNumber];
+	const double U = double(OffsetInShot) / double(PWOmegaWalk::FramesPerShot);
+	FVector EyePosition = FMath::Lerp(PathShot.From, PathShot.To, U);
+	if (ShotNumber == 14) { EyePosition.Z = 172. + FMath::Clamp((EyePosition.X - 9800.) * 300. / 780., 0., 300.); }
+	EyePosition.Z += 1.6 * FMath::Sin(U * 56.);
+	PostcardCamera->SetActorLocationAndRotation(EyePosition, (PathShot.Aim - EyePosition).Rotation());
+	PostcardCamera->GetCameraComponent()->SetFieldOfView(2.f * FMath::RadiansToDegrees(FMath::Atan(1.f / PathShot.Lens)));
+	if (OmegaFrameIndex % 450 == 225 && OmegaProof == 0)
+	{
+		for (auto& PieceRef : OmegaParts)
+		{
+			if (!PieceRef.IsValid()) { FinishOmegaTour(); return; }
+			PieceRef->SetVisibility(false);
+		}
+		OmegaProof = 1;
+		OmegaSettle = 20;
+	}
+	if (OmegaSettle > 0) { --OmegaSettle; return; }
+	if (FScreenshotRequest::IsScreenshotRequested()) { return; }
+	OmegaWaitTicks = 0;
+	OmegaWaiting = true;
+	FScreenshotRequest::RequestScreenshot(TEXT("PWFrame"), false, false, false);
+}
+
+void APWFractureMode::WriteOmegaFrame(int32 PixelWidth, int32 PixelHeight, const TArray<FColor>& Pixels)
+{
+#if PLATFORM_WINDOWS
+	if (!OmegaWaiting || !OmegaPipe) { return; }
+	OmegaWaiting = false;
+	if (PixelWidth != 1280 || PixelHeight != 720 || Pixels.Num() != 1280 * 720)
+	{
+		UE_LOG(LogTemp, Error, TEXT("Expected 1280x720 SDR, received %dx%d"), PixelWidth, PixelHeight);
+		FinishOmegaTour();
+		return;
+	}
+	const uint8* Cursor = reinterpret_cast<const uint8*>(Pixels.GetData());
+	if (OmegaProof != 0)
+	{
+		const FString ProofPath = OmegaProofDir / FString::Printf(TEXT("%02d-%s.bgra"), 1 + OmegaFrameIndex / 450, OmegaProof == 1 ? TEXT("A-hidden") : TEXT("B-visible"));
+		TArray<uint8> Raw;
+		Raw.Append(Cursor, Pixels.Num() * 4);
+		if (!FFileHelper::SaveArrayToFile(Raw, *ProofPath)) { FinishOmegaTour(); return; }
+		if (OmegaProof == 1)
+		{
+			for (auto& PieceRef : OmegaParts) { if (PieceRef.IsValid()) { PieceRef->SetVisibility(true); } }
+			OmegaProof = 2;
+			OmegaSettle = 30;
+			return;
+		}
+		OmegaProof = 0;
+	}
+	uint32 RemainingBytes = uint32(Pixels.Num()) * 4u;
+	while (RemainingBytes > 0)
+	{
+		unsigned long ByteCount = 0;
+		if (!::WriteFile(OmegaPipe, Cursor, RemainingBytes, &ByteCount, nullptr) || ByteCount == 0)
+		{
+			UE_LOG(LogTemp, Error, TEXT("Omega encoder stopped during frame %d"), OmegaFrameIndex);
+			FinishOmegaTour();
+			return;
+		}
+		RemainingBytes -= ByteCount;
+		Cursor += ByteCount;
+	}
+	++OmegaFrameIndex;
+	if (OmegaFrameIndex % PWOmegaWalk::FramesPerShot == 0)
+	{
+		OmegaSettle = 10;
+		UE_LOG(LogTemp, Display, TEXT("Omega tour %d / 3600"), OmegaFrameIndex);
+	}
+#endif
+}
+
+void APWFractureMode::CloseOmegaStream()
+{
+	FCoreDelegates::OnBeginFrame.RemoveAll(this);
+	if (GetWorld() && GetWorld()->GetGameViewport())
+	{
+		GetWorld()->GetGameViewport()->OnScreenshotCaptured().RemoveAll(this);
+	}
+#if PLATFORM_WINDOWS
+	if (OmegaPipe) { ::CloseHandle(OmegaPipe); OmegaPipe = nullptr; }
+#endif
+}
+
+void APWFractureMode::FinishOmegaTour()
+{
+	CloseOmegaStream();
+	FPlatformMisc::RequestExit(false);
+}
+
+void APWFractureMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (OmegaPipe) { CloseOmegaStream(); }
+	Super::EndPlay(EndPlayReason);
 }
