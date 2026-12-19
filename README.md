@@ -390,3 +390,7 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
 Purchased content folders (`Content/Paragon*`, `Content/ArianaCharacter`, `Content/InfinityBlade*`, `Content/PolyPixel`, `Content/Fab`, ...), the car paints copied from the city pack (`Content/CityCars`), the city level copied from the DownTown demo map (`Content/Maps/Lvl_City.umap`) and all build
 output are ignored in `.gitignore`. If you add maps or other binary assets of your own, consider Git LFS
 for `*.uasset` and `*.umap`.
+
+## Mission environment study 01
+
+The standalone Ajax preview accepts -PWSite=1 through -PWSite=20 with -PWPsychicPreview and PWFractureMode. Use the separate Windows environment kit to select a location. The launcher generates the local materials under /Game/PW/Sites01 and deploys only the selected geometry under Saved/Sites01. This leaves the V9 mall available with its existing switches and files. These scenes are free exploration layouts. Mission scripting and encounters are outside this preview.
