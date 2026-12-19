@@ -11,6 +11,7 @@ public class ParagonWorld : ModuleRules
 			"Core",
 			"CoreUObject",
 			"Engine",
+			"PhysicsCore",
 			"MeshDescription",
 			"StaticMeshDescription",
 			"InputCore",

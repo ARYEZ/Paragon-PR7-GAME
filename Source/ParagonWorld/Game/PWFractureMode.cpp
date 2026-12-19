@@ -275,6 +275,7 @@ void APWFractureMode::InitGame(const FString& MapName, const FString& Options, F
 	Super::InitGame(MapName, Options, ErrorMessage);
 	if (APWPlayerState::IsPsychicPreview())
 	{
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWBlacksiteV3"))) { return; }
 		int32 RequestedSite = 0;
 		if (FParse::Value(FCommandLine::Get(), TEXT("PWSite="), RequestedSite) && RequestedSite >= 1 && RequestedSite <= 20)
 		{
@@ -820,6 +821,11 @@ void APWFractureMode::BeginPlay()
 	if (!APWPlayerState::IsPsychicPreview()) { Super::BeginPlay(); return; }
 	// Keep the hero and HUD. The city population and mission timers belong to the city.
 	AGameModeBase::BeginPlay();
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWBlacksiteV3")))
+	{
+		StartBlacksite();
+		return;
+	}
 	bZoneReady = BuildZone();
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWRecordOmega")))
 	{
@@ -1080,10 +1086,10 @@ void APWFractureMode::StartOmegaTour()
 #if PLATFORM_WINDOWS
 	FString SessionId;
 	FGuid ParsedId;
-	if (!HasOmegaTour() || !FParse::Value(FCommandLine::Get(), TEXT("PWTourPipe="), SessionId)
+	if ((!HasOmegaTour() && !HasNativeBlacksite()) || !FParse::Value(FCommandLine::Get(), TEXT("PWTourPipe="), SessionId)
 		|| !FGuid::ParseExact(SessionId, EGuidFormats::Digits, ParsedId))
 	{
-		UE_LOG(LogTemp, Error, TEXT("Omega capture requires 270 placements, eight sectors and a recorder session."));
+		UE_LOG(LogTemp, Error, TEXT("Omega capture requires a validated level and a recorder session."));
 		FinishOmegaTour();
 		return;
 	}
@@ -1111,7 +1117,7 @@ void APWFractureMode::StartOmegaTour()
 	FApp::SetFixedDeltaTime(0.05);
 	FApp::SetUseFixedTimeStep(true);
 	OmegaProofDir = FPaths::ProjectSavedDir() / TEXT("OmegaProof") / SessionId;
-	if (!IFileManager::Get().MakeDirectory(*OmegaProofDir, true)) { FinishOmegaTour(); return; }
+	if (!HasNativeBlacksite() && !IFileManager::Get().MakeDirectory(*OmegaProofDir, true)) { FinishOmegaTour(); return; }
 	TourPC->SetViewTarget(PostcardCamera.Get());
 	TourPC->GetWorld()->GetGameViewport()->OnScreenshotCaptured().AddUObject(this, &APWFractureMode::WriteOmegaFrame);
 	FCoreDelegates::OnBeginFrame.AddUObject(this, &APWFractureMode::StepOmegaTour);
@@ -1124,7 +1130,8 @@ void APWFractureMode::StartOmegaTour()
 void APWFractureMode::StepOmegaTour()
 {
 	if (!OmegaPipe) { return; }
-	if (OmegaFrameIndex >= PWOmegaWalk::Total || !PostcardCamera.IsValid())
+	const int32 CaptureLimit = HasNativeBlacksite() ? 1800 : PWOmegaWalk::Total;
+	if (OmegaFrameIndex >= CaptureLimit || !PostcardCamera.IsValid())
 	{
 		FinishOmegaTour();
 		return;
@@ -1134,24 +1141,31 @@ void APWFractureMode::StepOmegaTour()
 		if (++OmegaWaitTicks > 120) { UE_LOG(LogTemp, Error, TEXT("Omega frame readback timed out.")); FinishOmegaTour(); }
 		return;
 	}
-	const int32 ShotNumber = OmegaFrameIndex / PWOmegaWalk::FramesPerShot;
-	const int32 OffsetInShot = OmegaFrameIndex % PWOmegaWalk::FramesPerShot;
-	const PWOmegaWalk::FShot& PathShot = PWOmegaWalk::Shots[ShotNumber];
-	const double U = double(OffsetInShot) / double(PWOmegaWalk::FramesPerShot);
-	FVector EyePosition = FMath::Lerp(PathShot.From, PathShot.To, U);
-	if (ShotNumber == 14) { EyePosition.Z = 172. + FMath::Clamp((EyePosition.X - 9800.) * 300. / 780., 0., 300.); }
-	EyePosition.Z += 1.6 * FMath::Sin(U * 56.);
-	PostcardCamera->SetActorLocationAndRotation(EyePosition, (PathShot.Aim - EyePosition).Rotation());
-	PostcardCamera->GetCameraComponent()->SetFieldOfView(2.f * FMath::RadiansToDegrees(FMath::Atan(1.f / PathShot.Lens)));
-	if (OmegaFrameIndex % 450 == 225 && OmegaProof == 0)
+	if (HasNativeBlacksite())
 	{
-		for (auto& PieceRef : OmegaParts)
+		MoveBlacksiteCamera();
+	}
+	else
+	{
+		const int32 ShotNumber = OmegaFrameIndex / PWOmegaWalk::FramesPerShot;
+		const int32 OffsetInShot = OmegaFrameIndex % PWOmegaWalk::FramesPerShot;
+		const PWOmegaWalk::FShot& PathShot = PWOmegaWalk::Shots[ShotNumber];
+		const double U = double(OffsetInShot) / double(PWOmegaWalk::FramesPerShot);
+		FVector EyePosition = FMath::Lerp(PathShot.From, PathShot.To, U);
+		if (ShotNumber == 14) { EyePosition.Z = 172. + FMath::Clamp((EyePosition.X - 9800.) * 300. / 780., 0., 300.); }
+		EyePosition.Z += 1.6 * FMath::Sin(U * 56.);
+		PostcardCamera->SetActorLocationAndRotation(EyePosition, (PathShot.Aim - EyePosition).Rotation());
+		PostcardCamera->GetCameraComponent()->SetFieldOfView(2.f * FMath::RadiansToDegrees(FMath::Atan(1.f / PathShot.Lens)));
+		if (OmegaFrameIndex % 450 == 225 && OmegaProof == 0)
 		{
-			if (!PieceRef.IsValid()) { FinishOmegaTour(); return; }
-			PieceRef->SetVisibility(false);
+			for (auto& PieceRef : OmegaParts)
+			{
+				if (!PieceRef.IsValid()) { FinishOmegaTour(); return; }
+				PieceRef->SetVisibility(false);
+			}
+			OmegaProof = 1;
+			OmegaSettle = 20;
 		}
-		OmegaProof = 1;
-		OmegaSettle = 20;
 	}
 	if (OmegaSettle > 0) { --OmegaSettle; return; }
 	if (FScreenshotRequest::IsScreenshotRequested()) { return; }
@@ -1204,7 +1218,7 @@ void APWFractureMode::WriteOmegaFrame(int32 PixelWidth, int32 PixelHeight, const
 	if (OmegaFrameIndex % PWOmegaWalk::FramesPerShot == 0)
 	{
 		OmegaSettle = 10;
-		UE_LOG(LogTemp, Display, TEXT("Omega tour %d / 3600"), OmegaFrameIndex);
+		UE_LOG(LogTemp, Display, TEXT("Omega tour %d / %d"), OmegaFrameIndex, HasNativeBlacksite() ? 1800 : PWOmegaWalk::Total);
 	}
 #endif
 }
