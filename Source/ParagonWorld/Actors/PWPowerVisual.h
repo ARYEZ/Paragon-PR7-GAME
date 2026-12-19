@@ -20,6 +20,8 @@ class APWPowerVisual : public AActor
 	GENERATED_BODY()
 
 public:
+	/** A big area pulse drawn as a shockwave ring. */
+	bool IsRing() const { return bIsRing; }
 	APWPowerVisual();
 
 	static APWPowerVisual* SpawnBeam(const UObject* WorldContext, const FVector& Start, const FVector& End, float Width, const FLinearColor& Color, float Duration);
@@ -77,6 +79,7 @@ protected:
 	float BaseOpacity = 0.5f;
 	float BaseLightIntensity = 0.f;
 	bool bIsPulse = false;
+	bool bIsRing = false;
 	float Duration = 0.2f;
 	float Age = 0.f;
 	FVector BaseScale = FVector::OneVector;

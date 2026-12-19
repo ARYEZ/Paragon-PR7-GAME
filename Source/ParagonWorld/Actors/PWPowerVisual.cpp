@@ -80,15 +80,29 @@ APWPowerVisual* APWPowerVisual::SpawnPulse(const UObject* WorldContext, const FV
 		Visual->Mesh->SetStaticMesh(Visual->SphereMesh);
 		Visual->bIsPulse = true;
 		Visual->BaseScale = FVector(Radius * 2.f / 100.f);
+		float Opacity = 0.3f;
 		if (Radius > 150.f)
 		{
-			// Big area pulses are a flat shockwave disc so they never swallow the camera.
-			Visual->BaseScale.Z = 0.5f;
 			Visual->AddActorWorldOffset(FVector(0.f, 0.f, -50.f));
+			// Big area pulses are a shockwave ring running out over the ground (our own shape: a band 50 across, facing
+			// along X), not a filled ball: a ball that size is a wall of colour to anyone standing in it.
+			if (UStaticMesh* Ring = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/PW/Energy/SM_Ring.SM_Ring")))
+			{
+				Visual->Mesh->SetStaticMesh(Ring);
+				Visual->SetActorRotation(FRotator(90.f, 0.f, 0.f));
+				Visual->BaseScale = FVector(FMath::Clamp(Radius / 120.f, 1.5f, 5.f), Radius / 50.f, Radius / 50.f);
+				Visual->bIsRing = true;
+				Opacity = 0.42f;
+			}
+			else
+			{
+				// Without it, a flat disc, so that at least it never swallows the camera.
+				Visual->BaseScale.Z = 0.5f;
+			}
 		}
 		Visual->Mesh->SetWorldScale3D(Visual->BaseScale * 0.2f);
 		Visual->Duration = InDuration;
-		Visual->InitGlow(Color, 0.3f, FMath::Clamp(Radius * 1.5f, 200.f, 1500.f));
+		Visual->InitGlow(Color, Opacity, FMath::Clamp(Radius * 1.5f, 200.f, 1500.f));
 	}
 	return Visual;
 }

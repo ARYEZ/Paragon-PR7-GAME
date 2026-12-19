@@ -1257,6 +1257,16 @@ void UPWSelfTestSubsystem::BuildSteps()
 				});
 			}
 		}
+		Add(TEXT("Night probe: pulses"), 1.0f, [this]()
+		{
+			APWPlayerCharacter* H = Hero();
+			if (!H) { return; }
+			const FVector Fwd = FRotator(0.f, H->GetControlRotation().Yaw, 0.f).Vector();
+			APWPowerVisual::SpawnPulse(this, H->GetActorLocation() + Fwd * 600.f, 400.f, FLinearColor(1.f, 0.25f, 0.1f), 1.4f);
+			APWPowerVisual::SpawnPulse(this, H->GetActorLocation(), 700.f, FLinearColor(0.3f, 0.8f, 1.f), 1.4f);
+		});
+		Add(TEXT("Night probe: pulse picture"), 0.5f, [this]() { Shot(TEXT("E_pulse_0")); });
+		Add(TEXT("Night probe: pulse picture"), 0.5f, [this]() { Shot(TEXT("E_pulse_1")); });
 		Add(TEXT("Done"), 1.f, [this]() {});
 		return;
 	}
@@ -4212,6 +4222,11 @@ void UPWSelfTestSubsystem::BuildSteps()
 	});
 	Add(TEXT("Hollow boss: picture"), 0.9f, [this]()
 	{
+		if (Hero() && LoadObject<UStaticMesh>(nullptr, TEXT("/Game/PW/Energy/SM_Ring.SM_Ring")))
+		{
+			APWPowerVisual* Wave = APWPowerVisual::SpawnPulse(this, Hero()->GetActorLocation() + FVector(0.f, 0.f, 3000.f), 600.f, FLinearColor::Red, 0.2f);
+			Check(Wave && Wave->IsRing(), TEXT("A big area pulse is a shockwave ring, not a ball of colour round the camera"));
+		}
 		if (Victim.IsValid()) { Shot(TEXT("37_hollow_boss")); }
 	});
 	Add(TEXT("Hollow boss: venom and the cure"), 0.5f, [this]()
@@ -5185,7 +5200,9 @@ void UPWSelfTestSubsystem::BuildSteps()
 		const float Left = FVector::Dist2D(Runner->GetActorLocation(), GM()->GetRobberyGetaway());
 		// (Ground covered, not straight-line gain: his route may start by going round a corner.)
 		const float Covered = FVector::Dist2D(Runner->GetActorLocation(), SavedLoc);
-		const bool bRunning = GM()->IsBagmanRunning() && AI && AI->IsEscaping() && Covered > 500.f;
+		// (Held up at the start now and then - a car, a passer-by - he works free within a couple of seconds: then he has
+		// covered less ground but is plainly on his way.)
+		const bool bRunning = GM()->IsBagmanRunning() && AI && AI->IsEscaping() && (Covered > 500.f || (Covered > 250.f && Runner->GetVelocity().Size2D() > 200.f));
 		if (!bRunning) { Note(FString::Printf(TEXT("bagman: %s"), *Describe(Runner))); }
 		Check(bRunning, FString::Printf(TEXT("the bagman runs for his getaway (%.0f m covered in 4 s, %.0f m closer, %.0f m to go)"), Covered / 100.f, (SavedA - Left) / 100.f, Left / 100.f));
 		UPWCombatLibrary::ApplyDamage(H, Runner, 1.f);
