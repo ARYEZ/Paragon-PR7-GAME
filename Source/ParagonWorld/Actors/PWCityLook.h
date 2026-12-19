@@ -45,6 +45,12 @@ public:
 	bool IsGradeOn() const;
 	/** Cars should have their lights on. */
 	bool IsDark() const;
+
+	virtual void Tick(float DeltaSeconds) override;
+	/** How strong the light for people only is right now (0: off). */
+	float GetKeyLight() const;
+	/** A mission's inside has such a light of its own: the city's stands down meanwhile. */
+	void SetKeyLightElsewhere(bool bElsewhere) { bKeyElsewhere = bElsewhere; }
 	/** Pieces of building with rooms behind their windows, and how bright those rooms are now. */
 	int32 GetNumWindows() const { return NumWindows; }
 	float GetWindowLight() const;
@@ -81,6 +87,9 @@ protected:
 	/** Sun, sky light, sky, clouds and fog: everything that belongs to the open air. */
 	UPROPERTY(Transient) TArray<TObjectPtr<USceneComponent>> Outdoors;
 	bool bIndoors = false;
+	bool bKeyElsewhere = false;
+	float KeyTime = 0.f;
+	UPROPERTY(Transient) TObjectPtr<class UPointLightComponent> KeyLamp;
 
 	/** The buildings' materials that have rooms behind their windows: one shared copy of each, so the level still draws in batches. */
 	struct FWindowLight { FName Parameter; FLinearColor Shipped; };

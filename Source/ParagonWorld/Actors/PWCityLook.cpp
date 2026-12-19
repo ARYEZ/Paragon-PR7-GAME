@@ -24,14 +24,69 @@
 #include "Components/VolumetricCloudComponent.h"
 #include "GameFramework/WorldSettings.h"
 #include "GameFramework/Pawn.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/MeshComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 APWCityLook::APWCityLook()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+
+	// The light for people only: it is on a channel of its own that only people are given.
+	KeyLamp = CreateDefaultSubobject<UPointLightComponent>(TEXT("KeyLamp"));
+	KeyLamp->SetupAttachment(RootComponent);
+	KeyLamp->SetMobility(EComponentMobility::Movable);
+	KeyLamp->SetCastShadows(false);
+	KeyLamp->bUseInverseSquaredFalloff = false;
+	KeyLamp->LightFalloffExponent = 1.6f;
+	KeyLamp->SetAttenuationRadius(2600.f);
+	KeyLamp->SetLightColor(FLinearColor(1.f, 0.95f, 0.88f));
+	KeyLamp->SetLightingChannels(false, true, false);
+	KeyLamp->SetIntensity(0.f);
+	KeyLamp->SetVisibility(false);
+}
+
+float APWCityLook::GetKeyLight() const
+{
+	return KeyLamp && KeyLamp->IsVisible() ? KeyLamp->Intensity : 0.f;
+}
+
+void APWCityLook::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	const float Want = (bIndoors || bKeyElsewhere) ? 0.f : GetSettings(Look).KeyLight;
+	const APawn* Hero = Want > 0.f ? UGameplayStatics::GetPlayerPawn(this, 0) : nullptr;
+	const APlayerCameraManager* Camera = Hero ? UGameplayStatics::GetPlayerCameraManager(this, 0) : nullptr;
+	const bool bOn = Hero && Camera;
+	if (KeyLamp->IsVisible() != bOn) { KeyLamp->SetVisibility(bOn); KeyTime = 0.f; }
+	if (!bOn)
+	{
+		return;
+	}
+	KeyLamp->SetIntensity(1.1f * Want);
+	// Over the camera's right shoulder: light from the front and a little to one side gives a face its shape.
+	const FRotator View(0.f, Camera->GetCameraRotation().Yaw, 0.f);
+	KeyLamp->SetWorldLocation(Hero->GetActorLocation() - View.Vector() * 320.f + FRotationMatrix(View).GetUnitAxis(EAxis::Y) * 220.f + FVector(0.f, 0.f, 190.f));
+	// Whoever is near is put on that light's channel, now and then.
+	KeyTime -= DeltaSeconds;
+	if (KeyTime <= 0.f)
+	{
+		KeyTime = 0.5f;
+		for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+		{
+			if (FVector::DistSquared(It->GetActorLocation(), Hero->GetActorLocation()) > FMath::Square(3200.f)) { continue; }
+			TInlineComponentArray<UMeshComponent*> Meshes(*It);
+			for (UMeshComponent* Mesh : Meshes)
+			{
+				if (!Mesh->LightingChannels.bChannel1) { Mesh->SetLightingChannels(Mesh->LightingChannels.bChannel0, true, Mesh->LightingChannels.bChannel2); }
+			}
+		}
+	}
 }
 
 APWCityLook* APWCityLook::Get(const UObject* WorldContext)

@@ -1001,5 +1001,6 @@ void APWInterior::SetHeroInside(bool bInside)
 	if (APWCityLook* Look = APWCityLook::Get(this))
 	{
 		Look->SetIndoors(bInside && !Def.bOpenAir);
+		Look->SetKeyLightElsewhere(bInside && !bBare && Def.KeyLight > 0.f);
 	}
 }

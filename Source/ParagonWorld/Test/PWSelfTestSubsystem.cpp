@@ -7197,6 +7197,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		{
 			Check(Look->GetLampBrightness() > 100.f * Looks[2].LampScale * 0.5f, FString::Printf(TEXT("The street lamps are turned up (%d lamps at %.0f)"), Look->GetNumLamps(), Look->GetLampBrightness()));
 		}
+		if (Looks.IsValidIndex(2) && Looks[2].KeyLight > 0.f) { Check(Look->GetKeyLight() > 0.f && Hero() && Hero()->GetMesh()->LightingChannels.bChannel1, TEXT("In a dark look a light for people only is on, and falls on the hero")); }
 		Shot(TEXT("67_look_three"));
 		if (Looks.IsValidIndex(2) && Looks[2].WindowLight > 1.f && Look->GetNumWindows() > 0)
 		{

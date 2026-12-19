@@ -57,6 +57,13 @@ struct FPWCityLookSettings
 	UPROPERTY(EditAnywhere, Category = "Sky")
 	FLinearColor LampColor = FLinearColor::White;
 
+	/**
+	 * A light from over the camera's shoulder that falls on people only (the hero, villains, passers-by), never on the
+	 * street: in a dark look nobody is a black shape between two lamps. 0: none.
+	 */
+	UPROPERTY(EditAnywhere, Category = "Light")
+	float KeyLight = 0.f;
+
 	/** Picture brightness in stops: +1 is twice as bright. */
 	UPROPERTY(EditAnywhere, Category = "Picture")
 	float Exposure = 0.f;
