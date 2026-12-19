@@ -1127,7 +1127,8 @@ void APWFractureMode::StartOmegaTour()
 	if (AHUD* TourHud = TourPC->GetHUD()) { TourHud->bShowHUD = false; }
 	TourPC->SetIgnoreMoveInput(true);
 	TourPC->SetIgnoreLookInput(true);
-	FApp::SetFixedDeltaTime(0.05);
+	bOmegaUHD = HasModularOmega() && FParse::Param(FCommandLine::Get(), TEXT("PWUHD"));
+	FApp::SetFixedDeltaTime(bOmegaUHD ? 1.0 / 30.0 : 0.05);
 	FApp::SetUseFixedTimeStep(true);
 	OmegaProofDir = FPaths::ProjectSavedDir() / TEXT("OmegaProof") / SessionId;
 	if (!HasNativeBlacksite() && !HasModularOmega() && !IFileManager::Get().MakeDirectory(*OmegaProofDir, true)) { FinishOmegaTour(); return; }
@@ -1143,7 +1144,7 @@ void APWFractureMode::StartOmegaTour()
 void APWFractureMode::StepOmegaTour()
 {
 	if (!OmegaPipe) { return; }
-	const int32 CaptureLimit = HasNativeBlacksite() ? 1800 : PWOmegaWalk::Total;
+	const int32 CaptureLimit = HasNativeBlacksite() ? 1800 : (bOmegaUHD ? 5400 : PWOmegaWalk::Total);
 	if (OmegaFrameIndex >= CaptureLimit || !PostcardCamera.IsValid())
 	{
 		FinishOmegaTour();
@@ -1192,9 +1193,11 @@ void APWFractureMode::WriteOmegaFrame(int32 PixelWidth, int32 PixelHeight, const
 #if PLATFORM_WINDOWS
 	if (!OmegaWaiting || !OmegaPipe) { return; }
 	OmegaWaiting = false;
-	if (PixelWidth != 1280 || PixelHeight != 720 || Pixels.Num() != 1280 * 720)
+	const int32 ExpectedX = bOmegaUHD ? 3840 : 1280;
+	const int32 ExpectedY = bOmegaUHD ? 2160 : 720;
+	if (PixelWidth != ExpectedX || PixelHeight != ExpectedY || Pixels.Num() != ExpectedX * ExpectedY)
 	{
-		UE_LOG(LogTemp, Error, TEXT("Expected 1280x720 SDR, received %dx%d"), PixelWidth, PixelHeight);
+		UE_LOG(LogTemp, Error, TEXT("Expected %dx%d SDR, received %dx%d"), ExpectedX, ExpectedY, PixelWidth, PixelHeight);
 		FinishOmegaTour();
 		return;
 	}
@@ -1228,10 +1231,10 @@ void APWFractureMode::WriteOmegaFrame(int32 PixelWidth, int32 PixelHeight, const
 		Cursor += ByteCount;
 	}
 	++OmegaFrameIndex;
-	if (OmegaFrameIndex % PWOmegaWalk::FramesPerShot == 0)
+	if (OmegaFrameIndex % (bOmegaUHD ? 225 : PWOmegaWalk::FramesPerShot) == 0)
 	{
 		OmegaSettle = 10;
-		UE_LOG(LogTemp, Display, TEXT("Omega tour %d / %d"), OmegaFrameIndex, HasNativeBlacksite() ? 1800 : PWOmegaWalk::Total);
+		UE_LOG(LogTemp, Display, TEXT("Omega tour %d / %d"), OmegaFrameIndex, HasNativeBlacksite() ? 1800 : (bOmegaUHD ? 5400 : PWOmegaWalk::Total));
 	}
 #endif
 }
