@@ -198,9 +198,9 @@ F7 turns the comic-book ink on and off · F8 changes the city's look (afternoon,
 Powers go to your selected target (shown top-centre, name coloured by how dangerous it is). With
 nothing selected they go to the enemy under the crosshair, which then becomes your target.
 
-## Arcadia Galleria V7
+## Arcadia Galleria V8
 
-The V7 preview uses -PWArcadia with -PWPsychicPreview in PWFractureMode. The separate scene archive includes BuildArcadia.py and setup notes. The importer creates two local materials, eight surface finishes, prop atlases and the mall audio under /Game/PW/Arcadia07. Keep the downloaded assets outside Git. The preview reads Saved/Arcadia07/Arcadia.pwf for architecture and collision and Saved/Arcadia07/ArcadiaProps.pw7 for instanced furnishings. Each prop batch contains a triangle list followed by placements in metres, uniform scale and yaw in degrees. The additional scene dressing leaves powers, saving and the city renderer alone. Use F for flight or the fixed escalator steps. -PWArcadiaNoMusic isolates the environmental sound and -PWFracturePostcards records nine room views.
+The V8 preview uses -PWArcadia with -PWPsychicPreview in PWFractureMode. The separate scene archive includes BuildArcadia.py and setup notes. The importer creates two local materials, eight surface finishes, signs, prop atlases and the mall audio under /Game/PW/Arcadia08. Keep the downloaded assets outside Git. The preview reads Saved/Arcadia08/Arcadia.pwf for architecture and collision and Saved/Arcadia08/ArcadiaProps.pw8 for instanced furnishings. Each prop batch contains a triangle list followed by placements in metres, uniform scale and yaw in degrees. Reality Fractured adds furnished window bays, a record shop, a ticket kiosk, animated props and a damaged skylight. Escalator motion is visual only. The step colliders stay fixed. Room sounds use distance and obstruction, with recorded reflections in the clips. The additional scene dressing leaves powers, saving and the city renderer alone. Use F for flight or the fixed escalator steps. -PWArcadiaNoMusic isolates the environmental sound and -PWFracturePostcards records nine room views.
 
 ## The Fracture V3
 
