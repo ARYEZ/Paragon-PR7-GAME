@@ -598,7 +598,8 @@ void APWGameMode::MoveHero(APWPlayerCharacter* Player, const FVector& Feet, cons
 			It->SetActorLocation(Feet + Facing.RotateVector(FVector(-60.f, (Beside++ % 2 == 0 ? 1.f : -1.f) * 130.f, Half + 4.f)), false, nullptr, ETeleportType::TeleportPhysics);
 		}
 	}
-	PWSound::Play2D(this, TEXT("Teleport"));
+	// The heavy door falling to behind the hero (our older sound if that one is not there).
+	if (!PWSound::Play2D(this, TEXT("DoorThrough"))) { PWSound::Play2D(this, TEXT("Teleport")); }
 }
 
 bool APWGameMode::EnterInterior(APWPlayerCharacter* Player)

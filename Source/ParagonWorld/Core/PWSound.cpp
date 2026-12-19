@@ -66,6 +66,9 @@ namespace PWSoundTable
 			{ TEXT("Shield"),    FRow{ 1, 0.70f, 800.f, 3500.f, 0.20f, 0.02f, EKind::Fight, Support } },
 			{ TEXT("Buff"),      FRow{ 1, 0.60f, 800.f, 3500.f, 0.20f, 0.04f, EKind::Fight, Support } },
 			{ TEXT("Teleport"),  FRow{ 1, 0.80f, 800.f, 4000.f, 0.25f } },
+			// a mission door
+			{ TEXT("Shutter"),   FRow{ 1, 0.90f, 600.f, 3000.f, 1.50f, 0.03f } },
+			{ TEXT("DoorThrough"), FRow{ 1, 1.00f, 800.f, 4000.f, 0.50f, 0.03f } },
 			// the other side
 			{ TEXT("EnemyShot"), FRow{ 2, 0.80f, 700.f, 4500.f, 0.05f, 0.10f } },
 			{ TEXT("Spit"),      FRow{ 1, 0.80f, 700.f, 3500.f, 0.06f, 0.12f } },

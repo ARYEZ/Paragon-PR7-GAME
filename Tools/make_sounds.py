@@ -272,6 +272,12 @@ def make():
     hum = sum(np.sign(np.sin(2 * np.pi * f * x + 1.5 * np.sin(2 * np.pi * 43 * x))) for f in (110, 111.7, 220.5, 331))
     save('ArcBeam', street(mix((punch(sweep(0.8, 220, 34, 0.05) * decay(0.8, 0.16), 3.5), 0, 1.2), (band(hum, 200, 5000) * decay(0.9, 0.2, 0.004), 0, 0.28), (noise(0.5, 2000, 11000) * decay(0.5, 0.035), 0, 1.1), (band(zap(0.9, 3200, 240, 0.12, 71), 250, 8000) * decay(0.9, 0.18), 0, 0.45)), 0.4, 1.6, 4500))
     save('ArcNova', street(mix((punch(sweep(2.4, 120, 22, 0.16) * decay(2.4, 0.65), 4), 0, 1.3), (moving_noise(2.2, lambda a: 4500 - 4200 * a ** 0.35, 1.3) * decay(2.2, 0.45), 0, 1.8), (band(zap(1.6, 2600, 50, 0.2, 33), 100, 6000) * decay(1.6, 0.3), 0, 0.5), (sum(bell(2.2, f, 0.9) for f in (392, 587, 784, 1175)), 0.06, 0.12), (grains(2.4, 160, 0.6, 2000, 9000, 0.003), 0.05, 0.8)), 0.45, 2.2, 3500))
+    # A mission door: the steel shutter rolling up (slats rattling over a motor, a clunk as it stops), and going through it
+    # (the heavy leaf thudding to behind the hero, the air of a closed place).
+    motor = band(np.tanh(3 * np.sin(2 * np.pi * 58 * t(1.0) + 0.5 * np.sin(2 * np.pi * 116 * t(1.0)))), 50, 900) * hump(1.0, 0.45, 0.4)
+    slats = sum(np.roll(grains(1.0, 26, 0.5, 600, 3800, 0.004), int(RATE * 0.031 * k)) for k in range(3)) * hump(1.0, 0.45, 0.42)
+    save('Shutter', street(mix((motor, 0, 0.45), (slats, 0, 0.9), (metal(0.5, 260, 0.07), 0.9, 0.5), (punch(sweep(0.25, 120, 50, 0.03) * decay(0.25, 0.05)), 0.9, 0.7)), 0.2, 0.8, 4500))
+    save('DoorThrough', street(mix((punch(sweep(0.7, 95, 30, 0.07) * decay(0.7, 0.16), 3), 0.12, 1.2), (metal(0.7, 170, 0.12), 0.13, 0.35), (moving_noise(0.9, lambda a: 900 - 650 * a, 0.9) * hump(0.9, 0.2, 0.25), 0, 0.5), (noise(1.4, 60, 500, -0.5) * decay(1.4, 0.45, 0.2), 0.15, 0.5)), 0.35, 1.4, 1400))
 
 
 os.makedirs(OUT, exist_ok=True)

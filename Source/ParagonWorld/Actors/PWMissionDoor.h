@@ -68,4 +68,5 @@ protected:
 	bool bModel = false;
 	bool bHidden = false;
 	float Shutter = 0.f;
+	bool bWasNear = false;
 };

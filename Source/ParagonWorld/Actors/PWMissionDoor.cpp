@@ -1,4 +1,5 @@
 #include "Actors/PWMissionDoor.h"
+#include "Core/PWSound.h"
 #include "Actors/PWPowerVisual.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
@@ -150,6 +151,9 @@ void APWMissionDoor::Tick(float DeltaSeconds)
 	// The shutter rolls up when someone who may go through comes near, and down again behind them.
 	const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
 	const bool bNear = bOpen && Hero && FVector::DistSquared(Hero->GetActorLocation(), GetActorLocation() + FVector(0.f, 0.f, 90.f)) < FMath::Square(750.f);
+	// (Not in the first moments: the way out stands right behind a hero who has just come in.)
+	if (bNear && !bWasNear && Age > 2.f) { PWSound::Play(this, TEXT("Shutter"), GetActorLocation()); }
+	bWasNear = bNear;
 	Shutter = FMath::FInterpConstantTo(Shutter, bNear ? 1.f : 0.f, DeltaSeconds, 1.6f);
 	// (Eased: it starts with a jerk and settles.)
 	const float Eased = 1.f - FMath::Square(1.f - Shutter);

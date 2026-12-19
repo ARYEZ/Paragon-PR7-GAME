@@ -7772,6 +7772,7 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 				{
 					Check(Cases[0]->IsSolid() && FVector::Dist2D(Hero()->GetActorLocation(), Cases[0]->GetActorLocation()) > 60.f, FString::Printf(TEXT("A case is a thing in the way, and the hero stands beside it, not in it (%.0f cm off)"), FVector::Dist2D(Hero()->GetActorLocation(), Cases[0]->GetActorLocation())));
 				}
+				if (GM() && GM()->IsHeroInside() && LoadObject<USoundBase>(nullptr, TEXT("/Game/PW/Sounds/S_DoorThrough.S_DoorThrough"))) { Check(PWSound::GetNumPlayed(TEXT("DoorThrough")) > 0, FString::Printf(TEXT("Going through a mission door is heard (%d times so far; the shutter %d)"), PWSound::GetNumPlayed(TEXT("DoorThrough")), PWSound::GetNumPlayed(TEXT("Shutter")))); }
 				if (GM() && GM()->IsHeroInside()) { Shot(TEXT("76b_door_case")); }
 			});
 		}
