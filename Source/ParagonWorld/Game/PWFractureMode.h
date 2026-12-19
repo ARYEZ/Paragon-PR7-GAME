@@ -18,12 +18,15 @@ public:
 
 	bool HasV3Layers() const;
 
+	bool IsArcadiaSoundReady() const { return bArcadiaSoundReady; }
 	bool IsArcadiaReady() const { return bArcadia && bZoneReady && MallLayerCount == 10; }
 
 private:
 	bool bArcadia = false;
 	int32 MallLayerCount = 0;
 	int32 LastRoom = INDEX_NONE;
+	bool bArcadiaSoundReady = false;
+	void StartArcadiaAudio();
 	void LightArcadia();
 	void UpdateArcadia();
 	void UpdateFracture();
