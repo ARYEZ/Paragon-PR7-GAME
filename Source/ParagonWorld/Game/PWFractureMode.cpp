@@ -97,7 +97,7 @@ namespace PWFracture
 					UVs.Set(I, 5, FVector2f(FVector3f::DotProduct(P[J], AxisU), FVector3f::DotProduct(P[J], AxisV)) * .01f);
 					UVs.Set(I, 6, FVector2f(FinishId, 0.f));
 
-					// AGL8 reserves negative blue for prints, water and sky. Preserve
+					// AGL9 reserves negative blue for prints, water and sky. Preserve
 					// signed UV values and keep surface properties on separate channels.
 					UVs.Set(I, 2, FVector2f(Raw[J][6], Raw[J][7]));
 					UVs.Set(I, 3, FVector2f(Raw[J][8], Raw[J][9]));
@@ -127,18 +127,18 @@ namespace PWFracture
 		return Part;
 	}
 
-	// ACP8 stores one local mesh and a list of placements for each prop.
+	// ACP9 stores one local mesh and a list of placements for each prop.
 	// The coordinate swap matches AddLayer. Rotation around Z reverses on that swap.
 	static bool BuildMallProps(UWorld* World)
 	{
 		TArray<uint8> Bytes;
-		if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / TEXT("Arcadia08/ArcadiaProps.pw8"))) || Bytes.Num() < 8) { return false; }
+		if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / TEXT("Arcadia09/ArcadiaProps.pw9"))) || Bytes.Num() < 8) { return false; }
 		FMemoryReader Input(Bytes);
 		uint32 Magic = 0;
 		int32 BatchCount = 0;
 		Input << Magic << BatchCount;
-		if (Magic != 0x38504341u || BatchCount < 1 || BatchCount > 128) { return false; }
-		UMaterialInterface* Finish = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Arcadia08/M_Shops.M_Shops"));
+		if (Magic != 0x39504341u || BatchCount < 1 || BatchCount > 128) { return false; }
+		UMaterialInterface* Finish = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Arcadia09/M_Shops.M_Shops"));
 		if (!Finish) { return false; }
 		for (int32 Batch = 0; Batch < BatchCount; ++Batch)
 		{
@@ -189,8 +189,8 @@ namespace PWFracture
 					Signs[I] = 1.f;
 					UVs.Set(I, 0, FVector2f(Raw[J][6], Raw[J][7]));
 					UVs.Set(I, 1, FVector2f(Raw[J][8], 0.f));
-					// Local metres keep fan blades rotating around their own hub.
-					UVs.Set(I, 2, FVector2f(Raw[J][0], Raw[J][1]));
+					// Local XZ keeps CRT ads aligned. Other props need local XY for animation.
+					UVs.Set(I, 2, FVector2f(Raw[J][0], Raw[J][8] == 1.f ? Raw[J][2] : Raw[J][1]));
 					bMoves = bMoves || Raw[J][8] >= 7.f;
 					Corners.Add(I);
 				}
@@ -229,9 +229,16 @@ namespace PWFracture
 			Props->SetCanEverAffectNavigation(false);
 			Props->SetStaticMesh(Mesh);
 			if (bMoves) { Props->SetBoundsScale(1.8f); }
-			if (Mesh->GetBounds().SphereRadius < 115.f)
+			// Drop small fittings first. Leave silhouettes visible through entrances.
+			const double ExtentCm = Mesh->GetBounds().SphereRadius;
+			if (ExtentCm < 45.f)
 			{
-				Props->SetCullDistances(3150, 3650);
+				Props->SetCullDistances(1380, 1790);
+				Props->SetCastShadow(false);
+			}
+			else if (ExtentCm < 115.f)
+			{
+				Props->SetCullDistances(2420, 2920);
 			}
 			Props->AddInstances(Placements, false, false, false);
 			Props->RegisterComponent();
@@ -276,13 +283,13 @@ bool APWFractureMode::HasV3Layers() const
 bool APWFractureMode::BuildZone()
 {
 	TArray<uint8> Bytes;
-	const TCHAR* SceneFile = bArcadia ? TEXT("Arcadia08/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
+	const TCHAR* SceneFile = bArcadia ? TEXT("Arcadia09/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
 	if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / SceneFile))) { return false; }
 	FMemoryReader Input(Bytes);
 	uint32 Magic = 0;
 	Input << Magic;
-	if (Magic != (bArcadia ? 0x384c4741u : 0x33465750u)) { return false; }
-	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, bArcadia ? TEXT("/Game/PW/Arcadia08/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
+	if (Magic != (bArcadia ? 0x394c4741u : 0x33465750u)) { return false; }
+	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, bArcadia ? TEXT("/Game/PW/Arcadia09/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
 	if (!Surface) { return false; }
 	for (int32 Index = 0; Index < (bArcadia ? 10 : 20); ++Index)
 	{
@@ -290,6 +297,7 @@ bool APWFractureMode::BuildZone()
 		if (!Part) { return false; }
 		if (bArcadia)
 		{
+			ArchitecturalLayers.Add(TWeakObjectPtr<UStaticMeshComponent>(Part));
 			if (Index == 9) { Part->SetBoundsScale(1.35f); }
 			++MallLayerCount;
 			continue;
@@ -403,19 +411,26 @@ void APWFractureMode::LightArcadia()
 	{
 		{0, 0}, {1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 0}, {-1, 1}, {-1, -1}
 	};
+	const bool bEconomy = FParse::Param(FCommandLine::Get(), TEXT("PWArcadiaLow"));
+	const FLinearColor Lamps[] =
+	{
+		{.51f,.71f,1.f}, {1.f,.78f,.64f}, {.32f,.17f,.76f},
+		{1.f,.72f,.41f}, {1.f,.32f,.14f}, {.63f,.88f,1.f},
+		{.54f,.95f,.63f}, {1.f,.66f,.42f}, {.67f,.26f,1.f}
+	};
 	for (int32 Bay = 0; Bay < int32(UE_ARRAY_COUNT(Bays)); ++Bay)
 	{
 		const FVector Centre(2800. * Bays[Bay].X, 2800. * Bays[Bay].Y, 0.);
 		constexpr float Heights[] = {800.f, 600.f, 450.f, 500.f, 600.f, 460.f, 380.f, 500.f, 800.f};
 		constexpr float Powers[] = {3400.f, 2200.f, 680.f, 2100.f, 800.f, 1850.f, 1200.f, 2100.f, 3600.f};
-		const FLinearColor TopColour = Bay == 6 || Bay == 8 ? FLinearColor(.48f, .71f, 1.f) : FLinearColor(1.f, .78f, .64f);
+		const FLinearColor TopColour = Lamps[Bay];
 		for (int32 Corner = 0; Corner <= 4; ++Corner)
 		{
 			const bool bOverhead = Corner == 4;
 			const FVector Delta = bOverhead ? FVector(0., 0., Heights[Bay]) :
 				FVector((Corner & 2) ? 700. : -700., (Corner & 1) ? 700. : -700., FMath::Min(540.f, Heights[Bay] - 50.f));
 			UPointLightComponent* Tube = PWFracture::Place<UPointLightComponent>(GetWorld(), Centre + Delta);
-			Tube->SetCastShadows(bOverhead);
+			Tube->SetCastShadows(bOverhead && !bEconomy);
 			Tube->SetSourceRadius(bOverhead ? 152.f : 88.f);
 			Tube->SetAttenuationRadius(bOverhead ? 1850.f : 1220.f);
 			Tube->SetLightColor(bOverhead ? TopColour : Tubes[(Bay + Corner) % 4]);
@@ -429,7 +444,7 @@ void APWFractureMode::LightArcadia()
 	Haze->SetFogDensity(.005f);
 	Haze->SetFogMaxOpacity(.24f);
 	Haze->SetFogInscatteringColor(FLinearColor(.041f, .046f, .083f));
-	Haze->SetVolumetricFog(true);
+	Haze->SetVolumetricFog(!bEconomy);
 	Haze->SetVolumetricFogDistance(4100.f);
 	Haze->RegisterComponent();
 	for (int32 Court = 0; Court < 2; ++Court)
@@ -437,7 +452,7 @@ void APWFractureMode::LightArcadia()
 		const FVector Upper = Court == 0 ? FVector(365., 440., 1480.) : FVector(-2420., -2400., 1270.);
 		USpotLightComponent* Shaft = PWFracture::Place<USpotLightComponent>(GetWorld(), Upper);
 		Shaft->SetWorldRotation(FRotator(-68., -132., 0.));
-		Shaft->SetCastShadows(true);
+		Shaft->SetCastShadows(!bEconomy);
 		Shaft->SetInnerConeAngle(11.f);
 		Shaft->SetOuterConeAngle(24.f);
 		Shaft->SetLightColor(Court == 0 ? FLinearColor(.59f,.79f,1.f) : FLinearColor(1.f,.21f,.55f));
@@ -455,6 +470,18 @@ void APWFractureMode::LightArcadia()
 		Spill->SetCastShadows(false);
 		Spill->SetAttenuationRadius(1020.f);
 		Spill->RegisterComponent();
+	}
+	// Submerged fixtures illuminate the fountain rim.
+	for (int32 Jet = 0; Jet < 6; ++Jet)
+	{
+		const double Angle = Jet * UE_DOUBLE_PI / 3.;
+		UPointLightComponent* WaterLamp = PWFracture::Place<UPointLightComponent>(GetWorld(),
+			FVector(218. * FMath::Sin(Angle), 218. * FMath::Cos(Angle), 52.));
+		WaterLamp->SetLightColor(FLinearColor(.15f,.78f,1.f));
+		WaterLamp->SetAttenuationRadius(160.f);
+		WaterLamp->SetIntensity(210.f);
+		WaterLamp->SetCastShadows(false);
+		WaterLamp->RegisterComponent();
 	}
 	// Local fixtures keep the window displays readable under the balconies.
 	for (const FVector& FixtureLocation : {
@@ -511,14 +538,26 @@ void APWFractureMode::StartArcadiaAudio()
 		{ TEXT("S_AG_Leak"), FVector(-2140, -180, 88), .102f, 330.f, 1160.f },
 		{ TEXT("S_AG_Crash"), FVector(-3740, 100, 270), .121f, 286.f, 1490.f },
 		{ TEXT("S_AG_Stress"), FVector(-2460, -2800, 734), .19f, 810.f, 1850.f },
+		{ TEXT("S_AG_Telephone"), FVector(3825, -511, 130), .13f, 260.f, 880.f },
+		{ TEXT("S_AG_Shutter"), FVector(-796, 1088, 190), .12f, 260.f, 1150.f },
+		{ TEXT("S_AG_Thunder"), FVector(0, 0, 1250), .17f, 1200.f, 1340.f },
+		{ TEXT("S_AG_Arc"), FVector(-2660, 238, 133), .081f, 215.f, 920.f },
+		{ TEXT("S_AG_Arc"), FVector(-2680, -3170, 552), .14f, 620.f, 1510.f },
 		{ TEXT("S_AG_Glass"), FVector(-3460, -2250, 243), .107f, 440.f, 1490.f }
 	};
 	const bool bCheckOnly = FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest")) || FParse::Param(FCommandLine::Get(), TEXT("nosound"));
 	const bool bMuteTape = FParse::Param(FCommandLine::Get(), TEXT("PWArcadiaNoMusic"));
 	bArcadiaSoundReady = true;
+	for (const TCHAR* StepKey : { TEXT("Foot_Stone"), TEXT("Foot_Carpet"), TEXT("Foot_Metal") })
+	{
+		const FString StepPath = FString::Printf(TEXT("/Game/PW/Arcadia09/%s.%s"), StepKey, StepKey);
+		USoundWave* StepWave = LoadObject<USoundWave>(nullptr, *StepPath);
+		if (!StepWave || StepWave->bLooping) { bArcadiaSoundReady = false; }
+		MallSteps.Add(bCheckOnly || !StepWave || StepWave->bLooping ? nullptr : StepWave);
+	}
 	for (const FMallLoop& Entry : Loops)
 	{
-		const FString ClipPath = FString::Printf(TEXT("/Game/PW/Arcadia08/%s.%s"), Entry.Clip, Entry.Clip);
+		const FString ClipPath = FString::Printf(TEXT("/Game/PW/Arcadia09/%s.%s"), Entry.Clip, Entry.Clip);
 		USoundWave* Wave = LoadObject<USoundWave>(nullptr, *ClipPath);
 		if (!Wave || !Wave->bLooping)
 		{
@@ -529,7 +568,14 @@ void APWFractureMode::StartArcadiaAudio()
 		if (bCheckOnly || (bMuteTape && FCString::Strcmp(Entry.Clip, TEXT("AfterClosing")) == 0)) { continue; }
 		if (Entry.FadeCm <= 0.f)
 		{
-			UGameplayStatics::PlaySound2D(this, Wave, Entry.Gain);
+			if (FCString::Strcmp(Entry.Clip, TEXT("AfterClosing")) == 0)
+			{
+				MallPA = UGameplayStatics::SpawnSound2D(this, Wave, Entry.Gain);
+			}
+			else
+			{
+				UGameplayStatics::PlaySound2D(this, Wave, Entry.Gain);
+			}
 			continue;
 		}
 		UAudioComponent* Emitter = PWFracture::Place<UAudioComponent>(GetWorld(), Entry.SourcePoint);
@@ -569,6 +615,51 @@ void APWFractureMode::UpdateArcadia()
 	const int32 Row = FMath::Clamp(FMath::RoundToInt(Here.X / 2800.), -1, 1);
 	const int32 Column = FMath::Clamp(FMath::RoundToInt(Here.Y / 2800.), -1, 1);
 	const int32 Room = (Row + 1) * 3 + Column + 1;
+	// Keep the current building and adjoining rooms. Skip distant wings during play.
+	// Postcards move a separate camera and need the whole set.
+	if (!PostcardCamera.IsValid() && !FParse::Param(FCommandLine::Get(), TEXT("PWFracturePostcards")))
+	{
+		for (const TWeakObjectPtr<UStaticMeshComponent>& WeakLayer : ArchitecturalLayers)
+		{
+			if (UStaticMeshComponent* LayerMesh = WeakLayer.Get())
+			{
+				const FVector Offset = Here - LayerMesh->GetStaticMesh()->GetBounds().Origin;
+				const bool bNearby = FMath::Max(FMath::Abs(Offset.X), FMath::Abs(Offset.Y)) < 4470.;
+				if (LayerMesh->IsVisible() != bNearby) { LayerMesh->SetVisibility(bNearby); }
+			}
+		}
+	}
+	UPawnMovementComponent* Walking = Visitor->GetMovementComponent();
+	if (!Walking || !Walking->IsMovingOnGround() || Visitor->GetVelocity().SizeSquared2D() < 900.)
+	{
+		bHaveStepAnchor = false;
+	}
+	else if (!bHaveStepAnchor)
+	{
+		StepAnchor = Here;
+		bHaveStepAnchor = true;
+	}
+	else if (FVector::DistSquared2D(StepAnchor, Here) >= 12100.)
+	{
+		const bool bTread = (Room == 4 || Room == 7) && FMath::Abs(FMath::Abs(Here.Y) - 685.) < 101.
+			&& FMath::Abs(Here.X - Row * 2800. - (Here.Y > 0. ? 200. : -200.)) < 620.;
+		const int32 SurfaceIndex = (bTread || Room == 1) ? 2 : ((Room == 5 || Room == 8) ? 1 : 0);
+		if (MallSteps.IsValidIndex(SurfaceIndex) && MallSteps[SurfaceIndex] && FVector::DistSquared2D(StepAnchor, Here) < 122500.)
+		{
+			UGameplayStatics::PlaySound2D(this, MallSteps[SurfaceIndex].Get(), .15f, 1.f + .031f * FMath::Sin(float(GetWorld()->GetTimeSeconds()) * 7.f));
+		}
+		StepAnchor = Here;
+	}
+	if (bProfileMall && GetWorld()->GetTimeSeconds() >= NextMallReport)
+	{
+		NextMallReport = GetWorld()->GetTimeSeconds() + 2.;
+		int32 Shown = 0;
+		for (const TWeakObjectPtr<UStaticMeshComponent>& WeakLayer : ArchitecturalLayers)
+		{
+			if (WeakLayer.IsValid() && WeakLayer->IsVisible()) { ++Shown; }
+		}
+		UE_LOG(LogTemp, Display, TEXT("Arcadia09 room %d | visible layers %d | frame delta %.2f ms"), Room, Shown, 1000. * GetWorld()->GetDeltaSeconds());
+	}
 	if (LastRoom != Room && FMath::Abs(Here.X - 2800. * Row) < 1320. && FMath::Abs(Here.Y - 2800. * Column) < 1320.)
 	{
 		static const TCHAR* RoomNames[] =
@@ -577,6 +668,13 @@ void APWFractureMode::UpdateArcadia()
 			TEXT("FOOD COURT"), TEXT("ARCADIA GALLERIA  /  11:47 PM"), TEXT("GALAXY ARCADE"),
 			TEXT("FUTURE WORLD"), TEXT("NEON PROMENADE"), TEXT("MIDNIGHT CINEMA")
 		};
+		if (UAudioComponent* Speaker = MallPA.Get())
+		{
+			const bool bRemote = Room == 1 || Room == 8 || Room == 0;
+			Speaker->SetLowPassFilterEnabled(bRemote);
+			Speaker->SetLowPassFilterFrequency(Room == 8 ? 740.f : 1380.f);
+			Speaker->SetVolumeMultiplier(Room == 0 ? .065f : (bRemote ? .17f : .39f));
+		}
 		LastRoom = Room;
 		ShowMessage(RoomNames[Room], FLinearColor(.1f, .95f, 1.f), 2.4f);
 	}
@@ -602,6 +700,7 @@ void APWFractureMode::BeginPlay()
 	if (bArcadia)
 	{
 		GetWorldTimerManager().SetTimer(FractureTimer, this, &APWFractureMode::UpdateArcadia, .15f, true);
+		bProfileMall = FParse::Param(FCommandLine::Get(), TEXT("PWArcadiaProfile"));
 		StartArcadiaAudio();
 	}
 	else
@@ -611,7 +710,7 @@ void APWFractureMode::BeginPlay()
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWFracturePostcards")))
 	{
-		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bArcadia ? TEXT("Screenshots/Arcadia08") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
+		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bArcadia ? TEXT("Screenshots/Arcadia09") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
 		if (IFileManager::Get().MakeDirectory(*PostcardFolder, true))
 		{
 			PostcardCamera = GetWorld()->SpawnActor<ACameraActor>();
