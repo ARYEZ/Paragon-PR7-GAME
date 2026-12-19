@@ -79,3 +79,7 @@ Content/UtopianCity/
 # Mixamo animations (downloaded with the owner's own account) and what Tools/import_mixamo.py makes from them
 MixamoDownloads/
 Content/Mixamo/
+
+# Fab packs added 2026-12-19 (licensed, local only)
+Content/FreeStylizedLaserBeamVFX/
+Content/Sicka_EnvPack2/
