@@ -44,6 +44,12 @@ APWCharacterBase* APWEnemyAIController::FindPlayerTarget() const
 }
 
 static int32 GTotalUnsticks = 0;
+static int32 GTotalWatches = 0;
+
+int32 APWEnemyAIController::GetTotalWatches()
+{
+	return GTotalWatches;
+}
 
 int32 APWEnemyAIController::GetTotalUnsticks()
 {
@@ -436,6 +442,24 @@ void APWEnemyAIController::TickIdle()
 	}
 	else if (State == EPWAIState::Idle)
 	{
+		// A hero in sight but not yet close enough to fight is watched: the villain turns to face them as they come.
+		// (A hero who is hard to notice is watched from no further off than they would be noticed.)
+		const float DeltaSeconds = GetWorld()->GetDeltaSeconds();
+		WatchCheckTime -= DeltaSeconds;
+		if (WatchCheckTime <= 0.f)
+		{
+			WatchCheckTime = 0.4f;
+			const bool bNow = Dist <= AggroRadius * Player->GetNoticeScale() * 1.9f && !Player->IsDead() && LineOfSightTo(Player);
+			if (bNow && !bWatching) { ++GTotalWatches; }
+			bWatching = bNow;
+		}
+		if (bWatching && Enemy->GetVelocity().SizeSquared2D() < 100.f)
+		{
+			const FRotator Now = Enemy->GetActorRotation();
+			const FRotator Want(0.f, (Player->GetActorLocation() - Enemy->GetActorLocation()).Rotation().Yaw, 0.f);
+			Enemy->SetActorRotation(FMath::RInterpTo(Now, Want, DeltaSeconds, 2.5f));
+			return; // (no shuffling off while keeping an eye on somebody)
+		}
 		TickWander();
 	}
 }

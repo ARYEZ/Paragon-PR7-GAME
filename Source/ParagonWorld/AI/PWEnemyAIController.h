@@ -121,6 +121,9 @@ protected:
 	float StuckTime = 0.f;
 	/** Until the next thing to do while standing about. */
 	float EmoteTime = 0.f;
+	/** Somebody is coming, not yet close enough to fight: the villain turns to watch them. */
+	bool bWatching = false;
+	float WatchCheckTime = 0.f;
 	double SidestepUntil = 0.0;
 	FVector SidestepDir = FVector::ZeroVector;
 	bool bSidestepLeft = false;
@@ -128,6 +131,9 @@ protected:
 
 public:
 	int32 GetSidesteps() const { return Sidesteps; }
+	bool IsWatching() const { return bWatching; }
+	/** How many times any villain has turned to watch a hero come near. */
+	static int32 GetTotalWatches();
 	/** Every hop or sidestep by any villain since the game started (for the self-test). */
 	static int32 GetTotalUnsticks();
 };

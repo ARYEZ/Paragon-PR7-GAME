@@ -7979,5 +7979,6 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 		GM()->ForceDoorKind = -1;
 		GM()->ForceInterior = -1;
 		RefillHero();
+		Check(APWEnemyAIController::GetTotalWatches() > 0, FString::Printf(TEXT("Villains turn to watch a hero who comes near but not near enough to fight (%d times this run)"), APWEnemyAIController::GetTotalWatches()));
 	});
 }
