@@ -207,6 +207,9 @@ public:
 	/** Runs once a second. */
 	void UpdateStreetEvent();
 	APWContactNPC* FindContactInRange(const AActor* Player) const;
+
+	/** How much of the view round a spot has no building within 60 m (0 in a street, towards 1 at the map's edge). */
+	float GetOpenSkyline(const FVector& Spot) const;
 	/** The second contact, placed by code in a quiet corner away from the first. Null until it has been placed. */
 	APWContactNPC* GetRiftContact() const { return RiftContact.Get(); }
 	void SpawnRiftContact();

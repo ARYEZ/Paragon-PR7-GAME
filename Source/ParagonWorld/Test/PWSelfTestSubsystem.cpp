@@ -4248,6 +4248,14 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Victim->GetCharacterMovement()->DisableMovement(); // (it would walk out of the camera before the look)
 		Victim->SetActorLocation(Camera->GetCameraLocation(), false, nullptr, ETeleportType::TeleportPhysics);
 	});
+	Add(TEXT("Camera: still where the camera is"), 0.15f, [this]()
+	{
+		// (A hero knocked about by the fight carries the camera off with them: put the villain back in it just before the look.)
+		const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0);
+		if (!Victim.IsValid() || !Camera) { return; }
+		if (APWPlayerCharacter* H = Hero()) { H->GetCharacterMovement()->StopMovementImmediately(); }
+		Victim->SetActorLocation(Camera->GetCameraLocation(), false, nullptr, ETeleportType::TeleportPhysics);
+	});
 	Add(TEXT("Camera: it is not drawn"), 0.2f, [this]()
 	{
 		APWPlayerCharacter* H = Hero();
@@ -7263,6 +7271,22 @@ void UPWSelfTestSubsystem::BuildSteps()
 				for (UMeshComponent* Mesh : Meshes) { if (Mesh->LightingChannels.bChannel1) { ++Lit; break; } }
 			}
 			if (Near > 0 && Looks.IsValidIndex(2) && Looks[2].KeyLight > 0.f) { Check(Lit == Near, FString::Printf(TEXT("That light falls on contacts near the hero too (%d of %d)"), Lit, Near)); }
+		}
+		if (GM())
+		{
+			// (Contacts stand among buildings, not at the edge of the map with nothing behind them. Only where there is a city to stand in.)
+			float Worst = 0.f;
+			FString WorstName;
+			int32 Num = 0;
+			bool bCity = false;
+			for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It)
+			{
+				const float Open = GM()->GetOpenSkyline(It->GetActorLocation() - FVector(0.f, 0.f, 94.f));
+				++Num; bCity |= Open < 0.3f; // (somebody has streets round them: the city is there)
+				Note(FString::Printf(TEXT("contact %s: %.0f%% of the view round them is open"), *It->GetContactName().ToString(), Open * 100.f));
+				if (Open > Worst) { Worst = Open; WorstName = It->GetContactName().ToString(); }
+			}
+			if (bCity && Num > 1) { Check(Worst <= 0.6f, FString::Printf(TEXT("Every contact stands among buildings, not at the edge of the map (most open: %s, %.0f%%)"), *WorstName, Worst * 100.f)); }
 		}
 		Shot(TEXT("67_look_three"));
 		if (Looks.IsValidIndex(2) && Looks[2].WindowLight > 1.f && Look->GetNumWindows() > 0)

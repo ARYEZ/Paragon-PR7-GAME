@@ -1110,14 +1110,39 @@ bool APWGameMode::FindQuietSpot(const APWContactNPC* First, const AActor* Avoid,
 			{
 				if (*It != First) { Nearest = FMath::Min(Nearest, FVector::Dist2D(It->GetActorLocation(), OnNav.Location)); }
 			}
-			if (Nearest > BestScore)
+			// (A corner at the edge of the map is quiet too, but has nothing behind it: a spot among buildings counts for far more.)
+			const float Closed = 1.f - GetOpenSkyline(OnNav.Location);
+			const float Score = Nearest * (0.15f + 0.85f * Closed * Closed);
+			if (Score > BestScore)
 			{
-				BestScore = Nearest;
+				BestScore = Score;
 				Best = OnNav.Location;
 			}
 		}
 	}
 	return BestScore >= 0.f;
+}
+
+float APWGameMode::GetOpenSkyline(const FVector& Spot) const
+{
+	// How much of the view round a spot has no building in it within 60 m: 0 in a street, towards 1 at the edge of the map.
+	const int32 NumRays = 16;
+	int32 Open = 0;
+	FCollisionQueryParams Params(FName(TEXT("PWSkyline")), false);
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It) { Params.AddIgnoredActor(*It); }
+	for (int32 Ray = 0; Ray < NumRays; ++Ray)
+	{
+		// (Off the street grid's own lines, so a ray does not run down the middle of a street.)
+		const FVector From = Spot + FVector(0.f, 0.f, 400.f);
+		const FVector To = From + FRotator(0.f, 11.25f + Ray * 22.5f, 0.f).Vector() * 6000.f;
+		FHitResult Hit;
+		// (The far-off backdrop towers past the last street are scenery, not somewhere to stand among.)
+		if (!GetWorld()->LineTraceSingleByChannel(Hit, From, To, ECC_Visibility, Params) || GetNameSafe(Hit.GetActor()).StartsWith(TEXT("BG_")))
+		{
+			++Open;
+		}
+	}
+	return static_cast<float>(Open) / NumRays;
 }
 
 void APWGameMode::SpawnRiftContact()
