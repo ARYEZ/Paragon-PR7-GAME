@@ -25,6 +25,8 @@ public:
 
 private:
 	int32 SiteNumber = 0;
+	bool bOmega = false;
+	void UpdateOmegaSector(int32 SectorIndex);
 	bool LoadSiteLighting(class FMemoryReader& Input);
 	bool bArcadia = false;
 	int32 MallLayerCount = 0;
