@@ -1232,6 +1232,34 @@ void UPWSelfTestSubsystem::BuildSteps()
 		return;
 	}
 
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWNightProbe")))
+	{
+		// A gallery, not a test: the city in one look (-PWNightLook=N, the night by default), seen in four directions from two places.
+		Add(TEXT("Night probe: set up"), 20.f, [this]()
+		{
+			int32 Which = 2;
+			FParse::Value(FCommandLine::Get(), TEXT("PWNightLook="), Which);
+			if (APWCityLook* Look = APWCityLook::Get(this)) { Look->SetLook(Which); Note(FString::Printf(TEXT("NIGHT look %d: %s"), Which, *Look->GetLookName(Which))); }
+			if (GM()) { GM()->CancelEvents(); }
+			if (APWPlayerCharacter* H = Hero()) { H->AddDamageResistance(0.99f, 600.f); }
+		});
+		for (int32 i = 0; i < 2; ++i)
+		{
+			for (int32 k = 0; k < 4; ++k)
+			{
+				Add(TEXT("Night probe: look"), k == 0 ? 6.f : 0.9f, [this, i, k]()
+				{
+					Shot(FString::Printf(TEXT("E_night%d_%d"), i, k));
+					APWPlayerCharacter* H = Hero();
+					if (!H) { return; }
+					if (k == 3 && i == 0) { TActorIterator<APWContactNPC> Contact(GetWorld()); if (Contact) { TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 300.f); } }
+					if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-4.f, ((k + 1) % 4) * 90.f, 0.f)); }
+				});
+			}
+		}
+		Add(TEXT("Done"), 1.f, [this]() {});
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWCityLifeProbe")))
 	{
 		// A gallery, not a test: traffic, people, signals and lit windows, with what the city was doing at each picture.
