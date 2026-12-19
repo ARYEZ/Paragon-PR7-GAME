@@ -480,6 +480,14 @@ void UPWSelfTestSubsystem::BuildSteps()
 #if !UE_BUILD_SHIPPING
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWPsychicPreview")))
 	{
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWBlacksiteV4")))
+		{
+			Add(TEXT("Blacksite modular site"), 2.f, [this]()
+			{
+				APWFractureMode* ModularMode = GetWorld()->GetAuthGameMode<APWFractureMode>();
+				Check(ModularMode && ModularMode->HasModularOmega(), TEXT("Ajax, both modular kits and 24 camera paths ready"));
+			});
+		}
 		if (FParse::Param(FCommandLine::Get(), TEXT("PWBlacksiteV3")))
 		{
 			Add(TEXT("Blacksite native wing"), 5.f, [this]()

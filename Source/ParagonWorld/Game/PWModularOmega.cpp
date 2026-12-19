@@ -1,0 +1,719 @@
+#include "Game/PWFractureMode.h"
+#include "Core/PWAssetSettings.h"
+#include "Game/PWPlayerState.h"
+#include "Engine/World.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/PostProcessVolume.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/BoxComponent.h"
+#include "Components/SceneComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "Misc/Paths.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "InputCoreTypes.h"
+#include "TimerManager.h"
+
+namespace PWOmegaFour
+{
+	struct FTile { int32 X, Y, Zone; };
+	struct FEdge { int32 X, Y, Zone, Face; };
+	struct FProp { const TCHAR* Key; double X, Y, Yaw; int32 Zone; };
+	struct FMove { double X, Y, Z, EX, EY, EZ, TX, TY, TZ; };
+	// Coordinates are modular bays. X follows the entrance, positive Y is right.
+	static const FTile Tiles[] = {
+		{ -1, 0, 0 },
+		{ 0, -1, 0 },
+		{ 0, 0, 0 },
+		{ 0, 1, 0 },
+		{ 1, -1, 0 },
+		{ 1, 0, 0 },
+		{ 1, 1, 0 },
+		{ 3, -1, 1 },
+		{ 3, 0, 1 },
+		{ 3, 1, 1 },
+		{ 4, -1, 1 },
+		{ 4, 0, 1 },
+		{ 4, 1, 1 },
+		{ 5, -1, 1 },
+		{ 5, 0, 1 },
+		{ 5, 1, 1 },
+		{ 3, -5, 2 },
+		{ 3, -4, 2 },
+		{ 3, -3, 2 },
+		{ 4, -5, 2 },
+		{ 4, -4, 2 },
+		{ 4, -3, 2 },
+		{ 5, -5, 2 },
+		{ 5, -4, 2 },
+		{ 5, -3, 2 },
+		{ 7, -5, 3 },
+		{ 7, -4, 3 },
+		{ 7, -3, 3 },
+		{ 8, -5, 3 },
+		{ 8, -4, 3 },
+		{ 8, -3, 3 },
+		{ 9, -5, 3 },
+		{ 9, -4, 3 },
+		{ 9, -3, 3 },
+		{ 11, -5, 4 },
+		{ 11, -4, 4 },
+		{ 11, -3, 4 },
+		{ 12, -5, 4 },
+		{ 12, -4, 4 },
+		{ 12, -3, 4 },
+		{ 13, -5, 4 },
+		{ 13, -4, 4 },
+		{ 13, -3, 4 },
+		{ 11, -1, 5 },
+		{ 11, 0, 5 },
+		{ 11, 1, 5 },
+		{ 12, -1, 5 },
+		{ 12, 0, 5 },
+		{ 12, 1, 5 },
+		{ 13, 0, 5 },
+		{ 7, -1, 6 },
+		{ 7, 0, 6 },
+		{ 7, 1, 6 },
+		{ 8, -1, 6 },
+		{ 8, 0, 6 },
+		{ 8, 1, 6 },
+		{ 9, -1, 6 },
+		{ 9, 0, 6 },
+		{ 9, 1, 6 },
+		{ 7, 3, 7 },
+		{ 7, 4, 7 },
+		{ 7, 5, 7 },
+		{ 8, 3, 7 },
+		{ 8, 4, 7 },
+		{ 8, 5, 7 },
+		{ 9, 3, 7 },
+		{ 9, 4, 7 },
+		{ 9, 5, 7 },
+		{ 2, 0, 0 },
+		{ 4, -2, 1 },
+		{ 6, -4, 2 },
+		{ 10, -4, 3 },
+		{ 12, -2, 4 },
+		{ 10, 0, 5 },
+		{ 8, 2, 6 },
+		{ 6, 0, 1 },
+		{ 8, -2, 3 },
+		{ 4, 2, 7 },
+		{ 4, 3, 7 },
+		{ 4, 4, 7 },
+		{ 5, 4, 7 },
+		{ 6, 4, 7 },
+		{ 11, -6, 4 },
+		{ 12, -6, 4 },
+		{ 13, -6, 4 },
+		{ 9, 6, 7 },
+		{ 8, 6, 7 },
+		{ 7, 6, 7 },
+		{ 3, -6, 2 },
+		{ 4, -6, 2 }
+	};
+	static const FEdge Edges[] = {
+		{ -1, 0, 0, 1 },
+		{ -1, 0, 0, 2 },
+		{ -1, 0, 0, 3 },
+		{ 0, -1, 0, 2 },
+		{ 0, -1, 0, 3 },
+		{ 0, 1, 0, 1 },
+		{ 0, 1, 0, 2 },
+		{ 1, -1, 0, 0 },
+		{ 1, -1, 0, 3 },
+		{ 1, 1, 0, 0 },
+		{ 1, 1, 0, 1 },
+		{ 3, -1, 1, 2 },
+		{ 3, -1, 1, 3 },
+		{ 3, 1, 1, 1 },
+		{ 3, 1, 1, 2 },
+		{ 5, -1, 1, 0 },
+		{ 5, -1, 1, 3 },
+		{ 5, 1, 1, 0 },
+		{ 5, 1, 1, 1 },
+		{ 3, -5, 2, 2 },
+		{ 3, -4, 2, 2 },
+		{ 3, -3, 2, 1 },
+		{ 3, -3, 2, 2 },
+		{ 5, -5, 2, 0 },
+		{ 5, -5, 2, 3 },
+		{ 5, -3, 2, 0 },
+		{ 5, -3, 2, 1 },
+		{ 7, -5, 3, 2 },
+		{ 7, -5, 3, 3 },
+		{ 7, -3, 3, 1 },
+		{ 7, -3, 3, 2 },
+		{ 8, -5, 3, 3 },
+		{ 9, -5, 3, 0 },
+		{ 9, -5, 3, 3 },
+		{ 9, -3, 3, 0 },
+		{ 9, -3, 3, 1 },
+		{ 11, -5, 4, 2 },
+		{ 11, -3, 4, 1 },
+		{ 11, -3, 4, 2 },
+		{ 13, -5, 4, 0 },
+		{ 13, -4, 4, 0 },
+		{ 13, -3, 4, 0 },
+		{ 13, -3, 4, 1 },
+		{ 11, -1, 5, 2 },
+		{ 11, -1, 5, 3 },
+		{ 11, 1, 5, 1 },
+		{ 11, 1, 5, 2 },
+		{ 12, -1, 5, 0 },
+		{ 12, 1, 5, 0 },
+		{ 12, 1, 5, 1 },
+		{ 13, 0, 5, 0 },
+		{ 13, 0, 5, 1 },
+		{ 13, 0, 5, 3 },
+		{ 7, -1, 6, 2 },
+		{ 7, -1, 6, 3 },
+		{ 7, 1, 6, 1 },
+		{ 7, 1, 6, 2 },
+		{ 9, -1, 6, 0 },
+		{ 9, -1, 6, 3 },
+		{ 9, 1, 6, 0 },
+		{ 9, 1, 6, 1 },
+		{ 7, 3, 7, 2 },
+		{ 7, 3, 7, 3 },
+		{ 7, 5, 7, 2 },
+		{ 9, 3, 7, 0 },
+		{ 9, 3, 7, 3 },
+		{ 9, 4, 7, 0 },
+		{ 9, 5, 7, 0 },
+		{ 2, 0, 0, 1 },
+		{ 2, 0, 0, 3 },
+		{ 4, -2, 1, 0 },
+		{ 4, -2, 1, 2 },
+		{ 6, -4, 2, 1 },
+		{ 6, -4, 2, 3 },
+		{ 10, -4, 3, 1 },
+		{ 10, -4, 3, 3 },
+		{ 12, -2, 4, 0 },
+		{ 12, -2, 4, 2 },
+		{ 10, 0, 5, 1 },
+		{ 10, 0, 5, 3 },
+		{ 8, 2, 6, 0 },
+		{ 8, 2, 6, 2 },
+		{ 6, 0, 1, 1 },
+		{ 6, 0, 1, 3 },
+		{ 8, -2, 3, 0 },
+		{ 8, -2, 3, 2 },
+		{ 4, 2, 7, 0 },
+		{ 4, 2, 7, 2 },
+		{ 4, 3, 7, 0 },
+		{ 4, 3, 7, 2 },
+		{ 4, 4, 7, 1 },
+		{ 4, 4, 7, 2 },
+		{ 5, 4, 7, 1 },
+		{ 5, 4, 7, 3 },
+		{ 6, 4, 7, 1 },
+		{ 6, 4, 7, 3 },
+		{ 11, -6, 4, 2 },
+		{ 11, -6, 4, 3 },
+		{ 12, -6, 4, 3 },
+		{ 13, -6, 4, 0 },
+		{ 13, -6, 4, 3 },
+		{ 9, 6, 7, 0 },
+		{ 9, 6, 7, 1 },
+		{ 8, 6, 7, 1 },
+		{ 7, 6, 7, 1 },
+		{ 7, 6, 7, 2 },
+		{ 3, -6, 2, 2 },
+		{ 3, -6, 2, 3 },
+		{ 4, -6, 2, 0 },
+		{ 4, -6, 2, 3 }
+	};
+	static const FProp Props[] = {
+		{ TEXT("UDesk01"), 0, -0.74, 180, 0 },
+		{ TEXT("UChair01"), 0.34, -0.74, 180, 0 },
+		{ TEXT("SPillar01"), 0.94, -0.58, 0, 0 },
+		{ TEXT("SBed01"), 5.0600000000000005, -0.95, 90, 1 },
+		{ TEXT("SShelf01"), 3.05, -1.15, 90, 1 },
+		{ TEXT("SChair01"), 4.57, -0.95, 0, 1 },
+		{ TEXT("UGlassTube01"), 3.14, -5.03, 0, 2 },
+		{ TEXT("UBunker_Bed_01"), 7.05, -5.0600000000000005, -90, 3 },
+		{ TEXT("SFramePillar01"), 7.41, -4.76, 0, 3 },
+		{ TEXT("UStorage01"), 11.06, -5.98, 90, 4 },
+		{ TEXT("UHoloTube01"), 7.71, -0.24, 0, 6 },
+		{ TEXT("UGlassTube01"), 4.0, -5.03, 0, 2 },
+		{ TEXT("UBunker_Bed_01"), 8.0, -5.0600000000000005, -90, 3 },
+		{ TEXT("SFramePillar01"), 8.36, -4.76, 0, 3 },
+		{ TEXT("UStorage01"), 12.0, -5.98, 90, 4 },
+		{ TEXT("SChair01"), 12.35, -1.15, 180, 5 },
+		{ TEXT("UHoloTube01"), 8.0, -0.24, 0, 6 },
+		{ TEXT("UGlassTube01"), 4.86, -5.03, 0, 2 },
+		{ TEXT("UBunker_Bed_01"), 8.95, -5.0600000000000005, -90, 3 },
+		{ TEXT("SFramePillar01"), 9.31, -4.76, 0, 3 },
+		{ TEXT("UStorage01"), 12.94, -5.98, 90, 4 },
+		{ TEXT("UHoloTube01"), 8.29, -0.24, 0, 6 },
+		{ TEXT("STable01"), 3.09, -3.32, 90, 2 },
+		{ TEXT("UShelves01"), 10.879999999999999, -4.72, 0, 4 },
+		{ TEXT("UDesk01"), 11.48, -0.94, 0, 5 },
+		{ TEXT("SFramePillar01"), 7.64, 0, 0, 6 },
+		{ TEXT("UStorage01"), 6.84, 5.04, 90, 7 },
+		{ TEXT("SBed01"), 6.87, 3.17, 90, 7 },
+		{ TEXT("SChair01"), 7.32, 3.17, 90, 7 },
+		{ TEXT("UDesk01"), 0, 0.74, 180, 0 },
+		{ TEXT("UChair01"), 0.34, 0.74, 180, 0 },
+		{ TEXT("SPillar01"), 0.94, 0.58, 0, 0 },
+		{ TEXT("SBed01"), 5.0600000000000005, 0.95, 90, 1 },
+		{ TEXT("SShelf01"), 3.05, 1.15, 90, 1 },
+		{ TEXT("SChair01"), 4.57, 0.95, 0, 1 },
+		{ TEXT("UBunker_Bed_01"), 7.05, -2.94, 90, 3 },
+		{ TEXT("SFramePillar01"), 7.41, -3.24, 0, 3 },
+		{ TEXT("UHoloTube01"), 7.71, 0.24, 0, 6 },
+		{ TEXT("UBunker_Bed_01"), 8.0, -2.94, 90, 3 },
+		{ TEXT("SFramePillar01"), 8.36, -3.24, 0, 3 },
+		{ TEXT("SChair01"), 12.35, 1.15, 180, 5 },
+		{ TEXT("UHoloTube01"), 8.0, 0.24, 0, 6 },
+		{ TEXT("UBunker_Bed_01"), 8.95, -2.94, 90, 3 },
+		{ TEXT("SFramePillar01"), 9.31, -3.24, 0, 3 },
+		{ TEXT("UHoloTube01"), 8.29, 0.24, 0, 6 },
+		{ TEXT("STable01"), 4.91, -3.32, 90, 2 },
+		{ TEXT("UShelves01"), 13.120000000000001, -4.72, 180, 4 },
+		{ TEXT("UDesk01"), 11.48, 0.94, 0, 5 },
+		{ TEXT("SFramePillar01"), 8.36, 0, 0, 6 },
+		{ TEXT("UStorage01"), 9.16, 5.04, 90, 7 },
+		{ TEXT("SBed01"), 9.129999999999999, 3.17, 90, 7 },
+		{ TEXT("SChair01"), 8.68, 3.17, 90, 7 },
+		{ TEXT("SBin01"), 2.77, -3.55, 0, 2 },
+		{ TEXT("STable01"), 3.2, -5.93, 0, 2 },
+		{ TEXT("UBunker_Fan"), 13.05, -3.2, 180, 4 },
+		{ TEXT("UVent01"), 12.42, -4.97, 0, 4 },
+		{ TEXT("UHoloCanon"), 13, 0, 180, 5 },
+		{ TEXT("UGlassTube01"), 8, 0, 0, 6 },
+		{ TEXT("UBunkerDoor01"), 8, 6.3100000000000005, -90, 7 },
+		{ TEXT("UShelves01"), 4.08, 3.12, 0, 7 }
+	};
+	static const FMove Moves[] = {
+		{ -1.19, 0, 160, -0.31, 0, 160, 1.5, 0, 202 },
+		{ -0.81, -0.17, 160, -0.48, 0.21, 160, 0, 0.74, 122 },
+		{ 0.12, 0, 160, 2.35, 0, 160, 4, 0, 160 },
+		{ 2.46, 0, 160, 3.59, 0.13, 160, 4.93, 0.89, 125 },
+		{ 3.54, 0.3, 160, 4.15, 0.2, 160, 3.1, 1.14, 177 },
+		{ 4, 0.42, 160, 4, -1.72, 160, 4, -4, 160 },
+		{ 4, -2.05, 160, 4, -3.9, 160, 4, -5, 190 },
+		{ 2.84, -4.29, 134, 4.85, -4.29, 184, 4, -5.02, 164 },
+		{ 3.76, -4, 160, 6.140000000000001, -4, 160, 8, -4, 160 },
+		{ 5.9, -4, 160, 7.48, -4, 160, 8.42, -3.25, 180 },
+		{ 7.32, -3.96, 160, 8.78, -3.95, 160, 8, -5, 114 },
+		{ 8.55, -4, 160, 10.39, -4, 160, 12, -4, 199 },
+		{ 10.370000000000001, -4, 160, 11.87, -4, 160, 13.120000000000001, -3.2, 160 },
+		{ 11.34, -4.37, 160, 12.02, -5.29, 160, 11.1, -6, 116 },
+		{ 12, -4.52, 160, 12, -2.0300000000000002, 160, 12, 0, 160 },
+		{ 12, -2.07, 160, 12, -0.14, 160, 13, 0, 150 },
+		{ 12.41, -0.42, 160, 12.32, 0.52, 160, 11.48, 0.94, 120 },
+		{ 12.15, 0, 160, 9.72, 0, 160, 8, 0, 215 },
+		{ 9.870000000000001, 0, 160, 9.03, 0, 160, 8, 0, 210 },
+		{ 9.08, 0.89, 125, 6.98, 0.89, 222, 8, 0, 165 },
+		{ 8, 0.87, 160, 8, 2.52, 160, 8, 4, 170 },
+		{ 8, 2.31, 160, 8, 4.04, 160, 8, 6.3100000000000005, 204 },
+		{ 8.06, 4.08, 160, 6.5600000000000005, 4.08, 160, 4.01, 4, 160 },
+		{ 8, 3.96, 131, 8, 5.51, 176, 8, 6.3100000000000005, 183 }
+	};
+	static const FIntPoint Origins[] = {
+		FIntPoint(0,0),
+		FIntPoint(4,0),
+		FIntPoint(4,-4),
+		FIntPoint(8,-4),
+		FIntPoint(12,-4),
+		FIntPoint(12,0),
+		FIntPoint(8,0),
+		FIntPoint(8,4)
+	};
+	static const TCHAR* const Keys[] = {
+		TEXT("SBed01"),
+		TEXT("SBin01"),
+		TEXT("SCeiling01"),
+		TEXT("SChair01"),
+		TEXT("SDoorFrame01"),
+		TEXT("SFloor01"),
+		TEXT("SFloor02"),
+		TEXT("SFramePillar01"),
+		TEXT("SLight01"),
+		TEXT("SLight02"),
+		TEXT("SPanelDecal01"),
+		TEXT("SPanelDecal04"),
+		TEXT("SPanelDecal12"),
+		TEXT("SPanelDecal24"),
+		TEXT("SPillar01"),
+		TEXT("SShelf01"),
+		TEXT("STable01"),
+		TEXT("SWall01"),
+		TEXT("SWall02"),
+		TEXT("SWall03"),
+		TEXT("SWall04"),
+		TEXT("SWall05"),
+		TEXT("SWall06"),
+		TEXT("SWall07"),
+		TEXT("SWall08"),
+		TEXT("SWall09"),
+		TEXT("UBunkerDoor01"),
+		TEXT("UBunker_Bed_01"),
+		TEXT("UBunker_Fan"),
+		TEXT("UBunker_Floor01"),
+		TEXT("UBunker_Wall_Straight01"),
+		TEXT("UChair01"),
+		TEXT("UDesk01"),
+		TEXT("UGlassTube01"),
+		TEXT("UHoloCanon"),
+		TEXT("UHoloTube01"),
+		TEXT("ULamp01"),
+		TEXT("ULamp02"),
+		TEXT("UShelves01"),
+		TEXT("UStorage01"),
+		TEXT("UVent01")
+	};
+	static const TCHAR* const WallTypes[] = {
+		TEXT("SWall01"),
+		TEXT("SWall02"),
+		TEXT("SWall03"),
+		TEXT("SWall04"),
+		TEXT("SWall05"),
+		TEXT("SWall06"),
+		TEXT("SWall07"),
+		TEXT("SWall08"),
+		TEXT("SWall09")
+	};
+	static const TCHAR* const Titles[] = {
+		TEXT("SECURITY CHECKPOINT"),
+		TEXT("INTAKE AND PROCESSING"),
+		TEXT("RESEARCH WING"),
+		TEXT("CONTAINMENT CELLS"),
+		TEXT("MAINTENANCE"),
+		TEXT("OBSERVATION GALLERY"),
+		TEXT("REACTOR CHAMBER"),
+		TEXT("EMERGENCY EVACUATION")
+	};
+
+	struct FKit
+	{
+		AActor* Host;
+		TMap<FString, UInstancedStaticMeshComponent*> Batches;
+		double Pitch = 500.;
+		double Height = 440.;
+		int32 Instances = 0;
+		int32 Lamps = 0;
+		int32 Omitted = 0;
+		explicit FKit(AActor* InHost) : Host(InHost) {}
+
+		template<typename T> T* Node(const FVector& At)
+		{
+			T* Part = NewObject<T>(Host);
+			Part->SetupAttachment(Host->GetRootComponent());
+			Part->SetMobility(EComponentMobility::Movable);
+			Part->SetRelativeLocation(At);
+			return Part;
+		}
+
+		bool Load()
+		{
+			const auto& Packs = UPWAssetSettings::Get()->Interiors;
+			if (Packs.Num() < 2) { return false; }
+			for (const TCHAR* Key : Keys)
+			{
+				const FString Folder = FPaths::GetPath(FPaths::GetPath(Packs[Key[0] == 'S' ? 0 : 1].Map.GetLongPackageName()));
+				const FString Base = FString(TEXT("SM_")) + (Key + 1);
+				const FString Ref = Folder / TEXT("Meshes") / (Base + TEXT(".") + Base);
+				UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Ref);
+				if (!Mesh || Mesh->GetStaticMaterials().Num() == 0 || !Mesh->GetBoundingBox().IsValid)
+				{
+					UE_LOG(LogTemp, Error, TEXT("V4 missing mesh or material slots: %s"), *Ref);
+					return false;
+				}
+				auto* Group = Node<UInstancedStaticMeshComponent>(FVector::ZeroVector);
+				Group->SetStaticMesh(Mesh);
+				Group->SetCanEverAffectNavigation(false);
+				Group->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Group->RegisterComponent();
+				Batches.Add(FString(Key), Group);
+			}
+			return true;
+		}
+
+		FBox Bounds(const TCHAR* Key) const { return Batches.FindChecked(FString(Key))->GetStaticMesh()->GetBoundingBox(); }
+		FVector Size(const TCHAR* Key) const { return Bounds(Key).GetSize(); }
+		void Put(const TCHAR* Key, const FVector& At, double Yaw)
+		{
+			auto* Batch = Batches.FindChecked(FString(Key));
+			const FQuat Turn = FRotator(0,Yaw,0).Quaternion();
+			Batch->AddInstance(FTransform(Turn, At - Turn.RotateVector(Bounds(Key).GetCenter()), FVector::OneVector));
+			++Instances;
+		}
+
+		void Solid(const FVector& Where, const FVector& Span)
+		{
+			auto* Box = Node<UBoxComponent>(Where);
+			Box->InitBoxExtent(Span * .5);
+			Box->SetCollisionProfileName(TEXT("BlockAll"));
+			Box->SetGenerateOverlapEvents(false);
+			Box->RegisterComponent();
+		}
+
+		void Glow(const FVector& Where, const FLinearColor& Tint, float Power, float Range, bool Shadow)
+		{
+			auto* Light = Node<UPointLightComponent>(Where);
+			Light->SetLightColor(Tint);
+			Light->SetSourceRadius(32.f);
+			Light->SetIntensity(Power);
+			Light->SetAttenuationRadius(Range);
+			Light->SetCastShadows(Shadow);
+			Light->RegisterComponent();
+			++Lamps;
+		}
+
+		// Whole modules run past the outside of the perimeter. Only their inside faces are visible.
+		bool Deck(bool Top)
+		{
+			const TCHAR* Key = Top ? TEXT("SCeiling01") : TEXT("SFloor01");
+			const FVector D = Size(Key);
+			if (D.X < 75. || D.Y < 75. || D.Z > FMath::Max(D.X,D.Y)) { return false; }
+			const double Z = Top ? Height + D.Z*.5 : -D.Z*.5;
+			const int32 Nx = FMath::CeilToInt(15.*Pitch / D.X);
+			const int32 Ny = FMath::CeilToInt(13.*Pitch / D.Y);
+			if (Nx * Ny > 18000) { return false; }
+			for (int32 I = 0; I < Nx; ++I)
+			{
+				for (int32 J = 0; J < Ny; ++J)
+				{
+					const FVector At(-1.5*Pitch + (I+.5)*D.X, -6.5*Pitch + (J+.5)*D.Y,Z);
+					const TCHAR* Variant = Key;
+					if (!Top)
+					{
+						const TCHAR* Other = At.X > 9.5*Pitch ? TEXT("UBunker_Floor01") : TEXT("SFloor02");
+						const FVector Alt = Size(Other);
+						if ((I+J)%3 != 0 && FMath::Abs(Alt.X-D.X)<.5 && FMath::Abs(Alt.Y-D.Y)<.5) { Variant = Other; }
+					}
+					Put(Variant, Top ? At : FVector(At.X,At.Y,-Size(Variant).Z*.5),0.);
+				}
+			}
+			Solid(FVector(6.*Pitch,0,Top ? Height+15. : -15.), FVector(15.*Pitch,13.*Pitch,30.));
+			return true;
+		}
+		bool Shell()
+		{
+			const TCHAR* Basic = TEXT("SWall01");
+			const FVector D = Size(Basic);
+			const double Width = FMath::Max(D.X,D.Y);
+			if (Width < 70. || Width > 1100. || D.Z < 120. || D.Z > 1500.) { return false; }
+			const int32 Columns = FMath::Max(1,FMath::RoundToInt(520./Width));
+			Pitch = Columns * Width;
+			const int32 Rows = FMath::Max(1,FMath::CeilToInt(350./D.Z));
+			Height = Rows*D.Z;
+			if (!Deck(false) || !Deck(true)) { return false; }
+			int32 Serial = 0;
+			for (const FEdge& E : Edges)
+			{
+				const FVector Out = FRotator(0,90.*E.Face,0).Vector();
+				const FVector Along(-Out.Y,Out.X,0.);
+				const FVector Mid = FVector(E.X*Pitch,E.Y*Pitch,0) + Out * (.5*Pitch);
+				const TCHAR* Choice = WallTypes[(E.Zone*3+Serial++) % UE_ARRAY_COUNT(WallTypes)];
+				if (E.Zone == 4 || E.Zone == 6) { Choice = TEXT("UBunker_Wall_Straight01"); }
+				const FVector Alt = Size(Choice);
+				if (FMath::Abs(FMath::Max(Alt.X,Alt.Y)-Width) > 1. || FMath::Abs(Alt.Z-D.Z) > 1.) { Choice = Basic; }
+				const FVector A = Size(Choice);
+				const double Yaw = E.Face*90. + (A.Y >= A.X ? 180. : 90.);
+				const double Depth = FMath::Min(A.X,A.Y);
+				for (int32 I = 0; I < Columns; ++I)
+				{
+					for (int32 J = 0; J < Rows; ++J)
+					{
+						const FVector Where = Mid + Along*((I+.5)*Width-Pitch*.5) + FVector(0,0,(J+.5)*D.Z);
+						Put(Choice, Where + Out * (.5*Depth), Yaw);
+						if (Depth < 2.) { Put(Choice, Where + Out * (Depth+1.), Yaw+180.); }
+					}
+				}
+				Solid(Mid+Out*5.+FVector(0,0,Height*.5), E.Face%2 ? FVector(Pitch,10,Height) : FVector(10,Pitch,Height));
+				if (Serial % 3 != 0)
+				{
+					const TCHAR* Plates[] = { TEXT("SPanelDecal01"), TEXT("SPanelDecal04"), TEXT("SPanelDecal12"), TEXT("SPanelDecal24") };
+					const TCHAR* Plate = Plates[(Serial + E.Zone) % 4];
+					const FVector PlateSize = Size(Plate);
+					if (PlateSize.Z < .54*Height && PlateSize.GetMax() < Pitch*.84 && FMath::Min(PlateSize.X,PlateSize.Y)<25.)
+					{
+						const double Facing = E.Face*90. + (PlateSize.Y >= PlateSize.X ? 180. : 90.);
+						Put(Plate,Mid+FVector(0,0,Height*.42)-Out*(2.+.5*FMath::Min(PlateSize.X,PlateSize.Y)),Facing);
+					}
+				}
+			}
+			// Portal frames only span straight links, leaving the ring and crossways unobstructed.
+			const TCHAR* Portal = TEXT("SDoorFrame01");
+			const FVector Frame = Size(Portal);
+			const double Span = FMath::Max(Frame.X,Frame.Y);
+			if (Span>=Pitch*.68 && Span<=Pitch*1.12 && Frame.Z>=285. && Frame.Z<=Height+5.)
+			{
+				const FVector Crossings[] = { {2,0,0},{4,-2,90},{6,-4,0},{10,-4,0},{12,-2,90},{10,0,0},{8,2,90},{6,0,0},{8,-2,90},{4,2,90},{6,4,0} };
+				for (const FVector& Gate : Crossings)
+				{
+					Put(Portal, FVector(Gate.X*Pitch,Gate.Y*Pitch,Frame.Z*.5), Gate.Z+(Frame.Y>=Frame.X ? 0. : 90.));
+				}
+			}
+
+			return true;
+		}
+
+		void Dress()
+		{
+			for (const FProp& P : Props)
+			{
+				const FVector Raw = Size(P.Key);
+				const FVector D = FMath::Abs(P.Yaw)==90. ? FVector(Raw.Y,Raw.X,Raw.Z) : Raw;
+				const FVector At(P.X*Pitch,P.Y*Pitch,D.Z*.5);
+				bool Fits = D.Z < Height && D.GetMax() < 1.65*Pitch;
+				for (const FMove& M : Moves)
+				{
+					const FVector Start(M.X*Pitch,M.Y*Pitch,M.Z);
+					const FVector End(M.EX*Pitch,M.EY*Pitch,M.EZ);
+					const FVector Gap = FMath::ClosestPointOnSegment(At,Start,End)-At;
+					if (FMath::LineBoxIntersection(FBox::BuildAABB(At,D*.5+FVector(24.)),Start,End,End-Start)) { Fits=false; }
+					if (FMath::Abs(Gap.X)<D.X*.5+24. && FMath::Abs(Gap.Y)<D.Y*.5+24. && Gap.Z<D.Z*.5+25.) { Fits = false; }
+				}
+				if (!Fits)
+				{
+					UE_LOG(LogTemp, Display, TEXT("V4 clearance omitted %s in %d"), P.Key, P.Zone+1);
+					++Omitted;
+					continue;
+				}
+				Put(P.Key,At,P.Yaw);
+				if (D.GetMin()>5.) { Solid(At,D*.93); }
+			}
+		}
+
+		void Illuminate()
+		{
+			const FLinearColor Hue[] = {
+				{1.f,.48f,.17f},{.26f,.68f,1.f},{.11f,1.f,.82f},{.78f,.15f,1.f},
+				{1.f,.31f,.08f},{.2f,.51f,1.f},{1.f,.17f,.028f},{1.f,.05f,.03f}
+			};
+			for (const FTile& T : Tiles)
+			{
+				const FVector Ceiling(T.X*Pitch,T.Y*Pitch,Height);
+				const bool Focus = T.X==Origins[T.Zone].X && T.Y==Origins[T.Zone].Y;
+				const bool Cool = (T.X+T.Y)%2 == 0;
+				const TCHAR* Fixture = T.Zone>=4 ? (Cool ? TEXT("ULamp01") : TEXT("ULamp02")) : (Cool ? TEXT("SLight01") : TEXT("SLight02"));
+				const FVector D = Size(Fixture);
+				if (D.Z < Height*.31 && D.GetMax() < Pitch) { Put(Fixture,Ceiling-FVector(0,0,D.Z*.5),T.Zone%2*90.); }
+				const FLinearColor Tint = Cool ? FLinearColor(.69f,.84f,1.f) : Hue[T.Zone];
+				Glow(Ceiling-FVector(0,0,FMath::Clamp(D.Z+25.,60.,Height*.38)), Tint, Focus ? 6100.f : 2700.f, float(Pitch*1.33), Focus);
+				if (Focus)
+				{
+					const FVector Accent(T.X*Pitch,T.Y*Pitch,85.);
+					Glow(Accent + FVector(0,.44*Pitch,0),Hue[T.Zone],1450.f,float(Pitch*.87),false);
+					Glow(Accent - FVector(0,.44*Pitch,0),Hue[T.Zone],1450.f,float(Pitch*.87),false);
+				}
+			}
+			for (int32 K=0; K<8; ++K)
+			{
+				const FEdge* Nearest = nullptr;
+				double Best = 1.e12;
+				for (const FEdge& E : Edges)
+				{
+					if (E.Zone != K) { continue; }
+					const double Score = FMath::Square(double(E.X-Origins[K].X))+FMath::Square(double(E.Y-Origins[K].Y))+(E.Face==0 ? 0. : .3);
+					if (Score < Best) { Nearest=&E; Best=Score; }
+				}
+				if (!Nearest) { continue; }
+				const FVector Normal = FRotator(0,90.*Nearest->Face,0).Vector();
+				const FVector At = FVector(Nearest->X*Pitch,Nearest->Y*Pitch,Height*.71)+Normal*(Pitch*.5-6.);
+				auto* Sign = Node<UTextRenderComponent>(At);
+				Sign->SetRelativeRotation((-Normal).Rotation());
+				Sign->SetHorizontalAlignment(EHTA_Center);
+				Sign->SetWorldSize(float(FMath::Min(Pitch/17.,32.)));
+				Sign->SetTextRenderColor(FColor(255,205,142));
+				Sign->SetText(FText::FromString(FString::Printf(TEXT("%02d   /   %s"),K+1,Titles[K])));
+				Sign->RegisterComponent();
+			}
+		}
+	};
+}
+
+
+void APWFractureMode::StartModularOmega()
+{
+	using namespace PWOmegaFour;
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	ACharacter* Hero = PC ? Cast<ACharacter>(PC->GetPawn()) : nullptr;
+	AActor* Host = GetWorld()->SpawnActor<AActor>();
+	if (!Host || !Hero || !APWPlayerState::IsAjaxPreview() || !Hero->GetMesh() || !Hero->GetMesh()->GetSkeletalMeshAsset()
+		|| Hero->GetMesh()->GetSkeletalMeshAsset() != UPWAssetSettings::Get()->PreviewHero.LoadSynchronous())
+	{
+		UE_LOG(LogTemp, Error, TEXT("V4 Ajax preview failed to initialize"));
+		FinishOmegaTour();
+		return;
+	}
+	auto* SceneRoot = NewObject<USceneComponent>(Host);
+	Host->SetRootComponent(SceneRoot);
+	SceneRoot->SetMobility(EComponentMobility::Movable);
+	SceneRoot->RegisterComponent();
+	FKit Kit(Host);
+	if (!Kit.Load() || !Kit.Shell())
+	{
+		UE_LOG(LogTemp, Error, TEXT("V4 cannot assemble native modules. Check the mesh pack and dimensions."));
+		FinishOmegaTour();
+		return;
+	}
+	Kit.Dress();
+	Kit.Illuminate();
+	if (APostProcessVolume* Look = GetWorld()->SpawnActor<APostProcessVolume>())
+	{
+		Look->bUnbound = true;
+		FPostProcessSettings& Grade = Look->Settings;
+		Grade.bOverride_AutoExposureMinBrightness = Grade.bOverride_AutoExposureMaxBrightness = true;
+		Grade.AutoExposureMinBrightness = Grade.AutoExposureMaxBrightness = .86f;
+		Grade.bOverride_BloomIntensity = true;
+		Grade.BloomIntensity = .24f;
+	}
+	int32 FirstKit = 0;
+	int32 SecondKit = 0;
+	for (const auto& Pair : Kit.Batches)
+	{
+		const int32 Count = Pair.Value->GetInstanceCount();
+		if (Pair.Key.StartsWith(TEXT("S"))) { FirstKit += Count; } else { SecondKit += Count; }
+		UE_LOG(LogTemp, Display, TEXT("V4 module %s count=%d size=%s"), *Pair.Key, Count, *Kit.Size(*Pair.Key).ToString());
+	}
+	if (!FirstKit || !SecondKit) { FinishOmegaTour(); return; }
+	for (const FMove& M : Moves)
+	{
+		BlacksiteFrom.Add(FVector(M.X*Kit.Pitch,M.Y*Kit.Pitch,M.Z));
+		BlacksiteTo.Add(FVector(M.EX*Kit.Pitch,M.EY*Kit.Pitch,M.EZ));
+		BlacksiteAim.Add(FVector(M.TX*Kit.Pitch,M.TY*Kit.Pitch,M.TZ));
+	}
+	ModularPitch = Kit.Pitch;
+	BlacksiteEntry = FVector(-Kit.Pitch,0,115);
+	RecallBlacksite();
+	bZoneReady = true;
+	UE_LOG(LogTemp, Display, TEXT("Blacksite V4 assembled pitch=%.1f height=%.1f SciFi=%d Underground=%d lamps=%d omitted=%d shots=%d"), Kit.Pitch, Kit.Height, FirstKit, SecondKit, Kit.Lamps, Kit.Omitted, BlacksiteFrom.Num());
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWRecordOmega"))) { StartOmegaTour(); return; }
+	ShowMessage(TEXT("BLACKSITE OMEGA    /    01   SECURITY     |     Home: entrance"),FLinearColor(1.f,.58f,.21f),6.f);
+	LastRoom = 0;
+	GetWorldTimerManager().SetTimer(FractureTimer,this,&APWFractureMode::TrackModularOmega,.08f,true);
+}
+
+void APWFractureMode::TrackModularOmega()
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (!PC || !PC->GetPawn()) { return; }
+	const FVector Here = PC->GetPawn()->GetActorLocation();
+	if (PC->IsInputKeyDown(EKeys::Home) || Here.Z < -200.) { RecallBlacksite(); return; }
+	for (const auto& T : PWOmegaFour::Tiles)
+	{
+		if (T.X==FMath::RoundToInt(Here.X/ModularPitch) && T.Y==FMath::RoundToInt(Here.Y/ModularPitch))
+		{
+			if (T.Zone!=LastRoom)
+			{
+				LastRoom=T.Zone;
+				ShowMessage(FString::Printf(TEXT("%02d    /    %s"), T.Zone+1, PWOmegaFour::Titles[T.Zone]), FLinearColor(.47f,.85f,1.f), 2.2f);
+			}
+			break;
+		}
+	}
+}
+

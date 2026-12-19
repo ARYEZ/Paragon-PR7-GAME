@@ -406,3 +406,7 @@ Use Record Blacksite Omega.cmd in the recorder kit. It supplies -PWRecordOmega w
 ### Blacksite Omega V3 (optional Windows preview)
 
 Use Play Blacksite Omega V3.cmd with both original indoor packs. Page Down transfers from Intake to Lower Lab, Page Up returns and Home recalls Ajax. The private kit loads the configured first and second Interiors maps directly with PWFractureMode, -PWBlacksiteV3 -PWAjax -PWPsychicPreview. Authored mesh transforms, materials, lamp properties and post-process volumes stay in the level. Static lamps become movable in memory for Lumen. No replacement rooms are generated. Record Blacksite Omega V3.cmd records twelve views per map with the timed stereo mix. The recorder uses separate 1800-frame passes. Add -PWSelfTest to a play run to check the active wing.
+
+### Blacksite Omega V4 modular preview
+
+Run Play Blacksite Omega V4.cmd from the V4 kit. PWFractureMode builds an original eight-sector layout in /Engine/Maps/Entry with -PWPsychicPreview -PWAjax -PWBlacksiteV4. The first two interior settings supply the pack roots. No demonstration levels are opened. The builder reads actual bounds, places native-size meshes, and logs per-module counts. Use Home for the entrance. The recorder follows 24 camera moves in a single 3600-frame pass with the original environmental mix. Use -PWSelfTest on the play launch to check readiness. The optional kit requires installed packs and leaves normal play alone.
