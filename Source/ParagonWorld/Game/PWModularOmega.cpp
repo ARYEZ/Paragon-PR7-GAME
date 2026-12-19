@@ -2,6 +2,8 @@
 #include "Core/PWAssetSettings.h"
 #include "Game/PWPlayerState.h"
 #include "Engine/World.h"
+#include "Particles/ParticleSystem.h"
+#include "Particles/ParticleSystemComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/PostProcessVolume.h"
 #include "Components/StaticMeshComponent.h"
@@ -240,18 +242,15 @@ namespace PWOmegaFour
 		{ TEXT("SBed01"), 5.0600000000000005, -0.95, 90, 1 },
 		{ TEXT("SShelf01"), 3.05, -1.15, 90, 1 },
 		{ TEXT("SChair01"), 4.57, -0.95, 0, 1 },
-		{ TEXT("UGlassTube01"), 3.18, -5.32, 0, 2 },
 		{ TEXT("UBunker_Bed_01"), 7.05, -5.0600000000000005, -90, 3 },
 		{ TEXT("SFramePillar01"), 7.41, -4.76, 0, 3 },
 		{ TEXT("UStorage01"), 11.06, -5.98, 90, 4 },
 		{ TEXT("UHoloTube01"), 7.68, -0.6, 0, 6 },
-		{ TEXT("UGlassTube01"), 4.0, -5.32, 0, 2 },
 		{ TEXT("UBunker_Bed_01"), 8.0, -5.0600000000000005, -90, 3 },
 		{ TEXT("SFramePillar01"), 8.36, -4.76, 0, 3 },
 		{ TEXT("UStorage01"), 12.0, -5.98, 90, 4 },
 		{ TEXT("SChair01"), 12.35, -1.15, 180, 5 },
 		{ TEXT("UHoloTube01"), 8.0, -0.6, 0, 6 },
-		{ TEXT("UGlassTube01"), 4.82, -4.9399999999999995, 0, 2 },
 		{ TEXT("UBunker_Bed_01"), 8.95, -5.0600000000000005, -90, 3 },
 		{ TEXT("SFramePillar01"), 9.31, -4.76, 0, 3 },
 		{ TEXT("UStorage01"), 12.94, -5.98, 90, 4 },
@@ -259,7 +258,23 @@ namespace PWOmegaFour
 		{ TEXT("STable01"), 3.09, -3.32, 90, 2 },
 		{ TEXT("UShelves01"), 10.879999999999999, -4.72, 0, 4 },
 		{ TEXT("UDesk01"), 11.48, -0.94, 0, 5 },
-		{ TEXT("SFramePillar01"), 7.64, 0, 0, 6 },
+		{ TEXT("UGlassTube01"), 7.715, 0, 0, 6 },
+		{ TEXT("UGlassTube01"), 3.715, -4.9399999999999995, 0, 2 },
+		{ TEXT("UDesk01"), 3.14, -4.97, 90, 2 },
+		{ TEXT("UShelves01"), 2.71, -3.74, 90, 2 },
+		{ TEXT("UStorage01"), 0.92, -1.29, 0, 0 },
+		{ TEXT("UStorage01"), 11.05, -1.23, 0, 5 },
+		{ TEXT("UDesk01"), 7.03, -0.53, 90, 6 },
+		{ TEXT("UVent01"), 7.23, -0.53, 0, 6 },
+		{ TEXT("UShelves01"), 6.77, 5.85, 90, 7 },
+		{ TEXT("UStorage01"), 4.39, -1.35, 0, 1 },
+		{ TEXT("UVent01"), 11.67, -5.3100000000000005, 0, 4 },
+		{ TEXT("SShelf01"), 10.9, -1.36, 0, 5 },
+		{ TEXT("UStorage01"), 4.65, -1.35, 0, 1 },
+		{ TEXT("SShelf01"), 11.2, -1.36, 0, 5 },
+		{ TEXT("UStorage01"), 4.91, -1.35, 0, 1 },
+		{ TEXT("UVent01"), 12.33, -5.3100000000000005, 0, 4 },
+		{ TEXT("SShelf01"), 11.5, -1.36, 0, 5 },
 		{ TEXT("UStorage01"), 6.84, 5.04, 90, 7 },
 		{ TEXT("SBed01"), 6.87, 3.17, 90, 7 },
 		{ TEXT("SChair01"), 7.32, 3.17, 90, 7 },
@@ -282,16 +297,30 @@ namespace PWOmegaFour
 		{ TEXT("STable01"), 4.91, -3.32, 90, 2 },
 		{ TEXT("UShelves01"), 13.120000000000001, -4.72, 180, 4 },
 		{ TEXT("UDesk01"), 11.48, 0.94, 0, 5 },
-		{ TEXT("SFramePillar01"), 8.36, 0, 0, 6 },
+		{ TEXT("UGlassTube01"), 8.285, 0, 180, 6 },
+		{ TEXT("UGlassTube01"), 4.285, -4.9399999999999995, 180, 2 },
+		{ TEXT("UDesk01"), 4.86, -4.97, 90, 2 },
+		{ TEXT("UShelves01"), 5.29, -3.74, 90, 2 },
+		{ TEXT("UStorage01"), 0.92, 1.29, 0, 0 },
+		{ TEXT("UStorage01"), 11.05, 1.23, 0, 5 },
+		{ TEXT("UDesk01"), 8.97, 0.53, 90, 6 },
+		{ TEXT("UVent01"), 8.77, 0.53, 0, 6 },
+		{ TEXT("UShelves01"), 9.23, 5.85, 90, 7 },
+		{ TEXT("UStorage01"), 4.39, 1.35, 0, 1 },
+		{ TEXT("UVent01"), 11.67, -2.69, 0, 4 },
+		{ TEXT("SShelf01"), 10.9, 1.36, 0, 5 },
+		{ TEXT("UStorage01"), 4.65, 1.35, 0, 1 },
+		{ TEXT("SShelf01"), 11.2, 1.36, 0, 5 },
+		{ TEXT("UStorage01"), 4.91, 1.35, 0, 1 },
+		{ TEXT("UVent01"), 12.33, -2.69, 0, 4 },
+		{ TEXT("SShelf01"), 11.5, 1.36, 0, 5 },
 		{ TEXT("UStorage01"), 9.16, 5.04, 90, 7 },
 		{ TEXT("SBed01"), 9.129999999999999, 3.17, 90, 7 },
 		{ TEXT("SChair01"), 8.68, 3.17, 90, 7 },
 		{ TEXT("SBin01"), 2.77, -3.55, 0, 2 },
 		{ TEXT("STable01"), 3.2, -5.93, 0, 2 },
-		{ TEXT("UBunker_Fan"), 13.05, -3.2, 180, 4 },
 		{ TEXT("UVent01"), 12.42, -4.97, 0, 4 },
 		{ TEXT("UHoloCanon"), 13, 0, 180, 5 },
-		{ TEXT("UGlassTube01"), 8, 0, 0, 6 },
 		{ TEXT("UBunkerDoor01"), 8, 6.41, 180, 7 },
 		{ TEXT("UShelves01"), 4.08, 3.12, 0, 7 }
 	};
@@ -305,16 +334,16 @@ namespace PWOmegaFour
 		{ 4, -2.05, 160, 4, -3.9, 160, 4, -5, 190 },
 		{ 2.84, -4.29, 134, 4.85, -4.29, 184, 4, -5.02, 164 },
 		{ 3.76, -4, 160, 6.140000000000001, -4, 160, 8, -4, 160 },
-		{ 5.9, -4, 160, 7.48, -4, 160, 8.42, -3.25, 180 },
+		{ 5.9, -4, 160, 7.48, -4, 160, 8.42, -3.25, 140 },
 		{ 7.32, -3.96, 160, 8.78, -3.95, 160, 8, -5, 114 },
 		{ 8.55, -4, 160, 10.39, -4, 160, 12, -4, 199 },
 		{ 10.370000000000001, -4, 160, 11.87, -4, 160, 13.120000000000001, -3.2, 160 },
-		{ 11.34, -4.37, 160, 12.02, -5.29, 160, 11.1, -6, 116 },
+		{ 11.34, -4.37, 160, 12.02, -4.98, 160, 11.1, -6, 116 },
 		{ 12, -4.52, 160, 12, -2.0300000000000002, 160, 12, 0, 160 },
 		{ 12, -2.07, 160, 12, -0.14, 160, 13, 0, 150 },
 		{ 12.41, -0.42, 160, 12.32, 0.52, 160, 11.48, 0.94, 120 },
 		{ 12.15, 0, 160, 9.72, 0, 160, 8, 0, 215 },
-		{ 9.870000000000001, 0, 160, 9.03, 0, 160, 8, 0, 210 },
+		{ 9.870000000000001, 0, 160, 9.03, 0, 160, 8, 0, 165 },
 		{ 9.08, 0.89, 125, 6.98, 0.89, 222, 8, 0, 165 },
 		{ 8, 0.87, 160, 8, 2.52, 160, 8, 4, 170 },
 		{ 8, 2.31, 160, 8, 4.04, 160, 8, 6.3100000000000005, 204 },
@@ -334,18 +363,10 @@ namespace PWOmegaFour
 	static const TCHAR* const Keys[] = {
 		TEXT("SBed01"),
 		TEXT("SBin01"),
-		TEXT("SCeiling01"),
 		TEXT("SChair01"),
-		TEXT("SDoorFrame01"),
-		TEXT("SFloor01"),
-		TEXT("SFloor02"),
 		TEXT("SFramePillar01"),
-		TEXT("SLight01"),
 		TEXT("SLight02"),
 		TEXT("SPanelDecal01"),
-		TEXT("SPanelDecal04"),
-		TEXT("SPanelDecal12"),
-		TEXT("SPanelDecal24"),
 		TEXT("SPillar01"),
 		TEXT("SShelf01"),
 		TEXT("STable01"),
@@ -353,14 +374,11 @@ namespace PWOmegaFour
 		TEXT("SWall02"),
 		TEXT("SWall03"),
 		TEXT("SWall04"),
-		TEXT("SWall05"),
 		TEXT("SWall06"),
-		TEXT("SWall07"),
-		TEXT("SWall08"),
-		TEXT("SWall09"),
 		TEXT("UBunkerDoor01"),
 		TEXT("UBunker_Bed_01"),
 		TEXT("UBunker_Fan"),
+		TEXT("UBunker_FanFrame"),
 		TEXT("UBunker_Floor01"),
 		TEXT("UBunker_Wall_Straight01"),
 		TEXT("UChair01"),
@@ -372,18 +390,16 @@ namespace PWOmegaFour
 		TEXT("ULamp02"),
 		TEXT("UShelves01"),
 		TEXT("UStorage01"),
-		TEXT("UVent01")
+		TEXT("UStorage01_Door"),
+		TEXT("UVent01"),
+		TEXT("UWires01")
 	};
 	static const TCHAR* const WallTypes[] = {
 		TEXT("SWall01"),
 		TEXT("SWall02"),
 		TEXT("SWall03"),
 		TEXT("SWall04"),
-		TEXT("SWall05"),
-		TEXT("SWall06"),
-		TEXT("SWall07"),
-		TEXT("SWall08"),
-		TEXT("SWall09")
+		TEXT("SWall06")
 	};
 	static const TCHAR* const Titles[] = {
 		TEXT("SECURITY CHECKPOINT"),
@@ -417,10 +433,169 @@ namespace PWOmegaFour
 			return Part;
 		}
 
+		TArray<UMaterialInterface*> Finishes;
+		UStaticMesh* Pipes = nullptr;
+		UStaticMesh* Cabinet = nullptr;
+		UStaticMesh* Device = nullptr;
+		int32 Gates = 0;
+		int32 Vents = 0;
+		int32 Effects = 0;
+		int32 Panels = 0;
+
+		void Ambient(const TCHAR* Asset, const FVector& At, float Scale)
+		{
+			if (UParticleSystem* System = LoadObject<UParticleSystem>(nullptr,Asset))
+			{
+				auto* FX = Node<UParticleSystemComponent>(At);
+				FX->SetTemplate(System);
+				FX->SetRelativeScale3D(FVector(Scale));
+				FX->RegisterComponent();
+				++Effects;
+			}
+		}
+
+		void Label(const FVector& At, double Yaw, const TCHAR* Message, float Scale, FColor Color)
+		{
+			auto* Lettering = Node<UTextRenderComponent>(At);
+			Lettering->SetRelativeRotation(FRotator(0,Yaw,0));
+			Lettering->SetHorizontalAlignment(EHTA_Center);
+			Lettering->SetWorldSize(Scale);
+			Lettering->SetTextRenderColor(Color);
+			Lettering->SetText(FText::FromString(Message));
+			Lettering->RegisterComponent();
+		}
+
+		void Hardware(UStaticMesh* Mesh, const FVector& At, double Yaw, double Limit, bool OnFloor)
+		{
+			if (!Mesh) { return; }
+			const FBox Box = Mesh->GetBoundingBox();
+			if (!Box.IsValid || Box.GetSize().GetMax() > Limit)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("Omega5 utility too large %s size=%s"), *Mesh->GetName(), *Box.GetSize().ToString());
+				return;
+			}
+			FRotator Orientation(0,Yaw,0);
+			if (Mesh == Pipes)
+			{
+				const FVector Span = Box.GetSize();
+				if (Span.Z>FMath::Max(Span.X,Span.Y)) { Orientation.Pitch=90.; }
+				else if (Span.Y>Span.X) { Orientation.Yaw+=90.; }
+			}
+			const FQuat Facing = Orientation.Quaternion();
+			auto* Part = Node<UStaticMeshComponent>(At + FVector(0,0,OnFloor ? Box.GetExtent().Z : 0.) - Facing.RotateVector(Box.GetCenter()));
+			Part->SetRelativeRotation(Facing);
+			Part->SetStaticMesh(Mesh);
+			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Part->SetCanEverAffectNavigation(false);
+			Part->RegisterComponent();
+			UE_LOG(LogTemp, Display, TEXT("Omega5 utility %s"), *Mesh->GetName());
+		}
+
+		void Services()
+		{
+			const FColor Amber(255,166,70);
+			const FColor Ice(132,226,255);
+			const TCHAR* Steam = TEXT("/Game/InfinityBladeEffects/Effects/FX_Ambient/Steam/P_VentSteam.P_VentSteam");
+			const TCHAR* Dust = TEXT("/Game/InfinityBladeEffects/Effects/FX_Ambient/Fog/P_Dust_light.P_Dust_light");
+			// Each entry is a six metre link with two recessed ribs and a clear central lane.
+			const FVector Links[] = { {2,0,0},{4,-2,90},{6,-4,0},{10,-4,0},{12,-2,90},{10,0,0},{8,2,90},{6,0,0},{8,-2,90},{4,2,90},{6,4,0} };
+			for (const FVector& Link : Links)
+			{
+				const FVector Base(Link.X*Pitch,Link.Y*Pitch,0);
+				const FVector Forward = FRotator(0,Link.Z,0).Vector();
+				const FVector Right(-Forward.Y,Forward.X,0);
+				for (int32 Side : {-1,1})
+				{
+					const FVector End = Base + Forward*(Side*205.);
+					for (int32 Hand : {-1,1})
+					{
+						const FVector Post = End + Right*(Hand*245.);
+						Put(TEXT("SFramePillar01"),Post+FVector(0,0,150),Link.Z);
+						Solid(Post+FVector(0,0,150),Link.Z==0 ? FVector(54,99,300) : FVector(99,54,300));
+						Put(TEXT("SFramePillar01"),End+Right*(Hand*150.)+FVector(0,0,328),Link.Z+90.,90.);
+						Put(TEXT("ULamp02"),Post-Right*(Hand*69.)+FVector(0,0,270),Link.Z);
+					}
+					Label(End+Forward*(Side*51.)+FVector(0,0,318),Link.Z+(Side<0 ? 180. : 0.),TEXT("CAUTION     //     PRESSURE SEAL"),14.f,Amber);
+					Solid(End+FVector(0,0,328),Link.Z==0 ? FVector(99,600,54) : FVector(600,99,54));
+				}
+				++Gates;
+				Glow(Base+FVector(0,0,260),FLinearColor(1.f,.105f,.022f),1850.f,390.f,false,true);
+				for (int32 Side : {-1,1})
+				{
+					const FVector Rail = Base+Right*(Side*174.)+FVector(0,0,460);
+					Hardware(Pipes,Rail,Link.Z,410.,false);
+					const FVector Wire = Size(TEXT("UWires01"));
+					if (Wire.Z<170. && FMath::Min(Wire.X,Wire.Y)<200. && Wire.GetMax()<600.)
+					{
+						Put(TEXT("UWires01"),Rail+FVector(0,0,92.-Wire.Z*.5),Link.Z+(Wire.Y>Wire.X ? 90. : 0.));
+					}
+				}
+				Hardware(Cabinet,Base+Right*220.,Link.Z-90.,150.,true);
+				Put(TEXT("UStorage01"),Base-Right*247.+FVector(0,0,105),Link.Z+90.);
+				Solid(Base-Right*247.+FVector(0,0,105),FVector(68,68,210));
+				Put(TEXT("UVent01"),Base+FVector(0,0,Height-38.),Link.Z);
+			}
+			for (int32 K=0; K<8; ++K)
+			{
+				const FVector Hub(Origins[K].X*Pitch,Origins[K].Y*Pitch,0);
+				const double Sign = K%2 ? -1. : 1.;
+				const FVector Duct = Hub+FVector(408.,Sign*395.,Height-16.);
+				Put(TEXT("UBunker_Fan"),Duct,0,0,90.);
+				const FVector Rim = Size(TEXT("UBunker_FanFrame"));
+				if (Rim.GetMax()<390. && Rim.Y<110.) { Put(TEXT("UBunker_FanFrame"),Duct+FVector(0,0,8.-Rim.Y*.5),0,0,90.); }
+				++Vents;
+				// A second grille on the machinery wall anchors the maintenance camera.
+				if (K==4)
+				{
+					const FVector Intake = Hub+FVector(838.,480.,196.);
+					Put(TEXT("UBunker_Fan"),Intake,90.);
+					if (Rim.GetMax()<390. && Rim.Y<110.) { Put(TEXT("UBunker_FanFrame"),Intake,90.); }
+					Label(Intake+FVector(-63.,0,145.),180.,TEXT("EXHAUST    /    05"),22.f,Amber);
+				}
+				if (K==4 || K==6 || K==7) { Ambient(Steam,Duct-FVector(0,0,105),.48f); }
+				if (K!=2) { Ambient(Dust,Hub+FVector(-190,170,125),.38f); }
+			}
+			// Paired curved housings enclose the lab specimens and reactor.
+			for (int32 K : {2,6})
+			{
+				const FVector Hub(Origins[K].X*Pitch,(Origins[K].Y-(K==2 ? .94 : 0.))*Pitch,0);
+				for (int32 J=-1; J<=1; ++J)
+				{
+					const FVector Core = Hub+FVector(168.*J,0,0);
+					Put(TEXT("UHoloTube01"),Core+FVector(0,0,75),0);
+					Put(TEXT("UHoloCanon"),Core+FVector(0,0,162),90.);
+					if (K==6) { Put(TEXT("UHoloTube01"),Core+FVector(0,0,249),180.,180.); }
+				}
+				const FVector Front = Hub+FVector(0,307,0);
+				Label(Front+FVector(0,0,272),90.,K==2 ? TEXT("R-03    /    QUARANTINE") : TEXT("CORE 07    /    OVERLOAD"),19.f,K==2 ? Ice : Amber);
+				Glow(Hub+FVector(0,0,195),K==2 ? FLinearColor(.05f,.88f,1.f) : FLinearColor(1.f,.14f,.025f),5300.f,605.f,true);
+				if (K==6)
+				{
+					for (int32 Side : {-1,1})
+					{
+						Ambient(Steam,Hub+FVector(Side*460.,Side*318.,80.),.42f);
+						Put(TEXT("UBunker_Fan"),Hub+FVector(0,Side*302.,112),Side>0 ? 0. : 180.);
+					}
+				}
+			}
+			Label(FVector(8*Pitch,6.41*Pitch-34.,400),-90.,TEXT("EVAC 08    /    SEAL LOCKED"),25.f,Amber);
+		}
+
 		bool Load()
 		{
 			const auto& Packs = UPWAssetSettings::Get()->Interiors;
 			if (Packs.Num() < 2) { return false; }
+			const FString Underground = FPaths::GetPath(FPaths::GetPath(Packs[1].Map.GetLongPackageName()));
+			for (const TCHAR* Suffix : {TEXT("B"),TEXT("C"),TEXT("D"),TEXT("E")})
+			{
+				const FString Name = FString(TEXT("MI_BunkerFloor01"))+Suffix;
+				const FString Asset = Underground / TEXT("Materials/Tileable") / (Name+TEXT(".")+Name);
+				if (auto* Surface = LoadObject<UMaterialInterface>(nullptr,*Asset)) { Finishes.Add(Surface); }
+			}
+			if (Finishes.Num()!=4) { UE_LOG(LogTemp, Error, TEXT("Omega5 requires all four bunker finishes")); return false; }
+			Pipes = LoadObject<UStaticMesh>(nullptr,TEXT("/Game/PW/Props/SM_PropPipes.SM_PropPipes"));
+			Cabinet = LoadObject<UStaticMesh>(nullptr,TEXT("/Game/PW/Props/SM_PropCabinet.SM_PropCabinet"));
+			Device = LoadObject<UStaticMesh>(nullptr,TEXT("/Game/PW/Props/SM_PropDevice.SM_PropDevice"));
 			for (const TCHAR* Key : Keys)
 			{
 				const FString Folder = FPaths::GetPath(FPaths::GetPath(Packs[Key[0] == 'S' ? 0 : 1].Map.GetLongPackageName()));
@@ -429,7 +604,7 @@ namespace PWOmegaFour
 				UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Ref);
 				if (!Mesh || Mesh->GetStaticMaterials().Num() == 0 || !Mesh->GetBoundingBox().IsValid)
 				{
-					UE_LOG(LogTemp, Error, TEXT("V4 missing mesh or material slots: %s"), *Ref);
+					UE_LOG(LogTemp, Error, TEXT("V5 missing mesh or material slots: %s"), *Ref);
 					return false;
 				}
 				Meshes.Add(FString(Key), Mesh);
@@ -439,11 +614,11 @@ namespace PWOmegaFour
 					UMaterialInterface* Mat = Mesh->GetMaterial(Slot);
 					if (!Mat || Mat == UMaterial::GetDefaultMaterial(MD_Surface))
 					{
-						UE_LOG(LogTemp, Warning, TEXT("Omega41 missing/default material %s slot=%d"), *Ref, Slot);
+						UE_LOG(LogTemp, Warning, TEXT("Omega5 missing/default material %s slot=%d"), *Ref, Slot);
 					}
 					else
 					{
-						UE_LOG(LogTemp, Display, TEXT("Omega41 material %s slot=%d %s"), Key, Slot, *Mat->GetPathName());
+						UE_LOG(LogTemp, Display, TEXT("Omega5 material %s slot=%d %s"), Key, Slot, *Mat->GetPathName());
 					}
 				}
 			}
@@ -452,19 +627,20 @@ namespace PWOmegaFour
 
 		FBox Bounds(const TCHAR* Key) const { return Meshes.FindChecked(FString(Key))->GetBoundingBox(); }
 		FVector Size(const TCHAR* Key) const { return Bounds(Key).GetSize(); }
-		void Put(const TCHAR* Key, const FVector& At, double Yaw, double Tilt = 0.)
+		void Put(const TCHAR* Key, const FVector& At, double Yaw, double Tilt = 0., double Bank = 0., UMaterialInterface* Finish = nullptr)
 		{
 			// Keep the native material path even for packs without instanced shader permutations.
-			const FQuat Turn = FRotator(Tilt,Yaw,0).Quaternion();
+			const FQuat Turn = FRotator(Tilt,Yaw,Bank).Quaternion();
 			auto* Part = Node<UStaticMeshComponent>(At - Turn.RotateVector(Bounds(Key).GetCenter()));
 			Part->SetRelativeRotation(Turn);
 			Part->SetStaticMesh(Meshes.FindChecked(FString(Key)));
+			if (Finish) { Part->SetMaterial(0,Finish); }
 			Part->SetCanEverAffectNavigation(false);
 			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Part->RegisterComponent();
 			if (!Part->IsRegistered())
 			{
-				UE_LOG(LogTemp, Error, TEXT("Omega41 component registration failed %s"), Key);
+				UE_LOG(LogTemp, Error, TEXT("Omega5 component registration failed %s"), Key);
 				return;
 			}
 			++Counts.FindChecked(FString(Key));
@@ -480,12 +656,21 @@ namespace PWOmegaFour
 			Box->RegisterComponent();
 		}
 
-		void Glow(const FVector& Where, const FLinearColor& Tint, float Power, float Range, bool Shadow)
+		void Glow(const FVector& Where, const FLinearColor& Tint, float Power, float Range, bool Shadow, bool Alarm = false)
 		{
 			auto* Light = Node<UPointLightComponent>(Where);
 			Light->SetLightColor(Tint);
 			Light->SetSourceRadius(32.f);
 			Light->SetIntensity(Power);
+			if (Alarm)
+			{
+				FTimerHandle Pulse;
+				Host->GetWorldTimerManager().SetTimer(Pulse, FTimerDelegate::CreateWeakLambda(Light,[Light,Power]()
+				{
+					const float Phase = Light->GetWorld()->GetTimeSeconds()*2.7f;
+					Light->SetIntensity(Power*(.7f+.3f*FMath::Sin(Phase)));
+				}),.08f,true);
+			}
 			Light->SetAttenuationRadius(Range);
 			Light->SetCastShadows(Shadow);
 			Light->RegisterComponent();
@@ -495,7 +680,7 @@ namespace PWOmegaFour
 		// Lay four native panels per occupied bay. Skip unused space outside the walls.
 		bool Deck(bool Top)
 		{
-			const TCHAR* Key = Top ? TEXT("SCeiling01") : TEXT("SFloor01");
+			const TCHAR* Key = TEXT("UBunker_Floor01");
 			const FVector D = Size(Key);
 			if (D.X < 75. || D.Y < 75. || D.Z > FMath::Max(D.X,D.Y)) { return false; }
 			const double Z = Top ? Height + D.Z*.5 : -D.Z*.5;
@@ -507,14 +692,10 @@ namespace PWOmegaFour
 					const int32 I = 2*Tile.X + (Corner%2);
 					const int32 J = 2*Tile.Y + (Corner/2);
 					const FVector At((I-.5)*D.X,(J-.5)*D.Y,Z);
-					const TCHAR* Variant = Key;
-					if (!Top)
-					{
-						const TCHAR* Other = At.X > 9.5*Pitch ? TEXT("UBunker_Floor01") : TEXT("SFloor02");
-						const FVector Alt = Size(Other);
-						if ((I+J)%3 != 0 && FMath::Abs(Alt.X-D.X)<.5 && FMath::Abs(Alt.Y-D.Y)<.5) { Variant = Other; }
-					}
-					Put(Variant, Top ? At : FVector(At.X,At.Y,-Size(Variant).Z*.5),0.);
+					const bool Service = Tile.Zone==4 || Tile.Zone==6;
+					const int32 Index = Top ? (Service ? 3 : 2) : (Service ? 1 : 0);
+					Put(Key,At,Top ? 90. : 0.,0.,Top ? 180. : 0.,Finishes[Index]);
+					++Panels;
 				}
 			}
 			Solid(FVector(6.*Pitch,0,Top ? Height+15. : -15.), FVector(15.*Pitch,13.*Pitch,30.));
@@ -556,8 +737,7 @@ namespace PWOmegaFour
 				Solid(Mid+Out*5.+FVector(0,0,Height*.5), E.Face%2 ? FVector(Pitch,10,Height) : FVector(10,Pitch,Height));
 				if (Serial % 3 != 0)
 				{
-					const TCHAR* Plates[] = { TEXT("SPanelDecal01"), TEXT("SPanelDecal04"), TEXT("SPanelDecal12"), TEXT("SPanelDecal24") };
-					const TCHAR* Plate = Plates[(Serial + E.Zone) % 4];
+					const TCHAR* Plate = TEXT("SPanelDecal01");
 					const FVector PlateSize = Size(Plate);
 					if (PlateSize.Z < 1. && PlateSize.GetMax() < Pitch*.84)
 					{
@@ -565,19 +745,7 @@ namespace PWOmegaFour
 					}
 				}
 			}
-			// Portal frames only span straight links, leaving the ring and crossways unobstructed.
-			const TCHAR* Portal = TEXT("SDoorFrame01");
-			const FVector Frame = Size(Portal);
-			const double Span = FMath::Max(Frame.X,Frame.Y);
-			if (Span>=Pitch*.68 && Span<=Pitch*1.12 && Frame.Z>=285. && Frame.Z<=Height+5.)
-			{
-				const FVector Crossings[] = { {2,0,0},{4,-2,90},{6,-4,0},{10,-4,0},{12,-2,90},{10,0,0},{8,2,90},{6,0,0},{8,-2,90},{4,2,90},{6,4,0} };
-				for (const FVector& Gate : Crossings)
-				{
-					Put(Portal, FVector(Gate.X*Pitch,Gate.Y*Pitch,Frame.Z*.5), Gate.Z+(Frame.Y>=Frame.X ? 0. : 90.));
-				}
-			}
-
+			// The service ribs and equipment are fitted once all casework is in place.
 			return true;
 		}
 
@@ -611,12 +779,28 @@ namespace PWOmegaFour
 				}
 				if (!Fits)
 				{
-					UE_LOG(LogTemp, Display, TEXT("V4 clearance omitted %s in %d"), P.Key, P.Zone+1);
+					UE_LOG(LogTemp, Display, TEXT("V5 clearance omitted %s in %d"), P.Key, P.Zone+1);
 					++Omitted;
 					continue;
 				}
 				Occupied.Add(Footprint);
 				Put(P.Key,At,P.Yaw);
+				if (FCString::Strcmp(P.Key,TEXT("UDesk01"))==0 || FCString::Strcmp(P.Key,TEXT("STable01"))==0)
+				{
+					const FVector Bench(At.X,At.Y,D.Z);
+					const FVector Across = FRotator(0,P.Yaw,0).Vector();
+					Put(TEXT("UHoloCanon"),Bench+Across*42.+FVector(0,0,12),P.Yaw);
+					Hardware(Device,Bench-Across*36.,P.Yaw,66.,true);
+				}
+				if (FCString::Strcmp(P.Key,TEXT("UStorage01"))==0)
+				{
+					const FVector Door = Size(TEXT("UStorage01_Door"));
+					if (Door.Z<=211. && Door.X<80. && Door.Y<80.)
+					{
+						const FVector Facing = FRotator(0,P.Yaw,0).Vector();
+						Put(TEXT("UStorage01_Door"),At+Facing*(35.+Door.X*.5),P.Yaw);
+					}
+				}
 				if (D.GetMin()>5.) { Solid(At,D*.93); }
 			}
 		}
@@ -632,16 +816,16 @@ namespace PWOmegaFour
 				const FVector Ceiling(T.X*Pitch,T.Y*Pitch,Height);
 				const bool Focus = T.X==Origins[T.Zone].X && T.Y==Origins[T.Zone].Y;
 				const bool Cool = (T.X+T.Y)%2 == 0;
-				const TCHAR* Fixture = T.Zone>=4 ? (Cool ? TEXT("ULamp01") : TEXT("ULamp02")) : (Cool ? TEXT("SLight01") : TEXT("SLight02"));
+				const TCHAR* Fixture = T.Zone>=4 ? (Cool ? TEXT("ULamp01") : TEXT("ULamp02")) : TEXT("SLight02");
 				const FVector D = Size(Fixture);
 				if (D.Z < Height*.31 && D.GetMax() < Pitch) { Put(Fixture,Ceiling-FVector(0,0,D.Z*.5),T.Zone%2*90.); }
-				const FLinearColor Tint = Cool ? FLinearColor(.75f,.87f,1.f) : FLinearColor::LerpUsingHSV(Hue[T.Zone],FLinearColor::White,.5f);
-				Glow(Ceiling-FVector(0,0,Height*.39), Tint, Focus ? 11500.f : 8500.f, float(Pitch*1.58), Focus);
+				const FLinearColor Tint = Cool ? FLinearColor(.75f,.87f,1.f) : FLinearColor::LerpUsingHSV(Hue[T.Zone],FLinearColor::White,.33f);
+				Glow(Ceiling-FVector(0,0,Height*.30), Tint, Focus ? 8700.f : (Cool ? 5200.f : 3750.f), float(Pitch*1.45), Focus);
 				if (Focus)
 				{
 					const FVector Accent(T.X*Pitch,T.Y*Pitch,85.);
-					Glow(Accent + FVector(0,.44*Pitch,0),Hue[T.Zone],2400.f,float(Pitch*.87),false);
-					Glow(Accent - FVector(0,.44*Pitch,0),Hue[T.Zone],2400.f,float(Pitch*.87),false);
+					Glow(Accent + FVector(0,.44*Pitch,0),Hue[T.Zone],1870.f,float(Pitch*.87),false);
+					Glow(Accent - FVector(0,.44*Pitch,0),Hue[T.Zone],1870.f,float(Pitch*.87),false);
 				}
 			}
 			for (int32 K=0; K<8; ++K)
@@ -679,7 +863,7 @@ void APWFractureMode::StartModularOmega()
 	if (!Host || !Hero || !APWPlayerState::IsAjaxPreview() || !Hero->GetMesh() || !Hero->GetMesh()->GetSkeletalMeshAsset()
 		|| Hero->GetMesh()->GetSkeletalMeshAsset() != UPWAssetSettings::Get()->PreviewHero.LoadSynchronous())
 	{
-		UE_LOG(LogTemp, Error, TEXT("V4 Ajax preview failed to initialize"));
+		UE_LOG(LogTemp, Error, TEXT("V5 Ajax preview failed to initialize"));
 		FinishOmegaTour();
 		return;
 	}
@@ -690,18 +874,21 @@ void APWFractureMode::StartModularOmega()
 	FKit Kit(Host);
 	if (!Kit.Load() || !Kit.Shell())
 	{
-		UE_LOG(LogTemp, Error, TEXT("V4 cannot assemble native modules. Check the mesh pack and dimensions."));
+		UE_LOG(LogTemp, Error, TEXT("V5 cannot assemble native modules. Check the mesh pack and dimensions."));
 		FinishOmegaTour();
 		return;
 	}
 	Kit.Dress();
+	Kit.Services();
 	Kit.Illuminate();
+	bOmegaFitout = Kit.Gates==11 && Kit.Panels==720 && Kit.Vents==8 && Kit.Omitted==0 && Kit.Effects==12;
+	UE_LOG(LogTemp, Display, TEXT("Omega5 fitout gates=%d panels=%d fans=%d effects=%d finishes=%d"),Kit.Gates,Kit.Panels,Kit.Vents,Kit.Effects,Kit.Finishes.Num());
 	if (APostProcessVolume* Look = GetWorld()->SpawnActor<APostProcessVolume>())
 	{
 		Look->bUnbound = true;
 		FPostProcessSettings& Grade = Look->Settings;
 		Grade.bOverride_AutoExposureMinBrightness = Grade.bOverride_AutoExposureMaxBrightness = true;
-		Grade.AutoExposureMinBrightness = Grade.AutoExposureMaxBrightness = .25f;
+		Grade.AutoExposureMinBrightness = Grade.AutoExposureMaxBrightness = .44f;
 		Grade.bOverride_BloomIntensity = true;
 		Grade.BloomIntensity = .24f;
 	}
@@ -711,7 +898,7 @@ void APWFractureMode::StartModularOmega()
 	{
 		const int32 Count = Pair.Value;
 		if (Pair.Key.StartsWith(TEXT("S"))) { FirstKit += Count; } else { SecondKit += Count; }
-		UE_LOG(LogTemp, Display, TEXT("V4 module %s count=%d size=%s"), *Pair.Key, Count, *Kit.Size(*Pair.Key).ToString());
+		UE_LOG(LogTemp, Display, TEXT("V5 module %s count=%d size=%s"), *Pair.Key, Count, *Kit.Size(*Pair.Key).ToString());
 	}
 	if (!FirstKit || !SecondKit) { FinishOmegaTour(); return; }
 	for (const FMove& M : Moves)
@@ -724,7 +911,7 @@ void APWFractureMode::StartModularOmega()
 	BlacksiteEntry = FVector(-Kit.Pitch,0,115);
 	RecallBlacksite();
 	bZoneReady = true;
-	UE_LOG(LogTemp, Display, TEXT("Blacksite V4 assembled pitch=%.1f height=%.1f SciFi=%d Underground=%d lamps=%d omitted=%d shots=%d"), Kit.Pitch, Kit.Height, FirstKit, SecondKit, Kit.Lamps, Kit.Omitted, BlacksiteFrom.Num());
+	UE_LOG(LogTemp, Display, TEXT("Blacksite V5 assembled pitch=%.1f height=%.1f SciFi=%d Underground=%d lamps=%d omitted=%d shots=%d"), Kit.Pitch, Kit.Height, FirstKit, SecondKit, Kit.Lamps, Kit.Omitted, BlacksiteFrom.Num());
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWRecordOmega"))) { StartOmegaTour(); return; }
 	ShowMessage(TEXT("BLACKSITE OMEGA    /    01   SECURITY     |     Home: entrance"),FLinearColor(1.f,.58f,.21f),6.f);
 	LastRoom = 0;
