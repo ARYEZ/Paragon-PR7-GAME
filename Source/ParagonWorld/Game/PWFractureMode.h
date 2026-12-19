@@ -28,8 +28,10 @@ public:
 	bool HasNativeBlacksite() const { return BlacksiteWing != INDEX_NONE && bZoneReady && BlacksiteFrom.Num() == 12; }
 
 	bool HasModularOmega() const { return ModularPitch > 0. && bZoneReady && BlacksiteFrom.Num() == 24; }
+	bool HasOmegaFitout() const { return bOmegaFitout; }
 
 private:
+	bool bOmegaFitout = false;
 	double ModularPitch = 0.;
 	void StartModularOmega();
 	void TrackModularOmega();

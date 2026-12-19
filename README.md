@@ -414,3 +414,9 @@ Run Play Blacksite Omega V4.cmd from the V4 kit. PWFractureMode builds an origin
 ### Blacksite Omega V4.1 rendering check
 
 Run Play Blacksite Omega V4.1.cmd with the same original project. This revision uses individual static mesh components with native material slots and logs their paths under Omega41. It lights the lower half of each bay more directly. Check the floor at Security and the tubes in Research and Reactor. If checkerboards remain, use Collect Unreal Errors.cmd from the extracted kit after closing the game. Review the report for local paths before sharing it.
+
+### Blacksite Omega V5 industrial preview
+
+Extract the V5 kit and run Record then Play.cmd with your original project closed. This preview branch uses the existing -PWBlacksiteV4 mode switch to retain Ajax, travel and recording behavior. The launcher checks for V5 assembly in the log. It links the existing local Props directory plus both indoor packs, Phase and Infinity Blade Effects. A three-minute camera pass with a timed stereo mix precedes free exploration. Use Home to return to Security.
+
+Add -PWSelfTest to a play run to check the 11 passage frames, 720 deck and overhead panels, eight ceiling fans, twelve ambient emitters and prop clearances. Check the reactor arch orientation, lighting, steam, cabinet doors and overhead wiring visually in Unreal. Search the log for Omega5 and check Module-report.txt for counts and skips. No pack files need editing.
