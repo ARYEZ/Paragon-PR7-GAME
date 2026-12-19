@@ -25,7 +25,19 @@ public:
 	bool IsArcadiaSoundReady() const { return bArcadiaSoundReady; }
 	bool IsArcadiaReady() const { return bArcadia && bZoneReady && MallLayerCount == 10; }
 
+	bool HasNativeBlacksite() const { return BlacksiteWing != INDEX_NONE && bZoneReady && BlacksiteFrom.Num() == 12; }
+
 private:
+	int32 BlacksiteWing = INDEX_NONE;
+	FVector BlacksiteEntry = FVector::ZeroVector;
+	TArray<FVector> BlacksiteFrom;
+	TArray<FVector> BlacksiteTo;
+	TArray<FVector> BlacksiteAim;
+	void StartBlacksite();
+	void SurveyBlacksite();
+	void RecallBlacksite();
+	void UpdateBlacksite();
+	void MoveBlacksiteCamera();
 	TArray<TWeakObjectPtr<UStaticMeshComponent>> OmegaParts;
 	void* OmegaPipe = nullptr;
 	int32 OmegaFrameIndex = 0;

@@ -480,6 +480,14 @@ void UPWSelfTestSubsystem::BuildSteps()
 #if !UE_BUILD_SHIPPING
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWPsychicPreview")))
 	{
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWBlacksiteV3")))
+		{
+			Add(TEXT("Blacksite native wing"), 5.f, [this]()
+			{
+				APWFractureMode* NativeMode = GetWorld()->GetAuthGameMode<APWFractureMode>();
+				Check(NativeMode && NativeMode->HasNativeBlacksite(), TEXT("Ajax, authored wing, lights and twelve camera paths ready"));
+			});
+		}
 		if (FParse::Param(FCommandLine::Get(), TEXT("PWOmegaV2")))
 		{
 			Add(TEXT("Omega environment"), .5f, [this]()

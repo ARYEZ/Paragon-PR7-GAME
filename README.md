@@ -402,3 +402,7 @@ Use the separate Windows kit with the original UndergroundSciFi and SciFiRoomsCo
 ### Blacksite walkthrough (Windows, isolated preview)
 
 Use Record Blacksite Omega.cmd in the recorder kit. It supplies -PWRecordOmega with a unique -PWTourPipe session, -PWSite=1 -PWOmegaV2 -PWPsychicPreview and a 1280x720 SDR viewport. The recorder requires all 270 component registrations. Each sector has a hidden/visible pair for visual checks, separate from the 3600 visible frames sent to FFmpeg. Audio comes from the timed tour mix. Use -PWSelfTest with the site and preview flags without recording to check the eight layers and component count. These are individual mesh placements in custom rooms, not the two complete demonstration levels.
+
+### Blacksite Omega V3 (optional Windows preview)
+
+Use Play Blacksite Omega V3.cmd with both original indoor packs. Page Down transfers from Intake to Lower Lab, Page Up returns and Home recalls Ajax. The private kit loads the configured first and second Interiors maps directly with PWFractureMode, -PWBlacksiteV3 -PWAjax -PWPsychicPreview. Authored mesh transforms, materials, lamp properties and post-process volumes stay in the level. Static lamps become movable in memory for Lumen. No replacement rooms are generated. Record Blacksite Omega V3.cmd records twelve views per map with the timed stereo mix. The recorder uses separate 1800-frame passes. Add -PWSelfTest to a play run to check the active wing.
