@@ -1,4 +1,5 @@
 #include "Game/PWFractureMode.h"
+#include "Core/PWAssetSettings.h"
 #include "Components/AudioComponent.h"
 #include "Sound/SoundAttenuation.h"
 #include "Game/PWPlayerState.h"
@@ -129,10 +130,10 @@ namespace PWFracture
 
 	// ACP9 stores one local mesh and a list of placements for each prop.
 	// The coordinate swap matches AddLayer. Rotation around Z reverses on that swap.
-	static bool BuildMallProps(UWorld* World, int32 SiteNumber)
+	static bool BuildMallProps(UWorld* World, int32 SiteNumber, bool bOmegaPreview)
 	{
 		TArray<uint8> Bytes;
-		if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / (SiteNumber ? FString::Printf(TEXT("Sites01/S%02d.pw9"), SiteNumber) : FString(TEXT("Arcadia09/ArcadiaProps.pw9"))))) || Bytes.Num() < 8) { return false; }
+		if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / (bOmegaPreview ? FString(TEXT("Sites01/Omega.pw9")) : SiteNumber ? FString::Printf(TEXT("Sites01/S%02d.pw9"), SiteNumber) : FString(TEXT("Arcadia09/ArcadiaProps.pw9"))))) || Bytes.Num() < 8) { return false; }
 		FMemoryReader Input(Bytes);
 		uint32 Magic = 0;
 		int32 BatchCount = 0;
@@ -270,6 +271,7 @@ void APWFractureMode::InitGame(const FString& MapName, const FString& Options, F
 		{
 			SiteNumber = RequestedSite;
 		}
+		bOmega = SiteNumber == 1 && FParse::Param(FCommandLine::Get(), TEXT("PWOmegaV2"));
 		bArcadia = SiteNumber != 0 || FParse::Param(FCommandLine::Get(), TEXT("PWArcadia"));
 		GetWorld()->SpawnActor<APlayerStart>(bArcadia ? PWFracture::MallEntry : PWFracture::Landing, FRotator::ZeroRotator);
 	}
@@ -288,7 +290,7 @@ bool APWFractureMode::HasV3Layers() const
 bool APWFractureMode::BuildZone()
 {
 	TArray<uint8> Bytes;
-	const FString SceneFile = SiteNumber ? FString::Printf(TEXT("Sites01/S%02d.pwf"), SiteNumber) : bArcadia ? TEXT("Arcadia09/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
+	const FString SceneFile = bOmega ? FString(TEXT("Sites01/Omega.pwf")) : SiteNumber ? FString::Printf(TEXT("Sites01/S%02d.pwf"), SiteNumber) : bArcadia ? TEXT("Arcadia09/Arcadia.pwf") : TEXT("FractureV3/Fracture.pwf");
 	if (!FFileHelper::LoadFileToArray(Bytes, *(FPaths::ProjectSavedDir() / SceneFile))) { return false; }
 	FMemoryReader Input(Bytes);
 	uint32 Magic = 0;
@@ -296,7 +298,7 @@ bool APWFractureMode::BuildZone()
 	if (Magic != (bArcadia ? 0x394c4741u : 0x33465750u)) { return false; }
 	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, SiteNumber ? TEXT("/Game/PW/Sites01/M_Site.M_Site") : bArcadia ? TEXT("/Game/PW/Arcadia09/M_Arcadia.M_Arcadia") : TEXT("/Game/PW/Fracture03/M_Fracture.M_Fracture"));
 	if (!Surface) { return false; }
-	for (int32 Index = 0; Index < (SiteNumber ? 1 : bArcadia ? 10 : 20); ++Index)
+	for (int32 Index = 0; Index < (bOmega ? 8 : SiteNumber ? 1 : bArcadia ? 10 : 20); ++Index)
 	{
 		UStaticMeshComponent* Part = PWFracture::AddLayer(GetWorld(), Input, Surface, Index, bArcadia);
 		if (!Part) { return false; }
@@ -321,7 +323,7 @@ bool APWFractureMode::BuildZone()
 	}
 	int32 Boxes = 0;
 	Input << Boxes;
-	if (Boxes < 15 || Boxes > 4096 || Input.TotalSize() - Input.Tell() != int64(Boxes) * 24 + (SiteNumber ? 6 * 7 * 4 : 0)) { return false; }
+	if (Boxes < 15 || Boxes > 4096 || Input.TotalSize() - Input.Tell() != int64(Boxes) * 24 + (bOmega ? 48 * 7 * 4 : SiteNumber ? 6 * 7 * 4 : 0)) { return false; }
 	for (int32 I = 0; I < Boxes; ++I)
 	{
 		float B[6];
@@ -339,7 +341,7 @@ bool APWFractureMode::BuildZone()
 	}
 	if (bArcadia)
 	{
-		if (!PWFracture::BuildMallProps(GetWorld(), SiteNumber)) { return false; }
+		if (!PWFracture::BuildMallProps(GetWorld(), SiteNumber, bOmega)) { return false; }
 		if (SiteNumber) { return LoadSiteLighting(Input); }
 		LightArcadia();
 		return true;
@@ -406,18 +408,87 @@ bool APWFractureMode::BuildZone()
 	return true;
 }
 
+// These paths identify locally mounted assets only. No marketplace files ship with the kit.
+static bool AttachOmegaKits(UWorld* World)
+{
+	TArray<FString> Rows;
+	if (!FFileHelper::LoadFileToStringArray(Rows, *(FPaths::ProjectSavedDir() / TEXT("Sites01/Omega.csv"))) || Rows.Num() > 1024) { return false; }
+	TArray<FString> MeshRoots;
+	for (const FPWInteriorSettings& Interior : UPWAssetSettings::Get()->Interiors)
+	{
+		const FString Pack = FPaths::GetPath(FPaths::GetPath(Interior.Map.GetLongPackageName()));
+		if (!Pack.IsEmpty()) { MeshRoots.Add(Pack / TEXT("Meshes/SM_")); }
+	}
+	int32 PlacedCount = 0;
+	for (const FString& Record : Rows)
+	{
+		TArray<FString> Cells;
+		if (Record.ParseIntoArray(Cells, TEXT(","), false) != 8) { return false; }
+		const FString& Ref = Cells[0];
+		if (Ref.Contains(TEXT(".."))) { return false; }
+		if (!MeshRoots.ContainsByPredicate([&Ref](const FString& Prefix) { return Ref.StartsWith(Prefix); })) { continue; }
+		double Values[7];
+		for (int32 K = 0; K < 7; ++K)
+		{
+			Values[K] = FCString::Atod(*Cells[1+K]);
+			if (!FMath::IsFinite(Values[K]) || FMath::Abs(Values[K]) > 220.) { return false; }
+		}
+		UStaticMesh* Piece = LoadObject<UStaticMesh>(nullptr, *Ref);
+		if (!Piece) { UE_LOG(LogTemp, Warning, TEXT("Omega missing mesh %s"), *Ref); continue; }
+		const FBox LocalBox = Piece->GetBoundingBox();
+		const FVector Dimensions = LocalBox.GetSize();
+		const FVector Desired(Values[3]*100., Values[4]*100., Values[5]*100.);
+		const bool bSwap = FMath::Abs(Values[6]) == 90.;
+		const FVector OrientedSize = bSwap ? FVector(Desired.Y, Desired.X, Desired.Z) : Desired;
+		FVector Factors;
+		for (int32 Axis = 0; Axis < 3; ++Axis)
+		{
+			Factors[Axis] = Dimensions[Axis] > .01 ? OrientedSize[Axis] / Dimensions[Axis] : 1.;
+		}
+		const FRotator PieceRotation(0., Values[6], 0.);
+		const FVector Centre(Values[0]*100.,Values[1]*100.,Values[2]*100.);
+		auto* Part = PWFracture::Place<UStaticMeshComponent>(World, Centre - PieceRotation.RotateVector(Factors * LocalBox.GetCenter()));
+		Part->SetStaticMesh(Piece);
+		Part->SetWorldRotation(PieceRotation);
+		Part->SetWorldScale3D(Factors);
+		Part->SetCanEverAffectNavigation(false);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetCullDistance(4300.f);
+		Part->RegisterComponent();
+		++PlacedCount;
+	}
+	UE_LOG(LogTemp, Display, TEXT("Omega V2 mounted %d of %d Fab placements"), PlacedCount, Rows.Num());
+	return true;
+}
+
+void APWFractureMode::UpdateOmegaSector(int32 SectorIndex)
+{
+	if (SectorIndex == LastRoom) { return; }
+	LastRoom = SectorIndex;
+	static const TCHAR* Titles[] = { TEXT("01   SECURITY"), TEXT("02   PROCESSING"), TEXT("03   RESEARCH"), TEXT("04   CONTAINMENT"), TEXT("05   MAINTENANCE"), TEXT("06   OBSERVATION"), TEXT("07   REACTOR"), TEXT("08   EVACUATION") };
+	ShowMessage(Titles[SectorIndex], FLinearColor(.42f,.91f,1.f), 2.5f);
+	if (MallPA.IsValid()) { MallPA->FadeOut(.85f,0.f); }
+	const FString CuePath = FString::Printf(TEXT("/Game/PW/Sites01/S%02d.S%02d"), SectorIndex+1,SectorIndex+1);
+	if (USoundWave* Bed = LoadObject<USoundWave>(nullptr, *CuePath))
+	{
+		MallPA = UGameplayStatics::SpawnSound2D(this, Bed, 1.f);
+		if (MallPA.IsValid()) { MallPA->FadeIn(.7f,.65f); }
+	}
+}
+
 bool APWFractureMode::LoadSiteLighting(FMemoryReader& Input)
 {
 	const bool bLow = FParse::Param(FCommandLine::Get(), TEXT("PWArcadiaLow"));
 	FLinearColor Air = FLinearColor::Black;
-	for (int32 J = 0; J < 6; ++J)
+	if (bOmega && !AttachOmegaKits(GetWorld())) { return false; }
+	for (int32 J = 0; J < (bOmega ? 48 : 6); ++J)
 	{
 		float LampData[7];
 		Input.Serialize(LampData, sizeof(LampData));
 		if (Input.IsError()) { return false; }
 		for (float ComponentValue : LampData)
 		{
-			if (!FMath::IsFinite(ComponentValue) || FMath::Abs(ComponentValue) > 100.f) { return false; }
+			if (!FMath::IsFinite(ComponentValue) || FMath::Abs(ComponentValue) > 220.f) { return false; }
 		}
 		const FVector LocationCm(LampData[1] * 100., LampData[0] * 100., LampData[2] * 100.);
 		const FLinearColor LampTint(LampData[3], LampData[4], LampData[5]);
@@ -425,9 +496,9 @@ bool APWFractureMode::LoadSiteLighting(FMemoryReader& Input)
 		UPointLightComponent* Light = PWFracture::Place<UPointLightComponent>(GetWorld(), LocationCm);
 		Light->SetLightColor(LampTint);
 		Light->SetSourceRadius(92.f);
-		Light->SetAttenuationRadius(2200.f);
+		Light->SetAttenuationRadius(bOmega ? 1640.f : 2200.f);
 		Light->SetIntensity(7800.f * LampData[6]);
-		Light->SetCastShadows(J >= 4 && !bLow);
+		Light->SetCastShadows((bOmega ? J % 6 == 4 : J >= 4) && !bLow);
 		Light->RegisterComponent();
 	}
 	UExponentialHeightFogComponent* Mist = PWFracture::Place<UExponentialHeightFogComponent>(GetWorld(), FVector::ZeroVector);
@@ -653,7 +724,7 @@ void APWFractureMode::UpdateArcadia()
 	APawn* Visitor = Viewer ? Viewer->GetPawn() : nullptr;
 	if (!Visitor) { return; }
 	const FVector Here = Visitor->GetActorLocation();
-	if (Here.Z < -360. || Here.Z > (SiteNumber ? 4200. : 2450.) || FMath::Abs(Here.X) > 4380. || FMath::Abs(Here.Y) > 4380.)
+	if (Here.Z < -360. || Here.Z > (SiteNumber ? 4200. : 2450.) || (bOmega ? (Here.X < -1270. || Here.X > 18080.) : FMath::Abs(Here.X) > 4380.) || FMath::Abs(Here.Y) > 4380.)
 	{
 		if (UPawnMovementComponent* Motion = Visitor->GetMovementComponent()) { Motion->StopMovementImmediately(); }
 		Visitor->SetActorLocation(PWFracture::MallEntry, false, nullptr, ETeleportType::TeleportPhysics);
@@ -661,6 +732,7 @@ void APWFractureMode::UpdateArcadia()
 		LastRoom = INDEX_NONE;
 		return;
 	}
+	if (bOmega) { UpdateOmegaSector(FMath::Clamp(FMath::FloorToInt((Here.X+1200.) / 2400.),0,7)); return; }
 	if (SiteNumber) { return; }
 	const int32 Row = FMath::Clamp(FMath::RoundToInt(Here.X / 2800.), -1, 1);
 	const int32 Column = FMath::Clamp(FMath::RoundToInt(Here.Y / 2800.), -1, 1);
@@ -751,7 +823,8 @@ void APWFractureMode::BeginPlay()
 	{
 		GetWorldTimerManager().SetTimer(FractureTimer, this, &APWFractureMode::UpdateArcadia, .15f, true);
 		bProfileMall = FParse::Param(FCommandLine::Get(), TEXT("PWArcadiaProfile"));
-		if (SiteNumber)
+		if (bOmega) { UpdateOmegaSector(0); }
+		else if (SiteNumber)
 		{
 			static const TCHAR* SiteTitles[] = {
 				TEXT("Blacksite Omega"),
@@ -783,7 +856,7 @@ void APWFractureMode::BeginPlay()
 			}
 			return;
 		}
-		StartArcadiaAudio();
+		if (!bOmega) { StartArcadiaAudio(); }
 	}
 	else
 	{
@@ -792,11 +865,18 @@ void APWFractureMode::BeginPlay()
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWFracturePostcards")))
 	{
-		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bArcadia ? TEXT("Screenshots/Arcadia09") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
+		PostcardFolder = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / (bOmega ? TEXT("Screenshots/OmegaV2") : bArcadia ? TEXT("Screenshots/Arcadia09") : TEXT("Screenshots/FractureV3")) / FGuid::NewGuid().ToString());
 		if (IFileManager::Get().MakeDirectory(*PostcardFolder, true))
 		{
+			if (bOmega)
+			{
+				if (APlayerController* CapturePC = GetWorld()->GetFirstPlayerController())
+				{
+					if (APawn* SubjectPawn = CapturePC->GetPawn()) { SubjectPawn->SetActorHiddenInGame(true); }
+				}
+			}
 			PostcardCamera = GetWorld()->SpawnActor<ACameraActor>();
-			GetWorldTimerManager().SetTimer(PostcardTimer, this, &APWFractureMode::UpdatePostcards, 2.5f, true, 8.f);
+			GetWorldTimerManager().SetTimer(PostcardTimer, this, &APWFractureMode::UpdatePostcards, 2.5f, true, bOmega ? 16.f : 8.f);
 		}
 	}
 }
@@ -856,6 +936,33 @@ void APWFractureMode::UpdatePostcards()
 		FVector Aim;
 		float Lens;
 	};
+	static const FFractureShot OmegaShots[] =
+	{
+		{ TEXT("Omega-01-1"), FVector(-857,-23,180), FVector(100,0,310), 20.160f },
+		{ TEXT("Omega-01-2"), FVector(-369,70,200), FVector(-9,411,197), 22.320f },
+		{ TEXT("Omega-01-3"), FVector(165,-13,165), FVector(1200,0,305), 19.440f },
+		{ TEXT("Omega-02-1"), FVector(1599,2,167), FVector(3100,0,250), 18.720f },
+		{ TEXT("Omega-02-2"), FVector(2116,10,160), FVector(2400,-383,171), 25.020f },
+		{ TEXT("Omega-02-3"), FVector(2834,-9,210), FVector(3600,0,305), 18.720f },
+		{ TEXT("Omega-03-1"), FVector(4060,-17,195), FVector(5300,0,305), 18.720f },
+		{ TEXT("Omega-03-2"), FVector(4567,65,169), FVector(4800,398,198), 24.660f },
+		{ TEXT("Omega-03-3"), FVector(5171,-26,174), FVector(6000,0,312), 18.540f },
+		{ TEXT("Omega-04-1"), FVector(6385,-14,189), FVector(7800,0,370), 18.000f },
+		{ TEXT("Omega-04-2"), FVector(7134,-21,230), FVector(7200,-546,355), 15.840f },
+		{ TEXT("Omega-04-3"), FVector(7703,-14,172), FVector(8400,0,324), 19.080f },
+		{ TEXT("Omega-05-1"), FVector(8771,-23,171), FVector(10500,0,345), 18.360f },
+		{ TEXT("Omega-05-2"), FVector(9242,17,171), FVector(9457,349,227), 18.900f },
+		{ TEXT("Omega-05-3"), FVector(10119,-18,296), FVector(11000,0,583), 18.000f },
+		{ TEXT("Omega-06-1"), FVector(11186,-9,481), FVector(12500,0,604), 17.280f },
+		{ TEXT("Omega-06-2"), FVector(11735,-37,473), FVector(12020,-430,453), 22.320f },
+		{ TEXT("Omega-06-3"), FVector(12436,-3,467), FVector(13700,0,594), 18.000f },
+		{ TEXT("Omega-07-1"), FVector(13471,9,345), FVector(14519,0,691), 13.320f },
+		{ TEXT("Omega-07-2"), FVector(14304,-526,220), FVector(14519,0,417), 16.020f },
+		{ TEXT("Omega-07-3"), FVector(14972,-409,194), FVector(14541,-10,551), 17.640f },
+		{ TEXT("Omega-08-1"), FVector(15933,-12,165), FVector(17200,0,248), 19.440f },
+		{ TEXT("Omega-08-2"), FVector(16592,-1,162), FVector(17171,-369,204), 18.360f },
+		{ TEXT("Omega-08-3"), FVector(17320,-8,164), FVector(18000,0,259), 19.800f },
+	};
 	static const FFractureShot MallShots[] =
 	{
 		{ TEXT("Atrium"), FVector(-909, 218, 293), FVector(460, 0, 443), 16.f },
@@ -879,14 +986,14 @@ void APWFractureMode::UpdatePostcards()
 	};
 	APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
 	if (!Viewer || !PostcardCamera.IsValid() || FScreenshotRequest::IsScreenshotRequested()) { return; }
-	const int32 TotalShots = bArcadia ? int32(UE_ARRAY_COUNT(MallShots)) : int32(UE_ARRAY_COUNT(Shots));
+	const int32 TotalShots = bOmega ? int32(UE_ARRAY_COUNT(OmegaShots)) : bArcadia ? int32(UE_ARRAY_COUNT(MallShots)) : int32(UE_ARRAY_COUNT(Shots));
 	if (PostcardStep >= 2 * TotalShots)
 	{
 		GetWorldTimerManager().ClearTimer(PostcardTimer);
 		Viewer->ConsoleCommand(TEXT("quit"));
 		return;
 	}
-	const FFractureShot& Shot = bArcadia ? MallShots[PostcardStep / 2] : Shots[PostcardStep / 2];
+	const FFractureShot& Shot = bOmega ? OmegaShots[PostcardStep / 2] : bArcadia ? MallShots[PostcardStep / 2] : Shots[PostcardStep / 2];
 	if (PostcardStep % 2 == 0)
 	{
 		PostcardCamera->SetActorLocationAndRotation(Shot.Eye, (Shot.Aim - Shot.Eye).Rotation());

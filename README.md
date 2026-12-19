@@ -394,3 +394,7 @@ for `*.uasset` and `*.umap`.
 ## Mission environment study 01
 
 The standalone Ajax preview accepts -PWSite=1 through -PWSite=20 with -PWPsychicPreview and PWFractureMode. Use the separate Windows environment kit to select a location. The launcher generates the local materials under /Game/PW/Sites01 and deploys only the selected geometry under Saved/Sites01. This leaves the V9 mall available with its existing switches and files. These scenes are free exploration layouts. Mission scripting and encounters are outside this preview.
+
+## Blacksite Omega V2
+
+Use the separate Windows kit with the original UndergroundSciFi and SciFiRoomsCorridors folders installed. The pinned preview passes -PWSite=1 -PWOmegaV2 in psychic preview mode. Eight connected rooms share collision and include local mesh placements loaded from Saved/Sites01/Omega.csv. The launch log reports the mounted placements. Walk the central route, use the stairs to the observation gallery and pass either side of the reactor. Optional -PWFracturePostcards captures 24 viewpoints. This is an exploration build without encounters or objectives.
