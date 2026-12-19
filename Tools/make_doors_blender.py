@@ -108,3 +108,20 @@ save(bm, 'Lights')
 bm = bmesh.new()
 box(bm, (-5, -WIDE, 0), (-3, WIDE, HIGH))
 save(bm, 'Portal')
+
+# ---- the look of a passage going in: lit ribs growing smaller towards a far doorway, drawn on that sheet. (The door
+# stands against a building's wall, so there is no real room behind it.) ----
+bm = bmesh.new()
+EYE = 150.0     # the height the passage runs away at
+for t in (0.84, 0.66, 0.5, 0.37):
+    w, lo, hi, th = WIDE * t, EYE - EYE * t, EYE + (HIGH - EYE) * t, 3.2 * t
+    box(bm, (-2.8, -w, hi - th), (-2.2, w, hi))                             # a rib across the ceiling
+    box(bm, (-2.8, -w, lo), (-2.8 + 0.6, -w + th, hi))                      # and down each wall
+    box(bm, (-2.8, w - th, lo), (-2.2, w, hi))
+t = 0.24
+box(bm, (-2.8, -WIDE * t, EYE - EYE * t), (-2.2, WIDE * t, EYE + (HIGH - EYE) * t))   # the far doorway
+for side in (-1, 1):                                                        # a line of light along the foot of each wall
+    for i, t in enumerate((0.84, 0.66, 0.5, 0.37)):
+        y = side * WIDE * t
+        box(bm, (-2.8, min(y, y - side * 9 * t), EYE - EYE * t), (-2.2, max(y, y - side * 9 * t), EYE - EYE * t + 1.6))
+save(bm, 'Depth')

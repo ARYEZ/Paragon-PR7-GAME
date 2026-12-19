@@ -56,7 +56,7 @@ def save(bm, name):
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     for poly in mesh.polygons:
-        poly.use_smooth = False
+        poly.use_smooth = name.endswith('Leaf')     # (only the hedge is round)
     bpy.ops.wm.obj_export(filepath=os.path.join(OUT, name + '.obj'), export_selected_objects=True, forward_axis='Y', up_axis='Z',
                           export_materials=False, export_uv=True, export_normals=True, export_triangulated_mesh=True, apply_modifiers=True)
     print('PWPROPS %-10s %5d points %5d faces' % (name, len(mesh.vertices), len(mesh.polygons)))
@@ -167,3 +167,51 @@ bm = bmesh.new()
 box(bm, (10, -104, 36.5), (50, -90, 39.5))                          # a line of light under each end of the seat
 box(bm, (10, 90, 36.5), (50, 104, 39.5))
 save(bm, 'BenchGlow')
+
+# The planter: a stone trough against the wall with a clipped hedge in it (the hedge is a model of its own: other paint).
+bm = bmesh.new()
+box(bm, (2, -100, 0), (58, 100, 46), 3.0)                           # the trough
+box(bm, (0, -104, 40), (60, 104, 50), 2.0)                          # its rim
+box(bm, (8, -94, 46), (52, 94, 52))                                 # the soil
+save(bm, 'Planter')
+
+bm = bmesh.new()
+for i, y in enumerate((-72.0, -36.0, 0.0, 36.0, 72.0)):             # five clipped bushes, not all one height
+    r = 22.0 + (i * 7 % 5) * 1.5
+    made = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r)
+    for v in made['verts']:
+        v.co.x, v.co.y, v.co.z = v.co.x * 0.95 + 30, v.co.y + y, v.co.z * (1.0 + (i * 3 % 4) * 0.12) + 50 + r * 0.8
+save(bm, 'PlanterLeaf')
+
+# The cabinet: a tall switch cabinet with a vented door, a row of lamps and a cable duct up the wall.
+bm = bmesh.new()
+box(bm, (0, -46, 0), (44, 46, 8), 1.0)                              # the plinth
+box(bm, (0, -44, 8), (42, 44, 196), 2.0)                            # the body
+box(bm, (42, -40, 14), (45, -2, 190), 1.0)                          # two doors
+box(bm, (42, 2, 14), (45, 40, 190), 1.0)
+for z in range(30, 110, 12):                                        # vents on the left door
+    box(bm, (45, -34, z), (46.5, -8, z + 5))
+box(bm, (45, 4, 96), (47.5, 8, 124), 0.6)                           # the handle
+box(bm, (0, -14, 196), (16, 14, 330), 1.0)                          # the duct up the wall
+box(bm, (0, -18, 322), (20, 18, 334), 1.0)
+save(bm, 'Cabinet')
+
+bm = bmesh.new()
+for i in range(4):                                                  # a row of lamps on the right door
+    box(bm, (45, 10 + i * 7, 160), (46.5, 14 + i * 7, 166))
+box(bm, (45, 10, 136), (46.5, 35, 150))                             # and a small lit panel
+save(bm, 'CabinetGlow')
+
+# The pipe run: three pipes along the wall at head height, on brackets, two metres of it.
+bm = bmesh.new()
+for n, (x, z, r) in enumerate(((12.0, 236.0, 7.0), (12.0, 256.0, 5.0), (26.0, 246.0, 4.0))):
+    made = bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=r, radius2=r, depth=240)
+    for v in made['verts']:
+        v.co.x, v.co.y, v.co.z = v.co.x + x, v.co.z, v.co.y + z
+    for y in (-60.0, 60.0):                                         # a collar on each
+        made = bmesh.ops.create_cone(bm, cap_ends=True, segments=10, radius1=r + 2, radius2=r + 2, depth=8)
+        for v in made['verts']:
+            v.co.x, v.co.y, v.co.z = v.co.x + x, v.co.z + y + n * 14, v.co.y + z
+for y in (-90.0, 0.0, 90.0):                                        # the brackets
+    box(bm, (0, y - 3, 224), (34, y + 3, 268), 0.8)
+save(bm, 'Pipes')

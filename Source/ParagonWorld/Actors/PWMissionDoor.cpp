@@ -38,6 +38,7 @@ APWMissionDoor::APWMissionDoor()
 	ModelShutter->SetRelativeLocation(FVector(0.f, 0.f, 250.f));
 	ModelLights = AddModelPart(TEXT("ModelLights"));
 	ModelPortal = AddModelPart(TEXT("ModelPortal"));
+	ModelDepth = AddModelPart(TEXT("ModelDepth"));
 
 	Light = CreateDefaultSubobject<UPointLightComponent>(TEXT("Light"));
 	Light->SetupAttachment(Root);
@@ -87,7 +88,8 @@ void APWMissionDoor::Setup(const FString& InPlace, bool bInExit)
 		{ ModelTrim, TEXT("/Game/PW/Doors/SM_DoorTrim.SM_DoorTrim"), FLinearColor(0.16f, 0.15f, 0.14f), 0.55f },
 		{ ModelShutter, TEXT("/Game/PW/Doors/SM_DoorShutter.SM_DoorShutter"), FLinearColor(0.07f, 0.075f, 0.085f), 0.36f },
 		{ ModelLights, TEXT("/Game/PW/Doors/SM_DoorLights.SM_DoorLights"), DoorColor, 0.f },
-		{ ModelPortal, TEXT("/Game/PW/Doors/SM_DoorPortal.SM_DoorPortal"), FLinearColor(1.f, 0.6f, 0.16f), 0.f } };
+		{ ModelPortal, TEXT("/Game/PW/Doors/SM_DoorPortal.SM_DoorPortal"), FLinearColor(0.5f, 0.2f, 0.04f), 0.f },
+		{ ModelDepth, TEXT("/Game/PW/Doors/SM_DoorDepth.SM_DoorDepth"), FLinearColor(1.f, 0.62f, 0.2f), 0.f } };
 	bModel = true;
 	for (const FPiece& Piece : Pieces)
 	{
@@ -106,6 +108,7 @@ void APWMissionDoor::Setup(const FString& InPlace, bool bInExit)
 			if (Piece.Rough > 0.f) { Paint->SetScalarParameterValue(TEXT("Rough"), Piece.Rough); }
 			if (Piece.Part == ModelLights) { LightsPaint = Paint; }
 			if (Piece.Part == ModelPortal) { PortalPaint = Paint; }
+			if (Piece.Part == ModelDepth) { DepthPaint = Paint; }
 		}
 		for (UStaticMeshComponent* Part : Frame) { if (Part) { Part->SetVisibility(false); } }
 		Panel->SetVisibility(false);
@@ -154,7 +157,9 @@ void APWMissionDoor::Tick(float DeltaSeconds)
 	// Indoors the eye is used to the dark: the same light would be a white wall there.
 	const float Dim = bExit ? 0.35f : 1.f;
 	if (LightsPaint) { LightsPaint->SetScalarParameterValue(TEXT("Strength"), Dim * (bOpen ? 2.4f + 0.8f * FMath::Sin(Age * 2.4f) : 0.4f)); }
-	if (PortalPaint) { PortalPaint->SetScalarParameterValue(TEXT("Strength"), Dim * (0.12f + 0.75f * Eased)); }
+	// The way in is a dim passage with lit ribs, not a sheet of light.
+	if (PortalPaint) { PortalPaint->SetScalarParameterValue(TEXT("Strength"), Dim * (0.02f + 0.07f * Eased)); }
+	if (DepthPaint) { DepthPaint->SetScalarParameterValue(TEXT("Strength"), Dim * (0.1f + 1.5f * Eased)); }
 	// The camera often ends up right beside the way out, just after coming in: the door steps out of its way.
 	const APlayerController* PC = bExit ? UGameplayStatics::GetPlayerController(this, 0) : nullptr;
 	// ...and so does one that is seen from behind, where there is only its back plate to look at.
@@ -163,7 +168,7 @@ void APWMissionDoor::Tick(float DeltaSeconds)
 	if (bInTheWay != bHidden)
 	{
 		bHidden = bInTheWay;
-		for (UStaticMeshComponent* Part : { ModelFrame.Get(), ModelTrim.Get(), ModelShutter.Get(), ModelLights.Get(), ModelPortal.Get() }) { Part->SetVisibility(!bHidden); }
+		for (UStaticMeshComponent* Part : { ModelFrame.Get(), ModelTrim.Get(), ModelShutter.Get(), ModelLights.Get(), ModelPortal.Get(), ModelDepth.Get() }) { Part->SetVisibility(!bHidden); }
 	}
 }
 

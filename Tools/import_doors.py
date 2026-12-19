@@ -76,7 +76,7 @@ for file in sorted(os.listdir(SRC)):
             eal.delete_asset(DST + '/' + name)
         eal.rename_asset(mesh.get_path_name().split('.')[0], DST + '/' + name)
         mesh = u.load_asset(DST + '/' + name)
-    mesh.set_material(0, glow if file[:-4] in ('Lights', 'Portal') else steel)
+    mesh.set_material(0, glow if file[:-4] in ('Lights', 'Portal', 'Depth') else steel)
     nanite = mesh.get_editor_property('nanite_settings')
     nanite.set_editor_property('enabled', False)
     mesh.set_editor_property('nanite_settings', nanite)

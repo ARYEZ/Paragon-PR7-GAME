@@ -55,6 +55,8 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Door") TObjectPtr<UStaticMeshComponent> ModelPortal;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> LightsPaint;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> PortalPaint;
+	UPROPERTY(VisibleAnywhere, Category = "Door") TObjectPtr<UStaticMeshComponent> ModelDepth;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> DepthPaint;
 
 	UPROPERTY(EditAnywhere, Category = "Door") float InteractRange = 330.f;
 

@@ -579,11 +579,16 @@ void APWInterior::DressWalls()
 		{
 			const FVector Dir = FRotator(0.f, Turn * 22.5f, 0.f).Vector();
 			// What goes here: banners where the wall is tall, a lamp or a bench where it is not.
-			const int32 Kind = Dressing.Num() % 3;
+			// 0 banner, 1 lamp, 2 bench, 3 planter (under the sky) or switch cabinet (indoors), 4 pipes (indoors; a banner under the sky).
+			int32 Kind = Dressing.Num() % 5;
+			const bool bPlanter = Kind == 3 && Def.bOpenAir;
+			const bool bCabinet = Kind == 3 && !Def.bOpenAir;
+			const bool bPipes = Kind == 4 && !Def.bOpenAir;
+			if (Kind == 4 && Def.bOpenAir) { Kind = 0; }
 			FVector Foot, Normal;
 			// On a wall tall enough, a banner half as big again.
 			const bool bGrand = Kind == 0 && WallAt(Ground.ImpactPoint, Dir, 105.f, 820.f, Foot, Normal);
-			if (!bGrand && !WallAt(Ground.ImpactPoint, Dir, Kind == 2 ? 120.f : 70.f, Kind == 0 ? 540.f : 320.f, Foot, Normal))
+			if (!bGrand && !WallAt(Ground.ImpactPoint, Dir, (Kind == 2 || bPlanter || bPipes) ? 125.f : 70.f, Kind == 0 ? 540.f : bCabinet ? 350.f : 320.f, Foot, Normal))
 			{
 				continue;
 			}
@@ -623,6 +628,20 @@ void APWInterior::DressWalls()
 					Lamp->RegisterComponent();
 					++Lamps;
 				}
+			}
+			else if (bPlanter)
+			{
+				bPut = AddProp(TEXT("Planter"), At, Stone, -0.8f, true) != nullptr;
+				AddProp(TEXT("PlanterLeaf"), At, FLinearColor(0.035f, 0.11f, 0.03f), -0.9f, false);
+			}
+			else if (bCabinet)
+			{
+				bPut = AddProp(TEXT("Cabinet"), At, FLinearColor(0.1f, 0.11f, 0.12f), -0.5f, true) != nullptr;
+				AddProp(TEXT("CabinetGlow"), At, FLinearColor(0.2f, 1.f, 0.55f), 5.f, false);
+			}
+			else if (bPipes)
+			{
+				bPut = AddProp(TEXT("Pipes"), At, FLinearColor(0.16f, 0.12f, 0.08f), -0.4f, false) != nullptr;
 			}
 			else
 			{
