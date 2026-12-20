@@ -1434,6 +1434,89 @@ namespace PWOmegaFour
 			Floor(TEXT("Props5_PlatformStandard"),Desk.X,Desk.Y,Face*90.,1.2);
 		}
 
+		// V7 uses the rear wall of each cell and unused wall bays. Leave the floor, doors and lift alone.
+		bool Seven(int32& Placed)
+		{
+			struct FMount
+			{
+				const TCHAR* Key;
+				int32 X, Y, Face;
+				double Along, Z, Span, Depth;
+				const TCHAR* Caption;
+			};
+			static const FMount Sites[] = {
+				{ TEXT("Clearance"), 0,-1,3,0,166,100,48,TEXT("01   /   IDENTIFY") },
+				{ TEXT("Interlock"), 0,1,1,0,166,100,48,TEXT("01   /   INTERLOCK") },
+				{ TEXT("Roster"), 3,1,1,0,168,142,18,TEXT("SHIFT 03   /   INTAKE") },
+				{ TEXT("Clock"), 3,1,1,135,205,44,14,nullptr },
+				{ TEXT("Fingerprint"), 3,-5,2,0,147,62,30,TEXT("BIO ACCESS") },
+				{ TEXT("Diagnostic"), 5,-5,0,0,155,118,58,TEXT("TISSUE SCAN") },
+				{ TEXT("Spore"), 7,-5,3,0,177,188,156,nullptr },
+				{ TEXT("Host"), 8,-5,3,-60,177,222,185,nullptr },
+				{ TEXT("Colony"), 9,-5,3,-100,177,264,202,nullptr },
+				{ TEXT("ClosedBox"), 13,-4,0,-94,162,116,52,TEXT("A   /   LIVE") },
+				{ TEXT("OpenBox"), 13,-4,0,94,162,116,64,TEXT("B   /   ISOLATED") },
+				{ TEXT("Vent"), 11,-1,3,0,218,175,35,nullptr },
+				{ TEXT("Panel"), 11,1,1,0,162,118,44,TEXT("06   /   DATA LINK") },
+				{ TEXT("FirstAid"), 9,4,0,0,155,78,35,TEXT("TRAUMA KIT") },
+				{ TEXT("Speaker"), 9,4,0,0,294,61,43,nullptr }
+			};
+
+			const auto& Assets = UPWAssetSettings::Get()->OmegaV7Meshes;
+			int32 Missing = 0;
+			for (const FMount& Site : Sites)
+			{
+				const auto* Ref = Assets.Find(FName(Site.Key));
+				if (!Ref || Ref->IsNull() || !FPackageName::DoesPackageExist(Ref->ToSoftObjectPath().GetLongPackageName()))
+				{
+					++Missing;
+					UE_LOG(LogTemp, Display, TEXT("Omega7 optional mount unavailable: %s"), Site.Key);
+					continue;
+				}
+				UStaticMesh* Mesh = Ref->LoadSynchronous();
+				if (!Mesh || !Mesh->GetBoundingBox().IsValid || !Mesh->GetMaterial(0))
+				{
+					UE_LOG(LogTemp, Warning, TEXT("Omega7 invalid mesh or material: %s"), Site.Key);
+					continue;
+				}
+
+				// Keep Z upright. Put the thinner horizontal dimension against the wall and
+				// fit uniformly in a bounded envelope, accounting for off-centre pivots.
+				const FBox Native = Mesh->GetBoundingBox();
+				const FVector Size3D = Native.GetSize();
+				const double Thin = FMath::Min(Size3D.X,Size3D.Y);
+				if (Size3D.ContainsNaN() || Thin < 0.01 || Size3D.Z < 0.01) { continue; }
+				const double Scale = FMath::Min(Site.Span/Size3D.GetMax(),Site.Depth/Thin);
+				const FVector Normal = In(Site.Face);
+				const double Yaw = Normal.Rotation().Yaw;
+				const FQuat Turn = FRotator(0,Yaw-(Size3D.Y < Size3D.X ? 90. : 0.),0).Quaternion();
+				const FBox Bounds = Native.TransformBy(FTransform(Turn,FVector::ZeroVector,FVector(Scale)));
+				const FVector Wall = WallAt(Site.X,Site.Y,Site.Face,Site.Along,Site.Z);
+				const FVector Centre = Wall + Normal*(Thin*Scale*.5 + 1.);
+				const FBox Foot = FBox::BuildAABB(Centre,Bounds.GetExtent());
+				if (Foot.Min.Z < 40. || Foot.Max.Z > Height-5. || !Clear(Foot.ExpandBy(1.)))
+				{
+					UE_LOG(LogTemp, Warning, TEXT("Omega7 rejected mount %s at %s"), Site.Key,*Centre.ToString());
+					continue;
+				}
+				UStaticMeshComponent* Part = Fit(Mesh,Centre-Bounds.GetCenter(),Turn,Scale);
+				if (!Part->IsRegistered() || Part->GetStaticMesh()!=Mesh || Part->GetCollisionEnabled()!=ECollisionEnabled::NoCollision)
+				{
+					Part->DestroyComponent();
+					continue;
+				}
+				Occupied.Add(Foot);
+				++Placed;
+				if (Site.Caption)
+				{
+					Label(Wall+Normal*5.+FVector(0,0,Site.Span*.5+18.),Yaw,Site.Caption,13.f,FColor(255,205,142));
+				}
+			}
+			const int32 Total = UE_ARRAY_COUNT(Sites);
+			UE_LOG(LogTemp, Display, TEXT("Omega7 wall mounts placed=%d/%d missing=%d rejected=%d"), Placed,Total,Missing,Total-Placed-Missing);
+			return Placed+Missing==Total;
+		}
+
 		void Six()
 		{
 			if (!bSix) { return; }
@@ -1661,6 +1744,10 @@ void APWFractureMode::StartModularOmega()
 	Kit.Services();
 	Kit.Illuminate();
 	Kit.Six();
+	if (Kit.bSix && Kit.bBare && FParse::Param(FCommandLine::Get(), TEXT("PWOmegaV7")))
+	{
+		bOmegaSeven = Kit.Seven(OmegaSevenParts);
+	}
 	bOmegaDeep = Kit.bDeep;
 	LiftTop = FVector(8.*Kit.Pitch,6.41*Kit.Pitch-230.,100.);
 	if (Kit.bLift) { StartReactorLevel(); }

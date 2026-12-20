@@ -4,6 +4,7 @@
 #include "Engine/DeveloperSettings.h"
 #include "PWAssetSettings.generated.h"
 
+class UStaticMesh;
 class USkeletalMesh;
 class UAnimInstance;
 class UAnimMontage;
@@ -599,6 +600,10 @@ public:
 	/** Extra costumes the player can pick on the hero info screen (F6). Costume 0 is always the Player mesh. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	TArray<FPWCostume> Costumes;
+
+	/** Optional Blacksite wall equipment and specimens, keyed by mounting point. */
+	UPROPERTY(Config, EditAnywhere, Category = "Blacksite")
+	TMap<FName, TSoftObjectPtr<UStaticMesh>> OmegaV7Meshes;
 
 	/** Local alternate hero used only in the opt-in psychic preview. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")

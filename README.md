@@ -470,3 +470,15 @@ The reactor hall and its entrance building stand in a walled great room, 110 m b
 ### Blacksite Omega V6 | villains
 
 Every room but the entrance holds a villain gang, two in the larger rooms, as behind a mission door: Gilt Circle on the main floor, Hollow on the reactor level. The preview's map is empty, so the walkable area is made while the game runs. `-PWOmegaNoVillains` leaves them out. The self-test checks that at least 21 villains stand in the site and that a path runs from the entrance to the last room.
+
+### Blacksite Omega V7 | wall equipment and specimens
+
+Use the V6 preview checkout with the same local contents. Link the Bunker, Fab (military barracks), Clinic, Alien_Biomass, Modular_Scifi_Mechanic_Base and Data_Center folders under Content for the complete pass. Keep these packs local. From the built project folder, with the editor closed, launch in PowerShell:
+
+```powershell
+& "C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe" "$PWD\ParagonWorld.uproject" "/Engine/Maps/Entry?game=/Script/ParagonWorld.PWFractureMode" -game -PWPsychicPreview -PWAjax -PWBlacksiteV4 -PWOmegaV7 -log
+```
+
+Compare with the same run without `-PWOmegaV7`. V7 requires the standard V6 clear-floor layer (Sicka installed, no `-PWOmegaV51` or `-PWOmegaFloorProps`). It adds clearance controls, a roster and clock, lab scanners, three growths behind the red grids, electrical boxes, data equipment and emergency supplies. Check orientation, readable labels, wall contact and sightlines on foot and in flight. The lift and reactor use V6 behavior.
+
+Add `-PWSelfTest -PWOmegaRequireV7Art` for all 15 mounts and the existing route, villain and lift checks. Look for `Omega7 wall mounts placed=15/15 missing=0 rejected=0` in the log and review Saved/SelfTest/report.txt. For a fallback test, leave an optional pack such as Clinic unlinked in a separate checkout and omit only `-PWOmegaRequireV7Art`. Expect two missing Clinic mounts and zero rejections. Missing packages are skipped individually. The optional mesh references are under OmegaV7Meshes in DefaultGame.ini.
