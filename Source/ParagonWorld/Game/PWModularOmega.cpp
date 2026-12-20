@@ -1818,6 +1818,8 @@ void APWFractureMode::StartReactorLevel()
 			if (!Shape || !Part->GetVisibleFlag()) { continue; }
 			// The band round the core carries the pack's own made-up company name.
 			if (Shape->GetName() == TEXT("SM_hologram_Band")) { ++Hidden; continue; }
+			// The plain frame at the hall end of the corridor makes way for the blast door, which brings its own.
+			if (Shape->GetName() == TEXT("SM_Sidepanel_square") && PWOmegaPlaced(Part).GetLocation().Equals(FVector(0.,-2900.,0.),8.)) { continue; }
 			AStaticMeshActor* Copy = GetWorld()->SpawnActor<AStaticMeshActor>(FVector::ZeroVector,FRotator::ZeroRotator);
 			if (!Copy) { continue; }
 			UStaticMeshComponent* Body = Copy->GetStaticMeshComponent();
@@ -1880,22 +1882,36 @@ void APWFractureMode::StartReactorLevel()
 			Solid(FVector(-400.,-3900.-Push/2.,230.),FVector(40.,Push,460.),true);
 			Solid(FVector(400.,-3900.-Push/2.,230.),FVector(40.,Push,460.),true);
 			// The blast door stands shut where the corridor meets the hall.
-			ReactorDoorAt = ReactorOrigin+FVector(0.,-2750.,0.);
-			USkeletalMesh* Leaves = LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/TheReactor/Meshes/SkeletalMesh/DoorV1_Animated.DoorV1_Animated"));
-			UAnimSequence* Swing = LoadObject<UAnimSequence>(nullptr,TEXT("/Game/TheReactor/Meshes/SkeletalMesh/DoorV1_Open_Anim.DoorV1_Open_Anim"));
-			ASkeletalMeshActor* Door = Leaves && Swing ? GetWorld()->SpawnActor<ASkeletalMeshActor>(ReactorDoorAt,FRotator::ZeroRotator) : nullptr;
+			double DoorY = -2950.;
+			FParse::Value(FCommandLine::Get(), TEXT("PWDoorY="), DoorY);
+			ReactorDoorAt = ReactorOrigin+FVector(0.,DoorY,0.);
+			// The heavy two-leaf door of the pack, not its lighter sliding one.
+			const bool bLight = FParse::Param(FCommandLine::Get(), TEXT("PWDoorLight"));
+			USkeletalMesh* Leaves = LoadObject<USkeletalMesh>(nullptr,bLight ? TEXT("/Game/TheReactor/Meshes/SkeletalMesh/DoorV1_Animated.DoorV1_Animated") : TEXT("/Game/TheReactor/Meshes/SkeletalMesh/Doorv2_animated_.Doorv2_animated_"));
+			UAnimSequence* Swing = LoadObject<UAnimSequence>(nullptr,bLight ? TEXT("/Game/TheReactor/Meshes/SkeletalMesh/DoorV1_Open_Anim.DoorV1_Open_Anim") : TEXT("/Game/TheReactor/Meshes/SkeletalMesh/Doorv2_animated_Open.Doorv2_animated_Open"));
+			// The door's own middle is not where the pack put its handle, so it is centred by its measured size.
+			const FVector Middle = Leaves ? Leaves->GetBounds().Origin : FVector::ZeroVector;
+			ASkeletalMeshActor* Door = Leaves && Swing ? GetWorld()->SpawnActor<ASkeletalMeshActor>(ReactorDoorAt-FVector(Middle.X,Middle.Y,0.),FRotator::ZeroRotator) : nullptr;
 			if (Door)
 			{
 				USkeletalMeshComponent* Body = Door->GetSkeletalMeshComponent();
 				Body->SetSkeletalMesh(Leaves);
 				Body->SetAnimationMode(EAnimationMode::AnimationSingleNode);
-				Body->SetAnimation(Swing);
-				Body->SetPosition(0.f);
-				Body->Stop();
+				// Shut is the last frame of the pack's closing move, held still.
+				Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+				if (UAnimSequence* Shut = LoadObject<UAnimSequence>(nullptr,bLight ? TEXT("/Game/TheReactor/Meshes/SkeletalMesh/DoorV1_Close_Anim.DoorV1_Close_Anim") : TEXT("/Game/TheReactor/Meshes/SkeletalMesh/Doorv2_animated_close.Doorv2_animated_close")))
+				{
+					Body->SetAnimation(Shut);
+					Body->SetPosition(FMath::Max(0.f,Shut->GetPlayLength()-.02f));
+					Body->Stop();
+					Body->RefreshBoneTransforms();
+					UE_LOG(LogTemp, Display, TEXT("Omega6 blast door close_len=%.2f open_len=%.2f"), Shut->GetPlayLength(), Swing->GetPlayLength());
+				}
 				Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 				Body->SetCastShadow(false);
 				ReactorDoor = Door;
-				ReactorDoorBlock = Solid(FVector(0.,-2750.,235.),FVector(820.,70.,470.),true);
+				ReactorDoorBlock = Solid(FVector(0.,DoorY,235.),FVector(820.,70.,470.),true);
+				UE_LOG(LogTemp, Display, TEXT("Omega6 blast door size=%s"), *Leaves->GetBounds().GetBox().ToString());
 			}
 		}
 	}
@@ -1926,11 +1942,12 @@ void APWFractureMode::StartReactorLevel()
 		Dark->Settings.BloomIntensity = .12f;
 		ReactorGrade = Dark;
 	}
-	for (double X : { -1100., 1100., -2600., 2600. })
+	// All of them stand clear of the entrance building: none has a shadow, so one beside a wall lights the room behind it.
+	for (double X : { -2600., 2600. })
 	{
 		Lamps.Add(FVector4(ReactorOrigin+FVector(X,(FMath::Abs(X) > 2000. ? -5300. : -4550.)-Push,FMath::Abs(X) > 2000. ? 800. : 380.),2.)); Tints.Add(FLinearColor(1.f,.07f,.04f));
 	}
-	for (double X : { -520., 0., 520. }) { Lamps.Add(FVector4(ReactorOrigin+FVector(X,(X==0. ? -4750. : -5700.)-Push,240.),2.)); Tints.Add(FLinearColor(1.f,.4f,.14f)); }
+	for (double X : { -900., -169., 900. }) { Lamps.Add(FVector4(ReactorOrigin+FVector(X,(X==-169. ? -7700. : -8000.)-Push,300.),2.)); Tints.Add(FLinearColor(1.f,.4f,.14f)); }
 	// The hall was lit mostly by the sun and sky left behind, so a grid of soft fills stands in for them.
 	for (double X = -2200.; X <= 2200.; X += 2200.)
 	{
@@ -2033,7 +2050,10 @@ void APWFractureMode::OpenReactorDoor()
 {
 	if (bReactorDoorOpen || !ReactorDoor.IsValid()) { return; }
 	bReactorDoorOpen = true;
-	ReactorDoor->GetSkeletalMeshComponent()->Play(false);
+	if (UAnimSequence* Swing = LoadObject<UAnimSequence>(nullptr,FParse::Param(FCommandLine::Get(), TEXT("PWDoorLight")) ? TEXT("/Game/TheReactor/Meshes/SkeletalMesh/DoorV1_Open_Anim.DoorV1_Open_Anim") : TEXT("/Game/TheReactor/Meshes/SkeletalMesh/Doorv2_animated_Open.Doorv2_animated_Open")))
+	{
+		ReactorDoor->GetSkeletalMeshComponent()->PlayAnimation(Swing,false);
+	}
 	ShowMessage(TEXT("BLAST DOOR OPENING    /    REACTOR HALL"),FLinearColor(1.f,.58f,.21f),3.f);
 	// The way is clear once the leaves have drawn back.
 	FTimerHandle Clear;
