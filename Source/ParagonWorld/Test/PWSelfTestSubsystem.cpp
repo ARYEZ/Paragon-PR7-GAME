@@ -7,6 +7,9 @@
 #include "Actors/PWInterior.h"
 #include "Actors/PWMissionDoor.h"
 #include "Actors/PWPsychicFX.h"
+#include "Components/PrimitiveComponent.h"
+#include "NiagaraComponent.h"
+#include "Misc/Parse.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Core/PWLook.h"
 #include "UI/PWHUDArt.h"
@@ -133,7 +136,20 @@ static bool PWHasPsiStrokes(UWorld* World, EPWPsi Style)
 {
 	for (TActorIterator<APWPsychicFX> It(World); It; ++It)
 	{
-		if (It->GetStyle() == Style && It->HasStrokes() && !It->GetActorEnableCollision()) { return true; }
+		if (It->GetStyle() != Style || !It->HasStrokes() || It->GetActorEnableCollision()) { continue; }
+		TInlineComponentArray<UPrimitiveComponent*> Parts(*It);
+		bool bRibbon = false;
+		for (UPrimitiveComponent* Part : Parts)
+		{
+			if (Part->GetCollisionEnabled() != ECollisionEnabled::NoCollision || Part->GetComponentTransform().ContainsNaN()) { return false; }
+			if (UNiagaraComponent* System = Cast<UNiagaraComponent>(Part))
+			{
+				const FName Expected = Style == EPWPsi::Bolt ? TEXT("Core1") : Style == EPWPsi::Drain ? TEXT("Core2") : TEXT("Core3");
+				bRibbon |= System->ComponentHasTag(Expected) && System->GetAsset() && System->IsActive();
+			}
+		}
+		const bool bBeamCast = Style == EPWPsi::Bolt || Style == EPWPsi::Lance || Style == EPWPsi::Drain || Style == EPWPsi::Storm;
+		if (!bBeamCast || bRibbon || !FParse::Param(FCommandLine::Get(), TEXT("PWRequirePsiLasers"))) { return true; }
 	}
 	return false;
 }
@@ -3518,6 +3534,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		H->SetCurrentTarget(Centre);
 		AimTarget = Centre;
 		Check(H->TryActivatePower(UPWAbility_Hush::StaticClass()), TEXT("Hush can be used on a villain"));
+		Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Hush), TEXT("Hush draws the cast wave as well as the sleep marker"));
 		Check(PWHasPsiStrokes(GetWorld(), EPWPsi::Dream), TEXT("Psychic FX: Dream draws without collision"));
 		int32 Asleep = 0;
 		for (APWEnemyCharacter* E : Gang) { Asleep += E->IsAsleep() ? 1 : 0; }

@@ -20,6 +20,9 @@
 
 namespace PWPsiArt
 {
+	static TAutoConsoleVariable<int32> Version(TEXT("pw.PsiV2"), 1,
+		TEXT("0 uses the original art. 1 uses Mind Over Matter on new casts."));
+
 	static TAutoConsoleVariable<int32> Detail(TEXT("pw.PsiDetail"), 2,
 		TEXT("1: fewer strokes, no lamps or pose copies. 2: full psychic effects."));
 
@@ -87,6 +90,7 @@ APWPsychicFX* APWPsychicFX::Play(AActor* Context, EPWPsi Style, FVector Origin, 
 	APWPsychicFX* FX = World->SpawnActor<APWPsychicFX>(APWPsychicFX::StaticClass(), Origin, FRotator::ZeroRotator);
 	if (!FX) { return nullptr; }
 	FX->Kind = Style;
+	FX->bV2 = PWPsiArt::Version.GetValueOnGameThread() != 0;
 	FX->OriginPoint = FX->Here = Origin;
 	FX->EndPoint = Destination;
 	FX->Anchor = Follow;
@@ -109,14 +113,14 @@ APWPsychicFX* APWPsychicFX::Play(AActor* Context, EPWPsi Style, FVector Origin, 
 	}
 	if (FX->bEnergy)
 	{
-		FX->Wash->SetVectorParameterValue(TEXT("Tint"), PWPsiArt::Tint(Style));
+		FX->Wash->SetVectorParameterValue(TEXT("Tint"), FX->Palette());
 		FX->Wash->SetScalarParameterValue(TEXT("Hot"), 0.32f);
 		FX->Hot->SetVectorParameterValue(TEXT("Tint"), FLinearColor(1.f, 0.72f, 1.f));
 		FX->Hot->SetScalarParameterValue(TEXT("Cover"), 0.85f);
 	}
 	else
 	{
-		FX->Wash = APWPowerVisual::ApplyGlow(FX->Ink, PWPsiArt::Tint(Style), 0.65f);
+		FX->Wash = APWPowerVisual::ApplyGlow(FX->Ink, FX->Palette(), 0.65f);
 		FX->Hot = APWPowerVisual::ApplyGlow(FX->Core, FLinearColor::White, 0.9f);
 	}
 	if (APWCharacterBase* Pawn = Cast<APWCharacterBase>(Follow))
@@ -130,11 +134,28 @@ APWPsychicFX* APWPsychicFX::Play(AActor* Context, EPWPsi Style, FVector Origin, 
 		FX->Light->SetCastShadows(false);
 		FX->Light->SetIntensityUnits(ELightUnits::Unitless);
 		FX->Light->SetAttenuationRadius(550.f);
-		FX->Light->SetLightColor(PWPsiArt::Tint(Style));
+		FX->Light->SetLightColor(FX->Palette());
 		FX->Light->RegisterComponent();
 	}
+	if (FX->bV2 && FX->bFine) { FX->StartAccents(); }
 	FX->Draw();
 	return FX;
+}
+
+FLinearColor APWPsychicFX::Palette() const
+{
+	if (bV2)
+	{
+		switch (Kind)
+		{
+		case EPWPsi::Burst: case EPWPsi::Lift: case EPWPsi::Hit: return {0.96f, 0.045f, 0.72f};
+		case EPWPsi::Lance: case EPWPsi::Storm: case EPWPsi::Focus: return {0.53f, 0.085f, 1.f};
+		case EPWPsi::Veil: case EPWPsi::Echo: return {0.37f, 0.39f, 1.f};
+		case EPWPsi::Dread: case EPWPsi::Nightmare: return {0.19f, 0.018f, 0.48f};
+		default: break;
+		}
+	}
+	return PWPsiArt::Tint(Kind);
 }
 
 bool APWPsychicFX::HasStrokes() const
@@ -300,7 +321,12 @@ void APWPsychicFX::Draw()
 	const float H = Pawn ? Pawn->GetSimpleCollisionHalfHeight() : 90.f;
 	const FVector Head = Here + Z * (0.86f * H);
 	const FVector Foot = Here - Z * (H - 6.f);
-	switch (Kind)
+	if (bV2)
+	{
+		DrawV2(U, Fast, Fade, H);
+		if (bFine) { UpdateAccents(Fade); }
+	}
+	else switch (Kind)
 	{
 	case EPWPsi::Bolt:
 	{
@@ -543,7 +569,7 @@ void APWPsychicFX::Draw()
 		if (T < 0.75f) { Arc(Here, Y, Z, 115.f * (1.f - T / 0.75f), 6.f, false, T * 8.f, 5.4f); }
 		break;
 	}
-	FLinearColor Color = PWPsiArt::Tint(Kind) * (Strength * 3.f);
+	FLinearColor Color = Palette() * (Strength * 3.f);
 	Color.A = Fade * Strength * 0.68f;
 	if (bEnergy)
 	{
@@ -555,7 +581,18 @@ void APWPsychicFX::Draw()
 		if (Wash) { Wash->SetVectorParameterValue(TEXT("Color"), Color); }
 		if (Hot) { Hot->SetVectorParameterValue(TEXT("Color"), FLinearColor(3.f, 2.4f, 3.f, Fade * 0.84f)); }
 	}
-	if (Light) { Light->SetIntensity(4200.f * FMath::Square(1.f - Fast)); }
+	if (Light)
+	{
+		float Power = 4200.f * FMath::Square(1.f - Fast);
+		if (bV2)
+		{
+			const float Beat = Kind == EPWPsi::Storm ? 3.f * U : U;
+			const float Tail = Kind == EPWPsi::Mend ? FMath::Sin(PI * U) : FMath::Square(1.f - FMath::Frac(Beat));
+			Power = Fade * (600.f + 4300.f * Tail);
+			if (Kind == EPWPsi::Lance) { Light->SetWorldLocation(FMath::Lerp(Here, EndPoint, Fast)); }
+		}
+		Light->SetIntensity(Power);
+	}
 	PWPsiArt::Flush(Ink, OuterLines);
 	PWPsiArt::Flush(Core, InnerLines);
 }
