@@ -663,6 +663,22 @@ struct FPWInteriorSettings
 	bool bOpenAir = false;
 };
 
+/** Optional visual override. Frame zero is the first sample of the trimmed 30 Hz sequence. */
+USTRUCT()
+struct FPWPsiCast
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Psionics")
+	TSoftObjectPtr<class UAnimSequence> Sequence;
+
+	UPROPERTY(EditAnywhere, Category = "Psionics")
+	int32 AccentFrame = 0;
+
+	UPROPERTY(EditAnywhere, Category = "Psionics")
+	bool bOneHand = false;
+};
+
 /**
  * Project Settings > Game > Paragon World Assets.
  * Purchased Fab assets are hooked up here so no code references their paths
@@ -803,6 +819,10 @@ public:
 	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Animation")
 	TMap<FName, TSoftObjectPtr<class UAnimSequence>> HeroAnims;
+
+	/** Phase-compatible clips. An absent or incompatible entry leaves the normal cast intact. */
+	UPROPERTY(Config, EditAnywhere, Category = "Psionics")
+	TMap<FName, FPWPsiCast> PsiCasts;
 
 	/** Optional Niagara laser systems and Free Spells one-shots. Missing slots use the native art. */
 	UPROPERTY(Config, EditAnywhere, Category = "Psionics")

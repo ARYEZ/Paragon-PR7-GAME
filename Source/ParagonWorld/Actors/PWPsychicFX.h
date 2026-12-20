@@ -62,6 +62,15 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Hot;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Silhouette;
 	TWeakObjectPtr<AActor> Anchor;
+	TWeakObjectPtr<class APWPlayerCharacter> Caster;
+	TWeakObjectPtr<class UAnimMontage> CastMontage;
+	FVector Palm = FVector::ZeroVector, OtherPalm = FVector::ZeroVector;
+	float AccentTime = 0.f;
+	float HandBeat = 0.f;
+	bool bOneHand = false;
+	bool bTrackingHands = false;
+	void SampleCastHands();
+	FVector BoltTail() const;
 	EPWPsi Kind = EPWPsi::Hit;
 	TArray<FTransform> OuterLines, InnerLines;
 	FVector Here = FVector::ZeroVector;

@@ -76,6 +76,13 @@ FVector APWPsychicFX::Rift() const
 	return Here + FVector::UpVector * (425.f + 34.f * FMath::Sin(PI * Age / Life));
 }
 
+FVector APWPsychicFX::BoltTail() const
+{
+	const FVector Tail = Here - BoltAxis() * FMath::Min(136.f, 20.f + Age * 2100.f);
+	if (!bTrackingHands || Age >= 0.15f) { return Tail; }
+	return FMath::Lerp(Palm, Tail, FMath::SmoothStep(0.06f, 0.15f, Age));
+}
+
 void APWPsychicFX::StartAccents()
 {
 	using namespace PWPsiV2;
@@ -177,6 +184,10 @@ void APWPsychicFX::StartAccents()
 			if (bHitPulse) { Gate(Pulse, true); }
 			if (Kind == EPWPsi::Lance || Kind == EPWPsi::Scream) { Pulse->SetWorldRotation((EndPoint - Here).Rotation()); }
 		}
+		if (bTrackingHands && (Kind == EPWPsi::Lance || Kind == EPWPsi::Hit || Kind == EPWPsi::Scream))
+		{
+			Pulse->SetWorldLocation((Palm + OtherPalm) * 0.5);
+		}
 		Pulse->Activate(true);
 	}
 	else if (Kind == EPWPsi::Mend) { ImpactKey = TEXT("Mend"); }
@@ -197,6 +208,10 @@ void APWPsychicFX::StartAccents()
 
 void APWPsychicFX::UpdateAccents(float Fade)
 {
+	if (IsValid(Pulse.Get()) && bTrackingHands && (Kind == EPWPsi::Lance || Kind == EPWPsi::Hit || Kind == EPWPsi::Scream))
+	{
+		Pulse->SetWorldLocation((Palm + OtherPalm) * 0.5);
+	}
 	if (IsValid(Pulse.Get()) && Age >= (bSpell ? 0.62f : 0.075f))
 	{
 		if (bHitPulse) { PWPsiV2::Gate(Pulse, false); }
@@ -209,7 +224,7 @@ void APWPsychicFX::UpdateAccents(float Fade)
 	FVector From = Here, To = EndPoint;
 	if (Kind == EPWPsi::Bolt)
 	{
-		From -= BoltAxis() * FMath::Min(136.f, 20.f + Age * 2100.f);
+		From = BoltTail();
 		To = Here;
 	}
 	else if (Kind == EPWPsi::Storm)
@@ -240,6 +255,17 @@ void APWPsychicFX::DrawV2(float U, float Fast, float Fade, float H)
 	const FVector Foot = Here - Z * (H - 5.f), Head = Here + Z * (H * 0.84f);
 	const float T = Age, Swell = FMath::Sin(PI * U);
 	const int32 Step = bFine ? 1 : 2;
+	// A brief pulse on the visible wrists peaks on the selected sample of the playing montage.
+	if (bTrackingHands && HandBeat > 0.01f && Kind != EPWPsi::Hit)
+	{
+		for (int32 Index = 0; Index < (bOneHand ? 1 : 2); ++Index)
+		{
+			const FVector P = Index == 0 ? Palm : OtherPalm;
+			const float Spin = T * (Index == 0 ? 19.f : -19.f);
+			Arc(P, Polar(Spin), Z, 4.f + 11.f * HandBeat, 2.8f * HandBeat, true, Spin, 5.2f);
+			Arc(P, X, Y, 7.f + 12.f * HandBeat, 1.9f * HandBeat, false, -Spin, 4.6f);
+		}
+	}
 	// A solid spine, broken edge and a late fork. Sample a fixed curve so the crack never jitters.
 	auto Fork = [&](FVector A, FVector B, FVector Side, float Seed, float Width)
 	{
@@ -266,7 +292,7 @@ void APWPsychicFX::DrawV2(float U, float Fast, float Fade, float H)
 	case EPWPsi::Drain:
 	{
 		const bool bBolt = Kind == EPWPsi::Bolt, bReturn = Kind == EPWPsi::Drain;
-		const FVector Tail = bBolt ? Here - BoltAxis() * FMath::Min(136.f, 20.f + T * 2100.f) : Here;
+		const FVector Tail = bBolt ? BoltTail() : Here;
 		const FVector Tip = bBolt ? Here : EndPoint;
 		const FVector Path = Tip - Tail;
 		const FVector Axis = Path.GetSafeNormal(UE_SMALL_NUMBER, X);
