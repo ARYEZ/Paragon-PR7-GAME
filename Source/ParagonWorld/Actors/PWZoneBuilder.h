@@ -43,6 +43,8 @@ protected:
 	void Walkable(const FVector& Centre, const FVector& HalfSize);
 	/** Sun, sky and haze for a zone with none of its own. */
 	void Daylight(const FRotator& SunAngle, float SunStrength, const FLinearColor& SunColour);
+	// Lets the picture's brightness follow what is in view. Daylight() does this itself.
+	void OpenExposure();
 	void Lamp(const FVector& Where, const FLinearColor& Colour, float Strength, float Reach);
 
 	TArray<FPWZoneAnchor> Anchors;

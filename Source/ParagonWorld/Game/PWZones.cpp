@@ -44,6 +44,12 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 		Junction.Connections.Add({ FName(TEXT("PlatformSouth")), EPWAnchorKind::Station, FName(TEXT("Halcyon")), FName(TEXT("Arrive")) });
 		Junction.Arrivals.Add(FName(TEXT("PlatformNorth")));
 		Junction.Arrivals.Add(FName(TEXT("PlatformSouth")));
+		static const TCHAR* const MoreLines[][2] = { { TEXT("PlatformSand"), TEXT("Amarketh") }, { TEXT("PlatformNeon"), TEXT("LumenRow") } };
+		for (const TCHAR* const* Line : MoreLines)
+		{
+			Junction.Connections.Add({ FName(Line[0]), EPWAnchorKind::Station, FName(Line[1]), FName(TEXT("Arrive")) });
+			Junction.Arrivals.Add(FName(Line[0]));
+		}
 
 		// Places that are a pack's own level, opened as it is: the game finds the ground, the gang corners and a place
 		// for a contact by itself. Each needs its pack, and is left off the line without it.
@@ -62,6 +68,42 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 		Rime.GangLabels = { TEXT("THE FROZEN STAIR"), TEXT("THE WHALEBONE CAMP"), TEXT("THE BLUE HOLLOW"), TEXT("THE SHELF") };
 		Rime.GangTags = { FName(TEXT("Hollow")), FName(TEXT("Scrap")), FName(TEXT("Hollow")), FName(TEXT("Gilt")) };
 		Rime.ContactName = TEXT("Warden Sigrun Hale");
+
+		// Two more of the same kind, each on its own platform at the junction. (An Egyptian temple level and a science
+		// fiction showcase level were tried as well: the first stopped the game dead once its gangs were out, the second
+		// has no ground the game can find.)
+		struct FPackZone
+		{
+			const TCHAR* Id; const TCHAR* Name; const TCHAR* Map; const TCHAR* Pack; const TCHAR* Platform; int32 MinLevel; int32 MaxLevel;
+			const TCHAR* Labels[4]; const TCHAR* Tags[4]; const TCHAR* Contact;
+		};
+		static const FPackZone PackZones[] = {
+			{ TEXT("Amarketh"), TEXT("Amarketh"), TEXT("/Game/Ancient_City/Level/L_ancient_city"), TEXT("/Game/Ancient_City"), TEXT("PlatformSand"), 10, 30,
+				{ TEXT("THE DYERS' STEPS"), TEXT("THE GRAIN COURT"), TEXT("THE WELL OF KITES"), TEXT("THE POTTERS' ROW") }, { TEXT("Scrap"), TEXT("Gilt"), TEXT("Hollow"), TEXT("Scrap") }, TEXT("Scribe Neferu Kal") },
+			{ TEXT("LumenRow"), TEXT("Lumen Row"), TEXT("/Game/Cyberpunk_City/Level/L_Cyberpunk_city"), TEXT("/Game/Cyberpunk_City"), TEXT("PlatformNeon"), 15, 35,
+				{ TEXT("THE NOODLE ARCADE"), TEXT("THE SIGNAL MARKET"), TEXT("THE UNDERPASS"), TEXT("THE PAWN STACKS") }, { TEXT("Scrap"), TEXT("Gilt"), TEXT("Scrap"), TEXT("Hollow") }, TEXT("Fixer Juno Okabe") },
+		};
+		for (const FPackZone& P : PackZones)
+		{
+			FPWZoneDef& Z = Zones.AddDefaulted_GetRef();
+			Z.ZoneId = FName(P.Id);
+			Z.DisplayName = P.Name;
+			Z.Map = P.Map;
+			Z.Builder = APWZoneMapBuilder::StaticClass();
+			Z.RequiredPacks = { P.Pack };
+			Z.MinLevel = P.MinLevel;
+			Z.MaxLevel = P.MaxLevel;
+			Z.SafeArrival = FName(TEXT("Arrive"));
+			Z.Arrivals = { FName(TEXT("Arrive")) };
+			Z.Connections.Add({ FName(TEXT("Arrive")), EPWAnchorKind::Station, FName(TEXT("Junction")), FName(P.Platform) });
+			Z.AutoGangs = 4;
+			for (int32 i = 0; i < 4; ++i)
+			{
+				Z.GangLabels.Add(P.Labels[i]);
+				Z.GangTags.Add(FName(P.Tags[i]));
+			}
+			Z.ContactName = P.Contact;
+		}
 
 		FPWZoneDef& Halcyon = Zones.AddDefaulted_GetRef();
 		Halcyon.ZoneId = FName(TEXT("Halcyon"));

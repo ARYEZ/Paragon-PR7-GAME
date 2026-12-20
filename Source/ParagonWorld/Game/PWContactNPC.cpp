@@ -27,6 +27,9 @@ APWContactNPC::APWContactNPC()
 	Capsule = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Capsule"));
 	Capsule->InitCapsuleSize(40.f, 92.f);
 	Capsule->SetCollisionProfileName(TEXT("Pawn"));
+	// A contact turns to face whoever walks up. Were they part of the walking ground, every turn would have it worked out
+	// again around them, in a zone whose walking ground is made while the game runs.
+	Capsule->SetCanEverAffectNavigation(false);
 	RootComponent = Capsule;
 
 	Mesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Mesh"));

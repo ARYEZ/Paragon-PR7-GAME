@@ -129,13 +129,27 @@ void APWZoneBuilder::Daylight(const FRotator& SunAngle, float SunStrength, const
 	Haze->SetFogHeightFalloff(0.2f);
 	Haze->RegisterComponent();
 	OutdoorAir = { Sun, Air, Sky, Haze };
+	OpenExposure();
+}
 
+void APWZoneBuilder::OpenExposure()
+{
+	if (OutdoorGrade.IsValid())
+	{
+		return;
+	}
 	// The project leaves exposure fixed unless a place asks otherwise, which suits the city's own lamps and nothing
-	// else: a zone under an open sky lets the picture settle to what is in front of it, within limits.
+	// else: a zone under an open sky lets the picture settle to what is in front of it, within limits. It outranks
+	// whatever a pack's own level set, since those were made for a project that does this by itself.
 	if (APostProcessVolume* Grade = GetWorld()->SpawnActor<APostProcessVolume>(FVector::ZeroVector, FRotator::ZeroRotator))
 	{
 		Grade->bUnbound = true;
+		Grade->Priority = 1000.f;
 		FPostProcessSettings& S = Grade->Settings;
+		S.bOverride_AutoExposureMinBrightness = true;
+		S.AutoExposureMinBrightness = 0.f;
+		S.bOverride_AutoExposureMaxBrightness = true;
+		S.AutoExposureMaxBrightness = 16.f;
 		S.bOverride_AutoExposureMethod = true;
 		S.AutoExposureMethod = AEM_Histogram;
 		S.bOverride_AutoExposureBias = true;
@@ -239,6 +253,9 @@ bool APWZoneJunction::Build(const FPWZoneDef& Def)
 	Mark(FName(TEXT("Platform")), EPWAnchorKind::Station, FVector(-5000.f, 0.f, 40.f), 0.f);
 	Mark(FName(TEXT("PlatformNorth")), EPWAnchorKind::Station, FVector(-5000.f, 1300.f, 40.f), 0.f);
 	Mark(FName(TEXT("PlatformSouth")), EPWAnchorKind::Station, FVector(-5000.f, -1300.f, 40.f), 0.f);
+	// Two more lines out, to places that each need a pack: a stop is only stood here when its place can be opened.
+	Mark(FName(TEXT("PlatformSand")), EPWAnchorKind::Station, FVector(-5000.f, 650.f, 40.f), 0.f);
+	Mark(FName(TEXT("PlatformNeon")), EPWAnchorKind::Station, FVector(-5450.f, 1650.f, 40.f), 0.f);
 	Mark(FName(TEXT("Yard")), EPWAnchorKind::Recovery, FVector(-3800.f, 0.f, 0.f), 0.f);
 	Mark(FName(TEXT("Stationmaster")), EPWAnchorKind::ContactSpot, FVector(-4300.f, -500.f, 0.f), 45.f, NAME_None, TEXT("Stationmaster Odile Varn"));
 	Mark(FName(TEXT("BreachSergeant")), EPWAnchorKind::ContactSpot, FVector(-4300.f, 500.f, 0.f), -45.f, FName(TEXT("Breach")), TEXT("Sergeant Ilse Brandt"));
@@ -326,6 +343,8 @@ bool APWZoneMapBuilder::Build(const FPWZoneDef& Def)
 	{
 		Daylight(FRotator(-42.f, 200.f, 0.f), 6.f, FLinearColor(1.f, 0.93f, 0.82f));
 	}
+	// With its own sun the level was lit for a picture that adjusts itself: one of them came out almost white without.
+	OpenExposure();
 	// A pack's showcase level is shipped without its lighting built; the engine says so in red on every frame.
 	GAreScreenMessagesEnabled = false;
 	UE_LOG(LogParagonWorld, Display, TEXT("Zone %s: level start at %s, own sun %d"), *Def.ZoneId.ToString(), *Arrival.ToCompactString(), bSun ? 1 : 0);

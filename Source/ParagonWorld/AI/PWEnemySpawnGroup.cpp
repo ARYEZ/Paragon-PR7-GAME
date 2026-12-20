@@ -194,6 +194,14 @@ void APWEnemySpawnGroup::SpawnGroup()
 		Melee = FMath::Min(NumMeleeMinions, 2);
 		Ranged = 0;
 	}
+	// Up to level 9 a boss still keeps a short crew, now with one gunner: the owner, playing a level 6 hero, found the boss
+	// with a full gang round it far too hard.
+	else if (bBoss && GetHeroLevel() <= 9 && Notoriety == 0)
+	{
+		Lieutenants = NumLieutenants;
+		Melee = FMath::Min(NumMeleeMinions, 2);
+		Ranged = FMath::Min(NumRangedMinions, 1);
+	}
 
 	// From level 5 the gangs bring artillery. It stands in the ring with the rest: the middle of a
 	// hideout is where mission crates and bombs go.

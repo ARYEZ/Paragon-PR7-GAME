@@ -2685,6 +2685,10 @@ void UPWSelfTestSubsystem::BuildSteps()
 			const bool bSmallCrew = !bLieutenant && Guards <= 2;
 			Check(bSmallCrew, FString::Printf(TEXT("a new hero's boss keeps a small crew (%d guards, no lieutenant)"), Guards));
 		}
+		else if (PS->GetHeroLevel() <= 9 && PS->GetNotoriety() == 0)
+		{
+			Check(Guards <= 4, FString::Printf(TEXT("up to level 9 a boss keeps a short crew (%d guards)"), Guards));
+		}
 		else
 		{
 			Check(bLieutenant, TEXT("higher-level groups include a lieutenant"));
@@ -3016,7 +3020,8 @@ void UPWSelfTestSubsystem::BuildSteps()
 		SavedInt = Crew.Num();
 		PS->SetNotoriety(0);
 		Group->BeginMission(PS->GetHeroLevel(), FText::FromString(TEXT("Test Boss")));
-		Check(SavedInt == AliveMembers(Group).Num() + 2, FString::Printf(TEXT("Relentless: two more villains per group (%d vs %d)"), SavedInt, AliveMembers(Group).Num()));
+		// Up to level 9 the ordinary boss crew is a short one, so the gap is wider than the two extra brawlers.
+		Check(SavedInt >= AliveMembers(Group).Num() + 2, FString::Printf(TEXT("Relentless: at least two more villains per group (%d vs %d)"), SavedInt, AliveMembers(Group).Num()));
 		Group->Retire();
 		for (APWEnemyCharacter* E : AliveMembers(Group)) { E->Destroy(); }
 		H->SetInfoScreenOpen(true);
@@ -8156,6 +8161,32 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 		if (Hero()) { Hero()->AddDamageResistance(0.95f, 200.f); }
 		Shot(TEXT("L_1_settled"));
 	});
+	// Moving about close to where heroes arrive, then well away from it: the frame rate at each.
+	for (int32 Far = 0; Far < 2; ++Far)
+	{
+		for (int32 k = 0; k < 16; ++k)
+		{
+			Add(TEXT("Zone look: moving about"), 0.25f, [this, k, Far]()
+			{
+				APWGameMode* Mode = GM();
+				const FPWZoneDef* Def = Mode ? UPWZoneSubsystem::Find(Mode->GetZoneId()) : nullptr;
+				const FPWZoneAnchor* Spot = (Mode && Def) ? Mode->FindZoneAnchor(Mode->GetZoneId() == FName(TEXT("Junction")) ? FName(TEXT("Platform")) : Def->SafeArrival) : nullptr;
+				if (!Spot || !Hero()) { return; }
+				const FVector Want = Spot->Location + Spot->Facing.RotateVector(FVector(Far ? 4500.f : 500.f, 0.f, 0.f)) + FRotator(0.f, k * 45.f, 0.f).RotateVector(FVector(250.f, 0.f, 0.f));
+				FHitResult Ground;
+				if (GetWorld()->LineTraceSingleByChannel(Ground, Want + FVector(0.f, 0.f, 800.f), Want - FVector(0.f, 0.f, 3000.f), ECC_WorldStatic)) { TeleportHero(Ground.ImpactPoint + FVector(0.f, 0.f, 20.f)); }
+				if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(-8.f, k * 45.f, 0.f)); }
+			});
+		}
+		Add(TEXT("Zone look: moving about, counted"), 0.3f, [this, Far]()
+		{
+			extern ENGINE_API float GAverageFPS;
+			const APWPlayerState* PS = HeroState();
+			Note(FString::Printf(TEXT("LOOK frame rate moving about %s the arrival spot: %.0f (hero level %d, %d powers)"), Far ? TEXT("45 m from") : TEXT("near"), GAverageFPS, PS ? PS->GetHeroLevel() : 0, PS ? PS->GetPowers().Num() : 0));
+			Check(GAverageFPS > 45.f, FString::Printf(TEXT("the frame rate holds moving about %s the arrival spot (%.0f)"), Far ? TEXT("away from") : TEXT("near"), GAverageFPS));
+			Shot(Far ? TEXT("L_1_far") : TEXT("L_1_near"));
+		});
+	}
 	for (int32 i = 0; i < 5; ++i)
 	{
 		Add(TEXT("Zone look: to a corner"), 0.5f, [this, i]()
@@ -8304,9 +8335,54 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 				Shot(TEXT("Z_1_junction_contact"));
 				Check(Mode->GetMissionState() == EPWMissionState::Active, FString::Printf(TEXT("she has a job to give (%s)"), *Mode->GetMissionObjectiveText()));
 				Check(!Mode->TravelTo(Hero(), UPWZoneSubsystem::CityId, UPWZoneSubsystem::CityStation) && !Mode->IsDeparting(), TEXT("a hero with a job in hand is told to finish it before travelling"));
-				Mode->AbandonMission();
-				Check(Mode->GetMissionState() == EPWMissionState::NotStarted, TEXT("and may travel again once it is dropped"));
 				Hero()->EndTalk();
+			});
+			// Walking about between the two contacts, who turn to watch: the frame rate has to hold up while they do.
+			for (int32 k = 0; k < 14; ++k)
+			{
+				Add(TEXT("Zone probe: round the contacts"), 0.25f, [this, k]()
+				{
+					const APWContactNPC* Master = GM() ? GM()->GetZoneContact() : nullptr;
+					if (!Master || !Hero()) { return; }
+					TeleportHero(Master->GetActorLocation() + FRotator(0.f, k * 40.f, 0.f).RotateVector(FVector(420.f, 0.f, 0.f)) - FVector(0.f, 0.f, 94.f));
+				});
+			}
+			Add(TEXT("Zone probe: round the contacts, counted"), 0.3f, [this]()
+			{
+				extern ENGINE_API float GAverageFPS;
+				Check(GAverageFPS > 45.f, FString::Printf(TEXT("the frame rate holds while the contacts turn to watch the hero (%.0f)"), GAverageFPS));
+			});
+			// The job itself: among the crew it sends the hero after, with all of them coming on.
+			Add(TEXT("Zone probe: to the crew"), 0.4f, [this]()
+			{
+				APWGameMode* Mode = GM();
+				const APWEnemySpawnGroup* Crew = Mode ? Mode->GetMissionGroup() : nullptr;
+				if (!Crew || !Hero()) { Note(TEXT("the job is not a hunt: no fight measured")); return; }
+				Hero()->AddDamageResistance(0.99f, 40.f);
+				TeleportHero(Crew->GetActorLocation() + FVector(-380.f, 0.f, 0.f));
+				for (const TWeakObjectPtr<APWEnemyCharacter>& V : Crew->GetMembers())
+				{
+					if (APWEnemyAIController* AI = V.IsValid() ? Cast<APWEnemyAIController>(V->GetController()) : nullptr) { AI->Aggro(Hero(), true); }
+				}
+			});
+			Add(TEXT("Zone probe: the fight"), 9.f, [this]()
+			{
+				APWGameMode* Mode = GM();
+				if (!Mode || !Hero()) { return; }
+				extern ENGINE_API float GAverageFPS;
+				int32 Near = 0, Fighting = 0;
+				for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It)
+				{
+					if (It->IsDead()) { continue; }
+					Near += FVector::Dist(It->GetActorLocation(), Hero()->GetActorLocation()) < 2000.f ? 1 : 0;
+					const APWEnemyAIController* AI = Cast<APWEnemyAIController>(It->GetController());
+					Fighting += AI && AI->GetCombatTarget() ? 1 : 0;
+				}
+				Shot(TEXT("Z_1_junction_fight"));
+				Note(FString::Printf(TEXT("ZONES fight: %d villains within 20 m, %d fighting, frame rate %.0f"), Near, Fighting, GAverageFPS));
+				if (Mode->GetMissionGroup()) { Check(GAverageFPS > 45.f, FString::Printf(TEXT("the frame rate holds in a fight with the job's crew (%.0f, %d fighting)"), GAverageFPS, Fighting)); }
+				Mode->AbandonMission();
+				Check(Mode->GetMissionState() == EPWMissionState::NotStarted, TEXT("and the hero may travel again once the job is dropped"));
 			});
 			// A job behind a door, taken in this zone: in by its door and out by the same one.
 			Add(TEXT("Zone probe: walk up to the sergeant"), 0.6f, [this]()
