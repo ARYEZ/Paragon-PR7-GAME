@@ -40,8 +40,9 @@ namespace PWEnergyArt
 	}
 
 	// The drawn bands own the silhouette. Niagara only adds moving detail over them.
-	static TAutoConsoleVariable<int32> CVarLaser(TEXT("pw.ArcLaser"), 1,
-		TEXT("Optional Arclight accents for new shots. 0 = drawn only, 1 = local beam end, 2 = world beam end for calibration."));
+	// Seen in the engine: the pack's beams read User.LaserEnd as a world position. A local end draws a streak towards the middle of the map.
+	static TAutoConsoleVariable<int32> CVarLaser(TEXT("pw.ArcLaser"), 2,
+		TEXT("Optional Arclight accents for new shots. 0 = drawn only, 1 = local beam end (wrong for this pack, kept for comparison), 2 = world beam end."));
 
 	static UNiagaraSystem* LaserAsset(FName Slot)
 	{
@@ -502,9 +503,10 @@ void APWEnergyFX::UpdateLaser(float Cut)
 		Core->SetVariableVec3(TEXT("User.LaserEnd"), bWorldEnd
 			? GetActorLocation() : FVector(Reach, 0, 0));
 	}
-	const FLinearColor Pale = FMath::Lerp(Tint, FLinearColor::White, 0.23f);
-	Core->SetVariableLinearColor(bDualCore ? TEXT("User.Color_01") : TEXT("User.Color"), PWEnergyArt::Light(Pale, Fade * 0.68f));
-	if (bDualCore) { Core->SetVariableLinearColor(TEXT("User.Color_02"), PWEnergyArt::Light(Tint, Fade * 0.52f)); }
+	// The ribbons sit on top of the white band. Keep them nearly white, or they grey the solid core the beam is known by.
+	const FLinearColor Pale = FMath::Lerp(Tint, FLinearColor::White, 0.78f);
+	Core->SetVariableLinearColor(bDualCore ? TEXT("User.Color_01") : TEXT("User.Color"), PWEnergyArt::Light(Pale, Fade * 1.1f));
+	if (bDualCore) { Core->SetVariableLinearColor(TEXT("User.Color_02"), PWEnergyArt::Light(FMath::Lerp(Tint, FLinearColor::White, 0.45f), Fade * 0.9f)); }
 }
 
 void APWEnergyFX::EndSoon(float Seconds)
