@@ -1,6 +1,10 @@
 #include "Actors/PWPsychicFX.h"
 #include "Actors/PWPowerVisual.h"
 #include "Characters/PWCharacterBase.h"
+#include "Characters/PWPlayerCharacter.h"
+#include "Core/PWAssetSettings.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
 #include "Characters/PWEnemyCharacter.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -137,6 +141,23 @@ APWPsychicFX* APWPsychicFX::Play(AActor* Context, EPWPsi Style, FVector Origin, 
 		FX->Light->SetLightColor(FX->Palette());
 		FX->Light->RegisterComponent();
 	}
+	// Only direct casts carry a hand accent. Ignore secondary hits, status copies and periodic pulses.
+	if (FX->bV2 && Style != EPWPsi::Dream && Style != EPWPsi::Nightmare && Style != EPWPsi::Break
+		&& Style != EPWPsi::Flare && Style != EPWPsi::Glance && (Style != EPWPsi::Hit || Seconds < 0.2f))
+	{
+		APWPlayerCharacter* Hero = Cast<APWPlayerCharacter>(Context);
+		if (Hero && Hero->ActivePsiCast())
+		{
+			if (const FPWPsiCast* Motion = UPWAssetSettings::Get()->PsiCasts.Find(Hero->GetPsiCastKey()))
+			{
+				FX->Caster = Hero;
+				FX->CastMontage = Hero->ActivePsiCast();
+				FX->AccentTime = Motion->AccentFrame / 30.f;
+				FX->bOneHand = Motion->bOneHand;
+				FX->SampleCastHands();
+			}
+		}
+	}
 	if (FX->bV2 && FX->bFine) { FX->StartAccents(); }
 	FX->Draw();
 	return FX;
@@ -193,10 +214,39 @@ void APWPsychicFX::CapturePose()
 	PoseAge = 0.f;
 }
 
+void APWPsychicFX::SampleCastHands()
+{
+	bTrackingHands = false;
+	HandBeat = 0.f;
+	APWPlayerCharacter* Hero = Caster.Get();
+	if (!Hero || !CastMontage.IsValid() || Hero->ActivePsiCast() != CastMontage.Get() || Age > 1.2f)
+	{
+		Caster.Reset();
+		AccentTime = 0.f;
+		return;
+	}
+	USkeletalMeshComponent* Body = Hero->PsiVisualMesh();
+	const UAnimInstance* Anim = Hero->GetMesh() ? Hero->GetMesh()->GetAnimInstance() : nullptr;
+	if (!Body || !Anim || !Body->DoesSocketExist(TEXT("hand_r")) || (!bOneHand && !Body->DoesSocketExist(TEXT("hand_l")))) { return; }
+	Palm = Body->GetSocketLocation(TEXT("hand_r"));
+	OtherPalm = bOneHand ? Palm : Body->GetSocketLocation(TEXT("hand_l"));
+	if (Palm.ContainsNaN() || OtherPalm.ContainsNaN()
+		|| FVector::DistSquared(Palm, Hero->GetActorLocation()) > 250.f * 250.f
+		|| FVector::DistSquared(OtherPalm, Hero->GetActorLocation()) > 250.f * 250.f) { return; }
+	bTrackingHands = true;
+	const float Position = Anim->Montage_GetPosition(CastMontage.Get());
+	HandBeat = FMath::Square(FMath::Max(0.f, 1.f - FMath::Abs(Position - AccentTime) / 0.145f));
+	const FVector Center = (Palm + OtherPalm) * 0.5;
+	// Cosmetic endpoints only. Projectile movement, traces and the area centers stay authoritative.
+	if (Kind == EPWPsi::Lance || Kind == EPWPsi::Hit) { Here = Center; }
+	if (Kind == EPWPsi::Drain) { EndPoint = Center; }
+}
+
 void APWPsychicFX::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	Age += DeltaSeconds;
+	if (AccentTime > 0.f) { SampleCastHands(); }
 	RippleAge += DeltaSeconds;
 	PoseAge += DeltaSeconds;
 	AActor* Follow = Anchor.Get();

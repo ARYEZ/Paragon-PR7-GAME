@@ -76,6 +76,11 @@ public:
 	/** What is playing now (None once it has finished or is fading out). */
 	EPWHeroAnim GetHeroAnimKind() const;
 	FName GetHeroAnimPlaying() const;
+	class UAnimSequence* FindPsiCast(FName Key) const;
+	/** FX sample only the exact montage that started them. */
+	class UAnimMontage* ActivePsiCast() const;
+	FName GetPsiCastKey() const { return PsiCastKey; }
+	USkeletalMeshComponent* PsiVisualMesh() const;
 	EPWHeroAnim GetLastHeroAnimKind() const { return HeroAnimKind; }
 	FName GetLastHeroAnimName() const { return HeroAnimName; }
 	static bool HasFullBodyCurve(const class UAnimSequence* Sequence);
@@ -254,6 +259,8 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> EmoteAction;
 	UPROPERTY(Transient) TObjectPtr<class UAnimMontage> EmoteMontage;
 	UPROPERTY(Transient) TObjectPtr<class UAnimMontage> HeroAnimMontage;
+	FName PsiCastKey;
+	TWeakObjectPtr<class UAnimMontage> PsiCastMontage;
 	EPWHeroAnim HeroAnimKind = EPWHeroAnim::None;
 	FName HeroAnimName;
 	FTimerHandle HeroAnimTimer;

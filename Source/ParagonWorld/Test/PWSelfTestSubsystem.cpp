@@ -6998,6 +6998,19 @@ void UPWSelfTestSubsystem::BuildSteps()
 		GM()->CancelEvents();
 		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
 		RefillHero();
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWRequirePsiCasts")))
+		{
+			const UPWAssetSettings* Settings = UPWAssetSettings::Get();
+			int32 Found = 0;
+			for (const auto& Entry : Settings->PsiCasts)
+			{
+				const FName Expected(*FString::Printf(TEXT("A_%s_Phase"), *Entry.Key.ToString()));
+				if (H->FindPsiCast(Entry.Key) && H->GetPowerAnimationName(Entry.Key) == Expected) { ++Found; }
+			}
+			Check(Found == 18 && Settings->PsiCasts.Num() == 18, FString::Printf(TEXT("Ready fitted Psionics clips %d of 18"), Found));
+			const USkeletalMeshComponent* Body = H->PsiVisualMesh();
+			Check(Body && Body->DoesSocketExist(TEXT("hand_r")) && Body->DoesSocketExist(TEXT("hand_l")), TEXT("Both visual wrists are available"));
+		}
 		if (!H->HasPowerAnimation(TEXT("MindBolt")) || !H->FindHeroAnim(TEXT("KineticBurst"))) { Note(TEXT("hero has no animations of its own (asset packs missing?): hero animation checks skipped")); return; }
 		bHeroAnims = true;
 		static const TCHAR* const Keys[] = { TEXT("MindBolt"), TEXT("PsionicLance"), TEXT("KineticBurst"), TEXT("TelekineticSlam"), TEXT("PsychicMend"), TEXT("PsychicScream"), TEXT("MindStorm"), TEXT("PsiBarrier"), TEXT("MindLock"), TEXT("DrainPsyche"), TEXT("DreadWave"),
@@ -7013,6 +7026,10 @@ void UPWSelfTestSubsystem::BuildSteps()
 		Check(Missing.IsEmpty(), FString::Printf(TEXT("Every hero power has an animation to play (missing: %s)"), Missing.IsEmpty() ? TEXT("none") : *Missing));
 		Check(Distinct.Num() >= 14, FString::Printf(TEXT("The hero's 28 animated powers use many different animations (%d)"), Distinct.Num()));
 		H->PlayMontageByKey(TEXT("KineticBurst"));
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWRequirePsiCasts")))
+		{
+			Check(H->ActivePsiCast() && H->GetPsiCastKey() == TEXT("KineticBurst"), TEXT("Fitted Kinetic Burst montage starts"));
+		}
 	});
 	Add(TEXT("Hero animation: a cast"), 0.3f, [this]()
 	{

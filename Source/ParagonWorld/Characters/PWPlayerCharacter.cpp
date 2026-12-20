@@ -15,6 +15,8 @@
 #include "NavigationData.h"
 #include "GAS/PWCombatLibrary.h"
 #include "Animation/AnimSequence.h"
+#include "Engine/SkeletalMesh.h"
+#include "HAL/IConsoleManager.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimInstance.h"
 #include "Actors/PWPowerVisual.h"
@@ -1159,6 +1161,43 @@ bool APWPlayerCharacter::HasFullBodyCurve(const UAnimSequence* Sequence)
 	return Sequence && Sequence->HasCurveData(TEXT("FullBody"), false);
 }
 
+static TAutoConsoleVariable<int32> CVarPWPsiCasts(TEXT("pw.PsiCasts"), 1,
+	TEXT("Use optional fitted casts for new Psionics activations. Zero restores the previous animations."));
+
+UAnimSequence* APWPlayerCharacter::FindPsiCast(FName Key) const
+{
+	if (CVarPWPsiCasts.GetValueOnGameThread() == 0) { return nullptr; }
+	const FPWPsiCast* Entry = UPWAssetSettings::Get()->PsiCasts.Find(Key);
+	const USkeletalMesh* MeshAsset = GetMesh() ? GetMesh()->GetSkeletalMeshAsset() : nullptr;
+	if (!Entry || Entry->Sequence.IsNull() || !MeshAsset || !MeshAsset->GetSkeleton()) { return nullptr; }
+	UAnimSequence* Clip = Entry->Sequence.Get();
+	if (!Clip)
+	{
+		static TSet<FString> Missing;
+		const FString Path = Entry->Sequence.ToSoftObjectPath().ToString();
+		if (Missing.Contains(Path)) { return nullptr; }
+		Clip = LoadObject<UAnimSequence>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Clip) { Missing.Add(Path); return nullptr; }
+	}
+	if (Clip->GetSkeleton() != MeshAsset->GetSkeleton() || Clip->IsValidAdditive() || Clip->HasRootMotion()
+		|| Entry->AccentFrame <= 0 || Entry->AccentFrame / 30.f >= Clip->GetPlayLength() || Clip->GetPlayLength() > 1.2f)
+	{
+		return nullptr;
+	}
+	return Clip;
+}
+
+UAnimMontage* APWPlayerCharacter::ActivePsiCast() const
+{
+	return PsiCastMontage.IsValid() && PsiCastMontage.Get() == HeroAnimMontage.Get()
+		&& GetHeroAnimKind() == EPWHeroAnim::Cast ? PsiCastMontage.Get() : nullptr;
+}
+
+USkeletalMeshComponent* APWPlayerCharacter::PsiVisualMesh() const
+{
+	return GetMesh();
+}
+
 UAnimSequence* APWPlayerCharacter::FindHeroAnim(FName Key) const
 {
 	const TSoftObjectPtr<UAnimSequence>* Entry = UPWAssetSettings::Get()->HeroAnims.Find(Key);
@@ -1173,6 +1212,7 @@ bool APWPlayerCharacter::HasPowerAnimation(FName Key) const
 
 FName APWPlayerCharacter::GetPowerAnimationName(FName Key) const
 {
+	if (const UAnimSequence* Clip = FindPsiCast(Key)) { return Clip->GetFName(); }
 	if (const UAnimSequence* Own = FindHeroAnim(Key))
 	{
 		return Own->GetFName();
@@ -1239,6 +1279,18 @@ void APWPlayerCharacter::PlayMontageByKey(FName Key)
 {
 	if (!bDead && !bUseSimpleAnim)
 	{
+		PsiCastMontage.Reset();
+		PsiCastKey = NAME_None;
+		if (UAnimSequence* Clip = FindPsiCast(Key))
+		{
+			StopEmote();
+			if (UAnimMontage* CastMontage = PlayHeroSequence(Clip, 0.055f, 0.14f, 1, 0.f, EPWHeroAnim::Cast))
+			{
+				PsiCastMontage = CastMontage;
+				PsiCastKey = Key;
+				return;
+			}
+		}
 		if (UAnimSequence* Own = FindHeroAnim(Key))
 		{
 			StopEmote();
