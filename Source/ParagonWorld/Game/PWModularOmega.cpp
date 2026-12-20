@@ -39,6 +39,10 @@
 #include "NavMesh/NavMeshBoundsVolume.h"
 #include "Components/BrushComponent.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "Animation/SkeletalMeshActor.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Animation/AnimSequence.h"
 #include "TimerManager.h"
 #include "GameFramework/PlayerStart.h"
 #include "Camera/CameraActor.h"
@@ -1735,6 +1739,12 @@ void APWFractureMode::TrackModularOmega()
 		// Down here Home still goes to the entrance; a fall out of the hall goes back to the lift.
 		if (PC->IsInputKeyDown(EKeys::Home)) { bBelow = false; LastRoom = 0; SetReactorAir(false); RecallBlacksite(); return; }
 		if (Here.Z < ReactorOrigin.Z-1500.) { RideLift(true); }
+		if (!bReactorDoorOpen && ReactorDoor.IsValid() && FVector::Dist2D(Here,ReactorDoorAt) < 520. && FMath::Abs(Here.Z-ReactorDoorAt.Z) < 400.)
+		{
+			const float Now = GetWorld()->GetTimeSeconds();
+			if (Now-LiftHintAt > 2.4f) { LiftHintAt = Now; ShowMessage(TEXT("E    /    OPEN THE BLAST DOOR"),FLinearColor(1.f,.58f,.21f),2.6f); }
+			if (PC->IsInputKeyDown(EKeys::E)) { OpenReactorDoor(); }
+		}
 		return;
 	}
 	if (PC->IsInputKeyDown(EKeys::Home) || Here.Z < (bOverPit ? -900. : -200.)) { RecallBlacksite(); return; }
@@ -1775,6 +1785,10 @@ void APWFractureMode::StartReactorLevel()
 	TArray<FVector4> Lamps;
 	TArray<FLinearColor> Tints;
 	const FTransform Shift(ReactorOrigin);
+	// The pack's own corridor is only four sections long. The entrance building is pushed out and the gap filled with more of the same sections.
+	const int32 Sections = 10;
+	const double Push = Sections*300.;
+	const double Cut = -3890.;
 	for (AActor* Actor : Plan->PersistentLevel->Actors)
 	{
 		if (!Actor) { continue; }
@@ -1789,7 +1803,14 @@ void APWFractureMode::StartReactorLevel()
 		}
 		TInlineComponentArray<ULightComponent*> Lights(Actor);
 		// The pack's lamps are set for its own camera, so each becomes one of ours at the same spot and colour.
-		for (ULightComponent* Light : Lights) { Lamps.Add(FVector4((PWOmegaPlaced(Light)*Shift).GetLocation(),0.)); Tints.Add(Light->GetLightColor()); ++Lit; }
+		for (ULightComponent* Light : Lights)
+		{
+			FVector Bulb = PWOmegaPlaced(Light).GetLocation();
+			// A lamp inside the white corridor is kept low: its panels throw everything back.
+			const bool bPassage = Bulb.Y < -2900.;
+			if (Bulb.Y < Cut) { Bulb.Y -= Push; }
+			Lamps.Add(FVector4(ReactorOrigin+Bulb,bPassage ? 3. : 0.)); Tints.Add(Light->GetLightColor()); ++Lit;
+		}
 		TInlineComponentArray<UStaticMeshComponent*> Parts(Actor);
 		for (UStaticMeshComponent* Part : Parts)
 		{
@@ -1803,15 +1824,81 @@ void APWFractureMode::StartReactorLevel()
 			Body->SetMobility(EComponentMobility::Movable);
 			Body->SetStaticMesh(Shape);
 			for (int32 Slot = 0; Slot < Part->GetNumMaterials(); ++Slot) { if (UMaterialInterface* Skin = Part->GetMaterial(Slot)) { Body->SetMaterial(Slot,Skin); } }
-			Copy->SetActorTransform(PWOmegaPlaced(Part)*Shift);
+			const FTransform Placed = PWOmegaPlaced(Part);
+			const FBox Reach = Shape->GetBoundingBox().TransformBy(Placed);
+			const bool bPushed = Reach.GetCenter().Y < Cut && Reach.GetSize().GetMax() < 3000.;
+			Copy->SetActorTransform(Placed*FTransform(FVector(0.,bPushed ? -Push : 0.,0.))*Shift);
 			Body->SetCollisionEnabled(Part->GetCollisionEnabled());
 			Body->SetCastShadow(false);
 			++Pieces;
 		}
 	}
 	// The pack starts its visitor on the open apron outside. The lift lets out in the entry corridor instead; the apron behind it stays open to walk out onto.
-	Arrival = ReactorOrigin+FVector(0.,-4150.,100.);
+	Arrival = ReactorOrigin+FVector(0.,-4150.-Push,100.);
 	LiftBottom = Arrival;
+	{
+		auto Piece = [this](const TCHAR* Name, const FVector& At, double Yaw, double Size = 1.)
+		{
+			UStaticMesh* Shape = LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/TheReactor/Meshes/StaticMesh/%s.%s"),Name,Name));
+			AStaticMeshActor* Made = Shape ? GetWorld()->SpawnActor<AStaticMeshActor>(ReactorOrigin+At,FRotator(0.,Yaw,0.)) : nullptr;
+			if (!Made) { return false; }
+			Made->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+			Made->GetStaticMeshComponent()->SetStaticMesh(Shape);
+			Made->GetStaticMeshComponent()->SetCastShadow(false);
+			Made->SetActorScale3D(FVector(Size));
+			return true;
+		};
+		for (int32 k = 0; k < Sections; ++k)
+		{
+			// Each section: an arched panel either side, its outer skin, and the floor between.
+			const double North = -3900.-300.*k;
+			bool bWhole = Piece(TEXT("SM_SidePanel_large"),FVector(350.,North-300.,0.),0.);
+			bWhole &= Piece(TEXT("SM_SidePanel_large"),FVector(-350.,North,0.),180.);
+			bWhole &= Piece(TEXT("SM_GroundPanel_straight_"),FVector(-350.,North,0.),180.);
+			Piece(TEXT("SM_SidePanel_large_shell"),FVector(-450.,North-300.,0.),180.);
+			Piece(TEXT("SM_SidePanel_large_shell"),FVector(450.,North,0.),0.);
+			if (k%2 == 0) { for (double X : { 250., -10., -270. }) { Piece(TEXT("SM_Props_lamp_single"),FVector(X,North-150.,430.),0.,.5); } }
+			if (k%4 == 2) { Piece(TEXT("SM_Side_column_2"),FVector(300.,North-50.,0.),0.); Piece(TEXT("SM_Side_column_2"),FVector(-300.,North+50.,0.),180.); }
+			if (k%3 == 1) { Lamps.Add(FVector4(ReactorOrigin+FVector(0.,North-150.,330.),3.)); Tints.Add(FLinearColor(.75f,.9f,1.f)); }
+			CorridorSections += bWhole ? 1 : 0;
+		}
+		// The sections are trusted for their looks only: an unseen floor and two walls make sure nobody leaves the corridor through them.
+		if (UStaticMesh* Block = LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube")))
+		{
+			auto Solid = [this,Block](const FVector& At, const FVector& Size, bool bNav)
+			{
+				AStaticMeshActor* Made = GetWorld()->SpawnActor<AStaticMeshActor>(ReactorOrigin+At,FRotator::ZeroRotator);
+				if (!Made) { return Made; }
+				Made->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+				Made->GetStaticMeshComponent()->SetStaticMesh(Block);
+				Made->SetActorScale3D(Size/100.);
+				Made->SetActorHiddenInGame(true);
+				Made->GetStaticMeshComponent()->SetCanEverAffectNavigation(bNav);
+				return Made;
+			};
+			Solid(FVector(0.,-3900.-Push/2.,-11.),FVector(760.,Push,20.),true);
+			Solid(FVector(-400.,-3900.-Push/2.,230.),FVector(40.,Push,460.),true);
+			Solid(FVector(400.,-3900.-Push/2.,230.),FVector(40.,Push,460.),true);
+			// The blast door stands shut where the corridor meets the hall.
+			ReactorDoorAt = ReactorOrigin+FVector(0.,-2750.,0.);
+			USkeletalMesh* Leaves = LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/TheReactor/Meshes/SkeletalMesh/DoorV1_Animated.DoorV1_Animated"));
+			UAnimSequence* Swing = LoadObject<UAnimSequence>(nullptr,TEXT("/Game/TheReactor/Meshes/SkeletalMesh/DoorV1_Open_Anim.DoorV1_Open_Anim"));
+			ASkeletalMeshActor* Door = Leaves && Swing ? GetWorld()->SpawnActor<ASkeletalMeshActor>(ReactorDoorAt,FRotator::ZeroRotator) : nullptr;
+			if (Door)
+			{
+				USkeletalMeshComponent* Body = Door->GetSkeletalMeshComponent();
+				Body->SetSkeletalMesh(Leaves);
+				Body->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+				Body->SetAnimation(Swing);
+				Body->SetPosition(0.f);
+				Body->Stop();
+				Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				Body->SetCastShadow(false);
+				ReactorDoor = Door;
+				ReactorDoorBlock = Solid(FVector(0.,-2750.,235.),FVector(820.,70.,470.),true);
+			}
+		}
+	}
 	// The sky was left behind, so outside was a black void. A thick red-brown haze closes it in, and red and amber lamps pick out the apron and the hall's outer wall.
 	float Haze = .02f, Dim = 1.3f;
 	FParse::Value(FCommandLine::Get(), TEXT("PWReactorFog="), Haze);
@@ -1841,21 +1928,23 @@ void APWFractureMode::StartReactorLevel()
 	}
 	for (double X : { -1100., 1100., -2600., 2600. })
 	{
-		Lamps.Add(FVector4(ReactorOrigin+FVector(X,FMath::Abs(X) > 2000. ? -5300. : -4550.,FMath::Abs(X) > 2000. ? 800. : 380.),2.)); Tints.Add(FLinearColor(1.f,.07f,.04f));
+		Lamps.Add(FVector4(ReactorOrigin+FVector(X,(FMath::Abs(X) > 2000. ? -5300. : -4550.)-Push,FMath::Abs(X) > 2000. ? 800. : 380.),2.)); Tints.Add(FLinearColor(1.f,.07f,.04f));
 	}
-	for (double X : { -520., 0., 520. }) { Lamps.Add(FVector4(ReactorOrigin+FVector(X,X==0. ? -4750. : -5700.,240.),2.)); Tints.Add(FLinearColor(1.f,.4f,.14f)); }
+	for (double X : { -520., 0., 520. }) { Lamps.Add(FVector4(ReactorOrigin+FVector(X,(X==0. ? -4750. : -5700.)-Push,240.),2.)); Tints.Add(FLinearColor(1.f,.4f,.14f)); }
 	// The hall was lit mostly by the sun and sky left behind, so a grid of soft fills stands in for them.
 	for (double X = -2200.; X <= 2200.; X += 2200.)
 	{
-		for (double Y = -6600.; Y <= 2200.; Y += 2200.)
+		for (double Y = -8800.; Y <= 2200.; Y += 2200.)
 		{
-			for (double Z = 600.; Z <= 2600.; Z += 2000.) { Lamps.Add(FVector4(ReactorOrigin+FVector(X,Y,Z),1.)); Tints.Add(FLinearColor(.82f,.9f,1.f)); }
+			// None over the corridor and the entrance rooms: those are meant to stay low.
+			for (double Z = 600.; Z <= 2600.; Z += 2000.) { if (X == 0. && Y < -2900.) { continue; } Lamps.Add(FVector4(ReactorOrigin+FVector(X,Y,Z),1.)); Tints.Add(FLinearColor(.82f,.9f,1.f)); }
 		}
 	}
 	for (int32 i = 0; i < Lamps.Num(); ++i)
 	{
 		const bool bFill = Lamps[i].W > .5 && Lamps[i].W < 1.5;
-		const bool bOutside = Lamps[i].W > 1.5;
+		const bool bOutside = Lamps[i].W > 1.5 && Lamps[i].W < 2.5;
+		const bool bPassage = Lamps[i].W > 2.5;
 		if (APointLight* Lamp = GetWorld()->SpawnActor<APointLight>(FVector(Lamps[i]),FRotator::ZeroRotator))
 		{
 			UPointLightComponent* Bulb = Cast<UPointLightComponent>(Lamp->GetLightComponent());
@@ -1863,8 +1952,8 @@ void APWFractureMode::StartReactorLevel()
 			// Not the true falloff: that burns the nearest wall white and leaves the far one black in a hall this size.
 			Bulb->bUseInverseSquaredFalloff = false;
 			Bulb->SetLightFalloffExponent(2.f);
-			Bulb->SetIntensity((bOutside ? .9f : bFill ? .03f : .3f)*Gain);
-			Bulb->SetAttenuationRadius(bOutside ? 2800.f : bFill ? 4500.f : 1500.f);
+			Bulb->SetIntensity((bPassage ? .07f : bOutside ? .9f : bFill ? .03f : .3f)*Gain);
+			Bulb->SetAttenuationRadius(bPassage ? 900.f : bOutside ? 2800.f : bFill ? 4500.f : 1500.f);
 			Bulb->SetLightColor(Tints[i]);
 			Bulb->SetCastShadows(false);
 		}
@@ -1891,7 +1980,7 @@ void APWFractureMode::StartOmegaVillains()
 {
 	if (UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld())) { Nav->GetDefaultNavDataInstance(FNavigationSystem::Create); }
 	PWOmegaWalkable(GetWorld(),FVector(6.*ModularPitch,0.,160.),FVector(8.5*ModularPitch,8.5*ModularPitch,420.));
-	if (bReactorLevel) { PWOmegaWalkable(GetWorld(),ReactorOrigin+FVector(0.,-1200.,200.),FVector(3000.,3600.,900.)); }
+	if (bReactorLevel) { PWOmegaWalkable(GetWorld(),ReactorOrigin+FVector(0.,-2700.,200.),FVector(3000.,5100.,900.)); }
 	// One gang to a room, as behind a mission door, with the entrance left clear to arrive in. The larger rooms hold two.
 	TArray<FVector> Spots;
 	for (int32 K = 1; K < UE_ARRAY_COUNT(PWOmegaFour::Origins); ++K)
@@ -1938,6 +2027,37 @@ bool APWFractureMode::OmegaPathReady() const
 		|| !Nav->ProjectPointToNavigation(FVector(PWOmegaFour::Origins[Last].X*ModularPitch,PWOmegaFour::Origins[Last].Y*ModularPitch,60.),To,FVector(250.,250.,300.))) { return false; }
 	const UNavigationPath* Route = UNavigationSystemV1::FindPathToLocationSynchronously(GetWorld(),From.Location,To.Location);
 	return Route && Route->IsValid() && !Route->IsPartial();
+}
+
+void APWFractureMode::OpenReactorDoor()
+{
+	if (bReactorDoorOpen || !ReactorDoor.IsValid()) { return; }
+	bReactorDoorOpen = true;
+	ReactorDoor->GetSkeletalMeshComponent()->Play(false);
+	ShowMessage(TEXT("BLAST DOOR OPENING    /    REACTOR HALL"),FLinearColor(1.f,.58f,.21f),3.f);
+	// The way is clear once the leaves have drawn back.
+	FTimerHandle Clear;
+	GetWorldTimerManager().SetTimer(Clear,FTimerDelegate::CreateWeakLambda(this,[this]()
+	{
+		if (AStaticMeshActor* Block = Cast<AStaticMeshActor>(ReactorDoorBlock.Get()))
+		{
+			Block->GetStaticMeshComponent()->SetCanEverAffectNavigation(false);
+			Block->SetActorEnableCollision(false);
+		}
+	}),1.1f,false);
+}
+
+bool APWFractureMode::SelfTestBlastDoor()
+{
+	if (!ReactorDoor.IsValid() || !ReactorDoorBlock.IsValid() || bReactorDoorOpen) { return false; }
+	FHitResult Hit;
+	const FVector From = ReactorDoorAt+FVector(0.,-120.,150.), To = ReactorDoorAt+FVector(0.,120.,150.);
+	const bool bShut = GetWorld()->LineTraceSingleByChannel(Hit,From,To,ECC_Pawn) && Hit.GetActor() == ReactorDoorBlock.Get();
+	OpenReactorDoor();
+	if (AActor* Block = ReactorDoorBlock.Get()) { Block->SetActorEnableCollision(false); }
+	const bool bClear = !GetWorld()->LineTraceSingleByChannel(Hit,From,To,ECC_Pawn);
+	UE_LOG(LogTemp, Display, TEXT("Omega6 blast door shut=%d clear_after=%d sections=%d"), bShut ? 1 : 0, bClear ? 1 : 0, CorridorSections);
+	return bShut && bClear;
 }
 
 void APWFractureMode::SetReactorAir(bool bDown)

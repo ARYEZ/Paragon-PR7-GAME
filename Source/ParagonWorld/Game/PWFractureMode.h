@@ -38,6 +38,9 @@ public:
 	FVector GetReactorOrigin() const { return ReactorOrigin; }
 	// Villain gangs standing in the rooms of Blacksite Omega, and whether they can find a way from the entrance to the last room.
 	int32 CountOmegaVillains() const;
+	// The blast door between the long corridor and the reactor hall: shut and solid until opened, then open and passable. For the self-test.
+	bool SelfTestBlastDoor();
+	int32 GetCorridorSections() const { return CorridorSections; }
 	bool OmegaPathReady() const;
 
 private:
@@ -57,6 +60,12 @@ private:
 	TWeakObjectPtr<class UExponentialHeightFogComponent> ReactorMist;
 	TWeakObjectPtr<class APostProcessVolume> ReactorGrade;
 	void SetReactorAir(bool bDown);
+	TWeakObjectPtr<class ASkeletalMeshActor> ReactorDoor;
+	TWeakObjectPtr<AActor> ReactorDoorBlock;
+	bool bReactorDoorOpen = false;
+	int32 CorridorSections = 0;
+	FVector ReactorDoorAt = FVector::ZeroVector;
+	void OpenReactorDoor();
 	TArray<TWeakObjectPtr<class APWEnemySpawnGroup>> OmegaGroups;
 	FTimerHandle OmegaGangTimer;
 	void StartOmegaVillains();
