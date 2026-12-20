@@ -53,6 +53,7 @@
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/PackageName.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -487,6 +488,11 @@ void UPWSelfTestSubsystem::BuildSteps()
 				APWFractureMode* ModularMode = GetWorld()->GetAuthGameMode<APWFractureMode>();
 				Check(ModularMode && ModularMode->HasModularOmega(), TEXT("Ajax, both modular kits and 24 camera paths ready"));
 				Check(ModularMode && ModularMode->HasOmegaFitout(), TEXT("Blacksite V5.1 fitout including 22 pipe runs, 11 cabinets and 11 devices ready"));
+				// The V6 layer is optional: it is only expected where its pack is installed and it was not switched off.
+				if (!FParse::Param(FCommandLine::Get(), TEXT("PWOmegaV51")) && FPackageName::DoesPackageExist(TEXT("/Game/Sicka_EnvPack2/Sicka_Scifi_Interior2/Mesh/SM_Props3_Monitor2")))
+				{
+					Check(ModularMode && ModularMode->HasOmegaSix(), TEXT("Blacksite V6 interior layer placed: nothing left out, no plain materials"));
+				}
 			});
 		}
 		if (FParse::Param(FCommandLine::Get(), TEXT("PWBlacksiteV3")))

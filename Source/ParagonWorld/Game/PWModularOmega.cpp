@@ -23,6 +23,10 @@
 #include "Misc/Parse.h"
 #include "InputCoreTypes.h"
 #include "TimerManager.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/PackageName.h"
 
 namespace PWOmegaFour
 {
@@ -360,6 +364,8 @@ namespace PWOmegaFour
 		FIntPoint(8,0),
 		FIntPoint(8,4)
 	};
+	// Each entry is a six metre link: bay X, bay Y and heading.
+	static const FVector Links[] = { {2,0,0},{4,-2,90},{6,-4,0},{10,-4,0},{12,-2,90},{10,0,0},{8,2,90},{6,0,0},{8,-2,90},{4,2,90},{6,4,0} };
 	static const TCHAR* const Keys[] = {
 		TEXT("SBed01"),
 		TEXT("SBin01"),
@@ -469,10 +475,11 @@ namespace PWOmegaFour
 		int32 Cabinets = 0;
 		int32 Devices = 0;
 
-		bool Hardware(UStaticMesh* Mesh, const FVector& At, double Yaw, double Limit, bool OnFloor)
+		bool Hardware(UStaticMesh* Mesh, const FVector& At, double Yaw, double Limit, bool OnFloor, double Scale = 1.)
 		{
 			if (!Mesh) { ++Omitted; return false; }
-			const FBox Box = Mesh->GetBoundingBox();
+			const FBox Native = Mesh->GetBoundingBox();
+			const FBox Box(Native.Min*Scale,Native.Max*Scale);
 			if (!Box.IsValid || Box.GetSize().GetMax() > Limit)
 			{
 				UE_LOG(LogTemp, Warning, TEXT("Omega5 utility too large %s size=%s"), *Mesh->GetName(), *Box.GetSize().ToString());
@@ -489,6 +496,7 @@ namespace PWOmegaFour
 			const FQuat Facing = Orientation.Quaternion();
 			auto* Part = Node<UStaticMeshComponent>(At + FVector(0,0,OnFloor ? Box.GetExtent().Z : 0.) - Facing.RotateVector(Box.GetCenter()));
 			Part->SetRelativeRotation(Facing);
+			Part->SetRelativeScale3D(FVector(Scale));
 			Part->SetStaticMesh(Mesh);
 			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Part->SetCanEverAffectNavigation(false);
@@ -509,7 +517,6 @@ namespace PWOmegaFour
 			const TCHAR* Steam = TEXT("/Game/InfinityBladeEffects/Effects/FX_Ambient/Steam/P_VentSteam.P_VentSteam");
 			const TCHAR* Dust = TEXT("/Game/InfinityBladeEffects/Effects/FX_Ambient/Fog/P_Dust_light.P_Dust_light");
 			// Each entry is a six metre link with two recessed ribs and a clear central lane.
-			const FVector Links[] = { {2,0,0},{4,-2,90},{6,-4,0},{10,-4,0},{12,-2,90},{10,0,0},{8,2,90},{6,0,0},{8,-2,90},{4,2,90},{6,4,0} };
 			for (const FVector& Link : Links)
 			{
 				const FVector Base(Link.X*Pitch,Link.Y*Pitch,0);
@@ -579,7 +586,10 @@ namespace PWOmegaFour
 					if (K==6) { Put(TEXT("UHoloTube01"),Core+FVector(0,0,249),180.,180.); }
 				}
 				const FVector Front = Hub+FVector(0,307,0);
-				Label(Front+FVector(0,0,272),90.,K==2 ? TEXT("R-03    /    QUARANTINE") : TEXT("CORE 07    /    OVERLOAD"),19.f,K==2 ? Ice : Amber);
+				const TCHAR* Notice = K==2 ? TEXT("R-03    /    QUARANTINE") : TEXT("CORE 07    /    OVERLOAD");
+				// Free-standing lettering reads mirrored from the far side. With the V6 layer it hangs on a wall bay instead.
+				if (bSix) { Label(K==2 ? WallAt(5,-3,1,0,330)-FVector(0,6,0) : WallAt(7,1,1,0,330)-FVector(0,6,0),-90.,Notice,19.f,K==2 ? Ice : Amber); }
+				else { Label(Front+FVector(0,0,272),90.,Notice,19.f,K==2 ? Ice : Amber); }
 				Glow(Hub+FVector(0,0,195),K==2 ? FLinearColor(.05f,.88f,1.f) : FLinearColor(1.f,.14f,.025f),3100.f,510.f,true);
 				if (K==6)
 				{
@@ -731,7 +741,7 @@ namespace PWOmegaFour
 				const FVector Along(-Out.Y,Out.X,0.);
 				const FVector Mid = FVector(E.X*Pitch,E.Y*Pitch,0) + Out * (.5*Pitch);
 				const TCHAR* Choice = WallTypes[(E.Zone*3+Serial++) % UE_ARRAY_COUNT(WallTypes)];
-				if ((E.Zone == 4 || E.Zone == 6) && Serial%3==0) { Choice = TEXT("UBunker_Wall_Straight01"); }
+				if ((E.Zone == 4 || (E.Zone == 6 && !bSix)) && Serial%3==0) { Choice = TEXT("UBunker_Wall_Straight01"); }
 				const FVector Alt = Size(Choice);
 				if (FMath::Abs(FMath::Max(Alt.X,Alt.Y)-Width) > 1. || FMath::Abs(Alt.Z-D.Z) > 1.) { Choice = Basic; }
 				const FVector A = Size(Choice);
@@ -768,7 +778,8 @@ namespace PWOmegaFour
 
 		void Dress()
 		{
-			TArray<FBox> Occupied;
+			// A desk top is 80 cm deep. The bench device keeps to about half of it with the V6 layer.
+			const double Bench = (bSix && Device) ? FMath::Min(1.,42./FMath::Max(1.,FMath::Max(Device->GetBoundingBox().GetSize().X,Device->GetBoundingBox().GetSize().Y))) : 1.;
 			for (const FProp& P : Props)
 			{
 				const FVector Raw = Size(P.Key);
@@ -794,6 +805,21 @@ namespace PWOmegaFour
 					Path += FVector(M.EX*Pitch,M.EY*Pitch,M.EZ);
 					if (Footprint.Intersect(Path.ExpandBy(25.))) { Fits = false; break; }
 				}
+				// A bunk stood in the containment door to the reactor and a shelf in the evacuation corridor. The V6 layer keeps both ways open.
+				if (bSix && Fits)
+				{
+					bool Blocks = false;
+					for (const FVector& Link : Links)
+					{
+						const FVector Base(Link.X*Pitch,Link.Y*Pitch,0);
+						const FVector F = FRotator(0,Link.Z,0).Vector();
+						FBox Way(ForceInit);
+						Way += Base-F*(1.2*Pitch);
+						Way += Base+F*(1.2*Pitch)+FVector(0,0,Height);
+						if (Footprint.Intersect(Way.ExpandBy(FVector(60,60,0)))) { Blocks = true; break; }
+					}
+					if (Blocks) { UE_LOG(LogTemp, Display, TEXT("Omega6 passage kept open: %s not placed at %.0f %.0f"), P.Key, At.X, At.Y); ++SixCleared; continue; }
+				}
 				if (!Fits)
 				{
 					UE_LOG(LogTemp, Display, TEXT("V5 clearance omitted %s in %d"), P.Key, P.Zone+1);
@@ -804,10 +830,10 @@ namespace PWOmegaFour
 				Put(P.Key,At,P.Yaw);
 				if (FCString::Strcmp(P.Key,TEXT("UDesk01"))==0 || FCString::Strcmp(P.Key,TEXT("STable01"))==0)
 				{
-					const FVector Bench(At.X,At.Y,D.Z);
+					const FVector Top(At.X,At.Y,D.Z);
 					const FVector Across = FRotator(0,P.Yaw,0).Vector();
-					Put(TEXT("UHoloCanon"),Bench+Across*42.+FVector(0,0,12),P.Yaw);
-					if (Hardware(Device,Bench-Across*36.,P.Yaw,100.,true)) { ++Devices; }
+					Put(TEXT("UHoloCanon"),Top+Across*42.+FVector(0,0,12),P.Yaw);
+					if (Hardware(Device,Top-Across*36.,P.Yaw,100.,true,Bench)) { ++Devices; }
 				}
 				if (FCString::Strcmp(P.Key,TEXT("UStorage01"))==0)
 				{
@@ -867,6 +893,416 @@ namespace PWOmegaFour
 				Sign->RegisterComponent();
 			}
 		}
+
+		// ---- V6: the full-detail interior layer over the same eight sectors. All of it is optional: without the pack the V5.1 site is built as before.
+		bool bSix = false;
+		TArray<FBox> Occupied;
+		TArray<FBox> Lanes;
+		TMap<FString, UStaticMesh*> SixMeshes;
+		UStaticMesh* HoloShapes[4] = { nullptr, nullptr, nullptr, nullptr };
+		UNiagaraSystem* GridLaser = nullptr;
+		UNiagaraSystem* ArcLaser = nullptr;
+		int32 SixParts = 0;
+		int32 SixHolograms = 0;
+		int32 SixLasers = 0;
+		int32 SixSkipped = 0;
+		int32 SixPlain = 0;
+		int32 SixEffects = 0;
+		int32 SixCleared = 0;
+
+		FVector Hub(int32 K) const { return FVector(Origins[K].X*Pitch,Origins[K].Y*Pitch,0); }
+		static FVector Out(int32 Face) { return FRotator(0,90.*Face,0).Vector(); }
+		static FVector In(int32 Face) { return -Out(Face); }
+		// A point on the room side of a wall bay. Along runs to the right of someone facing the wall.
+		FVector WallAt(int32 X, int32 Y, int32 Face, double Along, double Z) const
+		{
+			const FVector O = Out(Face);
+			return FVector(X*Pitch,Y*Pitch,Z) + O*(Pitch*.5-2.) + FVector(-O.Y,O.X,0)*Along;
+		}
+
+		UStaticMesh* Part6(const TCHAR* Name)
+		{
+			if (UStaticMesh** Known = SixMeshes.Find(Name)) { return *Known; }
+			UStaticMesh* Mesh = nullptr;
+			const FString Base = FString(TEXT("SM_"))+Name;
+			for (const TCHAR* Kit : {TEXT("Sicka_Scifi_Interior2"),TEXT("Sicka_Scifi_Interior")})
+			{
+				const FString Package = FString(TEXT("/Game/Sicka_EnvPack2"))/Kit/TEXT("Mesh")/Base;
+				if (!FPackageName::DoesPackageExist(Package)) { continue; }
+				Mesh = LoadObject<UStaticMesh>(nullptr,*(Package+TEXT(".")+Base));
+				if (Mesh) { break; }
+			}
+			if (Mesh)
+			{
+				// The pieces keep the materials they ship with. A slot that fell back to the engine default is counted.
+				for (int32 Slot = 0; Slot < Mesh->GetStaticMaterials().Num(); ++Slot)
+				{
+					UMaterialInterface* Mat = Mesh->GetMaterial(Slot);
+					if (!Mat || Mat == UMaterial::GetDefaultMaterial(MD_Surface)) { ++SixPlain; UE_LOG(LogTemp, Warning, TEXT("Omega6 plain material %s slot=%d"), Name, Slot); }
+				}
+				const FBox Box = Mesh->GetBoundingBox();
+				UE_LOG(LogTemp, Display, TEXT("Omega6 piece %s size=%s low=%s"), Name, *Box.GetSize().ToString(), *Box.Min.ToString());
+			}
+			SixMeshes.Add(Name,Mesh);
+			return Mesh;
+		}
+
+		// Decided before the shell is built, because three V5.1 corrections depend on it.
+		void Probe6()
+		{
+			if (FParse::Param(FCommandLine::Get(), TEXT("PWOmegaV51"))) { return; }
+			if (!Part6(TEXT("Props3_Monitor2")) || !Part6(TEXT("Props7_ScifiBox1")))
+			{
+				UE_LOG(LogTemp, Display, TEXT("Omega6 layer left out: the interior kit is not installed"));
+				return;
+			}
+			const TCHAR* Shapes[] = { TEXT("SM_CircleMesh"), TEXT("SM_FillBarMesh"), TEXT("SM_RectangleMesh"), TEXT("SM_SquareMesh") };
+			for (int32 I = 0; I < 4; ++I)
+			{
+				const FString Package = FString(TEXT("/Game/Sicka_EnvPack2/Sicka_Scifi_Interior2/Hologram/Mesh"))/Shapes[I];
+				if (FPackageName::DoesPackageExist(Package)) { HoloShapes[I] = LoadObject<UStaticMesh>(nullptr,*(Package+TEXT(".")+Shapes[I])); }
+			}
+			const TCHAR* Beam = TEXT("/Game/FreeStylizedLaserBeamVFX/VFX/NS_Laser_01");
+			const TCHAR* Arc = TEXT("/Game/FreeStylizedLaserBeamVFX/VFX/NS_Laser_02");
+			if (FPackageName::DoesPackageExist(Beam)) { GridLaser = LoadObject<UNiagaraSystem>(nullptr,TEXT("/Game/FreeStylizedLaserBeamVFX/VFX/NS_Laser_01.NS_Laser_01")); }
+			if (FPackageName::DoesPackageExist(Arc)) { ArcLaser = LoadObject<UNiagaraSystem>(nullptr,TEXT("/Game/FreeStylizedLaserBeamVFX/VFX/NS_Laser_02.NS_Laser_02")); }
+			bSix = true;
+		}
+
+		bool Clear(const FBox& Box) const
+		{
+			for (const FBox& Taken : Occupied) { if (Box.Intersect(Taken)) { return false; } }
+			for (const FBox& Lane : Lanes) { if (Box.Intersect(Lane)) { return false; } }
+			return true;
+		}
+
+		UStaticMeshComponent* Fit(UStaticMesh* Mesh, const FVector& At, const FQuat& Turn, double Scale)
+		{
+			auto* Part = Node<UStaticMeshComponent>(At);
+			Part->SetRelativeRotation(Turn);
+			Part->SetRelativeScale3D(FVector(Scale));
+			Part->SetStaticMesh(Mesh);
+			Part->SetCanEverAffectNavigation(false);
+			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Part->RegisterComponent();
+			return Part;
+		}
+
+		// Stands a piece on the floor (or on Lift) by its real bounds, wherever its pivot is. A piece that would stand in a lane or in another prop is left out and counted.
+		bool Floor(const TCHAR* Name, double X, double Y, double Yaw, double Scale = 1., double Lift = 0., double Tilt = 0.)
+		{
+			UStaticMesh* Mesh = Part6(Name);
+			if (!Mesh) { ++SixSkipped; return false; }
+			const FQuat Turn = FRotator(Tilt,Yaw,0).Quaternion();
+			const FBox Turned = Mesh->GetBoundingBox().TransformBy(FTransform(Turn,FVector::ZeroVector,FVector(Scale)));
+			const FVector Centre(X,Y,Lift+Turned.GetExtent().Z);
+			const FBox Foot = FBox::BuildAABB(Centre,Turned.GetExtent());
+			if (Lift < 1. && !Clear(Foot.ExpandBy(2.)))
+			{
+				UE_LOG(LogTemp, Warning, TEXT("Omega6 clearance left out %s at %.0f %.0f"), Name, X, Y);
+				++SixSkipped;
+				return false;
+			}
+			Fit(Mesh,Centre-Turned.GetCenter(),Turn,Scale);
+			if (Lift < 1.) { Occupied.Add(Foot); }
+			Solid(Centre,Turned.GetSize()*.94);
+			++SixParts;
+			return true;
+		}
+
+		// Hangs a flat piece on a wall: its top face looks into the room along N.
+		bool Mount(const TCHAR* Name, const FVector& Point, const FVector& N, double Scale = 1., double Spin = 0.)
+		{
+			UStaticMesh* Mesh = Part6(Name);
+			if (!Mesh) { ++SixSkipped; return false; }
+			FQuat Turn = FRotationMatrix::MakeFromZX(N,FVector::CrossProduct(FVector::UpVector,N)).ToQuat();
+			if (Spin != 0.) { Turn = FQuat(N,FMath::DegreesToRadians(Spin))*Turn; }
+			const FBox Box = Mesh->GetBoundingBox();
+			Fit(Mesh,Point+N*(Box.GetExtent().Z*Scale+1.)-Turn.RotateVector(Box.GetCenter()*Scale),Turn,Scale);
+			++SixParts;
+			return true;
+		}
+
+		// Puts the middle of a piece at a point with any rotation. For runs overhead and pieces fixed to other pieces.
+		bool Hang(const TCHAR* Name, const FVector& Centre, const FRotator& Rot, double Scale = 1.)
+		{
+			UStaticMesh* Mesh = Part6(Name);
+			if (!Mesh) { ++SixSkipped; return false; }
+			const FQuat Turn = Rot.Quaternion();
+			Fit(Mesh,Centre-Turn.RotateVector(Mesh->GetBoundingBox().GetCenter()*Scale),Turn,Scale);
+			++SixParts;
+			return true;
+		}
+
+		UMaterialInterface* Skin(int32 Shape, const TCHAR* Name, const FLinearColor* Tint)
+		{
+			const TCHAR* Folders[] = { TEXT("Circle"), TEXT("FillBars"), TEXT("Rectangle"), TEXT("Square") };
+			const FString Package = FString(TEXT("/Game/Sicka_EnvPack2/Sicka_Scifi_Interior2/Hologram/Materials"))/Folders[Shape]/Name;
+			UMaterialInterface* Base = FPackageName::DoesPackageExist(Package) ? LoadObject<UMaterialInterface>(nullptr,*(Package+TEXT(".")+Name)) : nullptr;
+			if (!Base || !Tint) { return Base; }
+			UMaterialInstanceDynamic* Dyed = UMaterialInstanceDynamic::Create(Base,Host);
+			Dyed->SetVectorParameterValue(TEXT("Color"),*Tint);
+			return Dyed;
+		}
+
+		void Projection(int32 Shape, const TCHAR* Name, const FVector& Centre, const FQuat& Turn, double Scale, const FLinearColor* Tint)
+		{
+			UMaterialInterface* Look = HoloShapes[Shape] ? Skin(Shape,Name,Tint) : nullptr;
+			if (!Look) { ++SixSkipped; return; }
+			UStaticMeshComponent* Part = Fit(HoloShapes[Shape],Centre,Turn,Scale);
+			Part->SetMaterial(0,Look);
+			Part->SetCastShadow(false);
+			++SixHolograms;
+		}
+
+		// A projection that stands in the air and reads the right way round from the side N points to.
+		void Holo(int32 Shape, const TCHAR* Name, const FVector& Centre, const FVector& N, double Scale, const FLinearColor* Tint = nullptr)
+		{
+			Projection(Shape,Name,Centre,FRotationMatrix::MakeFromZX(-N,FVector::CrossProduct(N,FVector::UpVector)).ToQuat(),Scale,Tint);
+		}
+
+		// A projection lying flat: on the floor, or overhead.
+		void Pad(int32 Shape, const TCHAR* Name, const FVector& Centre, double Scale, const FLinearColor* Tint = nullptr, double Yaw = 0.)
+		{
+			Projection(Shape,Name,Centre,FRotator(0,Yaw,0).Quaternion(),Scale,Tint);
+		}
+
+		// One beam of the laser pack between two points. Light only: nothing to walk into.
+		void Beam(UNiagaraSystem* System, const FVector& From, const FVector& To, const FLinearColor& Tint)
+		{
+			if (!System) { return; }
+			auto* FX = Node<UNiagaraComponent>(From);
+			FX->SetRelativeRotation((To-From).Rotation());
+			FX->SetAsset(System);
+			FX->SetAutoActivate(true);
+			// The host actor stands at the world origin, so these points are world positions, which is what the pack reads.
+			FX->SetVariableVec3(TEXT("User.LaserEnd"),To);
+			FX->SetVariableLinearColor(TEXT("User.Color"),Tint);
+			FX->SetVariableLinearColor(TEXT("User.Color_01"),Tint);
+			FX->SetVariableLinearColor(TEXT("User.Color_02"),Tint);
+			FX->RegisterComponent();
+			FX->Activate(true);
+			if (FX->IsRegistered() && FX->GetAsset() == System) { ++SixLasers; }
+		}
+
+		void Mist(const FVector& At, float Scale)
+		{
+			const int32 Before = Effects;
+			Ambient(TEXT("/Game/InfinityBladeEffects/Effects/FX_Ambient/Steam/P_VentSteam.P_VentSteam"),At,Scale);
+			SixEffects += Effects-Before;
+			Effects = Before;
+		}
+
+		void Lamp(const FVector& Where, const FLinearColor& Tint, float Power, float Range, bool Alarm = false)
+		{
+			const int32 Before = Lamps;
+			Glow(Where,Tint,Power,Range,false,Alarm);
+			Lamps = Before;
+		}
+
+		// A wall workstation: screens, a readout above them and a console in front.
+		void Station(int32 X, int32 Y, int32 Face, double Along, const FLinearColor* Tint = nullptr, int32 Style = 0)
+		{
+			const FVector N = In(Face);
+			Mount(Style ? TEXT("Props3_Monitor3") : TEXT("Props3_Monitor5"),WallAt(X,Y,Face,Along,248),N,.8);
+			Mount(TEXT("Props3_Monitor4"),WallAt(X,Y,Face,Along-152,248),N,.6);
+			Mount(Style ? TEXT("Props3_Monitor6") : TEXT("Props3_Monitor4"),WallAt(X,Y,Face,Along+152,248),N,.6);
+			Holo(2,Style ? TEXT("MI_Rectangle3") : TEXT("MI_Rectangle1"),WallAt(X,Y,Face,Along,372)+N*14.,N,1.7,Tint);
+			Holo(1,TEXT("MI_FillBars2"),WallAt(X,Y,Face,Along-150,372)+N*14.,N,.9,Tint);
+			Holo(1,TEXT("MI_FillBars5"),WallAt(X,Y,Face,Along+150,372)+N*14.,N,.9,Tint);
+			const FVector Desk = WallAt(X,Y,Face,Along,0)+N*82.;
+			Floor(TEXT("Props5_PlatformStandard"),Desk.X,Desk.Y,Face*90.,1.2);
+		}
+
+		void Six()
+		{
+			if (!bSix) { return; }
+			const FLinearColor Green(.03f,.85f,.22f);
+			const FLinearColor Red(.9f,.03f,.02f);
+			const FLinearColor Amber(.66f,.14f,0.f);
+			const FLinearColor Cyan(0.f,.72f,1.f);
+			const FLinearColor White(.55f,.8f,1.f);
+			const double P = Pitch;
+			// Keep the middle of every passage, and the way from it to the middle of both rooms, free of new props.
+			for (const FVector& Link : Links)
+			{
+				const FVector Base(Link.X*P,Link.Y*P,0);
+				const FVector F = FRotator(0,Link.Z,0).Vector();
+				FBox Lane(ForceInit);
+				Lane += Base-F*(2.*P);
+				Lane += Base+F*(2.*P)+FVector(0,0,Height);
+				Lanes.Add(Lane.ExpandBy(FVector(115,115,0)));
+			}
+
+			// 01 Security: a projected clearance gate before the inner door, and a duty station either side of it.
+			{
+				const FVector C = Hub(0);
+				for (int32 Side : {-1,1})
+				{
+					if (Floor(TEXT("Props4_BoxColumn"),C.X+640,C.Y+Side*238,0,1.2)) { Lamp(C+FVector(640,Side*238,150),Cyan,420.f,260.f); }
+				}
+				Holo(0,TEXT("MI_Circle5"),C+FVector(640,0,318),FVector(-1,0,0),2.3);
+				Pad(3,TEXT("MI_Square4"),C+FVector(640,0,3),1.7,&Green);
+				Pad(3,TEXT("MI_Square4"),C+FVector(330,0,3),1.2,&Green);
+				Station(1,1,0,0);
+				Station(1,-1,0,0,nullptr,1);
+				Holo(3,TEXT("MI_Square11"),WallAt(0,1,1,0,300)+In(1)*14.,In(1),1.9);
+			}
+			// 02 Intake: cargo set down in the corners, processing stations on the side walls, a scan ring over the crossing.
+			{
+				const FVector C = Hub(1);
+				if (Floor(TEXT("Props7_ScifiBox1"),C.X-320,C.Y+400,90)) { Floor(TEXT("Props7_ScifiBox2"),C.X-320,C.Y+400,84,.8,101); }
+				Floor(TEXT("Props7_ScifiBox4"),C.X-710,C.Y+330,0);
+				Floor(TEXT("Props7_ScifiBox3"),C.X-310,C.Y-400,90);
+				Floor(TEXT("Props7_ScifiBox2"),C.X+360,C.Y-330,0);
+				Floor(TEXT("Props4_CylinderColumn"),C.X-800,C.Y+560,0,1.2);
+				Floor(TEXT("Props4_CylinderColumn"),C.X-715,C.Y+650,40,1.2);
+				Station(3,-1,2,0,&Amber);
+				Station(5,-1,0,0,&Amber,1);
+				Pad(0,TEXT("MI_Circle7"),C+FVector(0,0,452),3.2);
+				Pad(0,TEXT("MI_Circle2"),C+FVector(0,0,4),2.4);
+				Lamp(C+FVector(0,0,400),Cyan,900.f,520.f);
+				Holo(3,TEXT("MI_Square14"),WallAt(3,1,1,0,300)+In(1)*14.,In(1),1.9,&Amber);
+				Mount(TEXT("Props1_VentDoorLong"),WallAt(5,1,1,0,470),In(1),1.3);
+			}
+			// 03 Research: instruments in the free corners, specimen readouts in front of the housing, quarantine warnings in the alcove.
+			{
+				const FVector C = Hub(2);
+				Floor(TEXT("ConnectorDevice"),C.X-770,C.Y+846,180);
+				Floor(TEXT("ConnectorDevice"),C.X+770,C.Y+846,180);
+				const FVector Glass(C.X,C.Y-.94*P+332.,0);
+				for (int32 I = 0; I < 3; ++I)
+				{
+					const TCHAR* Bars[] = { TEXT("MI_FillBars1"), TEXT("MI_FillBars3"), TEXT("MI_FillBars6") };
+					Holo(1,Bars[I],Glass+FVector(-262+I*36,0,205),FVector(0,1,0),1.2);
+				}
+				Holo(2,TEXT("MI_Rectangle2"),Glass+FVector(232,0,212),FVector(0,1,0),1.5);
+				Holo(0,TEXT("MI_Circle4"),Glass+FVector(0,0,405),FVector(0,1,0),1.3);
+				Pad(0,TEXT("MI_Circle2"),Glass+FVector(0,110,3),2.6,&Red);
+				Holo(3,TEXT("MI_Square10"),WallAt(3,-6,2,0,300)+In(2)*14.,In(2),2.,&Red);
+				Holo(3,TEXT("MI_Square10"),WallAt(4,-6,0,0,300)+In(0)*14.,In(0),2.,&Red);
+				Mount(TEXT("Props3_Monitor1"),WallAt(3,-6,3,0,265),In(3),.8);
+				Mount(TEXT("Props3_Monitor2"),WallAt(4,-6,3,0,265),In(3),.8);
+				Station(3,-4,2,60);
+				Lamp(Glass+FVector(0,120,60),Red,520.f,420.f);
+			}
+			// 04 Containment: three cells behind light grids, each with a header panel, a warning on the floor and steam that catches the beams.
+			{
+				const FVector C = Hub(3);
+				const double Front = C.Y-456.;
+				const double Edge[4] = { C.X-890., C.X-354., C.X+216., C.X+786. };
+				for (int32 Cell = 0; Cell < 3; ++Cell)
+				{
+					const double A = Edge[Cell]+(Cell ? 30. : 0.);
+					const double B = Edge[Cell+1]-30.;
+					const double Mid = (A+B)*.5;
+					// The thin beam of the pack, well above white so it holds its red in the room light. Five across and two upright make the grid.
+					const FLinearColor Hot(5.f,.15f,.08f);
+					for (int32 Row = 0; Row < 5; ++Row) { Beam(GridLaser,FVector(A,Front,46.+Row*56.),FVector(B,Front,46.+Row*56.),Hot); }
+					for (int32 Post = 1; Post <= 2; ++Post) { Beam(GridLaser,FVector(A+(B-A)*Post/3.,Front,8),FVector(A+(B-A)*Post/3.,Front,296),Hot); }
+					Hang(TEXT("Props3_Rims"),FVector(Mid,Front,426),FRotator::ZeroRotator,2.);
+					Label(FVector(Mid,Front+9.,426),90.,*FString::Printf(TEXT("CELL 0%d    /    SEALED"),Cell+1),17.f,FColor(255,70,48));
+					Pad(0,TEXT("MI_Circle8"),FVector(Mid,Front+190.,3),1.7,&Red);
+					Lamp(FVector(Mid,Front-230.,215),Red,760.f,380.f);
+					Mist(FVector(Mid-120.+Cell*90.,Front+34.,12),.3f);
+				}
+				Station(7,-3,2,0,&Red);
+				Station(9,-3,0,0,&Red,1);
+				Holo(3,TEXT("MI_Square10"),WallAt(7,-3,1,0,310)+In(1)*14.,In(1),2.,&Red);
+				Holo(3,TEXT("MI_Square10"),WallAt(9,-3,1,0,310)+In(1)*14.,In(1),2.,&Red);
+			}
+			// 05 Maintenance: service runs along the walls and overhead, machinery against the walls, a work light.
+			{
+				const FVector C = Hub(4);
+				Hang(TEXT("Cables_Packed"),FVector(C.X-430,C.Y-1500+44,505),FRotator(0,90,0));
+				Hang(TEXT("Cables_Packed"),FVector(C.X+430,C.Y-1500+44,505),FRotator(0,90,0));
+				Hang(TEXT("Cables_Three"),FVector(C.X,C.Y-1500+30,430),FRotator(0,90,0),1.2);
+				Hang(TEXT("Cables_Packed2"),FVector(C.X+900-52,C.Y-900,515),FRotator::ZeroRotator);
+				Hang(TEXT("Cables_Packed2"),FVector(C.X+900-52,C.Y-250,515),FRotator::ZeroRotator);
+				Hang(TEXT("CableChaos"),FVector(C.X-300,C.Y,548),FRotator::ZeroRotator);
+				Hang(TEXT("CableChaos"),FVector(C.X+120,C.Y+310,548),FRotator(0,90,0));
+				Floor(TEXT("ConnectorDevice"),C.X-600,C.Y+850,180);
+				Floor(TEXT("ConnectorDevice"),C.X+600,C.Y+850,180);
+				Mount(TEXT("Props1_FuseBox"),WallAt(11,-3,2,-110,172),In(2));
+				Mount(TEXT("Props1_Keybox"),WallAt(11,-3,2,40,172),In(2));
+				Mount(TEXT("Props1_VentMed"),WallAt(11,-3,2,0,345),In(2));
+				Mount(TEXT("Props1_FuseBox"),WallAt(11,-5,2,60,172),In(2));
+				Mount(TEXT("Props1_VentDoorLong"),WallAt(11,-5,2,0,345),In(2));
+				Mount(TEXT("Props1_LightBox"),WallAt(13,-5,0,0,300),In(0));
+				if (Floor(TEXT("Props2_LightStand"),C.X+450,C.Y-450,135)) { Lamp(C+FVector(380,-380,170),FLinearColor(1.f,.62f,.3f),2300.f,620.f); }
+				for (int32 Stack = 0; Stack < 2; ++Stack)
+				{
+					for (int32 Step = 0; Step < 4; ++Step) { Floor(TEXT("Props5_CanisterPipeStraight"),C.X+850,C.Y+840-Stack*52,0,2.,Step*100.); }
+				}
+				Station(12,-6,3,0,&Amber);
+			}
+			// 06 Observation: a clean surveillance station at the far end, with the containment feed projected over the emitter.
+			{
+				const FVector C = Hub(5);
+				Mount(TEXT("Props3_Monitor2"),WallAt(13,0,0,0,335),In(0),1.5);
+				for (int32 I = -1; I <= 1; ++I) { Mount(TEXT("Props3_Monitor4"),WallAt(13,0,0,I*128.,170),In(0),.8); }
+				Mount(TEXT("Props3_Monitor7"),WallAt(13,0,1,0,265),In(1),.8);
+				Mount(TEXT("Props3_Monitor7"),WallAt(13,0,3,0,265),In(3),.8);
+				Holo(1,TEXT("MI_FillBars4"),WallAt(13,0,1,-120,265)+In(1)*14.,In(1),1.2);
+				Holo(1,TEXT("MI_FillBars8"),WallAt(13,0,3,120,265)+In(3)*14.,In(3),1.2);
+				Floor(TEXT("Props5_PlatformStandard"),C.X+760,C.Y-150,0,1.2);
+				Floor(TEXT("Props5_PlatformStandard"),C.X+760,C.Y+150,0,1.2);
+				Holo(0,TEXT("MI_Circle6"),C+FVector(600,0,262),FVector(-1,0,0),2.5);
+				Pad(0,TEXT("MI_Circle9"),C+FVector(600,0,40),1.5);
+				Lamp(C+FVector(600,0,500),White,2400.f,560.f);
+				Station(11,-1,2,0);
+				Station(11,1,2,0,nullptr,1);
+			}
+			// 07 Reactor: conduits from the core to the corners, discharge at the housing, overload projections and a little damage.
+			{
+				const FVector C = Hub(6);
+				for (int32 SX : {-1,1})
+				{
+					for (int32 SY : {-1,1})
+					{
+						const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(SY*530.,SX*600.))-90.;
+						Hang(TEXT("Cables_Packed"),C+FVector(SX*550.,SY*585.,562),FRotator(0,Yaw,0));
+						Holo(0,TEXT("MI_Circle1"),C+FVector(SX*455.,SY*455.,265),FVector(SX,SY,0).GetSafeNormal(),2.);
+						Pad(0,TEXT("MI_Circle4"),C+FVector(SX*455.,SY*455.,3),2.2,&Red);
+					}
+					Hang(TEXT("Column2"),C+FVector(SX*168.,0,321+132.5),FRotator::ZeroRotator);
+					Beam(ArcLaser,C+FVector(SX*250.,-300,330),C+FVector(SX*262.,-318,585),White);
+					Beam(ArcLaser,C+FVector(SX*250.,300,330),C+FVector(SX*238.,318,585),White);
+				}
+				Holo(2,TEXT("MI_Rectangle5"),WallAt(7,-1,3,0,305)+In(3)*14.,In(3),2.2);
+				Holo(2,TEXT("MI_Rectangle5"),WallAt(9,1,1,0,305)+In(1)*14.,In(1),2.2);
+				Holo(3,TEXT("MI_Square2"),WallAt(7,-1,2,0,305)+In(2)*14.,In(2),1.9);
+				Floor(TEXT("Props7_ScifiBox4"),C.X+690,C.Y-660,25,1.,0.,24.);
+				Hang(TEXT("Cables_ThinSolo"),C+FVector(-610,-690,600-176),FRotator(0,90,90),.35);
+				Hang(TEXT("Cables_ThinSolo"),C+FVector(-560,-720,600-140),FRotator(0,90,90),.28);
+				Lamp(C+FVector(-590,-700,300),FLinearColor(1.f,.42f,.1f),1500.f,420.f,true);
+			}
+			// 08 Evacuation: lit markings on the floor from the intake corridor to the sealed door, exit lights overhead.
+			{
+				const FVector C = Hub(7);
+				const FVector Corridor(4*P,2*P,0);
+				for (int32 I = 0; I < 5; ++I) { Pad(3,TEXT("MI_Square4"),Corridor+FVector(0,-300.+I*300.,3),1.15,&Green,90.); }
+				for (int32 I = 1; I < 5; ++I) { Pad(3,TEXT("MI_Square4"),Corridor+FVector(I*300.,1200,3),1.15,&Green); }
+				for (int32 I = 0; I < 4; ++I) { Pad(3,TEXT("MI_Square4"),C+FVector(0,300.+I*300.,3),1.15,&Green,90.); }
+				for (int32 I = 0; I < 3; ++I) { Lamp(Corridor+FVector(0,I*600.,34),Green,420.f,300.f); }
+				Lamp(Corridor+FVector(900,1200,34),Green,420.f,300.f);
+				for (int32 Side : {-1,1})
+				{
+					Holo(1,TEXT("MI_FillBars3"),FVector(C.X+Side*262.,6.41*P-44.,250),FVector(0,-1,0),2.,&Green);
+					Holo(1,TEXT("MI_FillBars7"),FVector(C.X+Side*300.,6.41*P-44.,250),FVector(0,-1,0),2.,&Green);
+				}
+				Holo(2,TEXT("MI_Rectangle4"),FVector(C.X,6.41*P-44.,512),FVector(0,-1,0),2.4,&Green);
+				Hang(TEXT("Props1_CanisterLight"),C+FVector(0,450,600-20),FRotator(0,0,180));
+				Hang(TEXT("Props1_CanisterLight"),C+FVector(0,1050,600-20),FRotator(0,0,180));
+				Lamp(C+FVector(0,450,520),Green,1100.f,520.f);
+				Lamp(C+FVector(0,1050,520),Green,1100.f,520.f);
+				Lamp(FVector(C.X,6.41*P-120.,60),Red,700.f,420.f,true);
+				Floor(TEXT("Props7_ScifiBox3"),C.X-650,C.Y+300,95);
+				Station(7,3,2,0,&Green);
+			}
+			UE_LOG(LogTemp, Display, TEXT("Omega6 layer pieces=%d holograms=%d lasers=%d mist=%d left_out=%d passages_cleared=%d plain_materials=%d grid_laser=%d arc_laser=%d"),
+				SixParts, SixHolograms, SixLasers, SixEffects, SixSkipped, SixCleared, SixPlain, GridLaser ? 1 : 0, ArcLaser ? 1 : 0);
+		}
 	};
 }
 
@@ -889,7 +1325,9 @@ void APWFractureMode::StartModularOmega()
 	SceneRoot->SetMobility(EComponentMobility::Movable);
 	SceneRoot->RegisterComponent();
 	FKit Kit(Host);
-	if (!Kit.Load() || !Kit.Shell())
+	const bool bLoaded = Kit.Load();
+	if (bLoaded) { Kit.Probe6(); }
+	if (!bLoaded || !Kit.Shell())
 	{
 		UE_LOG(LogTemp, Error, TEXT("V5 cannot assemble native modules. Check the mesh pack and dimensions."));
 		FinishOmegaTour();
@@ -898,6 +1336,9 @@ void APWFractureMode::StartModularOmega()
 	Kit.Dress();
 	Kit.Services();
 	Kit.Illuminate();
+	Kit.Six();
+	// The laser pack is separate from the interior kit: with it the layer has 25 beams, without it none.
+	bOmegaSix = Kit.bSix && Kit.SixSkipped==0 && Kit.SixPlain==0 && Kit.SixParts==105 && Kit.SixHolograms==86 && (Kit.SixLasers==25 || !Kit.GridLaser || !Kit.ArcLaser);
 	const bool bUtilitiesReady = Kit.PipeRuns==22 && Kit.Cabinets==11 && Kit.Devices==11;
 	UE_LOG(LogTemp, Display, TEXT("Omega5 V5.1 utilities pipes=%d/22 cabinets=%d/11 devices=%d/11"), Kit.PipeRuns, Kit.Cabinets, Kit.Devices);
 	bOmegaFitout = bUtilitiesReady && Kit.Gates==11 && Kit.Panels==720 && Kit.Vents==8 && Kit.Omitted==0 && Kit.Effects==12;

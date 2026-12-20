@@ -29,9 +29,11 @@ public:
 
 	bool HasModularOmega() const { return ModularPitch > 0. && bZoneReady && BlacksiteFrom.Num() == 24; }
 	bool HasOmegaFitout() const { return bOmegaFitout; }
+	bool HasOmegaSix() const { return bOmegaSix; }
 
 private:
 	bool bOmegaFitout = false;
+	bool bOmegaSix = false;
 	double ModularPitch = 0.;
 	void StartModularOmega();
 	void TrackModularOmega();
