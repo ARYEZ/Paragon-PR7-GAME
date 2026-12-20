@@ -235,8 +235,8 @@ void APWLazarusMode::Dress()
 	}
 	Set(TEXT("Storage"), 14.1, 14.1, 180., 270., 380.);
 	Set(TEXT("Shelf"), 18.1, 14.1, 180., 245., 330.);
-	Set(TEXT("Bench"), -9.7, -29.2, 90., 280., 200.);
-	Set(TEXT("Bench"), 9.7, -29.2, -90., 280., 200.);
+	Set(TEXT("Bench"), -9.7, -29.2, 90., 300., 200.);
+	Set(TEXT("Bench"), 9.7, -29.2, -90., 300., 200.);
 
 	auto Accent = [&](const FString& Kind, double East, double South, double Angle, double Span, double Tall)
 	{
