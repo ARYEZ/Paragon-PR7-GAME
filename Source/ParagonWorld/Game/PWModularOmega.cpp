@@ -594,7 +594,7 @@ namespace PWOmegaFour
 				// Free-standing lettering reads mirrored from the far side. With the V6 layer it hangs on a wall bay instead.
 				if (bSix) { Label(K==2 ? WallAt(5,-3,1,0,330)-FVector(0,6,0) : WallAt(7,1,1,0,330)-FVector(0,6,0),-90.,Notice,19.f,K==2 ? Ice : Amber); }
 				else { Label(Front+FVector(0,0,272),90.,Notice,19.f,K==2 ? Ice : Amber); }
-				Glow(Hub+FVector(0,0,195),K==2 ? FLinearColor(.05f,.88f,1.f) : FLinearColor(1.f,.14f,.025f),3100.f,510.f,true);
+				Glow(Hub+FVector(0,0,195),bSix ? FLinearColor(1.f,.31f,.08f) : (K==2 ? FLinearColor(.05f,.88f,1.f) : FLinearColor(1.f,.14f,.025f)),3100.f,510.f,true);
 				if (K==6 && !bBare)
 				{
 					for (int32 Side : {-1,1})
@@ -684,8 +684,8 @@ namespace PWOmegaFour
 
 		void Glow(const FVector& Where, const FLinearColor& Tint, float Power, float Range, bool Shadow, bool Alarm = false)
 		{
-			// Owner review of V6: the rooms were too bright. Every lamp runs at half strength with the layer.
-			if (bSix) { Power *= .5f; }
+			// Owner review of V6: the rooms were too bright. Halved at the first review, then a further quarter off at the second.
+			if (bSix) { Power *= .375f; }
 			auto* Light = Node<UPointLightComponent>(Where);
 			Light->SetLightColor(Tint);
 			Light->SetSourceRadius(32.f);
@@ -864,19 +864,21 @@ namespace PWOmegaFour
 			};
 			for (const FTile& T : Tiles)
 			{
+				// Owner review of V6: the whole site is lit the way Maintenance is, in its warm yellow. Fixtures still follow the sector.
+				const int32 Mood = bSix ? 4 : T.Zone;
 				const FVector Ceiling(T.X*Pitch,T.Y*Pitch,Height);
 				const bool Focus = T.X==Origins[T.Zone].X && T.Y==Origins[T.Zone].Y;
 				const bool Cool = (T.X+T.Y)%2 == 0;
-				const TCHAR* Fixture = T.Zone>=4 ? (Cool ? TEXT("ULamp01") : TEXT("ULamp02")) : TEXT("SLight02");
+				const TCHAR* Fixture = Mood>=4 ? (Cool ? TEXT("ULamp01") : TEXT("ULamp02")) : TEXT("SLight02");
 				const FVector D = Size(Fixture);
 				if (D.Z < Height*.31 && D.GetMax() < Pitch) { Put(Fixture,Ceiling-FVector(0,0,D.Z*.5),T.Zone%2*90.); }
-				const FLinearColor Tint = Cool ? FLinearColor(.75f,.87f,1.f) : FLinearColor::LerpUsingHSV(Hue[T.Zone],FLinearColor::White,.70f);
+				const FLinearColor Tint = Cool ? FLinearColor(.75f,.87f,1.f) : FLinearColor::LerpUsingHSV(Hue[Mood],FLinearColor::White,.70f);
 				Glow(Ceiling-FVector(0,0,Height*.48), Tint, Focus ? 5900.f : (Cool ? 4100.f : 3400.f), float(Pitch*1.45), Focus);
 				if (Focus)
 				{
 					const FVector Accent(T.X*Pitch,T.Y*Pitch,85.);
-					Glow(Accent + FVector(0,.44*Pitch,0),Hue[T.Zone],1250.f,float(Pitch*.87),false);
-					Glow(Accent - FVector(0,.44*Pitch,0),Hue[T.Zone],1250.f,float(Pitch*.87),false);
+					Glow(Accent + FVector(0,.44*Pitch,0),Hue[Mood],1250.f,float(Pitch*.87),false);
+					Glow(Accent - FVector(0,.44*Pitch,0),Hue[Mood],1250.f,float(Pitch*.87),false);
 				}
 			}
 			for (int32 K=0; K<8; ++K)
@@ -908,6 +910,8 @@ namespace PWOmegaFour
 		int32 SixBare = 0;
 		int32 SixCore = 0;
 		bool bMech = false;
+		// One mood: projections glow in the site's warm yellow unless a block asks to keep its own colour (the cells, the grid rods).
+		bool bOwnTint = false;
 		UStaticMesh* RodMesh = nullptr;
 		UMaterialInterface* RodBase = nullptr;
 		UTexture* RodMask = nullptr;
@@ -985,7 +989,9 @@ namespace PWOmegaFour
 			bBare = !FParse::Param(FCommandLine::Get(), TEXT("PWOmegaFloorProps"));
 			RodMesh = LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 			RodMask = LoadObject<UTexture>(nullptr,TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+			bOwnTint = true;
 			RodBase = Skin(3,TEXT("MI_Square1"),nullptr);
+			bOwnTint = false;
 		}
 
 		bool Clear(const FBox& Box) const
@@ -1064,9 +1070,17 @@ namespace PWOmegaFour
 			const TCHAR* Folders[] = { TEXT("Circle"), TEXT("FillBars"), TEXT("Rectangle"), TEXT("Square") };
 			const FString Package = FString(TEXT("/Game/Sicka_EnvPack2/Sicka_Scifi_Interior2/Hologram/Materials"))/Folders[Shape]/Name;
 			UMaterialInterface* Base = FPackageName::DoesPackageExist(Package) ? LoadObject<UMaterialInterface>(nullptr,*(Package+TEXT(".")+Name)) : nullptr;
-			if (!Base || !Tint) { return Base; }
+			if (!Base || bOwnTint) 
+			{
+				if (!Base || !Tint) { return Base; }
+				UMaterialInstanceDynamic* Own = UMaterialInstanceDynamic::Create(Base,Host);
+				Own->SetVectorParameterValue(TEXT("Color"),*Tint);
+				return Own;
+			}
+			// The projections light the rooms as much as the lamps do, so they take the one mood and glow less.
 			UMaterialInstanceDynamic* Dyed = UMaterialInstanceDynamic::Create(Base,Host);
-			Dyed->SetVectorParameterValue(TEXT("Color"),*Tint);
+			Dyed->SetVectorParameterValue(TEXT("Color"),FLinearColor(1.f,.42f,.1f));
+			Dyed->SetScalarParameterValue(TEXT("Emissive Mult"),8.f);
 			return Dyed;
 		}
 
@@ -1220,7 +1234,8 @@ namespace PWOmegaFour
 		void Lamp(const FVector& Where, const FLinearColor& Tint, float Power, float Range, bool Alarm = false)
 		{
 			const int32 Before = Lamps;
-			Glow(Where,Tint,Power,Range,false,Alarm);
+			// The sector colours of the first pass are gone with the one-mood lighting; only a pulsing alarm keeps its own colour.
+			Glow(Where,Alarm ? Tint : FLinearColor(1.f,.31f,.08f),Power,Range,false,Alarm);
 			Lamps = Before;
 		}
 
@@ -1315,6 +1330,7 @@ namespace PWOmegaFour
 			}
 			// 04 Containment: three cells behind light grids, each with a header panel, a warning on the floor and steam that catches the beams.
 			{
+				bOwnTint = true;
 				const FVector C = Hub(3);
 				const double Front = C.Y-456.;
 				const double Edge[4] = { C.X-890., C.X-354., C.X+216., C.X+786. };
@@ -1337,6 +1353,7 @@ namespace PWOmegaFour
 				Holo(3,TEXT("MI_Square10"),WallAt(7,-3,1,0,310)+In(1)*14.,In(1),2.,&Red);
 				Holo(3,TEXT("MI_Square10"),WallAt(9,-3,1,0,310)+In(1)*14.,In(1),2.,&Red);
 			}
+			bOwnTint = false;
 			// 05 Maintenance: service runs along the walls and overhead, machinery against the walls, a work light.
 			{
 				const FVector C = Hub(4);

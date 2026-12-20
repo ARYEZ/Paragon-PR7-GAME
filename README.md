@@ -440,3 +440,7 @@ After the owner walked the first pass: nothing stands on the floors (the V5.1 fu
 ### Blacksite Omega V6 | reactor core
 
 When the Modular Sci-Fi Mechanic Base pack is installed the reactor gets a core: a ring platform on the floor, a second under the ceiling with three machine arms reaching in, a steady column of light between them with three projection rings, and two power generators against opposite walls with a pipe above each (9 pieces, logged as `Omega6 reactor core pieces=9`). Without the pack the room keeps its conduits and wall projections and the log says the core was left out.
+
+### Blacksite Omega V6 | owner review 2: one mood
+
+The owner asked for the whole site to be lit the way Maintenance is. With the layer on, every sector uses the Maintenance tint and ceiling fixtures, the layer's own lamps are the same warm yellow, and the projections are dyed to match and glow at 8 instead of 20 (they were colouring the rooms more than the lamps). The containment cells keep their red, a pulsing alarm keeps its colour, and the monitor screens are untouched. Lamp strength is 0.375 of V5.1 (halved at review 1, a further quarter off at review 2).
