@@ -253,8 +253,9 @@ bool APWZoneJunction::Build(const FPWZoneDef& Def)
 	Mark(FName(TEXT("Platform")), EPWAnchorKind::Station, FVector(-5000.f, 0.f, 40.f), 0.f);
 	Mark(FName(TEXT("PlatformNorth")), EPWAnchorKind::Station, FVector(-5000.f, 1300.f, 40.f), 0.f);
 	Mark(FName(TEXT("PlatformSouth")), EPWAnchorKind::Station, FVector(-5000.f, -1300.f, 40.f), 0.f);
-	// Two more lines out, to places that each need a pack: a stop is only stood here when its place can be opened.
+	// Three more lines out, to places that each need a pack: a stop is only stood here when its place can be opened.
 	Mark(FName(TEXT("PlatformSand")), EPWAnchorKind::Station, FVector(-5000.f, 650.f, 40.f), 0.f);
+	Mark(FName(TEXT("PlatformTemple")), EPWAnchorKind::Station, FVector(-5000.f, -650.f, 40.f), 0.f);
 	Mark(FName(TEXT("PlatformNeon")), EPWAnchorKind::Station, FVector(-5450.f, 1650.f, 40.f), 0.f);
 	Mark(FName(TEXT("Yard")), EPWAnchorKind::Recovery, FVector(-3800.f, 0.f, 0.f), 0.f);
 	Mark(FName(TEXT("Stationmaster")), EPWAnchorKind::ContactSpot, FVector(-4300.f, -500.f, 0.f), 45.f, NAME_None, TEXT("Stationmaster Odile Varn"));

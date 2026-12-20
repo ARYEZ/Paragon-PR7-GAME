@@ -3382,6 +3382,13 @@ void APWGameMode::TickArrival()
 	const double Waited = GetWorld()->GetTimeSeconds() - ArrivalStart;
 	if (!Hero)
 	{
+		// A pack's level may have no start point, and then the engine tries the middle of the world and finds it
+		// solid: no hero at all. They are stood where the zone says heroes arrive instead.
+		const FPWZoneAnchor* Arrive = (PC && Waited > 0.5 && ZoneBuilder.IsValid() && ZoneBuilder->IsBuilt()) ? FindZoneAnchor(ArrivalAnchor) : nullptr;
+		if (Arrive)
+		{
+			RestartPlayerAtTransform(PC, FTransform(Arrive->Facing, Arrive->Location + FVector(0.f, 0.f, 120.f)));
+		}
 		return;
 	}
 	if (!bHeroHeld)
