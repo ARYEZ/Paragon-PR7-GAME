@@ -83,3 +83,16 @@ Content/Mixamo/
 # Fab packs added 2026-12-19 (licensed, local only)
 Content/FreeStylizedLaserBeamVFX/
 Content/Sicka_EnvPack2/
+
+# More locally installed Fab packs (added 2026-12-19). Never commit.
+/Content/Clinic/
+/Content/CyberPunk_VFX_SoftTofu/
+/Content/DynamicTargeting/
+/Content/Free_Spells/
+/Content/ModularSciFiEnv_I/
+/Content/Modular_Scifi_Mechanic_Base/
+/Content/Sample/
+/Content/Sci_fi_hallway/
+/Content/Shield_FX_Responsive/
+/Content/__ExternalActors__/
+/Content/__ExternalObjects__/
