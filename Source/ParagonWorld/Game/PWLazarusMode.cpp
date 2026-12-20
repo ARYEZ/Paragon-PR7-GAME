@@ -170,11 +170,19 @@ bool APWLazarusMode::BuildInstitute()
 			{
 				const FLinearColor Hue = D[4] == 0 ? FLinearColor(1,.52f,.24f) :
 					(D[4] == 1 ? FLinearColor(.39f,.74f,1) : FLinearColor(1,.035f,.28f));
-				Light->SetCastShadows(D[3] >= 550 || D[4] == 2);
-				Light->SetLightColor(Hue);
-				Light->SetIntensity(D[3] * 9.f);
+				// Overlap the eight-metre ceiling grid without increasing exposure on emissive fittings.
+				// Reserve shadow maps for the coloured accents instead of the broad overhead fills.
+				const bool bPinkAccent = D[4] == 2.f;
+				const bool bOverhead = !bPinkAccent && D[3] >= 400.f;
+				const float OutputCd = D[3] * (bOverhead ? .16f : (bPinkAccent ? .022f : .054f));
+				const float Reach = FMath::Clamp(FMath::Sqrt(D[3]) * 35.f, bOverhead ? 1150.f : 560.f, 1650.f);
+				Light->bUseInverseSquaredFalloff = true;
+				Light->SetIntensityUnits(ELightUnits::Candelas);
+				Light->SetCastShadows(bPinkAccent);
+				Light->SetLightColor(bOverhead ? FMath::Lerp(Hue, FLinearColor::White, .45f) : Hue);
+				Light->SetIntensity(OutputCd);
 				Light->SetSourceRadius(D[5] * 30.f);
-				Light->SetAttenuationRadius(FMath::Clamp(FMath::Sqrt(D[3])*35.f, 280.f, 1650.f));
+				Light->SetAttenuationRadius(Reach);
 				Light->RegisterComponent();
 			}
 		}
