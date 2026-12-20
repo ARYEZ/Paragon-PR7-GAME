@@ -27,6 +27,7 @@
 #include "NiagaraSystem.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/PackageName.h"
+#include "Engine/Texture.h"
 
 namespace PWOmegaFour
 {
@@ -549,9 +550,12 @@ namespace PWOmegaFour
 					}
 				}
 				// The 196 cm cabinet has an integral duct reaching 334 cm.
-				if (Hardware(Cabinet,Base+Right*268.,Link.Z-90.,350.,true)) { ++Cabinets; }
-				Put(TEXT("UStorage01"),Base-Right*247.+FVector(0,0,105),Link.Z+90.);
-				Solid(Base-Right*247.+FVector(0,0,105),FVector(68,68,210));
+				if (!bBare)
+				{
+					if (Hardware(Cabinet,Base+Right*268.,Link.Z-90.,350.,true)) { ++Cabinets; }
+					Put(TEXT("UStorage01"),Base-Right*247.+FVector(0,0,105),Link.Z+90.);
+					Solid(Base-Right*247.+FVector(0,0,105),FVector(68,68,210));
+				}
 				Put(TEXT("UVent01"),Base+FVector(0,0,Height-38.),Link.Z);
 			}
 			for (int32 K=0; K<8; ++K)
@@ -578,7 +582,7 @@ namespace PWOmegaFour
 			for (int32 K : {2,6})
 			{
 				const FVector Hub(Origins[K].X*Pitch,(Origins[K].Y-(K==2 ? .94 : 0.))*Pitch,0);
-				for (int32 J=-1; J<=1; ++J)
+				for (int32 J=-1; J<=1 && !bBare; ++J)
 				{
 					const FVector Core = Hub+FVector(168.*J,0,0);
 					Put(TEXT("UHoloTube01"),Core+FVector(0,0,75),0);
@@ -591,7 +595,7 @@ namespace PWOmegaFour
 				if (bSix) { Label(K==2 ? WallAt(5,-3,1,0,330)-FVector(0,6,0) : WallAt(7,1,1,0,330)-FVector(0,6,0),-90.,Notice,19.f,K==2 ? Ice : Amber); }
 				else { Label(Front+FVector(0,0,272),90.,Notice,19.f,K==2 ? Ice : Amber); }
 				Glow(Hub+FVector(0,0,195),K==2 ? FLinearColor(.05f,.88f,1.f) : FLinearColor(1.f,.14f,.025f),3100.f,510.f,true);
-				if (K==6)
+				if (K==6 && !bBare)
 				{
 					for (int32 Side : {-1,1})
 					{
@@ -680,6 +684,8 @@ namespace PWOmegaFour
 
 		void Glow(const FVector& Where, const FLinearColor& Tint, float Power, float Range, bool Shadow, bool Alarm = false)
 		{
+			// Owner review of V6: the rooms were too bright. Every lamp runs at half strength with the layer.
+			if (bSix) { Power *= .5f; }
 			auto* Light = Node<UPointLightComponent>(Where);
 			Light->SetLightColor(Tint);
 			Light->SetSourceRadius(32.f);
@@ -782,6 +788,8 @@ namespace PWOmegaFour
 			const double Bench = (bSix && Device) ? FMath::Min(1.,42./FMath::Max(1.,FMath::Max(Device->GetBoundingBox().GetSize().X,Device->GetBoundingBox().GetSize().Y))) : 1.;
 			for (const FProp& P : Props)
 			{
+				// Owner review of V6: nothing stands on the floors. The posts and the sealed door are part of the building and stay.
+				if (bBare && FCString::Strcmp(P.Key,TEXT("SFramePillar01")) && FCString::Strcmp(P.Key,TEXT("SPillar01")) && FCString::Strcmp(P.Key,TEXT("UBunkerDoor01"))) { ++SixBare; continue; }
 				const FVector Raw = Size(P.Key);
 				const FVector D = FMath::Abs(P.Yaw)==90. ? FVector(Raw.Y,Raw.X,Raw.Z) : Raw;
 				const FVector At(P.X*Pitch,P.Y*Pitch,D.Z*.5);
@@ -896,6 +904,11 @@ namespace PWOmegaFour
 
 		// ---- V6: the full-detail interior layer over the same eight sectors. All of it is optional: without the pack the V5.1 site is built as before.
 		bool bSix = false;
+		bool bBare = false;
+		int32 SixBare = 0;
+		UStaticMesh* RodMesh = nullptr;
+		UMaterialInterface* RodBase = nullptr;
+		UTexture* RodMask = nullptr;
 		TArray<FBox> Occupied;
 		TArray<FBox> Lanes;
 		TMap<FString, UStaticMesh*> SixMeshes;
@@ -967,6 +980,10 @@ namespace PWOmegaFour
 			if (FPackageName::DoesPackageExist(Beam)) { GridLaser = LoadObject<UNiagaraSystem>(nullptr,TEXT("/Game/FreeStylizedLaserBeamVFX/VFX/NS_Laser_01.NS_Laser_01")); }
 			if (FPackageName::DoesPackageExist(Arc)) { ArcLaser = LoadObject<UNiagaraSystem>(nullptr,TEXT("/Game/FreeStylizedLaserBeamVFX/VFX/NS_Laser_02.NS_Laser_02")); }
 			bSix = true;
+			bBare = !FParse::Param(FCommandLine::Get(), TEXT("PWOmegaFloorProps"));
+			RodMesh = LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+			RodMask = LoadObject<UTexture>(nullptr,TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+			RodBase = Skin(3,TEXT("MI_Square1"),nullptr);
 		}
 
 		bool Clear(const FBox& Box) const
@@ -991,6 +1008,7 @@ namespace PWOmegaFour
 		// Stands a piece on the floor (or on Lift) by its real bounds, wherever its pivot is. A piece that would stand in a lane or in another prop is left out and counted.
 		bool Floor(const TCHAR* Name, double X, double Y, double Yaw, double Scale = 1., double Lift = 0., double Tilt = 0.)
 		{
+			if (bBare) { ++SixBare; return false; }
 			UStaticMesh* Mesh = Part6(Name);
 			if (!Mesh) { ++SixSkipped; return false; }
 			const FQuat Turn = FRotator(Tilt,Yaw,0).Quaternion();
@@ -1085,6 +1103,27 @@ namespace PWOmegaFour
 			if (FX->IsRegistered() && FX->GetAsset() == System) { ++SixLasers; }
 		}
 
+		// A steady, solid line of light between two points: a thin rod in the kit's projection material with a plain mask. Light only, nothing to walk into.
+		void Rod(const FVector& From, const FVector& To, const FLinearColor& Tint, double Radius)
+		{
+			if (!RodMesh || !RodBase) { return; }
+			UMaterialInstanceDynamic* Look = UMaterialInstanceDynamic::Create(RodBase,Host);
+			Look->SetVectorParameterValue(TEXT("Color"),Tint);
+			if (RodMask) { Look->SetTextureParameterValue(TEXT("Mask"),RodMask); }
+			Look->SetScalarParameterValue(TEXT("Fade Tile"),0.f);
+			const FVector Along = To-From;
+			auto* Part = Node<UStaticMeshComponent>((From+To)*.5);
+			Part->SetRelativeRotation(FRotationMatrix::MakeFromZ(Along).ToQuat());
+			Part->SetRelativeScale3D(FVector(Radius/50.,Radius/50.,Along.Size()/100.));
+			Part->SetStaticMesh(RodMesh);
+			Part->SetMaterial(0,Look);
+			Part->SetCastShadow(false);
+			Part->SetCanEverAffectNavigation(false);
+			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Part->RegisterComponent();
+			if (Part->IsRegistered()) { ++SixLasers; }
+		}
+
 		void Mist(const FVector& At, float Scale)
 		{
 			const int32 Before = Effects;
@@ -1171,14 +1210,17 @@ namespace PWOmegaFour
 				Floor(TEXT("ConnectorDevice"),C.X-770,C.Y+846,180);
 				Floor(TEXT("ConnectorDevice"),C.X+770,C.Y+846,180);
 				const FVector Glass(C.X,C.Y-.94*P+332.,0);
-				for (int32 I = 0; I < 3; ++I)
+				for (int32 I = 0; I < 3 && !bBare; ++I)
 				{
 					const TCHAR* Bars[] = { TEXT("MI_FillBars1"), TEXT("MI_FillBars3"), TEXT("MI_FillBars6") };
 					Holo(1,Bars[I],Glass+FVector(-262+I*36,0,205),FVector(0,1,0),1.2);
 				}
-				Holo(2,TEXT("MI_Rectangle2"),Glass+FVector(232,0,212),FVector(0,1,0),1.5);
-				Holo(0,TEXT("MI_Circle4"),Glass+FVector(0,0,405),FVector(0,1,0),1.3);
-				Pad(0,TEXT("MI_Circle2"),Glass+FVector(0,110,3),2.6,&Red);
+				if (!bBare)
+				{
+					Holo(2,TEXT("MI_Rectangle2"),Glass+FVector(232,0,212),FVector(0,1,0),1.5);
+					Holo(0,TEXT("MI_Circle4"),Glass+FVector(0,0,405),FVector(0,1,0),1.3);
+					Pad(0,TEXT("MI_Circle2"),Glass+FVector(0,110,3),2.6,&Red);
+				}
 				Holo(3,TEXT("MI_Square10"),WallAt(3,-6,2,0,300)+In(2)*14.,In(2),2.,&Red);
 				Holo(3,TEXT("MI_Square10"),WallAt(4,-6,0,0,300)+In(0)*14.,In(0),2.,&Red);
 				Mount(TEXT("Props3_Monitor1"),WallAt(3,-6,3,0,265),In(3),.8);
@@ -1196,10 +1238,9 @@ namespace PWOmegaFour
 					const double A = Edge[Cell]+(Cell ? 30. : 0.);
 					const double B = Edge[Cell+1]-30.;
 					const double Mid = (A+B)*.5;
-					// The thin beam of the pack, well above white so it holds its red in the room light. Five across and two upright make the grid.
-					const FLinearColor Hot(5.f,.15f,.08f);
-					for (int32 Row = 0; Row < 5; ++Row) { Beam(GridLaser,FVector(A,Front,46.+Row*56.),FVector(B,Front,46.+Row*56.),Hot); }
-					for (int32 Post = 1; Post <= 2; ++Post) { Beam(GridLaser,FVector(A+(B-A)*Post/3.,Front,8),FVector(A+(B-A)*Post/3.,Front,296),Hot); }
+					// Owner review of V6: the pack's beams flicker and streak. The grid is steady solid lines instead, five across and two upright.
+					for (int32 Row = 0; Row < 5; ++Row) { Rod(FVector(A,Front,46.+Row*56.),FVector(B,Front,46.+Row*56.),Red,1.5); }
+					for (int32 Post = 1; Post <= 2; ++Post) { Rod(FVector(A+(B-A)*Post/3.,Front,2),FVector(A+(B-A)*Post/3.,Front,298),Red,1.5); }
 					Hang(TEXT("Props3_Rims"),FVector(Mid,Front,426),FRotator::ZeroRotator,2.);
 					Label(FVector(Mid,Front+9.,426),90.,*FString::Printf(TEXT("CELL 0%d    /    SEALED"),Cell+1),17.f,FColor(255,70,48));
 					Pad(0,TEXT("MI_Circle8"),FVector(Mid,Front+190.,3),1.7,&Red);
@@ -1247,13 +1288,16 @@ namespace PWOmegaFour
 				Holo(1,TEXT("MI_FillBars8"),WallAt(13,0,3,120,265)+In(3)*14.,In(3),1.2);
 				Floor(TEXT("Props5_PlatformStandard"),C.X+760,C.Y-150,0,1.2);
 				Floor(TEXT("Props5_PlatformStandard"),C.X+760,C.Y+150,0,1.2);
-				Holo(0,TEXT("MI_Circle6"),C+FVector(600,0,262),FVector(-1,0,0),2.5);
-				Pad(0,TEXT("MI_Circle9"),C+FVector(600,0,40),1.5);
+				if (!bBare)
+				{
+					Holo(0,TEXT("MI_Circle6"),C+FVector(600,0,262),FVector(-1,0,0),2.5);
+					Pad(0,TEXT("MI_Circle9"),C+FVector(600,0,40),1.5);
+				}
 				Lamp(C+FVector(600,0,500),White,2400.f,560.f);
 				Station(11,-1,2,0);
 				Station(11,1,2,0,nullptr,1);
 			}
-			// 07 Reactor: conduits from the core to the corners, discharge at the housing, overload projections and a little damage.
+			// 07 Reactor: owner review of V6 found it overdone. Only the conduits overhead and three wall projections remain until the core is redesigned.
 			{
 				const FVector C = Hub(6);
 				for (int32 SX : {-1,1})
@@ -1262,20 +1306,11 @@ namespace PWOmegaFour
 					{
 						const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(SY*530.,SX*600.))-90.;
 						Hang(TEXT("Cables_Packed"),C+FVector(SX*550.,SY*585.,562),FRotator(0,Yaw,0));
-						Holo(0,TEXT("MI_Circle1"),C+FVector(SX*455.,SY*455.,265),FVector(SX,SY,0).GetSafeNormal(),2.);
-						Pad(0,TEXT("MI_Circle4"),C+FVector(SX*455.,SY*455.,3),2.2,&Red);
 					}
-					Hang(TEXT("Column2"),C+FVector(SX*168.,0,321+132.5),FRotator::ZeroRotator);
-					Beam(ArcLaser,C+FVector(SX*250.,-300,330),C+FVector(SX*262.,-318,585),White);
-					Beam(ArcLaser,C+FVector(SX*250.,300,330),C+FVector(SX*238.,318,585),White);
 				}
 				Holo(2,TEXT("MI_Rectangle5"),WallAt(7,-1,3,0,305)+In(3)*14.,In(3),2.2);
 				Holo(2,TEXT("MI_Rectangle5"),WallAt(9,1,1,0,305)+In(1)*14.,In(1),2.2);
 				Holo(3,TEXT("MI_Square2"),WallAt(7,-1,2,0,305)+In(2)*14.,In(2),1.9);
-				Floor(TEXT("Props7_ScifiBox4"),C.X+690,C.Y-660,25,1.,0.,24.);
-				Hang(TEXT("Cables_ThinSolo"),C+FVector(-610,-690,600-176),FRotator(0,90,90),.35);
-				Hang(TEXT("Cables_ThinSolo"),C+FVector(-560,-720,600-140),FRotator(0,90,90),.28);
-				Lamp(C+FVector(-590,-700,300),FLinearColor(1.f,.42f,.1f),1500.f,420.f,true);
 			}
 			// 08 Evacuation: lit markings on the floor from the intake corridor to the sealed door, exit lights overhead.
 			{
@@ -1300,8 +1335,8 @@ namespace PWOmegaFour
 				Floor(TEXT("Props7_ScifiBox3"),C.X-650,C.Y+300,95);
 				Station(7,3,2,0,&Green);
 			}
-			UE_LOG(LogTemp, Display, TEXT("Omega6 layer pieces=%d holograms=%d lasers=%d mist=%d left_out=%d passages_cleared=%d plain_materials=%d grid_laser=%d arc_laser=%d"),
-				SixParts, SixHolograms, SixLasers, SixEffects, SixSkipped, SixCleared, SixPlain, GridLaser ? 1 : 0, ArcLaser ? 1 : 0);
+			UE_LOG(LogTemp, Display, TEXT("Omega6 layer pieces=%d holograms=%d lasers=%d mist=%d left_out=%d passages_cleared=%d floor_props_withheld=%d plain_materials=%d grid_laser=%d arc_laser=%d"),
+				SixParts, SixHolograms, SixLasers, SixEffects, SixSkipped, SixCleared, SixBare, SixPlain, GridLaser ? 1 : 0, ArcLaser ? 1 : 0);
 		}
 	};
 }
@@ -1337,11 +1372,12 @@ void APWFractureMode::StartModularOmega()
 	Kit.Services();
 	Kit.Illuminate();
 	Kit.Six();
-	// The laser pack is separate from the interior kit: with it the layer has 25 beams, without it none.
-	bOmegaSix = Kit.bSix && Kit.SixSkipped==0 && Kit.SixPlain==0 && Kit.SixParts==105 && Kit.SixHolograms==86 && (Kit.SixLasers==25 || !Kit.GridLaser || !Kit.ArcLaser);
-	const bool bUtilitiesReady = Kit.PipeRuns==22 && Kit.Cabinets==11 && Kit.Devices==11;
+	// The counts are pinned for the default, bare-floor layer. With -PWOmegaFloorProps the floor pieces come back and only the basics are required.
+	bOmegaSix = Kit.bSix && Kit.SixSkipped==0 && Kit.SixPlain==0 && (Kit.bBare ? (Kit.SixParts==64 && Kit.SixHolograms==70 && Kit.SixLasers==21) : (Kit.SixParts>64 && Kit.SixHolograms>70 && Kit.SixLasers==21));
+	// With bare floors there are no cabinets, no bench devices and no housing steam.
+	const bool bUtilitiesReady = Kit.PipeRuns==22 && Kit.Cabinets==(Kit.bBare ? 0 : 11) && Kit.Devices==(Kit.bBare ? 0 : 11);
 	UE_LOG(LogTemp, Display, TEXT("Omega5 V5.1 utilities pipes=%d/22 cabinets=%d/11 devices=%d/11"), Kit.PipeRuns, Kit.Cabinets, Kit.Devices);
-	bOmegaFitout = bUtilitiesReady && Kit.Gates==11 && Kit.Panels==720 && Kit.Vents==8 && Kit.Omitted==0 && Kit.Effects==12;
+	bOmegaFitout = bUtilitiesReady && Kit.Gates==11 && Kit.Panels==720 && Kit.Vents==8 && Kit.Omitted==0 && Kit.Effects==(Kit.bBare ? 10 : 12);
 	UE_LOG(LogTemp, Display, TEXT("Omega5 fitout gates=%d panels=%d fans=%d effects=%d finishes=%d"),Kit.Gates,Kit.Panels,Kit.Vents,Kit.Effects,Kit.Finishes.Num());
 	if (APostProcessVolume* Look = GetWorld()->SpawnActor<APostProcessVolume>())
 	{
