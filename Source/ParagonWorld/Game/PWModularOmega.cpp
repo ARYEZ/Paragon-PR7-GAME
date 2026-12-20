@@ -43,6 +43,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Animation/AnimSequence.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "TimerManager.h"
 #include "GameFramework/PlayerStart.h"
 #include "Camera/CameraActor.h"
@@ -1881,6 +1882,9 @@ void APWFractureMode::StartReactorLevel()
 			Solid(FVector(0.,-3900.-Push/2.,-11.),FVector(760.,Push,20.),true);
 			Solid(FVector(-400.,-3900.-Push/2.,230.),FVector(40.,Push,460.),true);
 			Solid(FVector(400.,-3900.-Push/2.,230.),FVector(40.,Push,460.),true);
+			// Inside the door the pack's floor stopped short of the hall's: one more panel closes the gap, with something solid under it.
+			Piece(TEXT("SM_GroundPanel_straight_"),FVector(-350.,-2620.,-1.5),180.);
+			Solid(FVector(0.,-2770.,-12.),FVector(760.,320.,20.),true);
 			// The blast door stands shut where the corridor meets the hall.
 			double DoorY = -2950.;
 			FParse::Value(FCommandLine::Get(), TEXT("PWDoorY="), DoorY);
@@ -1916,7 +1920,8 @@ void APWFractureMode::StartReactorLevel()
 		}
 	}
 	// The sky was left behind, so outside was a black void. A thick red-brown haze closes it in, and red and amber lamps pick out the apron and the hall's outer wall.
-	float Haze = .02f, Dim = 1.3f;
+	float Haze = .02f, Dim = 1.3f, Wash = 4.f;
+	FParse::Value(FCommandLine::Get(), TEXT("PWCavernLight="), Wash);
 	FParse::Value(FCommandLine::Get(), TEXT("PWReactorFog="), Haze);
 	FParse::Value(FCommandLine::Get(), TEXT("PWReactorDim="), Dim);
 	if (AExponentialHeightFog* Air = GetWorld()->SpawnActor<AExponentialHeightFog>(ReactorOrigin,FRotator::ZeroRotator))
@@ -1942,6 +1947,54 @@ void APWFractureMode::StartReactorLevel()
 		Dark->Settings.BloomIntensity = .12f;
 		ReactorGrade = Dark;
 	}
+	// The hall and its entrance building stood in an endless haze. They now stand in a great room: walls of the pack's own patterned panels, and amber lamps washing the walls.
+	{
+		const double West = -5500., East = 5500., South = -13500., North = 5500., Tall = 9.;
+		UStaticMesh* Panel = LoadObject<UStaticMesh>(nullptr,TEXT("/Game/TheReactor/Meshes/StaticMesh/SM_TheWall.SM_TheWall"));
+		AActor* Holder = Panel ? GetWorld()->SpawnActor<AActor>(ReactorOrigin,FRotator::ZeroRotator) : nullptr;
+		if (Holder)
+		{
+			auto Field = [Holder,this](UStaticMesh* Shape)
+			{
+				UInstancedStaticMeshComponent* Many = NewObject<UInstancedStaticMeshComponent>(Holder);
+				Many->SetStaticMesh(Shape);
+				Many->SetMobility(EComponentMobility::Movable);
+				Many->SetCastShadow(false);
+				Many->SetCanEverAffectNavigation(false);
+				if (!Holder->GetRootComponent()) { Holder->SetRootComponent(Many); } else { Many->SetupAttachment(Holder->GetRootComponent()); }
+				Many->RegisterComponent();
+				Many->SetWorldLocation(ReactorOrigin);
+				return Many;
+			};
+			UInstancedStaticMeshComponent* Ring = Field(Panel);
+			// A panel is five metres long and a little over six tall, and is set by its middle.
+			const FBox Size = Panel->GetBoundingBox();
+			const FVector Mid = Size.GetCenter();
+			for (int32 Row = 0; Row < Tall; ++Row)
+			{
+				const double Z = Row*Size.GetSize().Z-Size.Min.Z-160.;
+				for (double X = West+250.; X < East; X += 500.)
+				{
+					Ring->AddInstance(FTransform(FRotator::ZeroRotator,FVector(X-Mid.X,South-Mid.Y,Z)));
+					Ring->AddInstance(FTransform(FRotator::ZeroRotator,FVector(X-Mid.X,North-Mid.Y,Z)));
+				}
+				for (double Y = South+250.; Y < North; Y += 500.)
+				{
+					// Turned a quarter, a panel's middle swings round with it.
+					Ring->AddInstance(FTransform(FRotator(0.,90.,0.),FVector(West+Mid.Y,Y-Mid.X,Z)));
+					Ring->AddInstance(FTransform(FRotator(0.,90.,0.),FVector(East+Mid.Y,Y-Mid.X,Z)));
+				}
+			}
+			CavernPanels = Ring->GetInstanceCount();
+			// The panels are dark metal: they show only what is thrown at them, so the wash is strong, close-set and at two heights.
+			for (double Z : { 700., 2900. })
+			{
+				for (double Y = South+900.; Y < North; Y += 1800.) { for (double X : { West+1100., East-1100. }) { Lamps.Add(FVector4(ReactorOrigin+FVector(X,Y,Z),4.)); Tints.Add(FLinearColor(1.f,.42f,.14f)); } }
+				for (double X = West+900.; X < East; X += 1800.) { for (double Y : { South+1100., North-1100. }) { Lamps.Add(FVector4(ReactorOrigin+FVector(X,Y,Z),4.)); Tints.Add(FLinearColor(1.f,.42f,.14f)); } }
+			}
+			UE_LOG(LogTemp, Display, TEXT("Omega6 great room panels=%d"), CavernPanels);
+		}
+	}
 	// All of them stand clear of the entrance building: none has a shadow, so one beside a wall lights the room behind it.
 	for (double X : { -2600., 2600. })
 	{
@@ -1961,7 +2014,8 @@ void APWFractureMode::StartReactorLevel()
 	{
 		const bool bFill = Lamps[i].W > .5 && Lamps[i].W < 1.5;
 		const bool bOutside = Lamps[i].W > 1.5 && Lamps[i].W < 2.5;
-		const bool bPassage = Lamps[i].W > 2.5;
+		const bool bPassage = Lamps[i].W > 2.5 && Lamps[i].W < 3.5;
+		const bool bWash = Lamps[i].W > 3.5;
 		if (APointLight* Lamp = GetWorld()->SpawnActor<APointLight>(FVector(Lamps[i]),FRotator::ZeroRotator))
 		{
 			UPointLightComponent* Bulb = Cast<UPointLightComponent>(Lamp->GetLightComponent());
@@ -1969,8 +2023,8 @@ void APWFractureMode::StartReactorLevel()
 			// Not the true falloff: that burns the nearest wall white and leaves the far one black in a hall this size.
 			Bulb->bUseInverseSquaredFalloff = false;
 			Bulb->SetLightFalloffExponent(2.f);
-			Bulb->SetIntensity((bPassage ? .07f : bOutside ? .9f : bFill ? .03f : .3f)*Gain);
-			Bulb->SetAttenuationRadius(bPassage ? 900.f : bOutside ? 2800.f : bFill ? 4500.f : 1500.f);
+			Bulb->SetIntensity((bWash ? Wash : bPassage ? .07f : bOutside ? .9f : bFill ? .03f : .3f)*Gain);
+			Bulb->SetAttenuationRadius(bWash ? 3200.f : bPassage ? 900.f : bOutside ? 2800.f : bFill ? 4500.f : 1500.f);
 			Bulb->SetLightColor(Tints[i]);
 			Bulb->SetCastShadows(false);
 		}

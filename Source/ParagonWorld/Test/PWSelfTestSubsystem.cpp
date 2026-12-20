@@ -501,6 +501,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 						Check(ModularMode && ModularMode->HasReactorLevel(), TEXT("Reactor level loaded under Blacksite Omega"));
 						Check(ModularMode && ModularMode->SelfTestLift(), TEXT("The lift goes down to a floor in the reactor level and back up"));
 						Check(ModularMode && ModularMode->GetCorridorSections() == 10, TEXT("The reactor level's corridor is lengthened by ten sections"));
+						Check(ModularMode && ModularMode->GetCavernPanels() > 800, TEXT("The reactor hall stands in a walled great room"));
 						if (!FParse::Param(FCommandLine::Get(), TEXT("PWOmegaDoorShut"))) Check(ModularMode && ModularMode->SelfTestBlastDoor(), TEXT("The blast door before the reactor hall is shut and solid, then opens and lets the hero through"));
 					}
 					Check(ModularMode && ModularMode->HasOmegaSix(), TEXT("Blacksite V6 interior layer placed: nothing left out, no plain materials"));

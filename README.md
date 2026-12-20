@@ -463,6 +463,10 @@ The reactor level has its own air: a thick red-brown haze in place of the missin
 
 The pack's own corridor to the hall is four sections long. The entrance building is pushed 30 m further out and the gap is filled with ten more of the pack's 3 m corridor sections (arched side panels, outer skin, floor, ceiling lamps, a rib every fourth section), with an unseen floor and walls behind them so nobody can leave through a panel. The lift now lets out at the far end. Where the corridor meets the hall stands the pack's heavy two-leaf blast door in its own white frame (the plain frame that stood there is left out), shut and solid: press `E` beside it to open it. `-PWDoorLight` uses the pack's lighter door instead; `-PWOmegaDoorShut` keeps the self-test from opening it, for pictures. Corridor and entrance lamps are kept low, and the red and amber outside lamps stand clear of the entrance building so they do not light its rooms through the walls. The self-test checks the ten sections, that the door blocks while shut and that it lets the hero through once open.
 
+### Blacksite Omega V6 | the great room
+
+The reactor hall and its entrance building stand in a walled great room, 110 m by 190 m and about 56 m tall: 1080 of the pack's patterned wall panels drawn as one instanced mesh, washed by amber lamps at two heights (`-PWCavernLight=4` is their strength). One more floor panel, with solid ground under it, closes the gap just inside the blast door. The self-test checks that the walls are there.
+
 ### Blacksite Omega V6 | villains
 
 Every room but the entrance holds a villain gang, two in the larger rooms, as behind a mission door: Gilt Circle on the main floor, Hollow on the reactor level. The preview's map is empty, so the walkable area is made while the game runs. `-PWOmegaNoVillains` leaves them out. The self-test checks that at least 21 villains stand in the site and that a path runs from the entrance to the last room.

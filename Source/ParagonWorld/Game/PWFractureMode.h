@@ -41,6 +41,8 @@ public:
 	// The blast door between the long corridor and the reactor hall: shut and solid until opened, then open and passable. For the self-test.
 	bool SelfTestBlastDoor();
 	int32 GetCorridorSections() const { return CorridorSections; }
+	// Wall panels of the great room that the reactor hall and its entrance building stand in.
+	int32 GetCavernPanels() const { return CavernPanels; }
 	bool OmegaPathReady() const;
 
 private:
@@ -64,6 +66,7 @@ private:
 	TWeakObjectPtr<AActor> ReactorDoorBlock;
 	bool bReactorDoorOpen = false;
 	int32 CorridorSections = 0;
+	int32 CavernPanels = 0;
 	FVector ReactorDoorAt = FVector::ZeroVector;
 	void OpenReactorDoor();
 	TArray<TWeakObjectPtr<class APWEnemySpawnGroup>> OmegaGroups;
