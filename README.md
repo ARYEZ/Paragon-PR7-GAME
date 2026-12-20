@@ -356,3 +356,5 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
 Purchased content folders (`Content/Paragon*`, `Content/ArianaCharacter`, `Content/InfinityBlade*`, `Content/PolyPixel`, `Content/Fab`, ...), the car paints copied from the city pack (`Content/CityCars`), the city level copied from the DownTown demo map (`Content/Maps/Lvl_City.umap`) and all build
 output are ignored in `.gitignore`. If you add maps or other binary assets of your own, consider Git LFS
 for `*.uasset` and `*.umap`.
+
+The optional [Lazarus Institute preview](Tools/Lazarus/README.md) has its own nine-room walkthrough, local asset preparation and save-disabled environment check.

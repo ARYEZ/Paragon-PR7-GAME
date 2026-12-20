@@ -22,6 +22,8 @@ public class ParagonWorld : ModuleRules
 			"LevelSequence",
 			"AudioMixer",
 			"MovieScene",
+			"MeshDescription",
+			"StaticMeshDescription",
 			"SlateCore"
 		});
 

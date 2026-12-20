@@ -482,7 +482,7 @@ bool APWPlayerState::IsSavingEnabled()
 	// The automated playthrough must always start from a fresh level 1 hero and must not
 	// overwrite the player's real progress.
 	static const bool bSelfTest = FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest"));
-	return !bSelfTest || bPWTestSlot;
+	return !FParse::Param(FCommandLine::Get(), TEXT("PWLazarus")) && (!bSelfTest || bPWTestSlot);
 }
 
 int32 APWPlayerState::PatrolXPForHoursAway(double Hours, int32 XPForLevel)
