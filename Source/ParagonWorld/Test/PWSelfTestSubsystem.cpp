@@ -466,7 +466,7 @@ void UPWSelfTestSubsystem::Tick(float DeltaTime)
 		if (UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(GetWorld()))
 		{
 			// The zone probe between two of its stages: the next level is on its way, and picks the run up again.
-			if (Zones->ProbeStage > 0 && Zones->ProbeStage < 5)
+			if (Zones->ProbeStage > 0 && Zones->ProbeStage != 5)
 			{
 				StepTimer += DeltaTime;
 				if (StepTimer < 40.f) { return; }
@@ -8439,9 +8439,49 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			const float Off = Yard ? FVector::Dist2D(Hero()->GetActorLocation(), Yard->Location) : -1.f;
 			Check(Mode->GetZoneId() == Junction && Mode->GetArrivalFallbacks() == 1 && Off >= 0.f && Off < 150.f, FString::Printf(TEXT("an arrival spot that does not exist puts the hero on the zone's safe spot (%.0f cm off)"), Off));
 			Check(Z->Zone == Junction && Z->Anchor == FName(TEXT("Yard")) && Stats() == Z->ProbeNote, TEXT("and that spot, with the hero unchanged, is what is remembered"));
+			// With the Ice Lands pack installed: a side trip to a zone that is a pack's own level, and back.
+			const FPWZoneDef* Cove = UPWZoneSubsystem::Find(FName(TEXT("Rimewatch")));
+			const bool bCove = Cove && Cove->RequiredPacks.Num() > 0 && UPWZoneSubsystem::HasPack(Cove->RequiredPacks[0]) && Mode->FindStop(FName(TEXT("PlatformNorth")));
+			if (!bCove) { Note(TEXT("the Ice Lands pack is not installed: no side trip to Rimewatch Cove")); }
+			GoToStop(bCove ? FName(TEXT("PlatformNorth")) : Platform);
+		});
+		Add(TEXT("Zone probe: boarding at the junction"), 1.5f, [this, Board, Platform]()
+		{
+			const bool bCove = GM() && GM()->FindStop(FName(TEXT("PlatformNorth"))) && GM()->FindStopInRange(Hero()) == GM()->FindStop(FName(TEXT("PlatformNorth")));
+			Board(bCove ? FName(TEXT("PlatformNorth")) : Platform, bCove ? 6 : 4);
+		});
+		return;
+	}
+	if (Stage == 6)
+	{
+		// (The cove's walking ground takes a few seconds; its gangs step out after that.)
+		Add(TEXT("Zone probe: the cove settles"), 3.f, [this]() {});
+		Add(TEXT("Zone probe: the cove settles still"), 12.f, [this]() {});
+		Add(TEXT("Zone probe: at the cove"), 3.f, [this, Stats, GoToStop]()
+		{
+			UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(GetWorld());
+			APWGameMode* Mode = GM();
+			if (!Z || !Mode || !Hero()) { Check(false, TEXT("arrived")); return; }
+			Check(Mode->GetZoneId() == FName(TEXT("Rimewatch")) && Z->Zone == FName(TEXT("Rimewatch")) && !Mode->IsArriving(), TEXT("the north platform's line ends at Rimewatch Cove, a pack's own level"));
+			Check(Hero()->GetCharacterMovement()->IsMovingOnGround() && Stats() == Z->ProbeNote, FString::Printf(TEXT("the hero stands on its ground, unchanged (%s)"), *Stats()));
+			Check(Mode->IsZoneSettled() && Mode->CountZoneVillains() >= 9 && Mode->GetZoneContact(), FString::Printf(TEXT("its gangs and its contact are out (%d villains)"), Mode->CountZoneVillains()));
+			Shot(TEXT("Z_6_cove"));
+			GoToStop(FName(TEXT("Arrive")));
+		});
+		Add(TEXT("Zone probe: boarding at the cove"), 1.5f, [this, Board]() { Board(FName(TEXT("Arrive")), 7); });
+		return;
+	}
+	if (Stage == 7)
+	{
+		Add(TEXT("Zone probe: back at the junction"), 3.f, [this, Stats, Junction, GoToStop, Platform]()
+		{
+			UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(GetWorld());
+			APWGameMode* Mode = GM();
+			if (!Z || !Mode || !Hero()) { Check(false, TEXT("arrived")); return; }
+			Check(Mode->GetZoneId() == Junction && Z->Anchor == FName(TEXT("PlatformNorth")) && Stats() == Z->ProbeNote, TEXT("the line back from the cove ends at the junction's north platform, the hero unchanged"));
 			GoToStop(Platform);
 		});
-		Add(TEXT("Zone probe: boarding at the junction"), 1.5f, [this, Board, Platform]() { Board(Platform, 4); });
+		Add(TEXT("Zone probe: boarding for the city"), 1.5f, [this, Board, Platform]() { Board(Platform, 4); });
 		return;
 	}
 	Add(TEXT("Zone probe: back in the city"), 3.f, [this, Stats]()
