@@ -441,6 +441,9 @@ namespace PWOmegaFour
 		}
 
 		TArray<UMaterialInterface*> Finishes;
+		// The reactor pack makes the reactor a two-storey chamber: a walkway ring at door level round a pit one storey down.
+		bool bDeep = false;
+		int32 DeepParts = 0;
 		UStaticMesh* Pipes = nullptr;
 		UStaticMesh* Cabinet = nullptr;
 		UStaticMesh* Device = nullptr;
@@ -722,9 +725,30 @@ namespace PWOmegaFour
 					const FVector At((I-.5)*D.X,(J-.5)*D.Y,Z);
 					const bool Service = Tile.Zone==4 || Tile.Zone==6;
 					const int32 Index = Top ? 2 : (Service ? 1 : 0);
+					const double DX = At.X-8.*Pitch, DY = At.Y;
+					if (bDeep && !Top && FMath::Abs(DX) < 1.5*Pitch && FMath::Abs(DY) < 1.5*Pitch)
+					{
+						// The pit floor lies under the whole room. At door level only the ring stays, less the bays the stairs come down through.
+						Put(Key,At-FVector(0,0,Height),0.,0.,0.,Finishes[1]);
+						const bool Hole = FMath::Abs(DX) < Pitch && FMath::Abs(DY) < Pitch;
+						const bool Stair = (DY < -Pitch && DX > .5*Pitch) || (DX > Pitch && DY < -.5*Pitch);
+						if (Hole || Stair) { continue; }
+						Put(Key,FVector(At.X,At.Y,-1.5*D.Z),90.,0.,180.,Finishes[2]);
+						Solid(FVector(At.X,At.Y,-15.),FVector(D.X,D.Y,30.));
+					}
 					Put(Key,At,Top ? 90. : 0.,0.,Top ? 180. : 0.,Finishes[Index]);
 					++Panels;
 				}
+			}
+			if (bDeep && !Top)
+			{
+				// The one floor slab is cut round the reactor room; the ring has its own boxes and the pit its own floor.
+				Solid(FVector(2.5*Pitch,0,-15.), FVector(8.*Pitch,13.*Pitch,30.));
+				Solid(FVector(11.5*Pitch,0,-15.), FVector(4.*Pitch,13.*Pitch,30.));
+				Solid(FVector(8.*Pitch,-4.*Pitch,-15.), FVector(3.*Pitch,5.*Pitch,30.));
+				Solid(FVector(8.*Pitch,4.*Pitch,-15.), FVector(3.*Pitch,5.*Pitch,30.));
+				Solid(FVector(8.*Pitch,0,-Height-15.), FVector(3.*Pitch,3.*Pitch,30.));
+				return true;
 			}
 			Solid(FVector(6.*Pitch,0,Top ? Height+15. : -15.), FVector(15.*Pitch,13.*Pitch,30.));
 			return true;
@@ -775,6 +799,27 @@ namespace PWOmegaFour
 					if (PlateSize.Z < 1. && PlateSize.GetMax() < Pitch*.84)
 					{
 						Put(Plate,Mid+FVector(0,0,155.)-Out*1.5,E.Face*90.,90.);
+					}
+				}
+			}
+			if (bDeep)
+			{
+				// The pit's own storey of wall, all the way round, doors or not.
+				for (int32 Face = 0; Face < 4; ++Face)
+				{
+					const FVector Out = FRotator(0,90.*Face,0).Vector();
+					const FVector Along(-Out.Y,Out.X,0.);
+					for (int32 Bay = -1; Bay <= 1; ++Bay)
+					{
+						const FVector Mid = FVector(8.*Pitch,0,-Height) + Out*(1.5*Pitch) + Along*(Bay*Pitch);
+						for (int32 I = 0; I < Columns; ++I)
+						{
+							for (int32 J = 0; J < Rows; ++J)
+							{
+								Put(Basic, Mid + Along*((I+.5)*Width-Pitch*.5) + FVector(0,0,(J+.5)*D.Z) + Out*(.5*FMath::Min(D.X,D.Y)), Face*90.+90.);
+							}
+						}
+						Solid(Mid+Out*5.+FVector(0,0,Height*.5), Face%2 ? FVector(Pitch,10,Height) : FVector(10,Pitch,Height));
 					}
 				}
 			}
@@ -987,6 +1032,7 @@ namespace PWOmegaFour
 			if (FPackageName::DoesPackageExist(Arc)) { ArcLaser = LoadObject<UNiagaraSystem>(nullptr,TEXT("/Game/FreeStylizedLaserBeamVFX/VFX/NS_Laser_02.NS_Laser_02")); }
 			bSix = true;
 			bBare = !FParse::Param(FCommandLine::Get(), TEXT("PWOmegaFloorProps"));
+			bDeep = bBare && !FParse::Param(FCommandLine::Get(), TEXT("PWOmegaFlatReactor")) && FPackageName::DoesPackageExist(TEXT("/Game/TheReactor/Meshes/StaticMesh/SM_Reactor_sphere"));
 			RodMesh = LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 			RodMask = LoadObject<UTexture>(nullptr,TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
 			bOwnTint = true;
@@ -1223,6 +1269,111 @@ namespace PWOmegaFour
 			UE_LOG(LogTemp, Display, TEXT("Omega6 reactor core pieces=%d"), SixCore);
 		}
 
+		UStaticMesh* Reactor(const TCHAR* Name)
+		{
+			const FString Package = FString(TEXT("/Game/TheReactor/Meshes/StaticMesh"))/Name;
+			UStaticMesh* Mesh = FPackageName::DoesPackageExist(Package) ? LoadObject<UStaticMesh>(nullptr,*(Package+TEXT(".")+Name)) : nullptr;
+			if (!Mesh) { ++SixSkipped; UE_LOG(LogTemp, Warning, TEXT("Omega6 reactor piece missing %s"), Name); return nullptr; }
+			UMaterialInterface* First = Mesh->GetMaterial(0);
+			if (!First || First == UMaterial::GetDefaultMaterial(MD_Surface)) { ++SixPlain; UE_LOG(LogTemp, Warning, TEXT("Omega6 plain material %s"), Name); }
+			return Mesh;
+		}
+
+		// A reactor-pack piece by its own pivot, the way the pack's scene places them.
+		UStaticMeshComponent* Set(const TCHAR* Name, const FVector& At, const FRotator& Rot, const FVector& Scale)
+		{
+			UStaticMesh* Mesh = Reactor(Name);
+			if (!Mesh) { return nullptr; }
+			UStaticMeshComponent* Part = Fit(Mesh,At,Rot.Quaternion(),1.);
+			Part->SetRelativeScale3D(Scale);
+			++DeepParts;
+			return Part;
+		}
+
+		// A sloping blocking box under a flight of stairs, from the top edge to the bottom edge.
+		void Ramp(const FVector& Top, const FVector& Bottom, double Wide)
+		{
+			const FVector Run = Bottom-Top;
+			auto* Box = Node<UBoxComponent>((Top+Bottom)*.5-FVector(0,0,12.));
+			Box->SetRelativeRotation(FRotationMatrix::MakeFromXZ(Run,FVector::UpVector).ToQuat());
+			Box->InitBoxExtent(FVector(Run.Size()*.5,Wide*.5,12.));
+			Box->SetCollisionProfileName(TEXT("BlockAll"));
+			Box->SetGenerateOverlapEvents(false);
+			Box->RegisterComponent();
+		}
+
+		// The two-storey reactor chamber: the core stands in the pit and rises through the ring; two flights come down the north-east corner.
+		void Deep()
+		{
+			const FVector C = Hub(6);
+			const double P = Pitch;
+			const FVector F = C-FVector(0,0,Height);
+			const FLinearColor Heat(1.f,.42f,.1f);
+			const FVector One(1.);
+			// Core, bottom to top.
+			Set(TEXT("SM_Base_Cylinder"),F,FRotator::ZeroRotator,FVector(.65));
+			Set(TEXT("SM_Reactor_base"),F+FVector(0,0,130),FRotator::ZeroRotator,One);
+			Set(TEXT("SM_Reactor_base_circle_large"),F+FVector(0,0,330),FRotator::ZeroRotator,FVector(.95));
+			Set(TEXT("SM_Reactor_up_part"),F+FVector(0,0,330),FRotator::ZeroRotator,FVector(.8));
+			Solid(F+FVector(0,0,165),FVector(760,760,330));
+			for (int32 I = 0; I < 6; ++I)
+			{
+				const double A = 30.+60.*I;
+				Set(TEXT("SM_Reactor_column"),F+FRotator(0,A,0).Vector()*455.+FVector(0,0,130),FRotator(0,A+90.,0),FVector(.8));
+				Solid(F+FRotator(0,A,0).Vector()*500.+FVector(0,0,450),FVector(120,120,640));
+			}
+			const FVector Heart = C+FVector(0,0,60);
+			// The pack's core glows red-white and floods the room; ours burns in the site's warm yellow, gently. Its lettered band is left out.
+			if (UStaticMeshComponent* Sphere = Set(TEXT("SM_Reactor_sphere"),Heart,FRotator(0,-70,0),FVector(.27)))
+			{
+				if (RodBase && Sphere->GetNumMaterials() > 1)
+				{
+					UMaterialInstanceDynamic* Burn = UMaterialInstanceDynamic::Create(RodBase,Host);
+					Burn->SetVectorParameterValue(TEXT("Color"),Heat);
+					if (RodMask) { Burn->SetTextureParameterValue(TEXT("Mask"),RodMask); }
+					Burn->SetScalarParameterValue(TEXT("Fade Tile"),0.f);
+					Burn->SetScalarParameterValue(TEXT("Emissive Mult"),3.f);
+					Sphere->SetMaterial(1,Burn);
+				}
+			}
+			Set(TEXT("SM_Reactor_top"),C+FVector(0,0,Height),FRotator::ZeroRotator,FVector(.5));
+			Set(TEXT("SM_Reactor_up_part"),C+FVector(0,0,Height-330.),FRotator(0,0,180),FVector(.7));
+			Solid(Heart,FVector(380,380,480));
+			Rod(F+FVector(0,0,500),C+FVector(0,0,Height-470.),Heat,11.,false);
+			Lamp(Heart+FVector(330,330,40),Heat,4200.f,1100.f);
+			Lamp(Heart+FVector(-330,-330,40),Heat,4200.f,1100.f);
+			for (int32 SX : {-1,1}) { for (int32 SY : {-1,1}) { Lamp(F+FVector(SX*640.,SY*640.,300),Heat,3600.f,900.f); } }
+			// Rails along the inner edge of the ring, four bays a side.
+			for (int32 Face = 0; Face < 4; ++Face)
+			{
+				const FVector Out = FRotator(0,90.*Face,0).Vector();
+				const FVector Along(-Out.Y,Out.X,0.);
+				for (int32 Bay = 0; Bay < 4; ++Bay)
+				{
+					const FVector At = C+Out*(P-4.)+Along*((Bay-1.5)*.5*P);
+					Set(TEXT("SM_BalconySmall"),At,FRotator(0,90.*Face,0),One);
+					Solid(At+FVector(0,0,52),Face%2 ? FVector(.5*P,8,104) : FVector(8,.5*P,104));
+				}
+			}
+			// Stairs: east along the north wall down to a corner landing, then south along the east wall to the pit floor.
+			const double Rise = .5*Height;
+			const double Lift = Rise/250.;
+			Set(TEXT("SM_Stair_long"),C+FVector(.5*P,-1.5*P+6.,0),FRotator(0,-90,0),FVector(1,1,Lift));
+			Ramp(C+FVector(.5*P,-1.25*P,0),C+FVector(.5*P+355.,-1.25*P,-Rise),.5*P);
+			Set(TEXT("SM_Balcony_ground_square"),C+FVector(P,-P,-Rise),FRotator::ZeroRotator,One);
+			Solid(C+FVector(1.5*P-(1.5*P-(.5*P+355.))*.5,-1.25*P,-Rise-15.),FVector(1.5*P-(.5*P+355.),.5*P,30.));
+			Solid(C+FVector(1.25*P,-1.25*P,-Rise-15.),FVector(.5*P,.5*P,30.));
+			Set(TEXT("SM_Stair_long"),C+FVector(1.5*P-6.,-P,-Rise),FRotator::ZeroRotator,FVector(1,1,Lift));
+			Ramp(C+FVector(1.25*P,-P,-Rise),C+FVector(1.25*P,-P+355.,-Height),.5*P);
+			// Rails where the ring is cut for the stairs.
+			Set(TEXT("SM_BalconySmall"),C+FVector(1.25*P,-.5*P+4.,0),FRotator(0,90,0),One);
+			Solid(C+FVector(1.25*P,-.5*P+4.,52),FVector(.5*P,8,104));
+			// Steam at the foot of the core, from the pack.
+			Ambient(TEXT("/Game/TheReactor/Particles/P_Steam_Lit.P_Steam_Lit"),F+FVector(420,-420,20),1.f);
+			Ambient(TEXT("/Game/TheReactor/Particles/P_Steam_Lit.P_Steam_Lit"),F+FVector(-420,420,20),1.f);
+			UE_LOG(LogTemp, Display, TEXT("Omega6 deep reactor pieces=%d"), DeepParts);
+		}
+
 		void Mist(const FVector& At, float Scale)
 		{
 			const int32 Before = Effects;
@@ -1413,7 +1564,7 @@ namespace PWOmegaFour
 				Holo(2,TEXT("MI_Rectangle5"),WallAt(7,-1,3,0,305)+In(3)*14.,In(3),2.2);
 				Holo(2,TEXT("MI_Rectangle5"),WallAt(9,1,1,0,305)+In(1)*14.,In(1),2.2);
 				Holo(3,TEXT("MI_Square2"),WallAt(7,-1,2,0,305)+In(2)*14.,In(2),1.9);
-				Core();
+				if (bDeep) { Deep(); } else { Core(); }
 			}
 			// 08 Evacuation: lit markings on the floor from the intake corridor to the sealed door, exit lights overhead.
 			{
@@ -1475,12 +1626,13 @@ void APWFractureMode::StartModularOmega()
 	Kit.Services();
 	Kit.Illuminate();
 	Kit.Six();
+	bOmegaDeep = Kit.bDeep;
 	// The counts are pinned for the default, bare-floor layer. With -PWOmegaFloorProps the floor pieces come back and only the basics are required.
-	bOmegaSix = Kit.bSix && Kit.SixSkipped==0 && Kit.SixPlain==0 && (Kit.bBare ? (Kit.SixParts==64 && Kit.SixHolograms==(Kit.bMech ? 73 : 70) && Kit.SixLasers==21 && Kit.SixCore==(Kit.bMech ? 9 : 0)) : (Kit.SixParts>64 && Kit.SixHolograms>70 && Kit.SixLasers==21));
+	bOmegaSix = Kit.bSix && Kit.SixSkipped==0 && Kit.SixPlain==0 && (Kit.bBare ? (Kit.SixParts==64 && Kit.SixHolograms==((Kit.bMech && !Kit.bDeep) ? 73 : 70) && Kit.SixLasers==21 && Kit.SixCore==((Kit.bMech && !Kit.bDeep) ? 9 : 0) && (!Kit.bDeep || Kit.DeepParts==33)) : (Kit.SixParts>64 && Kit.SixHolograms>70 && Kit.SixLasers==21));
 	// With bare floors there are no cabinets, no bench devices and no housing steam.
 	const bool bUtilitiesReady = Kit.PipeRuns==22 && Kit.Cabinets==(Kit.bBare ? 0 : 11) && Kit.Devices==(Kit.bBare ? 0 : 11);
 	UE_LOG(LogTemp, Display, TEXT("Omega5 V5.1 utilities pipes=%d/22 cabinets=%d/11 devices=%d/11"), Kit.PipeRuns, Kit.Cabinets, Kit.Devices);
-	bOmegaFitout = bUtilitiesReady && Kit.Gates==11 && Kit.Panels==720 && Kit.Vents==8 && Kit.Omitted==0 && Kit.Effects==(Kit.bBare ? 10 : 12);
+	bOmegaFitout = bUtilitiesReady && Kit.Gates==11 && Kit.Panels==(Kit.bDeep ? 701 : 720) && Kit.Vents==8 && Kit.Omitted==0 && Kit.Effects==(Kit.bBare ? 10 : 12)+(Kit.bDeep ? 2 : 0);
 	UE_LOG(LogTemp, Display, TEXT("Omega5 fitout gates=%d panels=%d fans=%d effects=%d finishes=%d"),Kit.Gates,Kit.Panels,Kit.Vents,Kit.Effects,Kit.Finishes.Num());
 	if (APostProcessVolume* Look = GetWorld()->SpawnActor<APostProcessVolume>())
 	{
@@ -1522,7 +1674,8 @@ void APWFractureMode::TrackModularOmega()
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	if (!PC || !PC->GetPawn()) { return; }
 	const FVector Here = PC->GetPawn()->GetActorLocation();
-	if (PC->IsInputKeyDown(EKeys::Home) || Here.Z < -200.) { RecallBlacksite(); return; }
+	const bool bOverPit = bOmegaDeep && FMath::Abs(Here.X-8.*ModularPitch) < 1.5*ModularPitch && FMath::Abs(Here.Y) < 1.5*ModularPitch;
+	if (PC->IsInputKeyDown(EKeys::Home) || Here.Z < (bOverPit ? -900. : -200.)) { RecallBlacksite(); return; }
 	for (const auto& T : PWOmegaFour::Tiles)
 	{
 		if (T.X==FMath::RoundToInt(Here.X/ModularPitch) && T.Y==FMath::RoundToInt(Here.Y/ModularPitch))

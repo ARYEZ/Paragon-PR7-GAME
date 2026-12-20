@@ -34,6 +34,8 @@ public:
 private:
 	bool bOmegaFitout = false;
 	bool bOmegaSix = false;
+	// The reactor room has a pit one storey down, so falling out of the site is judged lower there.
+	bool bOmegaDeep = false;
 	double ModularPitch = 0.;
 	void StartModularOmega();
 	void TrackModularOmega();

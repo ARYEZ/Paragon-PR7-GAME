@@ -444,3 +444,7 @@ When the Modular Sci-Fi Mechanic Base pack is installed the reactor gets a core:
 ### Blacksite Omega V6 | owner review 2: one mood
 
 The owner asked for the whole site to be lit the way Maintenance is. With the layer on, every sector uses the Maintenance tint and ceiling fixtures, the layer's own lamps are the same warm yellow, and the projections are dyed to match and glow at 8 instead of 20 (they were colouring the rooms more than the lamps). The containment cells keep their red, a pulsing alarm keeps its colour, and the monitor screens are untouched. Lamp strength is 0.375 of V5.1 (halved at review 1, a further quarter off at review 2).
+
+### Blacksite Omega V6 | two-storey reactor
+
+When the Sci Fi Reactor pack is installed (`/Game/TheReactor`), the reactor room becomes a chamber two storeys tall. The floor drops one storey to a pit; the four doors open onto a railed ring of the original floor panels at door level; two flights of the pack's stairs come down the north-east corner by a landing; and the core (base, six columns, sphere, cap) stands in the pit and rises through the ring. The sphere burns in the site's warm yellow and the pack's lettered band is left out. The fall-out recall is judged 9 m down over the pit instead of 2 m. `-PWOmegaFlatReactor` keeps the single-storey room; without the pack the room is as before. Log: `Omega6 deep reactor pieces=33`; floor panels 701 instead of 720.
