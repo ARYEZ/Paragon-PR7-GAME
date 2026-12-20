@@ -906,6 +906,8 @@ namespace PWOmegaFour
 		bool bSix = false;
 		bool bBare = false;
 		int32 SixBare = 0;
+		int32 SixCore = 0;
+		bool bMech = false;
 		UStaticMesh* RodMesh = nullptr;
 		UMaterialInterface* RodBase = nullptr;
 		UTexture* RodMask = nullptr;
@@ -999,6 +1001,11 @@ namespace PWOmegaFour
 			Part->SetRelativeRotation(Turn);
 			Part->SetRelativeScale3D(FVector(Scale));
 			Part->SetStaticMesh(Mesh);
+			for (int32 Slot = 1; Slot < Mesh->GetStaticMaterials().Num(); ++Slot)
+			{
+				UMaterialInterface* Mat = Mesh->GetMaterial(Slot);
+				if (!Mat || Mat == UMaterial::GetDefaultMaterial(MD_Surface)) { Part->SetMaterial(Slot,Mesh->GetMaterial(0)); }
+			}
 			Part->SetCanEverAffectNavigation(false);
 			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Part->RegisterComponent();
@@ -1104,7 +1111,7 @@ namespace PWOmegaFour
 		}
 
 		// A steady, solid line of light between two points: a thin rod in the kit's projection material with a plain mask. Light only, nothing to walk into.
-		void Rod(const FVector& From, const FVector& To, const FLinearColor& Tint, double Radius)
+		void Rod(const FVector& From, const FVector& To, const FLinearColor& Tint, double Radius, bool bGrid = true)
 		{
 			if (!RodMesh || !RodBase) { return; }
 			UMaterialInstanceDynamic* Look = UMaterialInstanceDynamic::Create(RodBase,Host);
@@ -1121,7 +1128,85 @@ namespace PWOmegaFour
 			Part->SetCanEverAffectNavigation(false);
 			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			Part->RegisterComponent();
-			if (Part->IsRegistered()) { ++SixLasers; }
+			if (Part->IsRegistered() && bGrid) { ++SixLasers; }
+		}
+
+		// A piece of the mechanic base pack, by its folder under the pack's mesh root. Null when the pack is not installed.
+		UStaticMesh* Mech(const TCHAR* Folder, const TCHAR* Name)
+		{
+			const FString Package = FString(TEXT("/Game/Modular_Scifi_Mechanic_Base/Mesh/SM"))/Folder/Name;
+			UStaticMesh* Mesh = FPackageName::DoesPackageExist(Package) ? LoadObject<UStaticMesh>(nullptr,*(Package+TEXT(".")+Name)) : nullptr;
+			if (!Mesh) { return nullptr; }
+			// One arm of the pack ships with an unassigned slot; Fit() gives such a slot the piece's own first metal. Only a piece with no material at all counts as plain.
+			UMaterialInterface* First = Mesh->GetMaterial(0);
+			if (!First || First == UMaterial::GetDefaultMaterial(MD_Surface)) { ++SixPlain; UE_LOG(LogTemp, Warning, TEXT("Omega6 plain material %s"), Name); }
+			UE_LOG(LogTemp, Display, TEXT("Omega6 core piece %s size=%s"), Name, *Mesh->GetBoundingBox().GetSize().ToString());
+			return Mesh;
+		}
+
+		// Stands a core piece on a point by its real bounds and gives it a blocking box.
+		void Stand(UStaticMesh* Mesh, const FVector& At, double Yaw, double Scale)
+		{
+			if (!Mesh) { return; }
+			const FQuat Turn = FRotator(0,Yaw,0).Quaternion();
+			const FBox Turned = Mesh->GetBoundingBox().TransformBy(FTransform(Turn,FVector::ZeroVector,FVector(Scale)));
+			const FVector Centre = At+FVector(0,0,Turned.GetExtent().Z);
+			Fit(Mesh,Centre-Turned.GetCenter(),Turn,Scale);
+			Solid(Centre,Turned.GetSize()*.94);
+			++SixCore;
+		}
+
+		// The reactor: a ring on the floor, a ring under the ceiling with three arms reaching in, a steady column of light between them, and two generators against the walls.
+		void Core()
+		{
+			UStaticMesh* Low = Mech(TEXT("PROP/PLATFORM"),TEXT("SM_RING_PLATFORM_01"));
+			UStaticMesh* High = Mech(TEXT("PROP/PLATFORM"),TEXT("SM_RING_PLATFORM_02"));
+			UStaticMesh* Generator = Mech(TEXT("PROP/MACHINE"),TEXT("SM_POWER_GENERATOR_01"));
+			if (!Low || !High || !Generator)
+			{
+				UE_LOG(LogTemp, Display, TEXT("Omega6 reactor core left out: the mechanic base pack is not installed"));
+				return;
+			}
+			bMech = true;
+			const FVector C = Hub(6);
+			const double S = 1.4;
+			const FLinearColor Heat(1.f,.42f,.1f);
+			Stand(Low,C,90.,S);
+			const double Under = Height-108.;
+			{
+				const FQuat Turn = FRotator(0,90,0).Quaternion();
+				const FBox Box = High->GetBoundingBox();
+				Fit(High,C+FVector(0,0,Under+Box.GetExtent().Z*S)-Turn.RotateVector(Box.GetCenter()*S),Turn,S);
+				++SixCore;
+			}
+			// The arms hang from the upper ring as they do in the pack's own platform.
+			const TCHAR* Arms[] = { TEXT("SM_MECHA_ARM_01"), TEXT("SM_MECHA_ARM_02"), TEXT("SM_MECHA_ARM_03") };
+			const FVector Reach[] = { FVector(97,-139,0), FVector(-39,167,0), FVector(-111,-130,0) };
+			const double Turned[] = { 35., -175., -45. };
+			for (int32 I = 0; I < 3; ++I)
+			{
+				if (UStaticMesh* Arm = Mech(TEXT("PROP/MACHINE"),Arms[I]))
+				{
+					Fit(Arm,C+Reach[I]*S+FVector(0,0,Under-4.),FRotator(0,Turned[I],0).Quaternion(),S);
+					++SixCore;
+				}
+			}
+			Rod(C+FVector(0,0,44),C+FVector(0,0,Under+10.),Heat,20.,false);
+			Solid(C+FVector(0,0,Height*.5),FVector(70,70,Height));
+			for (int32 I = 0; I < 3; ++I) { Pad(0,I==1 ? TEXT("MI_Circle1") : TEXT("MI_Circle4"),C+FVector(0,0,130.+I*125.),I==1 ? 1.7 : 1.25,&Heat); }
+			Lamp(C+FVector(150,150,260),Heat,5200.f,950.f);
+			Lamp(C+FVector(-150,-150,260),Heat,5200.f,950.f);
+			for (int32 Side : {-1,1})
+			{
+				Stand(Generator,C+FVector(Side*560.,Side*758.,0),Side>0 ? 180. : 0.,1.);
+				if (UStaticMesh* Pipe = Mech(TEXT("CABLE_PIPE"),TEXT("SM_PIPE_03")))
+				{
+					const FQuat Turn = FRotator(0,Side>0 ? 0. : 180.,0).Quaternion();
+					Fit(Pipe,FVector(C.X+Side*560.,C.Y+Side*862.,330)-Turn.RotateVector(Pipe->GetBoundingBox().GetCenter()),Turn,1.);
+					++SixCore;
+				}
+			}
+			UE_LOG(LogTemp, Display, TEXT("Omega6 reactor core pieces=%d"), SixCore);
 		}
 
 		void Mist(const FVector& At, float Scale)
@@ -1297,7 +1382,7 @@ namespace PWOmegaFour
 				Station(11,-1,2,0);
 				Station(11,1,2,0,nullptr,1);
 			}
-			// 07 Reactor: owner review of V6 found it overdone. Only the conduits overhead and three wall projections remain until the core is redesigned.
+			// 07 Reactor: owner review of V6 found the first version overdone and not like a reactor. Conduits overhead, three wall projections, and the core.
 			{
 				const FVector C = Hub(6);
 				for (int32 SX : {-1,1})
@@ -1311,6 +1396,7 @@ namespace PWOmegaFour
 				Holo(2,TEXT("MI_Rectangle5"),WallAt(7,-1,3,0,305)+In(3)*14.,In(3),2.2);
 				Holo(2,TEXT("MI_Rectangle5"),WallAt(9,1,1,0,305)+In(1)*14.,In(1),2.2);
 				Holo(3,TEXT("MI_Square2"),WallAt(7,-1,2,0,305)+In(2)*14.,In(2),1.9);
+				Core();
 			}
 			// 08 Evacuation: lit markings on the floor from the intake corridor to the sealed door, exit lights overhead.
 			{
@@ -1373,7 +1459,7 @@ void APWFractureMode::StartModularOmega()
 	Kit.Illuminate();
 	Kit.Six();
 	// The counts are pinned for the default, bare-floor layer. With -PWOmegaFloorProps the floor pieces come back and only the basics are required.
-	bOmegaSix = Kit.bSix && Kit.SixSkipped==0 && Kit.SixPlain==0 && (Kit.bBare ? (Kit.SixParts==64 && Kit.SixHolograms==70 && Kit.SixLasers==21) : (Kit.SixParts>64 && Kit.SixHolograms>70 && Kit.SixLasers==21));
+	bOmegaSix = Kit.bSix && Kit.SixSkipped==0 && Kit.SixPlain==0 && (Kit.bBare ? (Kit.SixParts==64 && Kit.SixHolograms==(Kit.bMech ? 73 : 70) && Kit.SixLasers==21 && Kit.SixCore==(Kit.bMech ? 9 : 0)) : (Kit.SixParts>64 && Kit.SixHolograms>70 && Kit.SixLasers==21));
 	// With bare floors there are no cabinets, no bench devices and no housing steam.
 	const bool bUtilitiesReady = Kit.PipeRuns==22 && Kit.Cabinets==(Kit.bBare ? 0 : 11) && Kit.Devices==(Kit.bBare ? 0 : 11);
 	UE_LOG(LogTemp, Display, TEXT("Omega5 V5.1 utilities pipes=%d/22 cabinets=%d/11 devices=%d/11"), Kit.PipeRuns, Kit.Cabinets, Kit.Devices);

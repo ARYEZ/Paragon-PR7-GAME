@@ -436,3 +436,7 @@ New floor pieces are placed by their real bounds and refused if they would stand
 ### Blacksite Omega V6 | owner review 1
 
 After the owner walked the first pass: nothing stands on the floors (the V5.1 furniture, the passage cabinets, both housings and the new floor pieces are withheld; the posts, the sealed door, wall pieces, overhead runs and projections stay), every lamp runs at half strength, the reactor keeps only its overhead conduits and three wall projections until its core is redesigned, and the cell grids are steady solid lines (thin rods in the kit projection material) instead of the laser pack beams. `-PWOmegaFloorProps` brings the floor pieces back for comparison. The log line now reads 64 pieces, 70 projections, 21 grid lines, and how many floor props were withheld.
+
+### Blacksite Omega V6 | reactor core
+
+When the Modular Sci-Fi Mechanic Base pack is installed the reactor gets a core: a ring platform on the floor, a second under the ceiling with three machine arms reaching in, a steady column of light between them with three projection rings, and two power generators against opposite walls with a pipe above each (9 pieces, logged as `Omega6 reactor core pieces=9`). Without the pack the room keeps its conduits and wall projections and the log says the core was left out.
