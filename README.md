@@ -356,3 +356,26 @@ Then the City of Heroes-style systems, roughly in the order you will meet them:
 Purchased content folders (`Content/Paragon*`, `Content/ArianaCharacter`, `Content/InfinityBlade*`, `Content/PolyPixel`, `Content/Fab`, ...), the car paints copied from the city pack (`Content/CityCars`), the city level copied from the DownTown demo map (`Content/Maps/Lvl_City.umap`) and all build
 output are ignored in `.gitignore`. If you add maps or other binary assets of your own, consider Git LFS
 for `*.uasset` and `*.umap`.
+
+## Illustrated zone travel
+
+The City and Kestrel Junction use their destination artwork on trips in both directions. The other ten cards are mapped in advance. They do not create new destinations. Keep zone IDs stable when adding builders. The game uses a full-frame image with a separate animated footer. Tips change every six seconds and the first tip varies by trip.
+
+**Local art.** Already imported the textures listed below under `Content/PW/UI/LoadingScreens/Zones`? They take priority. Otherwise extract the private artwork sets at the project root beside `ParagonWorld.uproject`, keeping their Content folder structure. Or run `.\Tools\Install-ZoneArt.ps1` in PowerShell from that project to copy the original PNGs from `G:\PARAGON WORLD\Zone Artwork` (override with `-Source`). This keeps existing files. The local PNG fallback under `Content/PW/UI/LoadingScreens/PNG` is staged as UFS when packaging. Do not commit artwork.
+
+| Travel ID | Texture | Local PNG |
+|---|---|---|
+| City | T_Zone_City | T_Zone_City.png |
+| PW_Meridian | T_Zone_NeoMeridian | 01-Neo-Meridian.png |
+| PW_Aeternum | T_Zone_Aeternum | 02-Aeternum.png |
+| PW_Kemet | T_Zone_Kemet | 03-Kemet.png |
+| PW_Vespera | T_Zone_Vespera | 04-Vespera.png |
+| PW_Xenolith | T_Zone_Xenolith | 05-Xenolith.png |
+| PW_Avalon | T_Zone_Avalon | 06-Avalon.png |
+| PW_Shinrai | T_Zone_Shinrai | 07-Shinrai.png |
+| PW_Frostfall | T_Zone_Frostfall | 08-Frostfall.png |
+| PW_Atlantis | T_Zone_NewAtlantis | 09-New-Atlantis.png |
+| PW_Fracture | T_Zone_TheFracture | 10-The-Fracture.png |
+| Junction | T_Zone_KestrelJunction | T_Zone_KestrelJunction.png |
+
+**Test.** Run the standalone zone probe above. Add `-PWRequireZoneArt` to check all twelve 2160 × 1080 images. Without that flag the test allows missing art. Travel both ways on the train, including a return to the city. Check the footer during departure, blocking map load and arrival. In PIE or with MoviePlayer disabled, the viewport animates only while the game thread runs. Check a narrow and a wide window for clipping. In a separate checkout without either image source, confirm the destination title and tips still appear and travel completes.

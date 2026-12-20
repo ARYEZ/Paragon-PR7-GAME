@@ -5,6 +5,8 @@
 #include "Templates/SubclassOf.h"
 #include "PWZones.generated.h"
 
+class SWidget;
+class UTexture2D;
 class UPWSaveGame;
 class APWZoneBuilder;
 
@@ -108,6 +110,14 @@ public:
 	void ConfirmArrival(FName ZoneId, FName AnchorId);
 	void ClearTrip();
 
+	// The viewport and loading thread use separate widgets with the same clock and artwork.
+	void ShowTravelScreen(FName Destination, bool bOpeningMap);
+	void HideTravelScreen();
+	virtual void Deinitialize() override;
+	bool HasTravelScreen() const { return TravelScreen.IsValid(); }
+	FName GetTravelScreenZone() const { return TravelScreenZone; }
+	static bool CheckTravelArt(bool bRequireImages);
+
 	void ReadFrom(const UPWSaveGame* Save);
 	void WriteTo(UPWSaveGame* Save) const;
 	/** The hero as they were when they left the last level, handed over once. */
@@ -146,6 +156,15 @@ public:
 	FString ProbeNote;
 
 private:
+	static UTexture2D* LoadTravelArt(FName Destination);
+	TSharedPtr<SWidget> TravelScreen;
+	uint32 TipSequence = 0;
+	double TravelScreenStart = 0.;
+	FName TravelScreenZone;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> TravelTexture;
+
 	UPROPERTY()
 	TObjectPtr<UPWSaveGame> Carried;
 };

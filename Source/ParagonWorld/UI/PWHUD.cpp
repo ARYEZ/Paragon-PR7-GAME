@@ -14,6 +14,7 @@
 #include "Characters/PWPlayerCharacter.h"
 #include "Game/PWContactNPC.h"
 #include "Game/PWGameMode.h"
+#include "Game/PWZones.h"
 #include "Game/PWPlayerState.h"
 #include "GAS/PWGameplayAbility.h"
 #include "Engine/Canvas.h"
@@ -257,7 +258,8 @@ void APWHUD::DrawHUD()
 		// Over everything: the card that hides a change of zone until the hero stands on solid ground.
 		FString Where;
 		const float Cover = GM->GetTravelCover(Where);
-		if (Cover > 0.f)
+		const UPWZoneSubsystem* Trip = Cover > 0.f ? UPWZoneSubsystem::Get(this) : nullptr;
+		if (Cover > 0.f && (!Trip || !Trip->HasTravelScreen()))
 		{
 			const float Mid = Canvas->ClipX * 0.5f, Y = Canvas->ClipY * 0.42f;
 			float TW = 0.f, TH = 0.f;

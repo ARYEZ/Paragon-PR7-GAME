@@ -108,6 +108,7 @@ void UPWZoneSubsystem::BeginTrip(FName ZoneId, FName AnchorId, UPWSaveGame* Hero
 	PendingAnchor = AnchorId;
 	bTravelling = true;
 	Carried = Hero;
+	ShowTravelScreen(ZoneId, true);
 }
 
 FString UPWZoneSubsystem::GetTripMap() const
@@ -131,6 +132,7 @@ void UPWZoneSubsystem::ConfirmArrival(FName ZoneId, FName AnchorId)
 
 void UPWZoneSubsystem::ClearTrip()
 {
+	HideTravelScreen();
 	PendingZone = NAME_None;
 	PendingAnchor = NAME_None;
 	bTravelling = false;
