@@ -36,6 +36,9 @@ public:
 	bool SelfTestLift();
 	void SelfTestRide(bool bDown) { RideLift(bDown); }
 	FVector GetReactorOrigin() const { return ReactorOrigin; }
+	// Villain gangs standing in the rooms of Blacksite Omega, and whether they can find a way from the entrance to the last room.
+	int32 CountOmegaVillains() const;
+	bool OmegaPathReady() const;
 
 private:
 	bool bOmegaFitout = false;
@@ -50,6 +53,13 @@ private:
 	FVector ReactorOrigin = FVector::ZeroVector;
 	FVector LiftTop = FVector::ZeroVector;
 	FVector LiftBottom = FVector::ZeroVector;
+	// The reactor level's own haze and its darker picture, switched on only while the hero is down there.
+	TWeakObjectPtr<class UExponentialHeightFogComponent> ReactorMist;
+	TWeakObjectPtr<class APostProcessVolume> ReactorGrade;
+	void SetReactorAir(bool bDown);
+	TArray<TWeakObjectPtr<class APWEnemySpawnGroup>> OmegaGroups;
+	FTimerHandle OmegaGangTimer;
+	void StartOmegaVillains();
 	void StartReactorLevel();
 	void RideLift(bool bDown);
 	void StartModularOmega();

@@ -30,6 +30,16 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/SkyLight.h"
 #include "Engine/ExponentialHeightFog.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "UObject/UObjectIterator.h"
+#include "AI/PWEnemySpawnGroup.h"
+#include "Characters/PWEnemyCharacter.h"
+#include "NavigationSystem.h"
+#include "NavigationPath.h"
+#include "NavMesh/NavMeshBoundsVolume.h"
+#include "Components/BrushComponent.h"
+#include "PhysicsEngine/BodySetup.h"
+#include "TimerManager.h"
 #include "GameFramework/PlayerStart.h"
 #include "Camera/CameraActor.h"
 #include "Camera/PlayerCameraManager.h"
@@ -1662,6 +1672,11 @@ void APWFractureMode::StartModularOmega()
 		FPostProcessSettings& Grade = Look->Settings;
 		Grade.bOverride_AutoExposureMinBrightness = Grade.bOverride_AutoExposureMaxBrightness = true;
 		Grade.AutoExposureMinBrightness = Grade.AutoExposureMaxBrightness = .44f;
+		// One more step down for the whole site: -PWOmegaDim=0 gives the earlier brightness back.
+		float SiteDim = .45f;
+		FParse::Value(FCommandLine::Get(), TEXT("PWOmegaDim="), SiteDim);
+		Grade.bOverride_AutoExposureBias = true;
+		Grade.AutoExposureBias = -SiteDim;
 		Grade.bOverride_BloomIntensity = true;
 		Grade.BloomIntensity = .24f;
 	}
@@ -1688,6 +1703,7 @@ void APWFractureMode::StartModularOmega()
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWRecordOmega"))) { StartOmegaTour(); return; }
 	ShowMessage(TEXT("BLACKSITE OMEGA    /    01   SECURITY     |     Home: entrance"),FLinearColor(1.f,.58f,.21f),6.f);
 	LastRoom = 0;
+	if (!FParse::Param(FCommandLine::Get(), TEXT("PWOmegaNoVillains"))) { StartOmegaVillains(); }
 	GetWorldTimerManager().SetTimer(FractureTimer,this,&APWFractureMode::TrackModularOmega,.08f,true);
 }
 
@@ -1717,7 +1733,7 @@ void APWFractureMode::TrackModularOmega()
 	if (bBelow)
 	{
 		// Down here Home still goes to the entrance; a fall out of the hall goes back to the lift.
-		if (PC->IsInputKeyDown(EKeys::Home)) { bBelow = false; LastRoom = 0; RecallBlacksite(); return; }
+		if (PC->IsInputKeyDown(EKeys::Home)) { bBelow = false; LastRoom = 0; SetReactorAir(false); RecallBlacksite(); return; }
 		if (Here.Z < ReactorOrigin.Z-1500.) { RideLift(true); }
 		return;
 	}
@@ -1793,21 +1809,41 @@ void APWFractureMode::StartReactorLevel()
 			++Pieces;
 		}
 	}
-	// The pack starts its visitor on the open apron outside, under a sky that is not here. The lift lets out in the entry corridor instead, with the apron walled off behind it.
+	// The pack starts its visitor on the open apron outside. The lift lets out in the entry corridor instead; the apron behind it stays open to walk out onto.
 	Arrival = ReactorOrigin+FVector(0.,-4150.,100.);
-	if (UStaticMesh* Wall = LoadObject<UStaticMesh>(nullptr,TEXT("/Game/TheReactor/Meshes/StaticMesh/SM_TheWall.SM_TheWall")))
-	{
-		for (double X : { -250., 250. })
-		{
-			if (AStaticMeshActor* Back = GetWorld()->SpawnActor<AStaticMeshActor>(ReactorOrigin+FVector(X,-4400.,0.),FRotator::ZeroRotator))
-			{
-				Back->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
-				Back->GetStaticMeshComponent()->SetStaticMesh(Wall);
-				Back->GetStaticMeshComponent()->SetCastShadow(false);
-			}
-		}
-	}
 	LiftBottom = Arrival;
+	// The sky was left behind, so outside was a black void. A thick red-brown haze closes it in, and red and amber lamps pick out the apron and the hall's outer wall.
+	float Haze = .02f, Dim = 1.3f;
+	FParse::Value(FCommandLine::Get(), TEXT("PWReactorFog="), Haze);
+	FParse::Value(FCommandLine::Get(), TEXT("PWReactorDim="), Dim);
+	if (AExponentialHeightFog* Air = GetWorld()->SpawnActor<AExponentialHeightFog>(ReactorOrigin,FRotator::ZeroRotator))
+	{
+		UExponentialHeightFogComponent* Mist = Air->GetComponent();
+		Mist->SetFogDensity(Haze);
+		Mist->SetFogHeightFalloff(.05f);
+		Mist->SetFogInscatteringColor(FLinearColor(.2f,.055f,.045f));
+		Mist->SetStartDistance(500.f);
+		Mist->SetFogMaxOpacity(1.f);
+		Mist->SetVisibility(false);
+		ReactorMist = Mist;
+	}
+	// The pack's white panels and light strips glow by themselves, so lamps alone cannot dim the level: the whole picture is taken down instead.
+	if (APostProcessVolume* Dark = GetWorld()->SpawnActor<APostProcessVolume>())
+	{
+		Dark->bUnbound = true;
+		Dark->Priority = 2.f;
+		Dark->bEnabled = false;
+		Dark->Settings.bOverride_AutoExposureBias = true;
+		Dark->Settings.AutoExposureBias = -Dim;
+		Dark->Settings.bOverride_BloomIntensity = true;
+		Dark->Settings.BloomIntensity = .12f;
+		ReactorGrade = Dark;
+	}
+	for (double X : { -1100., 1100., -2600., 2600. })
+	{
+		Lamps.Add(FVector4(ReactorOrigin+FVector(X,FMath::Abs(X) > 2000. ? -5300. : -4550.,FMath::Abs(X) > 2000. ? 800. : 380.),2.)); Tints.Add(FLinearColor(1.f,.07f,.04f));
+	}
+	for (double X : { -520., 0., 520. }) { Lamps.Add(FVector4(ReactorOrigin+FVector(X,X==0. ? -4750. : -5700.,240.),2.)); Tints.Add(FLinearColor(1.f,.4f,.14f)); }
 	// The hall was lit mostly by the sun and sky left behind, so a grid of soft fills stands in for them.
 	for (double X = -2200.; X <= 2200.; X += 2200.)
 	{
@@ -1818,7 +1854,8 @@ void APWFractureMode::StartReactorLevel()
 	}
 	for (int32 i = 0; i < Lamps.Num(); ++i)
 	{
-		const bool bFill = Lamps[i].W > .5;
+		const bool bFill = Lamps[i].W > .5 && Lamps[i].W < 1.5;
+		const bool bOutside = Lamps[i].W > 1.5;
 		if (APointLight* Lamp = GetWorld()->SpawnActor<APointLight>(FVector(Lamps[i]),FRotator::ZeroRotator))
 		{
 			UPointLightComponent* Bulb = Cast<UPointLightComponent>(Lamp->GetLightComponent());
@@ -1826,14 +1863,94 @@ void APWFractureMode::StartReactorLevel()
 			// Not the true falloff: that burns the nearest wall white and leaves the far one black in a hall this size.
 			Bulb->bUseInverseSquaredFalloff = false;
 			Bulb->SetLightFalloffExponent(2.f);
-			Bulb->SetIntensity((bFill ? .03f : .3f)*Gain);
-			Bulb->SetAttenuationRadius(bFill ? 4500.f : 1500.f);
+			Bulb->SetIntensity((bOutside ? .9f : bFill ? .03f : .3f)*Gain);
+			Bulb->SetAttenuationRadius(bOutside ? 2800.f : bFill ? 4500.f : 1500.f);
 			Bulb->SetLightColor(Tints[i]);
 			Bulb->SetCastShadows(false);
 		}
 	}
 	bReactorLevel = Pieces > 500;
 	UE_LOG(LogTemp, Display, TEXT("Omega6 reactor level pieces=%d left_behind=%d bands_hidden=%d lights=%d gain=%.1f arrival=%s ready=%d"), Pieces, Skipped, Hidden, Lit, Gain, *(Arrival-ReactorOrigin).ToCompactString(), bReactorLevel ? 1 : 0);
+}
+
+// A navigation area made while the game runs: the preview's map is empty, so there is none to stretch.
+static void PWOmegaWalkable(UWorld* World, const FVector& Centre, const FVector& HalfSize)
+{
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+	ANavMeshBoundsVolume* Area = Nav ? World->SpawnActor<ANavMeshBoundsVolume>(Centre,FRotator::ZeroRotator) : nullptr;
+	UBrushComponent* Shape = Area ? Area->GetBrushComponent() : nullptr;
+	if (!Shape) { return; }
+	Shape->SetMobility(EComponentMobility::Movable);
+	Shape->BrushBodySetup = NewObject<UBodySetup>(Shape);
+	Shape->BrushBodySetup->AggGeom.BoxElems.Add(FKBoxElem(HalfSize.X*2.,HalfSize.Y*2.,HalfSize.Z*2.));
+	Shape->UpdateBounds();
+	Nav->OnNavigationBoundsUpdated(Area);
+}
+
+void APWFractureMode::StartOmegaVillains()
+{
+	if (UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld())) { Nav->GetDefaultNavDataInstance(FNavigationSystem::Create); }
+	PWOmegaWalkable(GetWorld(),FVector(6.*ModularPitch,0.,160.),FVector(8.5*ModularPitch,8.5*ModularPitch,420.));
+	if (bReactorLevel) { PWOmegaWalkable(GetWorld(),ReactorOrigin+FVector(0.,-1200.,200.),FVector(3000.,3600.,900.)); }
+	// One gang to a room, as behind a mission door, with the entrance left clear to arrive in. The larger rooms hold two.
+	TArray<FVector> Spots;
+	for (int32 K = 1; K < UE_ARRAY_COUNT(PWOmegaFour::Origins); ++K)
+	{
+		const FVector Hub(PWOmegaFour::Origins[K].X*ModularPitch,PWOmegaFour::Origins[K].Y*ModularPitch,0.);
+		int32 Bays = 0;
+		for (const auto& T : PWOmegaFour::Tiles) { Bays += T.Zone==K ? 1 : 0; }
+		if (Bays >= 9) { Spots.Add(Hub+FVector(-.55*ModularPitch,-.5*ModularPitch,0.)); Spots.Add(Hub+FVector(.55*ModularPitch,.5*ModularPitch,0.)); }
+		else { Spots.Add(Hub); }
+	}
+	const int32 Upstairs = Spots.Num();
+	if (bReactorLevel) { Spots.Add(ReactorOrigin+FVector(0.,-1900.,40.)); Spots.Add(ReactorOrigin+FVector(-1500.,-1500.,40.)); Spots.Add(ReactorOrigin+FVector(1800.,0.,40.)); }
+	for (int32 i = 0; i < Spots.Num(); ++i)
+	{
+		const FTransform At(FRotator::ZeroRotator,Spots[i]+FVector(0.,0.,20.));
+		if (APWEnemySpawnGroup* Gang = GetWorld()->SpawnActorDeferred<APWEnemySpawnGroup>(APWEnemySpawnGroup::StaticClass(),At,this,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Gang->SetupIndoor(nullptr,FText::FromString(i < Upstairs ? TEXT("Blacksite Omega") : TEXT("the reactor level")),i < Upstairs ? EPWFaction::Gilt : EPWFaction::Hollow,i < Upstairs ? 190.f : 260.f);
+			Gang->FinishSpawning(At);
+			OmegaGroups.Add(Gang);
+		}
+	}
+	// They step out once the floor has been worked out for walking.
+	GetWorldTimerManager().SetTimer(OmegaGangTimer,FTimerDelegate::CreateWeakLambda(this,[this]()
+	{
+		for (const TWeakObjectPtr<APWEnemySpawnGroup>& Gang : OmegaGroups) { if (Gang.IsValid()) { Gang->SpawnGroup(); } }
+		UE_LOG(LogTemp, Display, TEXT("Omega6 villains gangs=%d villains=%d path=%d"), OmegaGroups.Num(), CountOmegaVillains(), OmegaPathReady() ? 1 : 0);
+	}),5.f,false);
+}
+
+int32 APWFractureMode::CountOmegaVillains() const
+{
+	int32 Sum = 0;
+	for (const TWeakObjectPtr<APWEnemySpawnGroup>& Gang : OmegaGroups) { Sum += Gang.IsValid() ? Gang->GetMembers().Num() : 0; }
+	return Sum;
+}
+
+bool APWFractureMode::OmegaPathReady() const
+{
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	FNavLocation From, To;
+	const int32 Last = UE_ARRAY_COUNT(PWOmegaFour::Origins)-1;
+	if (!Nav || !Nav->ProjectPointToNavigation(FVector(0.,0.,60.),From,FVector(250.,250.,300.))
+		|| !Nav->ProjectPointToNavigation(FVector(PWOmegaFour::Origins[Last].X*ModularPitch,PWOmegaFour::Origins[Last].Y*ModularPitch,60.),To,FVector(250.,250.,300.))) { return false; }
+	const UNavigationPath* Route = UNavigationSystemV1::FindPathToLocationSynchronously(GetWorld(),From.Location,To.Location);
+	return Route && Route->IsValid() && !Route->IsPartial();
+}
+
+void APWFractureMode::SetReactorAir(bool bDown)
+{
+	// One height fog is drawn at a time, so the site's own is put away while the reactor level's is out.
+	for (TObjectIterator<UExponentialHeightFogComponent> It; It; ++It)
+	{
+		if (It->GetWorld() != GetWorld()) { continue; }
+		if (*It == ReactorMist.Get()) { It->SetVisibility(bDown); }
+		else if (bDown && It->IsVisible()) { It->SetVisibility(false); It->ComponentTags.AddUnique(TEXT("PWPutAway")); }
+		else if (!bDown && It->ComponentTags.Remove(TEXT("PWPutAway")) > 0) { It->SetVisibility(true); }
+	}
+	if (ReactorGrade.IsValid()) { ReactorGrade->bEnabled = bDown; }
 }
 
 void APWFractureMode::RideLift(bool bDown)
@@ -1847,6 +1964,7 @@ void APWFractureMode::RideLift(bool bDown)
 	Hero->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 	PC->SetControlRotation(FRotator(0.,bDown ? 90. : -90.,0.));
 	bBelow = bDown;
+	SetReactorAir(bDown);
 	LastRoom = bDown ? INDEX_NONE : 7;
 	ShowMessage(bDown ? TEXT("SUBLEVEL    /    REACTOR HALL     |     E at the lift: back up") : TEXT("08    /    EMERGENCY EVACUATION"),FLinearColor(1.f,.58f,.21f),4.f);
 }

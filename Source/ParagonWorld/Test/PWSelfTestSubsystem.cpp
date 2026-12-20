@@ -488,6 +488,11 @@ void UPWSelfTestSubsystem::BuildSteps()
 				APWFractureMode* ModularMode = GetWorld()->GetAuthGameMode<APWFractureMode>();
 				Check(ModularMode && ModularMode->HasModularOmega(), TEXT("Ajax, both modular kits and 24 camera paths ready"));
 				Check(ModularMode && ModularMode->HasOmegaFitout(), TEXT("Blacksite V5.1 fitout including 22 pipe runs, 11 cabinets and 11 devices ready"));
+				if (!FParse::Param(FCommandLine::Get(), TEXT("PWOmegaNoVillains")))
+				{
+					Check(ModularMode && ModularMode->CountOmegaVillains() >= 21, FString::Printf(TEXT("Villain gangs stand in the rooms of Blacksite Omega (%d villains)"), ModularMode ? ModularMode->CountOmegaVillains() : 0));
+					Check(ModularMode && ModularMode->OmegaPathReady(), TEXT("Villains can find a way from the Blacksite entrance to its last room"));
+				}
 				// The V6 layer is optional: it is only expected where its pack is installed and it was not switched off.
 				if (!FParse::Param(FCommandLine::Get(), TEXT("PWOmegaV51")) && FPackageName::DoesPackageExist(TEXT("/Game/Sicka_EnvPack2/Sicka_Scifi_Interior2/Mesh/SM_Props3_Monitor2")))
 				{

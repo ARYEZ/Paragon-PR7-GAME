@@ -456,3 +456,9 @@ When the Sci Fi Reactor pack is installed (`/Game/TheReactor`), the reactor is n
 The reactor level is the pack's own finished hall, read as a plan from its map and rebuilt from our own actors far away from the site: the entry corridor, the circular hall about 58 m across and several storeys tall, its ring balconies, stairs and core. Its sky, sun, fog, film cameras and doors are left out, as are its steam and spark effects and the band that carries the seller's lettering. The lift lets out in the entry corridor, with the pack's outdoor apron walled off. The pack's lamps are replaced by ours at the same spots and colours, with a grid of soft fills; `-PWReactorLight=2` doubles them.
 
 `-PWOmegaNoReactorLevel` leaves the level and the lift out. `-PWOmegaPitReactor` brings back the two-storey pit in sector 07 described above instead. Without the pack neither exists and the room is the V6 reactor core. The self-test checks that the level loaded and that the lift reaches a floor below and returns.
+
+The reactor level has its own air: a thick red-brown haze in place of the missing sky, red and amber lamps on the apron outside, and a darker picture while the hero is down there (`-PWReactorDim=1.3` is the default, in stops; `-PWReactorFog=0.02` the haze). The main floor is one step darker too (`-PWOmegaDim=0.45`; `0` gives the earlier brightness).
+
+### Blacksite Omega V6 | villains
+
+Every room but the entrance holds a villain gang, two in the larger rooms, as behind a mission door: Gilt Circle on the main floor, Hollow on the reactor level. The preview's map is empty, so the walkable area is made while the game runs. `-PWOmegaNoVillains` leaves them out. The self-test checks that at least 21 villains stand in the site and that a path runs from the entrance to the last room.
