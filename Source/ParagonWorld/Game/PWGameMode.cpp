@@ -3090,6 +3090,15 @@ void APWGameMode::BeginZone(FName WantedAnchor)
 	if (bBuilt)
 	{
 		ZoneAnchors = ZoneBuilder->GetAnchors();
+		// One look for the whole game: the grade, the light on people and the F7 and F8 looks follow the hero here,
+		// and the rooms behind a mission door are lit against it as they are in the city.
+		GetWorld()->SpawnActor<APWCityLook>(APWCityLook::StaticClass(), FTransform::Identity);
+		// The insides of this zone's mission doors go far under its middle (or far over it), as the city's do.
+		const FVector Middle = Def->Bounds.IsValid ? Def->Bounds.GetCenter() : FVector::ZeroVector;
+		InteriorSlot = FVector(Middle.X, Middle.Y, -APWInterior::Depth);
+		APWZoneBuilder::AddWalkable(GetWorld(), InteriorSlot, FVector(11000.f, 11000.f, 6500.f));
+		APWZoneBuilder::AddWalkable(GetWorld(), FVector(Middle.X, Middle.Y, APWInterior::Height), FVector(11000.f, 11000.f, 6500.f));
+		GetWorldTimerManager().SetTimer(DoorTimer, this, &APWGameMode::UpdateDoors, 0.25f, true);
 		SpawnZoneStops();
 		// Villains step out once the ground has been worked out for walking.
 		FTimerHandle GangsHandle;
@@ -3125,21 +3134,39 @@ void APWGameMode::SpawnZoneGangs()
 {
 	for (const FPWZoneAnchor& Spot : ZoneAnchors)
 	{
-		if (Spot.Kind != EPWAnchorKind::GangSpot)
+		if (Spot.Kind == EPWAnchorKind::GangSpot)
 		{
-			continue;
+			// A street corner like the city's: the gang comes back after a while, and contacts send heroes after it.
+			const EPWFaction Gang = Spot.Tag == FName(TEXT("Gilt")) ? EPWFaction::Gilt : Spot.Tag == FName(TEXT("Hollow")) ? EPWFaction::Hollow : EPWFaction::Scrap;
+			const FTransform At(Spot.Facing, Spot.Location + FVector(0.f, 0.f, 20.f));
+			if (APWEnemySpawnGroup* Group = GetWorld()->SpawnActorDeferred<APWEnemySpawnGroup>(APWEnemySpawnGroup::StaticClass(), At, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+			{
+				Group->SetupStreet(FText::FromString(Spot.Label.IsEmpty() ? GetZoneName().ToUpper() : Spot.Label), Gang, 320.f);
+				Group->FinishSpawning(At);
+				Group->SpawnGroup();
+				ZoneGangs.Add(Group);
+			}
 		}
-		const EPWFaction Gang = Spot.Tag == FName(TEXT("Gilt")) ? EPWFaction::Gilt : Spot.Tag == FName(TEXT("Hollow")) ? EPWFaction::Hollow : EPWFaction::Scrap;
-		const FTransform At(Spot.Facing, Spot.Location + FVector(0.f, 0.f, 20.f));
-		if (APWEnemySpawnGroup* Group = GetWorld()->SpawnActorDeferred<APWEnemySpawnGroup>(APWEnemySpawnGroup::StaticClass(), At, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		else if (Spot.Kind == EPWAnchorKind::ContactSpot)
 		{
-			Group->SetupIndoor(nullptr, FText::FromString(GetZoneName()), Gang, 260.f);
-			Group->FinishSpawning(At);
-			Group->SpawnGroup();
-			ZoneGangs.Add(Group);
+			// One who gives street jobs, and one whose jobs are behind a door: the same two kinds the city has.
+			const bool bBreach = Spot.Tag == FName(TEXT("Breach"));
+			if (bBreach ? BreachContact.IsValid() : ZoneContact.IsValid())
+			{
+				continue;
+			}
+			const FTransform At(Spot.Facing, Spot.Location + FVector(0.f, 0.f, 94.f));
+			if (APWContactNPC* Contact = GetWorld()->SpawnActorDeferred<APWContactNPC>(APWContactNPC::StaticClass(), At, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+			{
+				Contact->ContactName = FText::FromString(Spot.Label.IsEmpty() ? TEXT("The local contact") : Spot.Label);
+				Contact->bBreachContact = bBreach;
+				Contact->PlaceholderColor = bBreach ? FLinearColor(0.35f, 0.5f, 0.95f) : FLinearColor(1.f, 0.48f, 0.1f);
+				Contact->FinishSpawning(At);
+				(bBreach ? BreachContact : ZoneContact) = Contact;
+			}
 		}
 	}
-	UE_LOG(LogParagonWorld, Display, TEXT("Zone %s gangs=%d villains=%d"), *ZoneId.ToString(), ZoneGangs.Num(), CountZoneVillains());
+	UE_LOG(LogParagonWorld, Display, TEXT("Zone %s gangs=%d villains=%d contact=%d"), *ZoneId.ToString(), ZoneGangs.Num(), CountZoneVillains(), ZoneContact.IsValid() ? 1 : 0);
 }
 
 int32 APWGameMode::CountZoneVillains() const
@@ -3452,6 +3479,20 @@ void APWGameMode::FinishArrival(APWPlayerCharacter* Hero, const FPWZoneAnchor& S
 			ShowMessage(TEXT("The line was closed. You are back where you last stood safely."), FLinearColor(1.f, 0.7f, 0.4f), 7.f);
 		}
 	}
+	if (UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(this))
+	{
+		// Saved while behind a door in this zone: the job is not kept, so the hero is back at the door they went in by.
+		FVector AtDoor;
+		if (!IsCityZone() && Zones->DoorZone == ZoneId && !Zones->DoorSpot.IsZero())
+		{
+			if (FindSolidGround(Zones->DoorSpot, AtDoor))
+			{
+				MoveHero(Hero, AtDoor, Hero->GetActorRotation());
+				ShowMessage(TEXT("You are back at the door you went in by. Ask for the job again."), FLinearColor(1.f, 0.85f, 0.2f), 7.f);
+			}
+			Zones->ForgetDoor();
+		}
+	}
 	if (const APWPlayerState* PS = PC ? PC->GetPlayerState<APWPlayerState>() : nullptr)
 	{
 		PS->SaveProgress();
@@ -3463,7 +3504,12 @@ void APWGameMode::KeepInZone()
 {
 	const FPWZoneDef* Def = UPWZoneSubsystem::Find(ZoneId);
 	APWPlayerCharacter* Hero = Cast<APWPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
-	if (!Def || !Hero || bArriving || bDeparting || !Def->Bounds.IsValid)
+	if (ZoneBuilder.IsValid())
+	{
+		ZoneBuilder->SetOutdoors(!IsHeroInside());
+	}
+	// (Behind a mission door the hero is far outside the zone on purpose.)
+	if (!Def || !Hero || bArriving || bDeparting || !Def->Bounds.IsValid || IsHeroInside())
 	{
 		return;
 	}

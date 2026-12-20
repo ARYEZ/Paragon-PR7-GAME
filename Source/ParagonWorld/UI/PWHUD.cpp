@@ -1222,6 +1222,19 @@ void APWHUD::DrawInteractPrompt(const APWPlayerCharacter* Hero, const APWGameMod
 		}
 		return;
 	}
+	// The line's stops are named from a way off, as a contact is.
+	for (const TWeakObjectPtr<APWTransitStop>& Far : GM->GetTransitStops())
+	{
+		if (Far.IsValid() && !GM->IsHeroInside() && FVector::DistSquared(Far->GetActorLocation(), Hero->GetActorLocation()) < FMath::Square(9000.f))
+		{
+			const FVector Screen = Project(Far->GetActorLocation() + FVector(0.f, 0.f, 400.f), true);
+			if (Screen.Z > 0.f)
+			{
+				DrawTextCentered(TEXT("The line"), Screen.X, Screen.Y - 18.f, PR7Orange, 1.f, SmallFont());
+				DrawTextCentered(FString::Printf(TEXT("to %s"), *Far->GetDestinationName()), Screen.X, Screen.Y - 4.f, PR7Orange, 1.f, SmallFont());
+			}
+		}
+	}
 	if (const APWTransitStop* Stop = GM->FindStopInRange(Hero))
 	{
 		DrawPrompt(FString::Printf(TEXT("[E] Take the line to %s"), *Stop->GetDestinationName()), Canvas->ClipX * 0.5f, Canvas->ClipY * 0.62f, PR7Orange);
@@ -2045,6 +2058,13 @@ void APWHUD::DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, cons
 	for (TActorIterator<APWContactNPC> It(GetWorld()); It; ++It)
 	{
 		Pins.Add({ It->GetActorLocation(), It->GetContactName().ToString(), FLinearColor(0.3f, 1.f, 0.5f), 0 });
+	}
+	for (const TWeakObjectPtr<APWTransitStop>& Stop : GM->GetTransitStops())
+	{
+		if (Stop.IsValid())
+		{
+			Pins.Add({ Stop->GetActorLocation(), FString::Printf(TEXT("LINE TO %s"), *Stop->GetDestinationName().ToUpper()), PR7Orange, 0 });
+		}
 	}
 	if (GM->HasEvent() || GM->GetEventMonster())
 	{

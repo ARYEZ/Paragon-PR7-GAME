@@ -8,6 +8,7 @@
 class UStaticMesh;
 class UStaticMeshComponent;
 class UMaterialInterface;
+class APostProcessVolume;
 
 /**
  * Builds an outdoor zone by code on an empty map and hands the game its marked spots.
@@ -25,12 +26,16 @@ public:
 	virtual bool Build(const FPWZoneDef& Def);
 
 	bool IsBuilt() const { return bBuilt; }
+	/** Marks a box of the world as somewhere villains may find their way about. */
+	static void AddWalkable(UWorld* World, const FVector& Centre, const FVector& HalfSize);
+	/** Off while the hero is behind a mission door, whose rooms are lit for the project's fixed exposure. */
+	void SetOutdoors(bool bOutdoors);
 	const TArray<FPWZoneAnchor>& GetAnchors() const { return Anchors; }
 
 protected:
 	/** A plain box, feet-first sizes in centimetres. Solid ones stop heroes and villains and can be walked on. */
 	UStaticMeshComponent* Block(const FVector& Centre, const FVector& Size, const FLinearColor& Colour, bool bSolid = true);
-	void Mark(FName AnchorId, EPWAnchorKind Kind, const FVector& Feet, float Yaw, FName Tag = NAME_None);
+	void Mark(FName AnchorId, EPWAnchorKind Kind, const FVector& Feet, float Yaw, FName Tag = NAME_None, const FString& Label = FString());
 	/** Where villains may find their way about. */
 	void Walkable(const FVector& Centre, const FVector& HalfSize);
 	/** Sun, sky and haze for a zone with none of its own. */
@@ -39,6 +44,9 @@ protected:
 
 	TArray<FPWZoneAnchor> Anchors;
 	bool bBuilt = false;
+	TWeakObjectPtr<APostProcessVolume> OutdoorGrade;
+	/** Sun, sky and haze: an open-air haze is a solid wall of fog a hundred metres underground. */
+	TArray<TWeakObjectPtr<USceneComponent>> OutdoorAir;
 
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> Cube;

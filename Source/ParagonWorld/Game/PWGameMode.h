@@ -371,6 +371,7 @@ public:
 	const FPWZoneAnchor* FindZoneAnchor(FName AnchorId) const;
 	APWTransitStop* FindStopInRange(const AActor* Player) const;
 	APWTransitStop* FindStop(FName AnchorId) const;
+	const TArray<TWeakObjectPtr<APWTransitStop>>& GetTransitStops() const { return TransitStops; }
 	/** Boards for another zone. False, with the reason on screen, when the trip cannot be made. */
 	bool TravelTo(APWPlayerCharacter* Player, FName ToZone, FName ToAnchor, FName ViaStation = NAME_None);
 	/** As TravelTo without the checks before leaving: what the far end does with a bad ticket is the self-test's business. */
@@ -381,6 +382,9 @@ public:
 	/** How much of the screen the travel card covers (0 to 1), and what it says. */
 	float GetTravelCover(FString& OutTitle) const;
 	int32 CountZoneVillains() const;
+	const TArray<TWeakObjectPtr<APWEnemySpawnGroup>>& GetZoneGangs() const { return ZoneGangs; }
+	/** The zone's first contact, who gives street jobs. */
+	APWContactNPC* GetZoneContact() const { return ZoneContact.Get(); }
 	/** What the last arrival had to fall back on: 0 nothing, 1 the zone's safe spot. */
 	int32 GetArrivalFallbacks() const { return ArrivalFallbacks; }
 
@@ -390,6 +394,7 @@ private:
 	TWeakObjectPtr<APWZoneBuilder> ZoneBuilder;
 	TArray<TWeakObjectPtr<APWTransitStop>> TransitStops;
 	TArray<TWeakObjectPtr<APWEnemySpawnGroup>> ZoneGangs;
+	TWeakObjectPtr<APWContactNPC> ZoneContact;
 	bool bArriving = false;
 	bool bDeparting = false;
 	bool bHeroHeld = false;

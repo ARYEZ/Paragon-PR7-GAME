@@ -66,6 +66,15 @@ void APWEnemySpawnGroup::SetupIndoor(const APWEnemySpawnGroup* Template, const F
 	bIndoor = true;
 }
 
+void APWEnemySpawnGroup::SetupStreet(const FText& InLocationName, EPWFaction InFaction, float InRadius)
+{
+	SetupFrom(nullptr, InLocationName);
+	Faction = InFaction;
+	bRandomFaction = false;
+	SpawnRadius = InRadius;
+	bSpawnOnBeginPlay = false;
+}
+
 void APWEnemySpawnGroup::BeginPlay()
 {
 	Super::BeginPlay();

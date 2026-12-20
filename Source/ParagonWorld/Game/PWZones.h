@@ -34,8 +34,10 @@ struct FPWZoneAnchor
 	/** Free room the zone promises round the spot. */
 	float ClearRadius = 60.f;
 	float ClearHeight = 200.f;
-	/** Gang, contact or landmark name, where the kind needs one. */
+	/** Which gang lives at a gang spot: Scrap, Gilt or Hollow. */
 	FName Tag;
+	/** The name people see: the corner a gang holds, a contact's name, a landmark. */
+	FString Label;
 };
 
 /** A way out of a zone: this stop here leads to that spot there. */

@@ -8190,31 +8190,104 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			Add(TEXT("Zone probe: the yard"), 6.f, [this]()
 			{
 				APWGameMode* Mode = GM();
-				Check(Mode && Mode->CountZoneVillains() >= 3, FString::Printf(TEXT("a gang lives in the yard (%d villains)"), Mode ? Mode->CountZoneVillains() : 0));
+				Check(Mode && Mode->GetZoneGangs().Num() == 3 && Mode->CountZoneVillains() >= 9, FString::Printf(TEXT("three gangs hold the yard (%d villains)"), Mode ? Mode->CountZoneVillains() : 0));
+				// The stationmaster's jobs are the same kinds as the city's, played against the yard's own gangs.
+				APWContactNPC* Master = Mode ? Mode->GetZoneContact() : nullptr;
+				Check(Master && Master->GetContactName().ToString() == TEXT("Stationmaster Odile Varn"), TEXT("the junction has a contact of its own"));
+				if (Master) { TeleportHero(Master->GetActorLocation() + Master->GetActorForwardVector() * 170.f - FVector(0.f, 0.f, 94.f)); }
+			});
+			Add(TEXT("Zone probe: the stationmaster"), 1.2f, [this]()
+			{
+				APWGameMode* Mode = GM();
+				if (!Mode || !Hero() || !Mode->GetZoneContact()) { return; }
+				Mode->TryInteract(Hero());
+				Shot(TEXT("Z_1_junction_contact"));
+				Check(Mode->GetMissionState() == EPWMissionState::Active, FString::Printf(TEXT("she has a job to give (%s)"), *Mode->GetMissionObjectiveText()));
+				Check(!Mode->TravelTo(Hero(), UPWZoneSubsystem::CityId, UPWZoneSubsystem::CityStation) && !Mode->IsDeparting(), TEXT("a hero with a job in hand is told to finish it before travelling"));
+				Mode->AbandonMission();
+				Check(Mode->GetMissionState() == EPWMissionState::NotStarted, TEXT("and may travel again once it is dropped"));
+				Hero()->EndTalk();
+			});
+			// A job behind a door, taken in this zone: in by its door and out by the same one.
+			Add(TEXT("Zone probe: walk up to the sergeant"), 0.6f, [this]()
+			{
+				APWContactNPC* Sergeant = GM() ? GM()->GetBreachContact() : nullptr;
+				Check(Sergeant && Sergeant->bBreachContact, TEXT("the junction has a contact whose jobs are behind a door"));
+				if (Sergeant) { TeleportHero(Sergeant->GetActorLocation() + Sergeant->GetActorForwardVector() * 170.f - FVector(0.f, 0.f, 94.f)); }
+			});
+			Add(TEXT("Zone probe: the sergeant's job"), 1.2f, [this]()
+			{
+				APWGameMode* Mode = GM();
+				if (!Mode || !Hero() || !Mode->GetBreachContact()) { return; }
+				if (HeroState() && HeroState()->GetHeroLevel() < Mode->GetBreachContact()->MinLevel) { Mode->GetBreachContact()->MinLevel = 1; }
+				Mode->ForceDoorKind = 0;
+				Mode->TryInteract(Hero());
+				Hero()->EndTalk();
+				const APWMissionDoor* Door = Mode->GetStreetDoor();
+				const FPWZoneDef* Def = UPWZoneSubsystem::Find(Mode->GetZoneId());
+				Check(Mode->IsMissionInside() && Door && Def && Def->Bounds.IsInsideXY(Door->GetActorLocation()), FString::Printf(TEXT("the job is behind a door that stands in the yard (%s)"), Door ? *Door->GetActorLocation().ToCompactString() : TEXT("none")));
+				RefillHero();
+				Hero()->AddDamageResistance(0.95f, 60.f);
+			});
+			Add(TEXT("Zone probe: through the door"), 25.f, [this, Junction]()
+			{
+				APWGameMode* Mode = GM();
+				UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(GetWorld());
+				if (!Mode || !Hero() || !Z) { return; }
+				Check(Mode->IsInteriorPopulated(), TEXT("the inside is loaded and its villains are standing ready"));
+				const bool bIn = Mode->EnterInterior(Hero());
+				Check(bIn && Mode->IsHeroInside() && Z->DoorZone == Junction && !Z->DoorSpot.IsZero(), TEXT("going in remembers which zone and which door"));
+			});
+			Add(TEXT("Zone probe: inside"), 3.5f, [this]()
+			{
+				APWGameMode* Mode = GM();
+				if (!Mode || !Hero()) { return; }
+				Shot(TEXT("Z_1_junction_inside"));
+			});
+			// (A picture is taken on the next frame: leaving goes in a step of its own.)
+			Add(TEXT("Zone probe: out again"), 0.6f, [this]()
+			{
+				APWGameMode* Mode = GM();
+				if (!Mode || !Hero()) { return; }
+				const APWCityLook* Look = APWCityLook::Get(this);
+				Check(Look && Look->IsIndoors(), TEXT("behind the door the zone's sun, sky and haze are put away"));
+				Check(Mode->IsHeroInside() && FMath::Abs(Hero()->GetActorLocation().Z) > 3000.f, FString::Printf(TEXT("the zone's edge leaves a hero behind a door alone (at height %.0f)"), Hero()->GetActorLocation().Z));
+				const APWMissionDoor* Door = Mode->GetStreetDoor();
+				const FVector Stand = Door ? Door->GetStandPoint() : FVector::ZeroVector;
+				Mode->LeaveInterior(Hero());
+				const UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(GetWorld());
+				Check(Door && FVector::Dist2D(Hero()->GetActorLocation(), Stand) < 150.f && Z && Z->DoorZone.IsNone(), TEXT("coming out puts the hero at that same door, and the door is forgotten"));
+				Mode->AbandonMission();
+			});
+			Add(TEXT("Zone probe: the yard, looked at"), 0.6f, [this]()
+			{
 				extern ENGINE_API float GAverageFPS;
 				Note(FString::Printf(TEXT("ZONES junction frame rate %.0f"), GAverageFPS));
-				TeleportHero(FVector(-600.f, 0.f, 0.f));
+				TeleportHero(FVector(-3000.f, 0.f, 0.f));
 				if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(-6.f, 0.f, 0.f)); }
 			});
 			Add(TEXT("Zone probe: the yard, seen"), 1.2f, [this]() { Shot(TEXT("Z_1_junction_yard")); });
-			Add(TEXT("Zone probe: far above"), 0.5f, [this]() { if (Hero()) { Hero()->SetActorLocation(FVector(0.f, 0.f, 7000.f), false, nullptr, ETeleportType::TeleportPhysics); } });
+			Add(TEXT("Zone probe: far above"), 0.5f, [this]() { if (Hero()) { Hero()->SetActorLocation(FVector(-3000.f, 0.f, 7000.f), false, nullptr, ETeleportType::TeleportPhysics); } });
 			Add(TEXT("Zone probe: the ceiling"), 0.6f, [this]()
 			{
 				const float Z = Hero() ? Hero()->GetActorLocation().Z : 0.f;
 				Check(Z < 2800.f, FString::Printf(TEXT("a hero put far above the yard is held under its ceiling (at %.0f)"), Z));
-				if (Hero()) { Hero()->SetActorLocation(FVector(5200.f, 0.f, 300.f), false, nullptr, ETeleportType::TeleportPhysics); }
+				if (Hero()) { Hero()->SetActorLocation(FVector(-9000.f, 800.f, 300.f), false, nullptr, ETeleportType::TeleportPhysics); }
 			});
 			Add(TEXT("Zone probe: the edge"), 0.6f, [this]()
 			{
 				const float X = Hero() ? Hero()->GetActorLocation().X : 0.f;
-				Check(X < 3000.f, FString::Printf(TEXT("a hero put outside the yard is brought back inside its edge (at %.0f)"), X));
-				if (Hero()) { Hero()->SetActorLocation(FVector(0.f, 0.f, -900.f), false, nullptr, ETeleportType::TeleportPhysics); }
+				Check(X > -6000.f, FString::Printf(TEXT("a hero put outside the yard is brought back inside its edge (at %.0f)"), X));
+				if (Hero()) { Hero()->SetActorLocation(FVector(-3000.f, 0.f, -900.f), false, nullptr, ETeleportType::TeleportPhysics); }
 			});
 			Add(TEXT("Zone probe: under the world"), 0.8f, [this, Junction]()
 			{
 				const FPWZoneAnchor* Yard = GM() ? GM()->FindZoneAnchor(FName(TEXT("Yard"))) : nullptr;
 				const float Off = (Yard && Hero()) ? FVector::Dist2D(Hero()->GetActorLocation(), Yard->Location) : -1.f;
-				Check(Off >= 0.f && Off < 150.f && Hero()->GetActorLocation().Z > 0.f, FString::Printf(TEXT("a hero under the world is stood back on the yard's safe spot (%.0f cm off)"), Off));
+				// Either the hero's own fall recovery (back to where they last stood) or the zone's (its safe spot) gets there first.
+				const FPWZoneDef* Def = UPWZoneSubsystem::Find(Junction);
+				Check(Off >= 0.f && Def && Def->Bounds.IsInsideXY(Hero()->GetActorLocation()) && Hero()->GetActorLocation().Z > 0.f && Hero()->GetActorLocation().Z < 400.f,
+					FString::Printf(TEXT("a hero under the world is stood back on the yard's ground (%.0f cm from its safe spot)"), Off));
 				UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(GetWorld());
 				if (!Z) { return; }
 				if (APWPlayerState::IsSavingEnabled())

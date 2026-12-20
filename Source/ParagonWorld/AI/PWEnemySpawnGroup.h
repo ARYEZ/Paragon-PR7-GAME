@@ -63,6 +63,8 @@ public:
 	 * always of one gang, never replaced once defeated, and not spawned until told to. Call before FinishSpawning.
 	 */
 	void SetupIndoor(const APWEnemySpawnGroup* Template, const FText& InLocationName, EPWFaction InFaction, float InRadius);
+	/** A street corner in a zone built by code: one gang, who come back after a while, sent out when the ground is ready. */
+	void SetupStreet(const FText& InLocationName, EPWFaction InFaction, float InRadius);
 	/** Inside a mission door: not part of the city's streets (no street events, no map pin, no hangout missions). */
 	bool IsIndoor() const { return bIndoor; }
 	/** How many of this gang were stood facing in towards its middle when they were put down. */

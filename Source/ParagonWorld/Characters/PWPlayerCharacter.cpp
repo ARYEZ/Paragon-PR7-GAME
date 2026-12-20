@@ -23,6 +23,7 @@
 #include "UI/PWHUD.h"
 #include "Core/PWAssetSettings.h"
 #include "Game/PWGameMode.h"
+#include "Game/PWZones.h"
 #include "Game/PWPlayerState.h"
 #include "GAS/PWPlayerPowers.h"
 #include "Camera/CameraComponent.h"
@@ -2000,6 +2001,16 @@ void APWPlayerCharacter::OnNewHero()
 	if (APWPlayerState* PS = GetPWPlayerState())
 	{
 		PS->EraseSavedProgress();
+	}
+	// A new hero starts in the city, wherever the old one stood.
+	UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(this);
+	const APWGameMode* Mode = GetWorld()->GetAuthGameMode<APWGameMode>();
+	const FPWZoneDef* City = UPWZoneSubsystem::Find(UPWZoneSubsystem::CityId);
+	if (Zones) { Zones->ForgetSession(); }
+	if (Mode && !Mode->IsCityZone() && City)
+	{
+		UGameplayStatics::OpenLevel(this, FName(*City->Map));
+		return;
 	}
 	UGameplayStatics::OpenLevel(this, FName(*UGameplayStatics::GetCurrentLevelName(this, true)));
 }
