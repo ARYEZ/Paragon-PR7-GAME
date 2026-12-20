@@ -74,6 +74,18 @@ struct FPWZoneDef
 	TArray<FName> Arrivals;
 	TArray<FPWZoneConnection> Connections;
 	/** Only reachable by the self-test. */
+	/** For a zone that is a pack's own level: how many gang corners to find on its ground, what they are called, and who lives there. */
+	int32 AutoGangs = 0;
+	TArray<FString> GangLabels;
+	TArray<FName> GangTags;
+	FString ContactName;
+	FString BreachName;
+	/** How far from the arrival spot the zone reaches, when it has no edge of its own (centimetres). */
+	float Reach = 15000.f;
+	/** Where heroes arrive in a pack's level that has no start point of its own, or a poor one. */
+	bool bHasStart = false;
+	FVector Start = FVector::ZeroVector;
+	float StartYaw = 0.f;
 	bool bTestOnly = false;
 };
 

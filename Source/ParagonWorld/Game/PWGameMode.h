@@ -385,6 +385,8 @@ public:
 	const TArray<TWeakObjectPtr<APWEnemySpawnGroup>>& GetZoneGangs() const { return ZoneGangs; }
 	/** The zone's first contact, who gives street jobs. */
 	APWContactNPC* GetZoneContact() const { return ZoneContact.Get(); }
+	/** True once a zone's gangs and contacts have been put out. */
+	bool IsZoneSettled() const { return bZoneSettled; }
 	/** What the last arrival had to fall back on: 0 nothing, 1 the zone's safe spot. */
 	int32 GetArrivalFallbacks() const { return ArrivalFallbacks; }
 
@@ -418,6 +420,10 @@ private:
 	void StartTrip(FName ToZone, FName ToAnchor);
 	void SpawnZoneStops();
 	void SpawnZoneGangs();
+	void SettleZone();
+	FTimerHandle ZoneSettleTimer;
+	double ZoneSettleStart = 0.;
+	bool bZoneSettled = false;
 	void SpawnCityStation();
 	/** A hero saved in another zone, or behind a door, is put back there. */
 	void ResumeSavedZone();

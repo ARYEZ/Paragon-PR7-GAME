@@ -7,7 +7,11 @@
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerStart.h"
+#include "ParagonWorld.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -233,15 +237,155 @@ bool APWZoneJunction::Build(const FPWZoneDef& Def)
 	Walkable(FVector(0.f, 0.f, 150.f), FVector(6000.f, 6000.f, 500.f));
 
 	Mark(FName(TEXT("Platform")), EPWAnchorKind::Station, FVector(-5000.f, 0.f, 40.f), 0.f);
+	Mark(FName(TEXT("PlatformNorth")), EPWAnchorKind::Station, FVector(-5000.f, 1300.f, 40.f), 0.f);
+	Mark(FName(TEXT("PlatformSouth")), EPWAnchorKind::Station, FVector(-5000.f, -1300.f, 40.f), 0.f);
 	Mark(FName(TEXT("Yard")), EPWAnchorKind::Recovery, FVector(-3800.f, 0.f, 0.f), 0.f);
-	Mark(FName(TEXT("Stationmaster")), EPWAnchorKind::ContactSpot, FVector(-4300.f, -900.f, 0.f), 45.f, NAME_None, TEXT("Stationmaster Odile Varn"));
-	Mark(FName(TEXT("BreachSergeant")), EPWAnchorKind::ContactSpot, FVector(-4300.f, 1100.f, 0.f), -45.f, FName(TEXT("Breach")), TEXT("Sergeant Ilse Brandt"));
+	Mark(FName(TEXT("Stationmaster")), EPWAnchorKind::ContactSpot, FVector(-4300.f, -500.f, 0.f), 45.f, NAME_None, TEXT("Stationmaster Odile Varn"));
+	Mark(FName(TEXT("BreachSergeant")), EPWAnchorKind::ContactSpot, FVector(-4300.f, 500.f, 0.f), -45.f, FName(TEXT("Breach")), TEXT("Sergeant Ilse Brandt"));
 	Mark(FName(TEXT("GoodsShed")), EPWAnchorKind::GangSpot, FVector(2500.f, -2900.f, 0.f), 180.f, FName(TEXT("Scrap")), TEXT("THE GOODS SHED"));
 	Mark(FName(TEXT("CoalStage")), EPWAnchorKind::GangSpot, FVector(3200.f, 2600.f, 0.f), 180.f, FName(TEXT("Gilt")), TEXT("THE COAL STAGE"));
 	Mark(FName(TEXT("Turntable")), EPWAnchorKind::GangSpot, FVector(-800.f, 3600.f, 0.f), -90.f, FName(TEXT("Scrap")), TEXT("THE TURNTABLE"));
 	Mark(FName(TEXT("SignalMast")), EPWAnchorKind::Landmark, FVector(5200.f, 5000.f, 0.f), 90.f, NAME_None, TEXT("The signal mast"));
 
 	bBuilt = true;
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// A pack's own level as a zone
+// ---------------------------------------------------------------------------
+
+bool APWZoneMapBuilder::GroundUnder(const FVector& Near, FVector& OutFeet) const
+{
+	FHitResult Hit;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(PWZoneMapGround), false);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Near + FVector(0.f, 0.f, 300.f), Near - FVector(0.f, 0.f, 20000.f), ECC_WorldStatic, Params))
+	{
+		OutFeet = Hit.ImpactPoint;
+		return true;
+	}
+	OutFeet = Near;
+	return false;
+}
+
+bool APWZoneMapBuilder::Build(const FPWZoneDef& Def)
+{
+	// Where the level's maker meant a player to start.
+	bool bStart = Def.bHasStart;
+	Arrival = Def.Start;
+	ArrivalYaw = Def.StartYaw;
+	for (TActorIterator<APlayerStart> It(GetWorld()); It && !bStart; ++It)
+	{
+		Arrival = It->GetActorLocation();
+		ArrivalYaw = It->GetActorRotation().Yaw;
+		bStart = true;
+		break;
+	}
+	FVector Feet;
+	if (!bStart)
+	{
+		// A showcase level with no start point: the middle of what stands in it, or the nearest ground to that with room for a hero.
+		FBox All(ForceInit);
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			TInlineComponentArray<UStaticMeshComponent*> Meshes(*It);
+			for (const UStaticMeshComponent* Mesh : Meshes)
+			{
+				if (Mesh->IsCollisionEnabled() && Mesh->Bounds.SphereRadius < 20000.f) { All += Mesh->Bounds.GetBox(); }
+			}
+		}
+		const FCollisionShape Body = FCollisionShape::MakeCapsule(50.f, 110.f);
+		for (int32 Try = 0; All.IsValid && !bStart && Try < 200; ++Try)
+		{
+			const float Out = 150.f * FMath::Sqrt(static_cast<float>(Try));
+			const FVector Want = All.GetCenter() + FRotator(0.f, Try * 137.5f, 0.f).RotateVector(FVector(Out, 0.f, 0.f));
+			FHitResult Hit;
+			const FCollisionQueryParams Params(SCENE_QUERY_STAT(PWZoneMapStart), false);
+			if (GetWorld()->LineTraceSingleByChannel(Hit, FVector(Want.X, Want.Y, All.Max.Z + 500.f), FVector(Want.X, Want.Y, All.Min.Z - 500.f), ECC_WorldStatic, Params) && Hit.ImpactNormal.Z > 0.8f
+				&& !GetWorld()->OverlapBlockingTestByChannel(Hit.ImpactPoint + FVector(0.f, 0.f, 125.f), FQuat::Identity, ECC_Pawn, Body, Params))
+			{
+				// Open sky is not asked for, but a good deal of headroom is: not on a roof beam, not under a table.
+				FHitResult Roof;
+				const bool bLow = GetWorld()->LineTraceSingleByChannel(Roof, Hit.ImpactPoint + FVector(0.f, 0.f, 20.f), Hit.ImpactPoint + FVector(0.f, 0.f, 320.f), ECC_WorldStatic, Params);
+				if (!bLow) { Arrival = Hit.ImpactPoint + FVector(0.f, 0.f, 10.f); ArrivalYaw = 0.f; bStart = true; }
+			}
+		}
+	}
+	if (!bStart || !GroundUnder(Arrival, Feet))
+	{
+		UE_LOG(LogParagonWorld, Warning, TEXT("Zone %s: the level has no start point with ground under it"), *Def.ZoneId.ToString());
+		return false;
+	}
+	Arrival = Feet;
+	Mark(FName(TEXT("Arrive")), EPWAnchorKind::Station, Arrival, ArrivalYaw);
+	Walkable(Arrival, FVector(Def.Reach, Def.Reach, 6000.f));
+	// A level with no sun of its own gets ours.
+	bool bSun = false;
+	for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It) { bSun = true; break; }
+	if (!bSun)
+	{
+		Daylight(FRotator(-42.f, 200.f, 0.f), 6.f, FLinearColor(1.f, 0.93f, 0.82f));
+	}
+	// A pack's showcase level is shipped without its lighting built; the engine says so in red on every frame.
+	GAreScreenMessagesEnabled = false;
+	UE_LOG(LogParagonWorld, Display, TEXT("Zone %s: level start at %s, own sun %d"), *Def.ZoneId.ToString(), *Arrival.ToCompactString(), bSun ? 1 : 0);
+	bBuilt = true;
+	return true;
+}
+
+bool APWZoneMapBuilder::Settle(const FPWZoneDef& Def, float Waited)
+{
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	// Gang corners: ground a villain can walk to from the arrival spot, well away from it and from each other.
+	TArray<FVector> Corners;
+	const float Apart = FMath::Max(2200.f, Def.Reach * 0.22f);
+	for (int32 Try = 0; Nav && Try < 400 && Corners.Num() < Def.AutoGangs; ++Try)
+	{
+		FNavLocation Spot;
+		if (!Nav->GetRandomReachablePointInRadius(Arrival, Def.Reach * 0.95f, Spot))
+		{
+			continue;
+		}
+		bool bGood = FVector::Dist2D(Spot.Location, Arrival) > Apart;
+		for (const FVector& Other : Corners) { bGood &= FVector::Dist2D(Spot.Location, Other) > Apart; }
+		// Not on a ledge or in a crack: there has to be walkable ground a few metres every way.
+		for (int32 Side = 0; bGood && Side < 4; ++Side)
+		{
+			FNavLocation Near;
+			bGood = Nav->ProjectPointToNavigation(Spot.Location + FRotator(0.f, Side * 90.f, 0.f).RotateVector(FVector(280.f, 0.f, 0.f)), Near, FVector(80.f, 80.f, 150.f));
+		}
+		if (bGood) { Corners.Add(Spot.Location); }
+	}
+	// The walking ground of a big level takes a while: ask again, but not for ever.
+	if (Corners.Num() < Def.AutoGangs && Waited < 40.f)
+	{
+		return false;
+	}
+	for (int32 i = 0; i < Corners.Num(); ++i)
+	{
+		const FName Tag = Def.GangTags.IsValidIndex(i) ? Def.GangTags[i] : FName(TEXT("Scrap"));
+		const float Yaw = (Arrival - Corners[i]).Rotation().Yaw;
+		Mark(FName(*FString::Printf(TEXT("Corner%d"), i + 1)), EPWAnchorKind::GangSpot, Corners[i], Yaw, Tag, Def.GangLabels.IsValidIndex(i) ? Def.GangLabels[i] : FString());
+	}
+	// The contacts stand a few steps from where heroes arrive, on ground of their own.
+	const FString Names[2] = { Def.ContactName, Def.BreachName };
+	for (int32 i = 0; i < 2; ++i)
+	{
+		if (Names[i].IsEmpty()) { continue; }
+		for (int32 Try = 0; Try < 12; ++Try)
+		{
+			const FRotator Round(0.f, ArrivalYaw + (i == 0 ? -70.f : 70.f) + Try * 30.f, 0.f);
+			const FVector Want = Arrival + Round.RotateVector(FVector(520.f + 60.f * Try, 0.f, 0.f));
+			FNavLocation OnNav;
+			FVector Feet;
+			if (Nav && Nav->ProjectPointToNavigation(Want, OnNav, FVector(150.f, 150.f, 300.f)) && GroundUnder(OnNav.Location, Feet))
+			{
+				Mark(FName(i == 0 ? TEXT("Contact") : TEXT("Breach")), EPWAnchorKind::ContactSpot, Feet, (Arrival - Feet).Rotation().Yaw, i == 0 ? NAME_None : FName(TEXT("Breach")), Names[i]);
+				break;
+			}
+		}
+	}
+	UE_LOG(LogParagonWorld, Display, TEXT("Zone %s: settled after %.0f s with %d of %d gang corners, %d spots in all"), *Def.ZoneId.ToString(), Waited, Corners.Num(), Def.AutoGangs, Anchors.Num());
 	return true;
 }
 

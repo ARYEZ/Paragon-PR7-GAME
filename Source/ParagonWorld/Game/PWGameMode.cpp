@@ -3101,8 +3101,8 @@ void APWGameMode::BeginZone(FName WantedAnchor)
 		GetWorldTimerManager().SetTimer(DoorTimer, this, &APWGameMode::UpdateDoors, 0.25f, true);
 		SpawnZoneStops();
 		// Villains step out once the ground has been worked out for walking.
-		FTimerHandle GangsHandle;
-		GetWorldTimerManager().SetTimer(GangsHandle, this, &APWGameMode::SpawnZoneGangs, 4.f, false);
+		ZoneSettleStart = GetWorld()->GetTimeSeconds();
+		GetWorldTimerManager().SetTimer(ZoneSettleTimer, this, &APWGameMode::SettleZone, 1.f, true, 4.f);
 		GetWorldTimerManager().SetTimer(ZoneEdgeTimer, this, &APWGameMode::KeepInZone, 0.2f, true);
 	}
 	UE_LOG(LogParagonWorld, Display, TEXT("Zone %s built=%d anchors=%d stops=%d"), *ZoneId.ToString(), bBuilt ? 1 : 0, ZoneAnchors.Num(), TransitStops.Num());
@@ -3120,6 +3120,17 @@ void APWGameMode::SpawnZoneStops()
 		{
 			continue;
 		}
+		// No stop for a place whose pack is not installed.
+		const FPWZoneDef* To = UPWZoneSubsystem::Find(Way.ToZone);
+		bool bThere = To != nullptr;
+		for (int32 p = 0; To && bThere && p < To->RequiredPacks.Num(); ++p)
+		{
+			bThere = UPWZoneSubsystem::HasPack(To->RequiredPacks[p]);
+		}
+		if (!bThere)
+		{
+			continue;
+		}
 		// Beside the spot, not on it: the spot is where a hero arrives.
 		const FVector Where = Spot->Location + Spot->Facing.RotateVector(FVector(0.f, 190.f, 0.f));
 		if (APWTransitStop* Stop = GetWorld()->SpawnActor<APWTransitStop>(APWTransitStop::StaticClass(), FTransform(Spot->Facing, Where)))
@@ -3128,6 +3139,19 @@ void APWGameMode::SpawnZoneStops()
 			TransitStops.Add(Stop);
 		}
 	}
+}
+
+void APWGameMode::SettleZone()
+{
+	const FPWZoneDef* Def = UPWZoneSubsystem::Find(ZoneId);
+	if (!Def || !ZoneBuilder.IsValid() || !ZoneBuilder->Settle(*Def, static_cast<float>(GetWorld()->GetTimeSeconds() - ZoneSettleStart)))
+	{
+		return;
+	}
+	GetWorldTimerManager().ClearTimer(ZoneSettleTimer);
+	ZoneAnchors = ZoneBuilder->GetAnchors();
+	SpawnZoneGangs();
+	bZoneSettled = true;
 }
 
 void APWGameMode::SpawnZoneGangs()

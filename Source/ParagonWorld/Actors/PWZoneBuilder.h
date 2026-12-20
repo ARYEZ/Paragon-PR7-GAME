@@ -25,6 +25,9 @@ public:
 	/** Lays the place out. Returns false when something it cannot do without is missing. */
 	virtual bool Build(const FPWZoneDef& Def);
 
+	/** Called every second once the zone is up, until it answers true: for spots that can only be found when the ground has been worked out for walking. */
+	virtual bool Settle(const FPWZoneDef& Def, float Waited) { return true; }
+
 	bool IsBuilt() const { return bBuilt; }
 	/** Marks a box of the world as somewhere villains may find their way about. */
 	static void AddWalkable(UWorld* World, const FVector& Centre, const FVector& HalfSize);
@@ -62,6 +65,26 @@ class APWZoneJunction : public APWZoneBuilder
 
 public:
 	virtual bool Build(const FPWZoneDef& Def) override;
+};
+
+/**
+ * A zone that is a pack's own level, opened as it is. Nothing is placed by hand: the hero arrives where the level's
+ * own start point is, and the gang corners and the contact are found on ground villains can walk to.
+ */
+UCLASS()
+class APWZoneMapBuilder : public APWZoneBuilder
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool Build(const FPWZoneDef& Def) override;
+	virtual bool Settle(const FPWZoneDef& Def, float Waited) override;
+
+private:
+	bool GroundUnder(const FVector& Near, FVector& OutFeet) const;
+
+	FVector Arrival = FVector::ZeroVector;
+	float ArrivalYaw = 0.f;
 };
 
 /** A stop on the line: stand at it and press E to travel to where it leads. */

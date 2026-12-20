@@ -518,6 +518,11 @@ void UPWSelfTestSubsystem::BuildSteps()
 		AddZoneProbeSteps();
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWZoneLook")))
+	{
+		AddZoneLookSteps();
+		return;
+	}
 
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWSaveProbe")))
 	{
@@ -8122,6 +8127,101 @@ void UPWSelfTestSubsystem::AddZoneChecks()
 	});
 }
 
+// A look round whatever zone the game was started in (the level and ?zone= are given on the command line):
+// arrival, each gang corner, the contact and the stop, with pictures and the frame rate at each.
+void UPWSelfTestSubsystem::AddZoneLookSteps()
+{
+	Add(TEXT("Zone look: arrive"), 14.f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		Check(Mode && !Mode->IsCityZone() && !Mode->IsArriving() && Hero(), FString::Printf(TEXT("the hero has arrived in %s"), Mode ? *Mode->GetZoneName() : TEXT("?")));
+		if (Hero()) { Note(FString::Printf(TEXT("LOOK arrival at %s"), *Hero()->GetActorLocation().ToCompactString())); }
+		Shot(TEXT("L_0_arrival"));
+	});
+	Add(TEXT("Zone look: settled"), 45.f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		if (!Mode) { return; }
+		extern ENGINE_API float GAverageFPS;
+		const FPWZoneDef* Def = UPWZoneSubsystem::Find(Mode->GetZoneId());
+		Check(Mode->IsZoneSettled(), TEXT("the zone's gangs and contacts are out"));
+		Check(Def && Mode->GetZoneGangs().Num() == Def->AutoGangs, FString::Printf(TEXT("every gang corner asked for was found (%d of %d, %d villains)"), Mode->GetZoneGangs().Num(), Def ? Def->AutoGangs : 0, Mode->CountZoneVillains()));
+		Check(Mode->GetZoneContact() != nullptr, TEXT("the zone has its contact"));
+		Check(Mode->GetTransitStops().Num() >= 1, TEXT("and a stop on the line back"));
+		Note(FString::Printf(TEXT("LOOK frame rate at arrival %.0f"), GAverageFPS));
+		for (const FPWZoneAnchor& Spot : Mode->GetZoneAnchors())
+		{
+			Note(FString::Printf(TEXT("LOOK spot %s kind %d at %s %s"), *Spot.AnchorId.ToString(), static_cast<int32>(Spot.Kind), *Spot.Location.ToCompactString(), *Spot.Label));
+		}
+		if (Hero()) { Hero()->AddDamageResistance(0.95f, 200.f); }
+		Shot(TEXT("L_1_settled"));
+	});
+	for (int32 i = 0; i < 5; ++i)
+	{
+		Add(TEXT("Zone look: to a corner"), 0.5f, [this, i]()
+		{
+			APWGameMode* Mode = GM();
+			const FPWZoneAnchor* Spot = Mode ? Mode->FindZoneAnchor(FName(*FString::Printf(TEXT("Corner%d"), i + 1))) : nullptr;
+			if (!Spot || !Hero()) { return; }
+			// A few steps back from the corner, on whatever ground is there.
+			FVector Back = Spot->Facing.Vector() * 600.f;
+			FVector Stand = Spot->Location + FVector(0.f, 0.f, 60.f);
+			FHitResult Ground;
+			if (GetWorld()->LineTraceSingleByChannel(Ground, Spot->Location + Back + FVector(0.f, 0.f, 600.f), Spot->Location + Back - FVector(0.f, 0.f, 1500.f), ECC_WorldStatic)) { Stand = Ground.ImpactPoint + FVector(0.f, 0.f, 20.f); }
+			else { Back = Spot->Facing.Vector(); }
+			TeleportHero(Stand);
+			if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(-8.f, (-Back).Rotation().Yaw, 0.f)); }
+		});
+		Add(TEXT("Zone look: the corner"), 3.f, [this, i]()
+		{
+			APWGameMode* Mode = GM();
+			if (!Mode || !Hero() || !Mode->FindZoneAnchor(FName(*FString::Printf(TEXT("Corner%d"), i + 1)))) { return; }
+			extern ENGINE_API float GAverageFPS;
+			Note(FString::Printf(TEXT("LOOK corner %d frame rate %.0f, hero at height %.0f"), i + 1, GAverageFPS, Hero()->GetActorLocation().Z));
+			Check(!Hero()->IsDead() && Hero()->GetCharacterMovement() && !Hero()->GetCharacterMovement()->IsFalling(), FString::Printf(TEXT("corner %d has ground to stand on"), i + 1));
+			Shot(FString::Printf(TEXT("L_2_corner%d"), i + 1));
+		});
+	}
+	Add(TEXT("Zone look: to the contact"), 0.5f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		const APWContactNPC* Contact = Mode ? Mode->GetZoneContact() : nullptr;
+		if (!Contact || !Hero()) { return; }
+		TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 320.f - FVector(0.f, 0.f, 60.f));
+		if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(-4.f, (-Contact->GetActorForwardVector()).Rotation().Yaw, 0.f)); }
+	});
+	Add(TEXT("Zone look: the contact"), 2.f, [this]() { Shot(TEXT("L_3_contact")); });
+	Add(TEXT("Zone look: a job"), 1.f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		const APWContactNPC* Contact = Mode ? Mode->GetZoneContact() : nullptr;
+		if (!Contact || !Hero()) { return; }
+		TeleportHero(Contact->GetActorLocation() + Contact->GetActorForwardVector() * 170.f - FVector(0.f, 0.f, 60.f));
+	});
+	Add(TEXT("Zone look: the job"), 1.2f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		if (!Mode || !Hero() || !Mode->GetZoneContact()) { return; }
+		Mode->TryInteract(Hero());
+		Check(Mode->GetMissionState() == EPWMissionState::Active, FString::Printf(TEXT("the contact has a job to give (%s)"), *Mode->GetMissionObjectiveText()));
+		Mode->AbandonMission();
+		Hero()->EndTalk();
+	});
+	Add(TEXT("Zone look: to the stop"), 0.6f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		const FPWZoneAnchor* Spot = Mode ? Mode->FindZoneAnchor(FName(TEXT("Arrive"))) : nullptr;
+		if (Spot && Hero()) { TeleportHero(Spot->Location + FVector(0.f, 0.f, 30.f)); }
+	});
+	Add(TEXT("Zone look: the stop"), 1.5f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		Check(Mode && Hero() && Mode->FindStopInRange(Hero()) != nullptr, TEXT("standing where they arrived, the hero is offered the line back"));
+		Shot(TEXT("L_4_stop"));
+	});
+	Add(TEXT("Zone look: done"), 0.6f, [this]() {});
+}
+
 void UPWSelfTestSubsystem::AddZoneProbeSteps()
 {
 	UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(GetWorld());
@@ -8267,6 +8367,16 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 				if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(-6.f, 0.f, 0.f)); }
 			});
 			Add(TEXT("Zone probe: the yard, seen"), 1.2f, [this]() { Shot(TEXT("Z_1_junction_yard")); });
+			Add(TEXT("Zone probe: the map"), 0.5f, [this]() { if (Hero()) { Hero()->SetMapOpen(true); } });
+			Add(TEXT("Zone probe: the map, seen"), 0.6f, [this]() { Shot(TEXT("Z_1_junction_map")); });
+			Add(TEXT("Zone probe: the map, read"), 0.4f, [this]()
+			{
+				const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+				const APWHUD* HUD = PC ? Cast<APWHUD>(PC->GetHUD()) : nullptr;
+				// Three gang corners, two contacts, the stop and the signal mast.
+				Check(HUD && HUD->GetLastMapMarkers() >= 7, FString::Printf(TEXT("the map shows the junction's corners, contacts, stop and landmark (%d markers)"), HUD ? HUD->GetLastMapMarkers() : 0));
+				if (Hero()) { Hero()->SetMapOpen(false); }
+			});
 			Add(TEXT("Zone probe: far above"), 0.5f, [this]() { if (Hero()) { Hero()->SetActorLocation(FVector(-3000.f, 0.f, 7000.f), false, nullptr, ETeleportType::TeleportPhysics); } });
 			Add(TEXT("Zone probe: the ceiling"), 0.6f, [this]()
 			{

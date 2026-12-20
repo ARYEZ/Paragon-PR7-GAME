@@ -14,6 +14,7 @@
 #include "Characters/PWPlayerCharacter.h"
 #include "Game/PWContactNPC.h"
 #include "Game/PWGameMode.h"
+#include "Game/PWZones.h"
 #include "Game/PWPlayerState.h"
 #include "GAS/PWGameplayAbility.h"
 #include "Engine/Canvas.h"
@@ -2066,6 +2067,13 @@ void APWHUD::DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, cons
 			Pins.Add({ Stop->GetActorLocation(), FString::Printf(TEXT("LINE TO %s"), *Stop->GetDestinationName().ToUpper()), PR7Orange, 0 });
 		}
 	}
+	for (const FPWZoneAnchor& Spot : GM->GetZoneAnchors())
+	{
+		if (Spot.Kind == EPWAnchorKind::Landmark && !Spot.Label.IsEmpty())
+		{
+			Pins.Add({ Spot.Location, Spot.Label, FLinearColor(0.4f, 0.9f, 1.f), 0 });
+		}
+	}
 	if (GM->HasEvent() || GM->GetEventMonster())
 	{
 		Pins.Add({ GM->GetEventLocation(), GM->IsRiftOpen() ? TEXT("RIFT") : GM->IsRobbery() ? TEXT("ROBBERY") : GM->IsMonsterEvent() ? TEXT("GIANT MONSTER") : TEXT("STREET EVENT"), FLinearColor(1.f, 0.55f, 0.15f), 2 });
@@ -2088,7 +2096,7 @@ void APWHUD::DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, cons
 
 	const float Size = FMath::Min(Canvas->ClipY - 302.f, 480.f); // (ends above the second power tray on a 720-line screen)
 	const float X = (Canvas->ClipX - Size) * 0.5f, Y = 78.f;
-	DrawScreen(X - 12.f, Y - 42.f, Size + 24.f, Size + 88.f, TEXT("City map"));
+	DrawScreen(X - 12.f, Y - 42.f, Size + 24.f, Size + 88.f, GM->IsCityZone() ? FString(TEXT("City map")) : GM->GetZoneName() + TEXT(" map"));
 	DrawRect(PR7Hex(0x151217), X, Y, Size, Size); // the family's widget grey
 
 	// A faint grid every 20 m, so distances can be judged.

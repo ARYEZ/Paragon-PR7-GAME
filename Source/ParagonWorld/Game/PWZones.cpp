@@ -40,6 +40,47 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 		Junction.SafeArrival = FName(TEXT("Yard"));
 		Junction.Arrivals = { FName(TEXT("Platform")), FName(TEXT("Yard")) };
 		Junction.Connections.Add({ FName(TEXT("Platform")), EPWAnchorKind::Station, CityId, CityStation });
+		Junction.Connections.Add({ FName(TEXT("PlatformNorth")), EPWAnchorKind::Station, FName(TEXT("Rimewatch")), FName(TEXT("Arrive")) });
+		Junction.Connections.Add({ FName(TEXT("PlatformSouth")), EPWAnchorKind::Station, FName(TEXT("Halcyon")), FName(TEXT("Arrive")) });
+		Junction.Arrivals.Add(FName(TEXT("PlatformNorth")));
+		Junction.Arrivals.Add(FName(TEXT("PlatformSouth")));
+
+		// Places that are a pack's own level, opened as it is: the game finds the ground, the gang corners and a place
+		// for a contact by itself. Each needs its pack, and is left off the line without it.
+		FPWZoneDef& Rime = Zones.AddDefaulted_GetRef();
+		Rime.ZoneId = FName(TEXT("Rimewatch"));
+		Rime.DisplayName = TEXT("Rimewatch Cove");
+		Rime.Map = TEXT("/Game/InfinityBladeIceLands/Maps/FrozenCove");
+		Rime.Builder = APWZoneMapBuilder::StaticClass();
+		Rime.RequiredPacks = { TEXT("/Game/InfinityBladeIceLands") };
+		Rime.MinLevel = 5;
+		Rime.MaxLevel = 20;
+		Rime.SafeArrival = FName(TEXT("Arrive"));
+		Rime.Arrivals = { FName(TEXT("Arrive")) };
+		Rime.Connections.Add({ FName(TEXT("Arrive")), EPWAnchorKind::Station, FName(TEXT("Junction")), FName(TEXT("PlatformNorth")) });
+		Rime.AutoGangs = 4;
+		Rime.GangLabels = { TEXT("THE FROZEN STAIR"), TEXT("THE WHALEBONE CAMP"), TEXT("THE BLUE HOLLOW"), TEXT("THE SHELF") };
+		Rime.GangTags = { FName(TEXT("Hollow")), FName(TEXT("Scrap")), FName(TEXT("Hollow")), FName(TEXT("Gilt")) };
+		Rime.ContactName = TEXT("Warden Sigrun Hale");
+
+		FPWZoneDef& Halcyon = Zones.AddDefaulted_GetRef();
+		Halcyon.ZoneId = FName(TEXT("Halcyon"));
+		Halcyon.DisplayName = TEXT("Halcyon Heights");
+		Halcyon.Map = TEXT("/Game/UtopianCity/Maps/UtopianCityDemoMap");
+		Halcyon.Builder = APWZoneMapBuilder::StaticClass();
+		Halcyon.RequiredPacks = { TEXT("/Game/UtopianCity") };
+		Halcyon.MinLevel = 8;
+		Halcyon.MaxLevel = 25;
+		Halcyon.SafeArrival = FName(TEXT("Arrive"));
+		Halcyon.Arrivals = { FName(TEXT("Arrive")) };
+		Halcyon.Connections.Add({ FName(TEXT("Arrive")), EPWAnchorKind::Station, FName(TEXT("Junction")), FName(TEXT("PlatformSouth")) });
+		Halcyon.AutoGangs = 4;
+		Halcyon.GangLabels = { TEXT("THE GLASS PROMENADE"), TEXT("THE LOWER CONCOURSE"), TEXT("THE SKYBRIDGE"), TEXT("THE FOUNTAIN COURT") };
+		Halcyon.GangTags = { FName(TEXT("Gilt")), FName(TEXT("Scrap")), FName(TEXT("Gilt")), FName(TEXT("Hollow")) };
+		Halcyon.ContactName = TEXT("Concierge Ilyas Thorne");
+		Halcyon.bHasStart = true;
+		Halcyon.Start = FVector(2258.f, 4568.f, 2510.f);
+		Halcyon.Reach = 12000.f;
 
 		// Never on the map: a zone whose pack is not installed, for checking that travel refuses it cleanly.
 		FPWZoneDef& Absent = Zones.AddDefaulted_GetRef();
