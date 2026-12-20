@@ -1,4 +1,5 @@
 #include "UI/PWHUD.h"
+#include "Actors/PWZoneBuilder.h"
 #include "Actors/PWHostage.h"
 #include "GAS/PWPlayerPowers.h"
 #include "AI/PWEnemyAIController.h"
@@ -250,6 +251,22 @@ void APWHUD::DrawHUD()
 	else
 	{
 		DrawKeyed(TEXT("[H] Controls"), 24.f, Canvas->ClipY - 28.f, PR7Hex(0xE8E8EA, 0.8f), SmallFont());
+	}
+	if (GM)
+	{
+		// Over everything: the card that hides a change of zone until the hero stands on solid ground.
+		FString Where;
+		const float Cover = GM->GetTravelCover(Where);
+		if (Cover > 0.f)
+		{
+			const float Mid = Canvas->ClipX * 0.5f, Y = Canvas->ClipY * 0.42f;
+			float TW = 0.f, TH = 0.f;
+			GetTextSize(Where, TW, TH, EPWFace::Title, 1.6f);
+			DrawRect(PR7Screen(Cover), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+			DrawRect(PR7Hex(0xF4353A, Cover), Mid - FMath::Max(TW * 0.5f + 40.f, 180.f), Y - 6.f, FMath::Max(TW + 80.f, 360.f), 2.f);
+			DrawTextCentered(Where, Mid, Y, PR7Hex(0xE8E8EA, Cover), 1.6f, EPWFace::Title);
+			DrawTextCentered(TEXT("Travelling"), Mid, Y + TH + 6.f, PR7Hex(0xFF7A1A, Cover), 1.f, EPWFace::Medium);
+		}
 	}
 
 	if (bScaled)
@@ -1203,6 +1220,11 @@ void APWHUD::DrawInteractPrompt(const APWPlayerCharacter* Hero, const APWGameMod
 		{
 			DrawPrompt(Crate->IsBomb() ? TEXT("[E] Defuse the bomb") : TEXT("[E] Search the stolen crate"), CX, CY, Gold);
 		}
+		return;
+	}
+	if (const APWTransitStop* Stop = GM->FindStopInRange(Hero))
+	{
+		DrawPrompt(FString::Printf(TEXT("[E] Take the line to %s"), *Stop->GetDestinationName()), Canvas->ClipX * 0.5f, Canvas->ClipY * 0.62f, PR7Orange);
 		return;
 	}
 	if (const APWMissionDoor* Door = GM->FindDoorInRange(Hero))

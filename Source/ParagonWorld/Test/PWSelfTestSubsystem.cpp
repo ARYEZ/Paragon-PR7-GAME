@@ -31,6 +31,9 @@
 #include "Game/PWContactNPC.h"
 #include "Game/PWGameMode.h"
 #include "Game/PWPlayerState.h"
+#include "Game/PWSaveGame.h"
+#include "Game/PWZones.h"
+#include "Actors/PWZoneBuilder.h"
 #include "GAS/PWCombatLibrary.h"
 #include "GAS/PWPlayerPowers.h"
 #include "GAS/PWAttributeSet.h"
@@ -404,7 +407,13 @@ void UPWSelfTestSubsystem::Tick(float DeltaTime)
 		}
 		bBuilt = true;
 		OutDir = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("SelfTest"));
-		IFileManager::Get().DeleteDirectory(*OutDir, false, true);
+		// (The zone probe changes level as it goes: what it has written so far is kept.)
+		UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(GetWorld());
+		const bool bCarriedOn = Zones && Zones->ProbeStage > 0;
+		if (!bCarriedOn)
+		{
+			IFileManager::Get().DeleteDirectory(*OutDir, false, true);
+		}
 		IFileManager::Get().MakeDirectory(*OutDir, true);
 		float Warmup = 20.f;
 		FParse::Value(FCommandLine::Get(), TEXT("PWSelfTestWarmup="), Warmup);
@@ -424,6 +433,19 @@ void UPWSelfTestSubsystem::Tick(float DeltaTime)
 			Steps[0].Delay = Warmup;
 		}
 		Report = FString::Printf(TEXT("Paragon World self-test  map=%s%s"), *GetWorld()->GetMapName(), LINE_TERMINATOR);
+		if (bCarriedOn)
+		{
+			Report = Zones->ProbeReport + LINE_TERMINATOR + Report;
+			Passes = Zones->ProbePasses;
+			Fails = Zones->ProbeFails;
+			if (Steps.Num() > 0) { Steps[0].Delay = 3.f; }
+		}
+	}
+
+	// Nothing is judged while a change of zone is under way.
+	if (GM() && (GM()->IsArriving() || GM()->IsDeparting()))
+	{
+		return;
 	}
 
 	// Keep the crosshair on the current target.
@@ -441,6 +463,16 @@ void UPWSelfTestSubsystem::Tick(float DeltaTime)
 
 	if (!Steps.IsValidIndex(StepIndex))
 	{
+		if (UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(GetWorld()))
+		{
+			// The zone probe between two of its stages: the next level is on its way, and picks the run up again.
+			if (Zones->ProbeStage > 0 && Zones->ProbeStage < 5)
+			{
+				StepTimer += DeltaTime;
+				if (StepTimer < 40.f) { return; }
+				Check(false, FString::Printf(TEXT("the change of level after stage %d happened"), Zones->ProbeStage - 1));
+			}
+		}
 		Finish();
 		return;
 	}
@@ -462,6 +494,12 @@ void UPWSelfTestSubsystem::Tick(float DeltaTime)
 		}
 		Flush();
 		++StepIndex;
+		if (UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(GetWorld()))
+		{
+			Zones->ProbeReport = Report;
+			Zones->ProbePasses = Passes;
+			Zones->ProbeFails = Fails;
+		}
 	}
 }
 
@@ -474,6 +512,12 @@ void UPWSelfTestSubsystem::BuildSteps()
 	const TSubclassOf<UPWGameplayAbility> Bolt = UPWAbility_MindBolt::StaticClass();
 	const TSubclassOf<UPWGameplayAbility> Lance = UPWAbility_PsionicLance::StaticClass();
 	const TSubclassOf<UPWGameplayAbility> Burst = UPWAbility_KineticBurst::StaticClass();
+
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWZoneProbe")))
+	{
+		AddZoneProbeSteps();
+		return;
+	}
 
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWSaveProbe")))
 	{
@@ -7644,6 +7688,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 	});
 
 	AddDoorSteps();
+	AddZoneChecks();
 
 	Add(TEXT("Done"), 1.5f, [this]() {});
 }
@@ -8027,4 +8072,214 @@ void UPWSelfTestSubsystem::AddDoorSteps()
 		}
 		Check(APWEnemyAIController::GetTotalWatches() > 0, FString::Printf(TEXT("Villains turn to watch a hero who comes near but not near enough to fight (%d times this run)"), APWEnemyAIController::GetTotalWatches()));
 	});
+}
+
+// ---------------------------------------------------------------------------
+// Zones
+// ---------------------------------------------------------------------------
+
+void UPWSelfTestSubsystem::AddZoneChecks()
+{
+	Add(TEXT("Zones: the list and the city's stop"), 1.f, [this]()
+	{
+		UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(GetWorld());
+		APWGameMode* Mode = GM();
+		if (!Zones || !Mode) { Check(false, TEXT("Zones: the zone list exists")); return; }
+		const FPWZoneDef* City = UPWZoneSubsystem::Find(UPWZoneSubsystem::CityId);
+		const FPWZoneDef* Junction = UPWZoneSubsystem::Find(FName(TEXT("Junction")));
+		Check(City && Junction && Junction->Builder && Mode->IsCityZone(), TEXT("Zones: the city and Kestrel Junction are on the list, and this is the city"));
+		// Every way out of every zone leads to a spot its far end promises.
+		int32 Ways = 0, Sound = 0;
+		TSet<FName> Ids;
+		for (const FPWZoneDef& Def : UPWZoneSubsystem::All())
+		{
+			Ids.Add(Def.ZoneId);
+			for (const FPWZoneConnection& Way : Def.Connections)
+			{
+				const FPWZoneDef* Far = UPWZoneSubsystem::Find(Way.ToZone);
+				++Ways;
+				Sound += (Far && Far->Arrivals.Contains(Way.ToAnchor) && Def.Arrivals.Contains(Way.FromAnchor) && Far->Arrivals.Contains(Far->SafeArrival)) ? 1 : 0;
+			}
+		}
+		Check(Ways >= 2 && Sound == Ways && Ids.Num() == UPWZoneSubsystem::All().Num(), FString::Printf(TEXT("Zones: every zone has its own name and all %d ways between them lead somewhere (%d do)"), Ways, Sound));
+		const FPWZoneAnchor* Station = Mode->FindZoneAnchor(UPWZoneSubsystem::CityStation);
+		const APWTransitStop* Stop = Mode->FindStop(UPWZoneSubsystem::CityStation);
+		FHitResult Ground;
+		const bool bGround = Station && GetWorld()->LineTraceSingleByChannel(Ground, Station->Location + FVector(0, 0, 200), Station->Location - FVector(0, 0, 300), ECC_WorldStatic);
+		Check(Station && Stop && bGround, FString::Printf(TEXT("Zones: the city has a stop on the line, standing on solid ground (%s)"), Station ? *Station->Location.ToCompactString() : TEXT("none")));
+		Check(Stop && Stop->GetToZone() == FName(TEXT("Junction")) && Stop->GetDestinationName() == TEXT("Kestrel Junction"), TEXT("Zones: the city's stop leads to Kestrel Junction"));
+		FString Why;
+		Check(!Zones->Preflight(FName(TEXT("ProbeAbsent")), FName(TEXT("Nowhere")), Why) && Why.Contains(TEXT("not installed")), FString::Printf(TEXT("Zones: a zone whose pack is missing is refused before leaving (\"%s\")"), *Why));
+		Check(!Zones->Preflight(FName(TEXT("Junction")), FName(TEXT("NoSuchStop")), Why) && !Zones->Preflight(FName(TEXT("Nowhere")), NAME_None, Why), TEXT("Zones: a stop or a zone that does not exist is refused before leaving"));
+		FString Title;
+		Check(!Mode->IsArriving() && !Mode->IsDeparting() && Mode->GetTravelCover(Title) == 0.f, TEXT("Zones: no travel card is up while the hero is simply in the city"));
+		// A hero from before there were zones has none saved: that reads as the city.
+		UPWSaveGame* Old = NewObject<UPWSaveGame>();
+		Check(Old->ZoneId.IsNone() && Old->DoorSpot.IsZero(), TEXT("Zones: a save from before zones has no zone and no door"));
+		const UPWSaveGame* Now = HeroState() ? HeroState()->MakeSnapshot() : nullptr;
+		Check(Now && Now->ZoneId == UPWZoneSubsystem::CityId && Now->HeroLevel == HeroState()->GetHeroLevel() && Now->Powers.Num() == HeroState()->GetPowers().Num(),
+			TEXT("Zones: the hero as carried between zones has their level, powers and the city as their zone"));
+	});
+}
+
+void UPWSelfTestSubsystem::AddZoneProbeSteps()
+{
+	UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(GetWorld());
+	const int32 Stage = Zones ? Zones->ProbeStage : 0;
+	const FName Junction(TEXT("Junction"));
+	const FName Platform(TEXT("Platform"));
+	auto Stats = [this]()
+	{
+		const APWPlayerState* PS = HeroState();
+		return PS ? FString::Printf(TEXT("level %d, influence %d, %d powers"), PS->GetHeroLevel(), PS->GetInfluence(), PS->GetPowers().Num()) : FString();
+	};
+	auto Board = [this](FName StopId, int32 NextStage)
+	{
+		APWGameMode* Mode = GM();
+		APWPlayerCharacter* H = Hero();
+		const APWTransitStop* Stop = Mode ? Mode->FindStop(StopId) : nullptr;
+		Check(Stop && H && Mode->FindStopInRange(H) == Stop, TEXT("standing at the stop, the hero is offered the line"));
+		Shot(FString::Printf(TEXT("Z_%d_at_the_stop"), NextStage));
+		if (UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(GetWorld())) { Z->ProbeStage = NextStage; }
+		if (Mode && H) { Mode->TryInteract(H); }
+		Check(Mode && Mode->IsDeparting(), TEXT("pressing E at the stop starts the trip"));
+	};
+	auto GoToStop = [this](FName StopId)
+	{
+		const APWTransitStop* Stop = GM() ? GM()->FindStop(StopId) : nullptr;
+		if (Stop) { TeleportHero(Stop->GetActorLocation() + Stop->GetActorRotation().RotateVector(FVector(0.f, -150.f, 0.f))); }
+	};
+
+	if (Stage == 0)
+	{
+		Add(TEXT("Zone probe: the city"), 8.f, [this, Stats, GoToStop]()
+		{
+			UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(GetWorld());
+			APWGameMode* Mode = GM();
+			if (!Z || !Mode || !HeroState()) { Check(false, TEXT("the zone list exists")); return; }
+			if (Mode) { Mode->CancelEvents(); }
+			Check(Mode->IsCityZone() && Z->Zone == UPWZoneSubsystem::CityId, TEXT("a hero with no zone saved starts in the city"));
+			HeroState()->AddInfluence(321);
+			Z->ProbeNote = Stats();
+			Note(FString::Printf(TEXT("ZONES setting out with %s, saving %s"), *Z->ProbeNote, APWPlayerState::IsSavingEnabled() ? TEXT("on") : TEXT("off")));
+			Check(!Mode->TravelTo(Hero(), FName(TEXT("ProbeAbsent")), FName(TEXT("Nowhere"))) && !Mode->IsDeparting(), TEXT("a zone whose pack is missing is refused and the hero stays put"));
+			GoToStop(UPWZoneSubsystem::CityStation);
+		});
+		Add(TEXT("Zone probe: boarding in the city"), 1.5f, [this, Board]() { Board(UPWZoneSubsystem::CityStation, 1); });
+		return;
+	}
+	if (Stage == 1 || Stage == 2)
+	{
+		Add(TEXT("Zone probe: Kestrel Junction"), 3.f, [this, Stats, Stage, Junction, Platform]()
+		{
+			UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(GetWorld());
+			APWGameMode* Mode = GM();
+			APWPlayerCharacter* H = Hero();
+			if (!Z || !Mode || !H) { Check(false, TEXT("arrived")); return; }
+			const FPWZoneAnchor* Spot = Mode->FindZoneAnchor(Platform);
+			const float Off = Spot ? FVector::Dist2D(H->GetActorLocation(), Spot->Location) : -1.f;
+			Check(Mode->GetZoneId() == Junction && Z->Zone == Junction && Z->Anchor == Platform, Stage == 1 ? TEXT("the line from the city ends at Kestrel Junction") : TEXT("a hero saved at the junction is sent back there when the game starts"));
+			Check(Spot && Off >= 0.f && Off < 150.f && Mode->GetArrivalFallbacks() == 0, FString::Printf(TEXT("the hero stands at the platform (%.0f cm off)"), Off));
+			Check(H->GetCharacterMovement()->IsMovingOnGround() && !Mode->IsArriving(), TEXT("on solid ground, with control back"));
+			Check(Stats() == Z->ProbeNote, FString::Printf(TEXT("level, influence and powers came along (%s)"), *Stats()));
+			if (Stage == 1) { Check(Z->LastStation == UPWZoneSubsystem::CityStation, TEXT("the stop last used is remembered apart from where the hero is")); }
+			Shot(FString::Printf(TEXT("Z_%d_junction_platform"), Stage));
+		});
+		if (Stage == 1)
+		{
+			Add(TEXT("Zone probe: the yard"), 6.f, [this]()
+			{
+				APWGameMode* Mode = GM();
+				Check(Mode && Mode->CountZoneVillains() >= 3, FString::Printf(TEXT("a gang lives in the yard (%d villains)"), Mode ? Mode->CountZoneVillains() : 0));
+				extern ENGINE_API float GAverageFPS;
+				Note(FString::Printf(TEXT("ZONES junction frame rate %.0f"), GAverageFPS));
+				TeleportHero(FVector(-600.f, 0.f, 0.f));
+				if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(-6.f, 0.f, 0.f)); }
+			});
+			Add(TEXT("Zone probe: the yard, seen"), 1.2f, [this]() { Shot(TEXT("Z_1_junction_yard")); });
+			Add(TEXT("Zone probe: far above"), 0.5f, [this]() { if (Hero()) { Hero()->SetActorLocation(FVector(0.f, 0.f, 7000.f), false, nullptr, ETeleportType::TeleportPhysics); } });
+			Add(TEXT("Zone probe: the ceiling"), 0.6f, [this]()
+			{
+				const float Z = Hero() ? Hero()->GetActorLocation().Z : 0.f;
+				Check(Z < 2800.f, FString::Printf(TEXT("a hero put far above the yard is held under its ceiling (at %.0f)"), Z));
+				if (Hero()) { Hero()->SetActorLocation(FVector(5200.f, 0.f, 300.f), false, nullptr, ETeleportType::TeleportPhysics); }
+			});
+			Add(TEXT("Zone probe: the edge"), 0.6f, [this]()
+			{
+				const float X = Hero() ? Hero()->GetActorLocation().X : 0.f;
+				Check(X < 3000.f, FString::Printf(TEXT("a hero put outside the yard is brought back inside its edge (at %.0f)"), X));
+				if (Hero()) { Hero()->SetActorLocation(FVector(0.f, 0.f, -900.f), false, nullptr, ETeleportType::TeleportPhysics); }
+			});
+			Add(TEXT("Zone probe: under the world"), 0.8f, [this, Junction]()
+			{
+				const FPWZoneAnchor* Yard = GM() ? GM()->FindZoneAnchor(FName(TEXT("Yard"))) : nullptr;
+				const float Off = (Yard && Hero()) ? FVector::Dist2D(Hero()->GetActorLocation(), Yard->Location) : -1.f;
+				Check(Off >= 0.f && Off < 150.f && Hero()->GetActorLocation().Z > 0.f, FString::Printf(TEXT("a hero under the world is stood back on the yard's safe spot (%.0f cm off)"), Off));
+				UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(GetWorld());
+				if (!Z) { return; }
+				if (APWPlayerState::IsSavingEnabled())
+				{
+					// As if the game were closed here and started again: the save alone has to bring the hero back.
+					HeroState()->SaveProgress();
+					const UPWSaveGame* Saved = Cast<UPWSaveGame>(UGameplayStatics::LoadGameFromSlot(TEXT("ParagonHeroSelfTest"), 0));
+					Check(Saved && Saved->ZoneId == Junction && Saved->ArrivalAnchor == FName(TEXT("Platform")), TEXT("the save says the hero is at Kestrel Junction's platform"));
+					Z->ForgetSession();
+					Z->ProbeStage = 2;
+					UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/Lvl_City")));
+				}
+				else
+				{
+					Note(TEXT("ZONES saving is off: the restart check is skipped (run with -PWSelfTestSave for it)"));
+					Z->ProbeStage = 3;
+					GM()->SelfTestTrip(Junction, FName(TEXT("NoSuchStop")));
+				}
+			});
+		}
+		else
+		{
+			Add(TEXT("Zone probe: a ticket to nowhere"), 1.f, [this, Junction]()
+			{
+				if (UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(GetWorld())) { Z->ProbeStage = 3; }
+				if (GM()) { GM()->SelfTestTrip(Junction, FName(TEXT("NoSuchStop"))); }
+			});
+		}
+		return;
+	}
+	if (Stage == 3)
+	{
+		Add(TEXT("Zone probe: a ticket to nowhere, arrived"), 3.f, [this, Stats, Junction, GoToStop, Platform]()
+		{
+			UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(GetWorld());
+			APWGameMode* Mode = GM();
+			if (!Z || !Mode || !Hero()) { Check(false, TEXT("arrived")); return; }
+			const FPWZoneAnchor* Yard = Mode->FindZoneAnchor(FName(TEXT("Yard")));
+			const float Off = Yard ? FVector::Dist2D(Hero()->GetActorLocation(), Yard->Location) : -1.f;
+			Check(Mode->GetZoneId() == Junction && Mode->GetArrivalFallbacks() == 1 && Off >= 0.f && Off < 150.f, FString::Printf(TEXT("an arrival spot that does not exist puts the hero on the zone's safe spot (%.0f cm off)"), Off));
+			Check(Z->Zone == Junction && Z->Anchor == FName(TEXT("Yard")) && Stats() == Z->ProbeNote, TEXT("and that spot, with the hero unchanged, is what is remembered"));
+			GoToStop(Platform);
+		});
+		Add(TEXT("Zone probe: boarding at the junction"), 1.5f, [this, Board, Platform]() { Board(Platform, 4); });
+		return;
+	}
+	Add(TEXT("Zone probe: back in the city"), 3.f, [this, Stats]()
+	{
+		UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(GetWorld());
+		APWGameMode* Mode = GM();
+		if (!Z || !Mode || !Hero()) { Check(false, TEXT("arrived")); return; }
+		const FPWZoneAnchor* Station = Mode->FindZoneAnchor(UPWZoneSubsystem::CityStation);
+		const float Off = Station ? FVector::Dist2D(Hero()->GetActorLocation(), Station->Location) : -1.f;
+		Check(Mode->IsCityZone() && Z->Zone == UPWZoneSubsystem::CityId && Off >= 0.f && Off < 200.f, FString::Printf(TEXT("the line back ends at the city's stop (%.0f cm off)"), Off));
+		Check(Hero()->GetCharacterMovement()->IsMovingOnGround() && Stats() == Z->ProbeNote, FString::Printf(TEXT("the hero is on the ground and unchanged (%s)"), *Stats()));
+		Check(Z->LastStation == FName(TEXT("Platform")), TEXT("the stop last used is the junction's"));
+		// The door a hero goes in by is remembered until they come out.
+		Z->RememberDoor(FName(TEXT("a test door")), FVector(10.f, 20.f, 30.f));
+		UPWSaveGame* Kept = HeroState() ? HeroState()->MakeSnapshot() : nullptr;
+		Check(Kept && Kept->DoorZone == UPWZoneSubsystem::CityId && Kept->DoorSpot.Equals(FVector(10.f, 20.f, 30.f)) && Kept->DoorMission == FName(TEXT("a test door")), TEXT("a hero behind a door is saved with the zone and the spot of that door"));
+		Z->ForgetDoor();
+		Kept = HeroState() ? HeroState()->MakeSnapshot() : nullptr;
+		Check(Kept && Kept->DoorZone.IsNone() && Kept->DoorSpot.IsZero(), TEXT("and without it once they are out"));
+		Shot(TEXT("Z_4_back_in_the_city"));
+		Z->ProbeStage = 5;
+	});
+	Add(TEXT("Done"), 1.5f, [this]() {});
 }

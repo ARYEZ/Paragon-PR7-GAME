@@ -49,4 +49,13 @@ public:
 	/** Parallel arrays: power class name, and its slotted enhancements as digits ("012"). */
 	UPROPERTY() TArray<FString> EnhancedPowers;
 	UPROPERTY() TArray<FString> EnhancementSlots;
+	/** The zone the hero last arrived in, and the spot there. None means the city (every save from before zones). */
+	UPROPERTY() FName ZoneId;
+	UPROPERTY() FName ArrivalAnchor;
+	UPROPERTY() FName LastStation;
+	/** The outdoor door the hero went in by, while they are inside: a hero saved inside comes back at that door. */
+	UPROPERTY() FName DoorZone;
+	UPROPERTY() FName DoorAnchor;
+	UPROPERTY() FName DoorMission;
+	UPROPERTY() FVector DoorSpot = FVector::ZeroVector;
 };

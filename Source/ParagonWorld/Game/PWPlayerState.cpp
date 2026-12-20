@@ -1,4 +1,5 @@
 #include "Game/PWPlayerState.h"
+#include "Game/PWZones.h"
 #include "Core/PWSound.h"
 #include "Core/PWAssetSettings.h"
 #include "UI/PWHUD.h"
@@ -573,7 +574,17 @@ void APWPlayerState::SaveProgress() const
 	{
 		return;
 	}
+	UGameplayStatics::SaveGameToSlot(MakeSnapshot(), PWSaveSlot, 0);
+}
+
+UPWSaveGame* APWPlayerState::MakeSnapshot() const
+{
 	UPWSaveGame* Save = NewObject<UPWSaveGame>();
+	// Where the hero is, and the door they are behind, live with the zones.
+	if (const UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(this))
+	{
+		Zones->WriteTo(Save);
+	}
 	Save->HeroLevel = HeroLevel;
 	Save->XP = XP;
 	Save->UnspentPicks = UnspentPicks;
@@ -626,16 +637,26 @@ void APWPlayerState::SaveProgress() const
 			Save->Powers.Add(FSoftClassPath(Power.Get()));
 		}
 	}
-	UGameplayStatics::SaveGameToSlot(Save, PWSaveSlot, 0);
+	return Save;
 }
 
 bool APWPlayerState::LoadProgress()
 {
-	if (!IsSavingEnabled() || !UGameplayStatics::DoesSaveGameExist(PWSaveSlot, 0))
+	// A hero who has just changed zones is the one who left the last level, whether or not saving is on.
+	UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(this);
+	const UPWSaveGame* Save = Zones ? Zones->TakeCarriedHero() : nullptr;
+	if (!Save)
 	{
-		return false;
+		if (!IsSavingEnabled() || !UGameplayStatics::DoesSaveGameExist(PWSaveSlot, 0))
+		{
+			return false;
+		}
+		Save = Cast<UPWSaveGame>(UGameplayStatics::LoadGameFromSlot(PWSaveSlot, 0));
+		if (Save && Zones && !Zones->bReadSave)
+		{
+			Zones->ReadFrom(Save);
+		}
 	}
-	const UPWSaveGame* Save = Cast<UPWSaveGame>(UGameplayStatics::LoadGameFromSlot(PWSaveSlot, 0));
 	if (!Save)
 	{
 		return false;

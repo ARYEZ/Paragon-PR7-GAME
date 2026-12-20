@@ -5,6 +5,8 @@
 #include "Actors/PWCityLook.h"
 #include "Actors/PWInterior.h"
 #include "Actors/PWMissionDoor.h"
+#include "Actors/PWZoneBuilder.h"
+#include "Game/PWSaveGame.h"
 #include "Characters/PWAllyCharacter.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
@@ -140,11 +142,46 @@ void APWGameMode::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// Which zone this level is, and whether the hero has just travelled here.
+	UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(this);
+	ZoneId = FName(*UGameplayStatics::ParseOption(OptionsString, TEXT("zone")));
+	if (!UPWZoneSubsystem::Find(ZoneId))
+	{
+		ZoneId = UPWZoneSubsystem::CityId;
+	}
+	const FName WantedAnchor(*UGameplayStatics::ParseOption(OptionsString, TEXT("arrive")));
+	const bool bTrip = Zones && Zones->bTravelling && Zones->PendingZone == ZoneId;
+
 	PinCharacterAssets();
+	if (!IsCityZone())
+	{
+		BeginZone(WantedAnchor);
+		return;
+	}
 	for (TActorIterator<APlayerStart> It(GetWorld()); It; ++It)
 	{
 		InteriorSlot = FVector(It->GetActorLocation().X, It->GetActorLocation().Y, 0.f);
+		FPWZoneAnchor& Start = ZoneAnchors.AddDefaulted_GetRef();
+		Start.AnchorId = UPWZoneSubsystem::CityStart;
+		FindSolidGround(It->GetActorLocation(), Start.Location);
+		Start.Facing = It->GetActorRotation();
 		break;
+	}
+	// (After the fourth contact, so that the streets are laid out exactly as they were before there was a line.)
+	FTimerHandle StationHandle;
+	GetWorldTimerManager().SetTimer(StationHandle, this, &APWGameMode::SpawnCityStation, 4.2f, false);
+	if (bTrip)
+	{
+		BeginArrival(WantedAnchor.IsNone() ? UPWZoneSubsystem::CityStart : WantedAnchor);
+	}
+	else
+	{
+		if (Zones)
+		{
+			Zones->ClearTrip();
+		}
+		FTimerHandle ResumeHandle;
+		GetWorldTimerManager().SetTimer(ResumeHandle, this, &APWGameMode::ResumeSavedZone, 0.3f, false);
 	}
 	InteriorSlot.Z = -APWInterior::Depth;
 	ExpandNavigation();
@@ -247,6 +284,10 @@ void APWGameMode::CloseInterior()
 	{
 		Interior->Destroy();
 		Interior = nullptr;
+		if (UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(this))
+		{
+			Zones->ForgetDoor();
+		}
 	}
 }
 
@@ -608,6 +649,12 @@ bool APWGameMode::EnterInterior(APWPlayerCharacter* Player)
 	{
 		return false;
 	}
+	// Which door this was: the way back out, also for a hero who stops playing while inside.
+	if (UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(this))
+	{
+		Zones->RememberDoor(FName(*Interior->GetPlaceName()), StreetDoor.IsValid() ? StreetDoor->GetStandPoint() : Player->GetActorLocation());
+		if (const APWPlayerState* PS = Player->GetPlayerState<APWPlayerState>()) { PS->SaveProgress(); }
+	}
 	MoveHero(Player, Interior->GetEntry(), Interior->GetEntryRotation());
 	Interior->SetHeroInside(true);
 	// The name of the place across the screen as the picture comes up, with what there is to do here under it.
@@ -638,6 +685,11 @@ bool APWGameMode::LeaveInterior(APWPlayerCharacter* Player)
 	}
 	Interior->SetHeroInside(false);
 	MoveHero(Player, Feet, Facing);
+	if (UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(this))
+	{
+		Zones->ForgetDoor();
+		if (const APWPlayerState* PS = Player->GetPlayerState<APWPlayerState>()) { PS->SaveProgress(); }
+	}
 	return true;
 }
 
@@ -1472,6 +1524,12 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 			}
 			ObjectiveDone(TEXT("Hostage rescued"));
 		}
+		return;
+	}
+
+	if (const APWTransitStop* Stop = FindStopInRange(Player))
+	{
+		TravelTo(Player, Stop->GetToZone(), Stop->GetToAnchor(), Stop->GetAnchorId());
 		return;
 	}
 
@@ -2942,6 +3000,508 @@ void APWGameMode::StopLevelCinematics()
 		if (PC && PC->GetPawn() && PC->GetViewTarget() != PC->GetPawn())
 		{
 			PC->SetViewTarget(PC->GetPawn());
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Zones
+// ---------------------------------------------------------------------------
+
+FString APWGameMode::GetZoneName() const
+{
+	const FPWZoneDef* Def = UPWZoneSubsystem::Find(ZoneId);
+	return Def ? Def->DisplayName : FString();
+}
+
+const FPWZoneAnchor* APWGameMode::FindZoneAnchor(FName AnchorId) const
+{
+	for (const FPWZoneAnchor& Spot : ZoneAnchors)
+	{
+		if (Spot.AnchorId == AnchorId)
+		{
+			return &Spot;
+		}
+	}
+	return nullptr;
+}
+
+APWTransitStop* APWGameMode::FindStopInRange(const AActor* Player) const
+{
+	if (bArriving || bDeparting || IsHeroInside())
+	{
+		return nullptr;
+	}
+	for (const TWeakObjectPtr<APWTransitStop>& Stop : TransitStops)
+	{
+		if (Stop.IsValid() && Stop->IsInRange(Player))
+		{
+			return Stop.Get();
+		}
+	}
+	return nullptr;
+}
+
+APWTransitStop* APWGameMode::FindStop(FName AnchorId) const
+{
+	for (const TWeakObjectPtr<APWTransitStop>& Stop : TransitStops)
+	{
+		if (Stop.IsValid() && Stop->GetAnchorId() == AnchorId)
+		{
+			return Stop.Get();
+		}
+	}
+	return nullptr;
+}
+
+bool APWGameMode::FindSolidGround(const FVector& Near, FVector& OutFeet) const
+{
+	FHitResult Hit;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(PWZoneGround), false);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Near + FVector(0.f, 0.f, 200.f), Near - FVector(0.f, 0.f, 400.f), ECC_WorldStatic, Params))
+	{
+		OutFeet = Hit.ImpactPoint;
+		return true;
+	}
+	OutFeet = Near;
+	return false;
+}
+
+void APWGameMode::BeginZone(FName WantedAnchor)
+{
+	const FPWZoneDef* Def = UPWZoneSubsystem::Find(ZoneId);
+	APWPowerVisual::PreloadEffects();
+	PWSound::SetStreet(GetWorld());
+	if (IConsoleVariable* MotionBlur = IConsoleManager::Get().FindConsoleVariable(TEXT("r.MotionBlurQuality")))
+	{
+		MotionBlur->Set(0, ECVF_SetByGameSetting);
+	}
+
+	bool bBuilt = Def && Def->Builder;
+	for (int32 i = 0; Def && bBuilt && i < Def->RequiredPacks.Num(); ++i)
+	{
+		bBuilt = UPWZoneSubsystem::HasPack(Def->RequiredPacks[i]);
+	}
+	if (bBuilt)
+	{
+		ZoneBuilder = GetWorld()->SpawnActor<APWZoneBuilder>(Def->Builder, FTransform::Identity);
+		bBuilt = ZoneBuilder.IsValid() && ZoneBuilder->Build(*Def);
+	}
+	if (bBuilt)
+	{
+		ZoneAnchors = ZoneBuilder->GetAnchors();
+		SpawnZoneStops();
+		// Villains step out once the ground has been worked out for walking.
+		FTimerHandle GangsHandle;
+		GetWorldTimerManager().SetTimer(GangsHandle, this, &APWGameMode::SpawnZoneGangs, 4.f, false);
+		GetWorldTimerManager().SetTimer(ZoneEdgeTimer, this, &APWGameMode::KeepInZone, 0.2f, true);
+	}
+	UE_LOG(LogParagonWorld, Display, TEXT("Zone %s built=%d anchors=%d stops=%d"), *ZoneId.ToString(), bBuilt ? 1 : 0, ZoneAnchors.Num(), TransitStops.Num());
+	BeginArrival(WantedAnchor.IsNone() && Def ? Def->SafeArrival : WantedAnchor);
+}
+
+void APWGameMode::SpawnZoneStops()
+{
+	const FPWZoneDef* Def = UPWZoneSubsystem::Find(ZoneId);
+	for (int32 i = 0; Def && i < Def->Connections.Num(); ++i)
+	{
+		const FPWZoneConnection& Way = Def->Connections[i];
+		const FPWZoneAnchor* Spot = FindZoneAnchor(Way.FromAnchor);
+		if (!Spot || FindStop(Way.FromAnchor))
+		{
+			continue;
+		}
+		// Beside the spot, not on it: the spot is where a hero arrives.
+		const FVector Where = Spot->Location + Spot->Facing.RotateVector(FVector(0.f, 190.f, 0.f));
+		if (APWTransitStop* Stop = GetWorld()->SpawnActor<APWTransitStop>(APWTransitStop::StaticClass(), FTransform(Spot->Facing, Where)))
+		{
+			Stop->Setup(Way.FromAnchor, Way.ToZone, Way.ToAnchor);
+			TransitStops.Add(Stop);
+		}
+	}
+}
+
+void APWGameMode::SpawnZoneGangs()
+{
+	for (const FPWZoneAnchor& Spot : ZoneAnchors)
+	{
+		if (Spot.Kind != EPWAnchorKind::GangSpot)
+		{
+			continue;
+		}
+		const EPWFaction Gang = Spot.Tag == FName(TEXT("Gilt")) ? EPWFaction::Gilt : Spot.Tag == FName(TEXT("Hollow")) ? EPWFaction::Hollow : EPWFaction::Scrap;
+		const FTransform At(Spot.Facing, Spot.Location + FVector(0.f, 0.f, 20.f));
+		if (APWEnemySpawnGroup* Group = GetWorld()->SpawnActorDeferred<APWEnemySpawnGroup>(APWEnemySpawnGroup::StaticClass(), At, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Group->SetupIndoor(nullptr, FText::FromString(GetZoneName()), Gang, 260.f);
+			Group->FinishSpawning(At);
+			Group->SpawnGroup();
+			ZoneGangs.Add(Group);
+		}
+	}
+	UE_LOG(LogParagonWorld, Display, TEXT("Zone %s gangs=%d villains=%d"), *ZoneId.ToString(), ZoneGangs.Num(), CountZoneVillains());
+}
+
+int32 APWGameMode::CountZoneVillains() const
+{
+	int32 Sum = 0;
+	for (const TWeakObjectPtr<APWEnemySpawnGroup>& Group : ZoneGangs)
+	{
+		Sum += Group.IsValid() ? Group->GetMembers().Num() : 0;
+	}
+	return Sum;
+}
+
+void APWGameMode::SpawnCityStation()
+{
+	if (!IsCityZone() || FindZoneAnchor(UPWZoneSubsystem::CityStation))
+	{
+		return;
+	}
+	const APWContactNPC* First = nullptr;
+	for (TActorIterator<APWContactNPC> It(GetWorld()); It && !First; ++It)
+	{
+		First = *It;
+	}
+	FPWZoneAnchor Station;
+	Station.AnchorId = UPWZoneSubsystem::CityStation;
+	Station.Kind = EPWAnchorKind::Station;
+	FVector Quiet = FVector::ZeroVector;
+	if (First && FindQuietSpot(First, BreachContact.Get(), Quiet))
+	{
+		Station.Location = Quiet;
+		Station.Facing = FRotator(0.f, (First->GetActorLocation() - Quiet).Rotation().Yaw, 0.f);
+	}
+	else if (const FPWZoneAnchor* Start = FindZoneAnchor(UPWZoneSubsystem::CityStart))
+	{
+		// A level with no contact to measure from: a few steps from where heroes start.
+		Station.Facing = Start->Facing;
+		FindSolidGround(Start->Location + Start->Facing.RotateVector(FVector(500.f, 300.f, 0.f)), Station.Location);
+	}
+	else
+	{
+		return;
+	}
+	ZoneAnchors.Add(Station);
+	SpawnZoneStops();
+	UE_LOG(LogParagonWorld, Display, TEXT("Zone City station at %s stops=%d"), *Station.Location.ToCompactString(), TransitStops.Num());
+}
+
+void APWGameMode::ResumeSavedZone()
+{
+	UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(this);
+	APWPlayerCharacter* Hero = Cast<APWPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	if (!Zones || Zones->bResumed || !IsCityZone())
+	{
+		return;
+	}
+	if (!Hero)
+	{
+		FTimerHandle Again;
+		GetWorldTimerManager().SetTimer(Again, this, &APWGameMode::ResumeSavedZone, 0.3f, false);
+		return;
+	}
+	Zones->bResumed = true;
+	if (!Zones->bReadSave)
+	{
+		Zones->Zone = UPWZoneSubsystem::CityId;
+		Zones->Anchor = UPWZoneSubsystem::CityStart;
+		return;
+	}
+	const FName SavedZone = Zones->Zone;
+	const FName SavedAnchor = Zones->Anchor;
+	if (Zones->DoorZone == UPWZoneSubsystem::CityId && !Zones->DoorSpot.IsZero())
+	{
+		// Saved while inside: the job is not kept, so the hero is back at the door they went in by.
+		FVector Feet;
+		if (FindSolidGround(Zones->DoorSpot, Feet))
+		{
+			MoveHero(Hero, Feet, Hero->GetActorRotation());
+			ShowMessage(TEXT("You are back at the door you went in by. Ask your contact for the job again."), FLinearColor(1.f, 0.85f, 0.2f), 7.f);
+		}
+		Zones->ForgetDoor();
+	}
+	else if (SavedZone != UPWZoneSubsystem::CityId && UPWZoneSubsystem::Find(SavedZone))
+	{
+		// Until the far end is reached the city stays the place to come back to.
+		Zones->Zone = UPWZoneSubsystem::CityId;
+		Zones->Anchor = UPWZoneSubsystem::CityStart;
+		if (TravelTo(Hero, SavedZone, SavedAnchor))
+		{
+			return;
+		}
+	}
+	Zones->Zone = UPWZoneSubsystem::CityId;
+	Zones->Anchor = UPWZoneSubsystem::CityStart;
+}
+
+bool APWGameMode::TravelTo(APWPlayerCharacter* Player, FName ToZone, FName ToAnchor, FName ViaStation)
+{
+	UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(this);
+	if (!Player || !Zones || bArriving || bDeparting)
+	{
+		return false;
+	}
+	if (MissionState == EPWMissionState::Active || MissionState == EPWMissionState::ReturnToContact)
+	{
+		// (Jobs belong to the zone they were given in and are not carried along yet.)
+		ShowMessage(TEXT("Finish your current job before you travel."), FLinearColor(1.f, 0.7f, 0.4f), 5.f);
+		return false;
+	}
+	FString Why;
+	if (!Zones->Preflight(ToZone, ToAnchor, Why))
+	{
+		ShowMessage(Why, FLinearColor(1.f, 0.7f, 0.4f), 6.f);
+		UE_LOG(LogParagonWorld, Display, TEXT("Zone trip to %s refused: %s"), *ToZone.ToString(), *Why);
+		return false;
+	}
+	if (!ViaStation.IsNone())
+	{
+		Zones->LastStation = ViaStation;
+	}
+	StartTrip(ToZone, ToAnchor);
+	return true;
+}
+
+void APWGameMode::SelfTestTrip(FName ToZone, FName ToAnchor)
+{
+	if (!bArriving && !bDeparting)
+	{
+		StartTrip(ToZone, ToAnchor);
+	}
+}
+
+void APWGameMode::StartTrip(FName ToZone, FName ToAnchor)
+{
+	UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(this);
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	APWPlayerState* PS = PC ? PC->GetPlayerState<APWPlayerState>() : nullptr;
+	if (!Zones || !PS)
+	{
+		return;
+	}
+	// Saved as they stand, here: the far end only counts once it has been reached.
+	PS->SaveProgress();
+	Zones->BeginTrip(ToZone, ToAnchor, PS->MakeSnapshot());
+	const FPWZoneDef* Def = UPWZoneSubsystem::Find(ToZone);
+	TravelTitle = Def ? Def->DisplayName : FString();
+	bDeparting = true;
+	DepartStart = GetWorld()->GetTimeSeconds();
+	if (APawn* Pawn = PC->GetPawn())
+	{
+		Pawn->DisableInput(PC);
+	}
+	PWSound::Play2D(this, TEXT("Teleport"));
+	UE_LOG(LogParagonWorld, Display, TEXT("Zone trip %s -> %s at %s"), *ZoneId.ToString(), *ToZone.ToString(), *ToAnchor.ToString());
+	GetWorldTimerManager().SetTimer(DepartTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+	{
+		if (const UPWZoneSubsystem* Trip = UPWZoneSubsystem::Get(this))
+		{
+			UGameplayStatics::OpenLevel(this, FName(*Trip->GetTripMap()), true, Trip->GetTripOptions());
+		}
+	}), 0.7f, false);
+}
+
+float APWGameMode::GetTravelCover(FString& OutTitle) const
+{
+	OutTitle = TravelTitle;
+	if (bArriving)
+	{
+		return 1.f;
+	}
+	return bDeparting ? FMath::Clamp(static_cast<float>(GetWorld()->GetTimeSeconds() - DepartStart) / 0.45f, 0.f, 1.f) : 0.f;
+}
+
+void APWGameMode::BeginArrival(FName WantedAnchor)
+{
+	bArriving = true;
+	bHeroHeld = false;
+	bTriedSafeArrival = false;
+	ArrivalFallbacks = 0;
+	ArrivalAnchor = WantedAnchor;
+	ArrivalStart = GetWorld()->GetTimeSeconds();
+	TravelTitle = GetZoneName();
+	GetWorldTimerManager().SetTimer(ArrivalTimer, this, &APWGameMode::TickArrival, 0.05f, true);
+}
+
+void APWGameMode::TickArrival()
+{
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	APWPlayerCharacter* Hero = PC ? Cast<APWPlayerCharacter>(PC->GetPawn()) : nullptr;
+	const double Waited = GetWorld()->GetTimeSeconds() - ArrivalStart;
+	if (!Hero)
+	{
+		return;
+	}
+	if (!bHeroHeld)
+	{
+		// Nothing moves, and nothing can be pressed, until there is ground to stand on.
+		bHeroHeld = true;
+		Hero->GetCharacterMovement()->StopMovementImmediately();
+		Hero->GetCharacterMovement()->DisableMovement();
+		Hero->DisableInput(PC);
+	}
+	if (!IsCityZone() && (!ZoneBuilder.IsValid() || !ZoneBuilder->IsBuilt()))
+	{
+		FailArrival(TEXT("the zone could not be built"));
+		return;
+	}
+	const FPWZoneAnchor* Spot = FindZoneAnchor(ArrivalAnchor);
+	if (!Spot)
+	{
+		// (The city's stops are placed a few seconds in, once its streets are known.)
+		if (IsCityZone() && Waited < 12.)
+		{
+			return;
+		}
+		TrySafeArrival(TEXT("no such spot"));
+		return;
+	}
+	FVector Feet;
+	const float Half = Hero->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const float Radius = Hero->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(PWZoneArrive), false, Hero);
+	const bool bGround = FindSolidGround(Spot->Location, Feet);
+	const bool bFits = bGround && !GetWorld()->OverlapBlockingTestByChannel(Feet + FVector(0.f, 0.f, Half + 8.f), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(Radius, Half), Params);
+	if (!bFits)
+	{
+		if (Waited < 3.)
+		{
+			return;
+		}
+		TrySafeArrival(bGround ? TEXT("the spot is blocked") : TEXT("no ground under the spot"));
+		return;
+	}
+	// Villains need the ground worked out for walking; a hero does not, so this is waited for only so long.
+	const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	FNavLocation OnNav;
+	const bool bPaths = Nav && Nav->ProjectPointToNavigation(Feet, OnNav, FVector(300.f, 300.f, 300.f));
+	if ((!bPaths && Waited < 6.) || Waited < 1.)
+	{
+		return;
+	}
+	UE_LOG(LogParagonWorld, Display, TEXT("Zone arrived zone=%s anchor=%s waited=%.1f paths=%d fallbacks=%d"), *ZoneId.ToString(), *Spot->AnchorId.ToString(), Waited, bPaths ? 1 : 0, ArrivalFallbacks);
+	FinishArrival(Hero, *Spot, Feet);
+}
+
+void APWGameMode::TrySafeArrival(const TCHAR* Why)
+{
+	const FPWZoneDef* Def = UPWZoneSubsystem::Find(ZoneId);
+	UE_LOG(LogParagonWorld, Warning, TEXT("Zone %s arrival at %s: %s"), *ZoneId.ToString(), *ArrivalAnchor.ToString(), Why);
+	if (Def && !bTriedSafeArrival && ArrivalAnchor != Def->SafeArrival)
+	{
+		bTriedSafeArrival = true;
+		ArrivalFallbacks = 1;
+		ArrivalAnchor = Def->SafeArrival;
+		ArrivalStart = GetWorld()->GetTimeSeconds();
+		return;
+	}
+	FailArrival(Why);
+}
+
+void APWGameMode::FailArrival(const TCHAR* Why)
+{
+	UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(this);
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	APWPlayerCharacter* Hero = PC ? Cast<APWPlayerCharacter>(PC->GetPawn()) : nullptr;
+	UE_LOG(LogParagonWorld, Warning, TEXT("Zone %s arrival failed: %s"), *ZoneId.ToString(), Why);
+	GetWorldTimerManager().ClearTimer(ArrivalTimer);
+	if (IsCityZone() || !Zones || !Hero)
+	{
+		// The city's own start is always there: stand where the level put the hero.
+		bArriving = false;
+		if (Hero)
+		{
+			Hero->GetCharacterMovement()->SetDefaultMovementMode();
+			Hero->EnableInput(PC);
+		}
+		if (Zones)
+		{
+			Zones->ConfirmArrival(UPWZoneSubsystem::CityId, UPWZoneSubsystem::CityStart);
+		}
+		ShowMessage(TEXT("The line was closed. You are back in the city."), FLinearColor(1.f, 0.7f, 0.4f), 7.f);
+		return;
+	}
+	// Back to the last place the hero stood safely; if that was here, or has failed once already, the city.
+	const bool bBack = !Zones->bRecovering && !Zones->Zone.IsNone() && Zones->Zone != ZoneId && UPWZoneSubsystem::Find(Zones->Zone);
+	const FName ToZone = bBack ? Zones->Zone : UPWZoneSubsystem::CityId;
+	const FName ToAnchor = bBack ? Zones->Anchor : UPWZoneSubsystem::CityStart;
+	const APWPlayerState* PS = PC->GetPlayerState<APWPlayerState>();
+	Zones->BeginTrip(ToZone, ToAnchor, PS ? PS->MakeSnapshot() : nullptr);
+	Zones->bRecovering = true;
+	UGameplayStatics::OpenLevel(this, FName(*Zones->GetTripMap()), true, Zones->GetTripOptions());
+}
+
+void APWGameMode::FinishArrival(APWPlayerCharacter* Hero, const FPWZoneAnchor& Spot, const FVector& Feet)
+{
+	GetWorldTimerManager().ClearTimer(ArrivalTimer);
+	bArriving = false;
+	Hero->GetCharacterMovement()->SetDefaultMovementMode();
+	MoveHero(Hero, Feet, Spot.Facing);
+	APlayerController* PC = Cast<APlayerController>(Hero->GetController());
+	if (PC)
+	{
+		Hero->EnableInput(PC);
+	}
+	if (UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(this))
+	{
+		const bool bRecovered = Zones->bRecovering;
+		Zones->ConfirmArrival(ZoneId, Spot.AnchorId);
+		if (bRecovered)
+		{
+			ShowMessage(TEXT("The line was closed. You are back where you last stood safely."), FLinearColor(1.f, 0.7f, 0.4f), 7.f);
+		}
+	}
+	if (const APWPlayerState* PS = PC ? PC->GetPlayerState<APWPlayerState>() : nullptr)
+	{
+		PS->SaveProgress();
+	}
+	APWHUD::ShowPlaceCard(this, GetZoneName(), FString());
+}
+
+void APWGameMode::KeepInZone()
+{
+	const FPWZoneDef* Def = UPWZoneSubsystem::Find(ZoneId);
+	APWPlayerCharacter* Hero = Cast<APWPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	if (!Def || !Hero || bArriving || bDeparting || !Def->Bounds.IsValid)
+	{
+		return;
+	}
+	FVector At = Hero->GetActorLocation();
+	if (At.Z < Def->Bounds.Min.Z)
+	{
+		// Under the world: back to the zone's safe spot.
+		FVector Feet;
+		const FPWZoneAnchor* Safe = FindZoneAnchor(Def->SafeArrival);
+		if (Safe && FindSolidGround(Safe->Location, Feet))
+		{
+			MoveHero(Hero, Feet, Safe->Facing);
+		}
+		return;
+	}
+	FVector Kept = At;
+	Kept.X = FMath::Clamp(Kept.X, Def->Bounds.Min.X + 60.f, Def->Bounds.Max.X - 60.f);
+	Kept.Y = FMath::Clamp(Kept.Y, Def->Bounds.Min.Y + 60.f, Def->Bounds.Max.Y - 60.f);
+	if (Def->FlightCeiling > 0.f)
+	{
+		FHitResult Below;
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(PWZoneCeiling), false, Hero);
+		const float Ground = GetWorld()->LineTraceSingleByChannel(Below, At, At - FVector(0.f, 0.f, 100000.f), ECC_WorldStatic, Params) ? Below.ImpactPoint.Z : 0.f;
+		Kept.Z = FMath::Min(Kept.Z, Ground + Def->FlightCeiling);
+	}
+	if (!Kept.Equals(At, 1.f))
+	{
+		FVector Velocity = Hero->GetCharacterMovement()->Velocity;
+		if (Kept.X != At.X) { Velocity.X = 0.f; }
+		if (Kept.Y != At.Y) { Velocity.Y = 0.f; }
+		if (Kept.Z != At.Z) { Velocity.Z = FMath::Min(Velocity.Z, 0.f); }
+		Hero->GetCharacterMovement()->Velocity = Velocity;
+		Hero->SetActorLocation(Kept, false, nullptr, ETeleportType::TeleportPhysics);
+		const double Now = GetWorld()->GetTimeSeconds();
+		if (Now - LastEdgeNote > 6.)
+		{
+			LastEdgeNote = Now;
+			ShowMessage(FString::Printf(TEXT("This is as far as %s goes."), *GetZoneName()), FLinearColor(0.6f, 0.9f, 1.f), 3.f);
 		}
 	}
 }

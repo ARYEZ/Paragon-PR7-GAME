@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "Characters/PWEnemyCharacter.h"
+#include "Game/PWZones.h"
 #include "PWGameMode.generated.h"
 
 class APWPlayerCharacter;
@@ -14,6 +15,8 @@ class APWExplorationMarker;
 class APWHostage;
 class APWInterior;
 class APWMissionDoor;
+class APWZoneBuilder;
+class APWTransitStop;
 
 UENUM(BlueprintType)
 enum class EPWMissionState : uint8
@@ -358,4 +361,61 @@ protected:
 public:
 	UFUNCTION()
 	void StopLevelCinematics();
+
+	// --- Zones: the outdoor places a hero travels between, one loaded at a time. ---
+	FName GetZoneId() const { return ZoneId; }
+	bool IsCityZone() const { return ZoneId == UPWZoneSubsystem::CityId; }
+	FString GetZoneName() const;
+	/** The marked spots this zone has handed over. */
+	const TArray<FPWZoneAnchor>& GetZoneAnchors() const { return ZoneAnchors; }
+	const FPWZoneAnchor* FindZoneAnchor(FName AnchorId) const;
+	APWTransitStop* FindStopInRange(const AActor* Player) const;
+	APWTransitStop* FindStop(FName AnchorId) const;
+	/** Boards for another zone. False, with the reason on screen, when the trip cannot be made. */
+	bool TravelTo(APWPlayerCharacter* Player, FName ToZone, FName ToAnchor, FName ViaStation = NAME_None);
+	/** As TravelTo without the checks before leaving: what the far end does with a bad ticket is the self-test's business. */
+	void SelfTestTrip(FName ToZone, FName ToAnchor);
+	/** True from the far side's first frame until the hero stands on solid ground with control back. */
+	bool IsArriving() const { return bArriving; }
+	bool IsDeparting() const { return bDeparting; }
+	/** How much of the screen the travel card covers (0 to 1), and what it says. */
+	float GetTravelCover(FString& OutTitle) const;
+	int32 CountZoneVillains() const;
+	/** What the last arrival had to fall back on: 0 nothing, 1 the zone's safe spot. */
+	int32 GetArrivalFallbacks() const { return ArrivalFallbacks; }
+
+private:
+	FName ZoneId;
+	TArray<FPWZoneAnchor> ZoneAnchors;
+	TWeakObjectPtr<APWZoneBuilder> ZoneBuilder;
+	TArray<TWeakObjectPtr<APWTransitStop>> TransitStops;
+	TArray<TWeakObjectPtr<APWEnemySpawnGroup>> ZoneGangs;
+	bool bArriving = false;
+	bool bDeparting = false;
+	bool bHeroHeld = false;
+	bool bTriedSafeArrival = false;
+	int32 ArrivalFallbacks = 0;
+	FName ArrivalAnchor;
+	double ArrivalStart = 0.0;
+	double DepartStart = 0.0;
+	double LastEdgeNote = -100.0;
+	FString TravelTitle;
+	FTimerHandle ArrivalTimer;
+	FTimerHandle DepartTimer;
+	FTimerHandle ZoneEdgeTimer;
+	/** A zone other than the city: built by code, then arrived in. */
+	void BeginZone(FName WantedAnchor);
+	void BeginArrival(FName WantedAnchor);
+	void TickArrival();
+	void FinishArrival(APWPlayerCharacter* Hero, const FPWZoneAnchor& Spot, const FVector& Feet);
+	void TrySafeArrival(const TCHAR* Why);
+	void FailArrival(const TCHAR* Why);
+	void StartTrip(FName ToZone, FName ToAnchor);
+	void SpawnZoneStops();
+	void SpawnZoneGangs();
+	void SpawnCityStation();
+	/** A hero saved in another zone, or behind a door, is put back there. */
+	void ResumeSavedZone();
+	void KeepInZone();
+	bool FindSolidGround(const FVector& Near, FVector& OutFeet) const;
 };

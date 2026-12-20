@@ -262,6 +262,8 @@ public:
 
 	// --- Saved progress (level, XP, powers). Disabled during the automated self-test. ---
 	void SaveProgress() const;
+	/** The hero as a save, without writing it: what crosses a change of zone. */
+	class UPWSaveGame* MakeSnapshot() const;
 	bool LoadProgress();
 	void EraseSavedProgress();
 	static bool IsSavingEnabled();
