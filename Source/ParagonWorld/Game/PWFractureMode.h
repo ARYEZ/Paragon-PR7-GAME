@@ -29,6 +29,8 @@ public:
 
 	bool HasModularOmega() const { return ModularPitch > 0. && bZoneReady && BlacksiteFrom.Num() == 24; }
 	bool HasOmegaFitout() const { return bOmegaFitout; }
+	bool HasOmegaSeven() const { return bOmegaSeven; }
+	int32 GetOmegaSevenParts() const { return OmegaSevenParts; }
 	bool HasOmegaSix() const { return bOmegaSix; }
 	// The reactor hall of the reactor pack, loaded as its own level far under Blacksite Omega and reached by a lift at the sealed door.
 	bool HasReactorLevel() const { return bReactorLevel; }
@@ -48,6 +50,8 @@ public:
 private:
 	bool bOmegaFitout = false;
 	bool bOmegaSix = false;
+	bool bOmegaSeven = false;
+	int32 OmegaSevenParts = 0;
 	// The reactor room has a pit one storey down, so falling out of the site is judged lower there.
 	bool bOmegaDeep = false;
 	double ModularPitch = 0.;

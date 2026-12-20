@@ -488,6 +488,14 @@ void UPWSelfTestSubsystem::BuildSteps()
 				APWFractureMode* ModularMode = GetWorld()->GetAuthGameMode<APWFractureMode>();
 				Check(ModularMode && ModularMode->HasModularOmega(), TEXT("Ajax, both modular kits and 24 camera paths ready"));
 				Check(ModularMode && ModularMode->HasOmegaFitout(), TEXT("Blacksite V5.1 fitout including 22 pipe runs, 11 cabinets and 11 devices ready"));
+				if (FParse::Param(FCommandLine::Get(), TEXT("PWOmegaV7")))
+				{
+					Check(ModularMode && ModularMode->HasOmegaSeven(), TEXT("Omega V7 wall mounts registered without collision or lane conflicts, skipping absent packs"));
+					if (FParse::Param(FCommandLine::Get(), TEXT("PWOmegaRequireV7Art")))
+					{
+						Check(ModularMode && ModularMode->GetOmegaSevenParts()==15, TEXT("Omega V7 all 15 mounts from six local packs present"));
+					}
+				}
 				if (!FParse::Param(FCommandLine::Get(), TEXT("PWOmegaNoVillains")))
 				{
 					Check(ModularMode && ModularMode->CountOmegaVillains() >= 21, FString::Printf(TEXT("Villain gangs stand in the rooms of Blacksite Omega (%d villains)"), ModularMode ? ModularMode->CountOmegaVillains() : 0));
