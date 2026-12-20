@@ -25,6 +25,18 @@
 #include "TimerManager.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
+#include "Engine/LevelStreamingDynamic.h"
+#include "Engine/Level.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/SkyLight.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "GameFramework/PlayerStart.h"
+#include "Camera/CameraActor.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/LightComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Engine/PointLight.h"
+#include "Engine/StaticMeshActor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/PackageName.h"
 #include "Engine/Texture.h"
@@ -443,6 +455,8 @@ namespace PWOmegaFour
 		TArray<UMaterialInterface*> Finishes;
 		// The reactor pack makes the reactor a two-storey chamber: a walkway ring at door level round a pit one storey down.
 		bool bDeep = false;
+		// The reactor is on its own level below; sector 07 up here is a relay room and the sealed door is a lift.
+		bool bLift = false;
 		int32 DeepParts = 0;
 		UStaticMesh* Pipes = nullptr;
 		UStaticMesh* Cabinet = nullptr;
@@ -944,7 +958,7 @@ namespace PWOmegaFour
 				Sign->SetHorizontalAlignment(EHTA_Center);
 				Sign->SetWorldSize(float(FMath::Min(Pitch/17.,32.)));
 				Sign->SetTextRenderColor(FColor(255,205,142));
-				Sign->SetText(FText::FromString(FString::Printf(TEXT("%02d   /   %s"),K+1,Titles[K])));
+				Sign->SetText(FText::FromString(FString::Printf(TEXT("%02d   /   %s"),K+1,(K==6 && bLift) ? TEXT("POWER RELAY") : Titles[K])));
 				Sign->RegisterComponent();
 			}
 		}
@@ -1032,7 +1046,8 @@ namespace PWOmegaFour
 			if (FPackageName::DoesPackageExist(Arc)) { ArcLaser = LoadObject<UNiagaraSystem>(nullptr,TEXT("/Game/FreeStylizedLaserBeamVFX/VFX/NS_Laser_02.NS_Laser_02")); }
 			bSix = true;
 			bBare = !FParse::Param(FCommandLine::Get(), TEXT("PWOmegaFloorProps"));
-			bDeep = bBare && !FParse::Param(FCommandLine::Get(), TEXT("PWOmegaFlatReactor")) && FPackageName::DoesPackageExist(TEXT("/Game/TheReactor/Meshes/StaticMesh/SM_Reactor_sphere"));
+			bDeep = bBare && FParse::Param(FCommandLine::Get(), TEXT("PWOmegaPitReactor")) && FPackageName::DoesPackageExist(TEXT("/Game/TheReactor/Meshes/StaticMesh/SM_Reactor_sphere"));
+			bLift = !bDeep && !FParse::Param(FCommandLine::Get(), TEXT("PWOmegaNoReactorLevel")) && FPackageName::DoesPackageExist(TEXT("/Game/TheReactor/Maps/TheReactor"));
 			RodMesh = LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 			RodMask = LoadObject<UTexture>(nullptr,TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
 			bOwnTint = true;
@@ -1586,6 +1601,11 @@ namespace PWOmegaFour
 				Lamp(C+FVector(0,450,520),Green,1100.f,520.f);
 				Lamp(C+FVector(0,1050,520),Green,1100.f,520.f);
 				Lamp(FVector(C.X,6.41*P-120.,60),Red,700.f,420.f,true);
+				if (bLift)
+				{
+					Label(FVector(C.X,6.41*P-52.,402),-90.,TEXT("LIFT    /    REACTOR LEVEL"),24.f,FColor(255,166,70));
+					Pad(0,TEXT("MI_Circle2"),FVector(C.X,6.41*P-230.,3),2.3);
+				}
 				Floor(TEXT("Props7_ScifiBox3"),C.X-650,C.Y+300,95);
 				Station(7,3,2,0,&Green);
 			}
@@ -1627,8 +1647,10 @@ void APWFractureMode::StartModularOmega()
 	Kit.Illuminate();
 	Kit.Six();
 	bOmegaDeep = Kit.bDeep;
+	LiftTop = FVector(8.*Kit.Pitch,6.41*Kit.Pitch-230.,100.);
+	if (Kit.bLift) { StartReactorLevel(); }
 	// The counts are pinned for the default, bare-floor layer. With -PWOmegaFloorProps the floor pieces come back and only the basics are required.
-	bOmegaSix = Kit.bSix && Kit.SixSkipped==0 && Kit.SixPlain==0 && (Kit.bBare ? (Kit.SixParts==64 && Kit.SixHolograms==((Kit.bMech && !Kit.bDeep) ? 73 : 70) && Kit.SixLasers==21 && Kit.SixCore==((Kit.bMech && !Kit.bDeep) ? 9 : 0) && (!Kit.bDeep || Kit.DeepParts==33)) : (Kit.SixParts>64 && Kit.SixHolograms>70 && Kit.SixLasers==21));
+	bOmegaSix = Kit.bSix && Kit.SixSkipped==0 && Kit.SixPlain==0 && (Kit.bBare ? (Kit.SixParts==64 && Kit.SixHolograms==((Kit.bMech && !Kit.bDeep) ? 73 : 70)+(Kit.bLift ? 1 : 0) && Kit.SixLasers==21 && Kit.SixCore==((Kit.bMech && !Kit.bDeep) ? 9 : 0) && (!Kit.bDeep || Kit.DeepParts==33)) : (Kit.SixParts>64 && Kit.SixHolograms>70 && Kit.SixLasers==21));
 	// With bare floors there are no cabinets, no bench devices and no housing steam.
 	const bool bUtilitiesReady = Kit.PipeRuns==22 && Kit.Cabinets==(Kit.bBare ? 0 : 11) && Kit.Devices==(Kit.bBare ? 0 : 11);
 	UE_LOG(LogTemp, Display, TEXT("Omega5 V5.1 utilities pipes=%d/22 cabinets=%d/11 devices=%d/11"), Kit.PipeRuns, Kit.Cabinets, Kit.Devices);
@@ -1675,6 +1697,30 @@ void APWFractureMode::TrackModularOmega()
 	if (!PC || !PC->GetPawn()) { return; }
 	const FVector Here = PC->GetPawn()->GetActorLocation();
 	const bool bOverPit = bOmegaDeep && FMath::Abs(Here.X-8.*ModularPitch) < 1.5*ModularPitch && FMath::Abs(Here.Y) < 1.5*ModularPitch;
+	if (bReactorLevel)
+	{
+		const FVector Spot = bBelow ? LiftBottom : LiftTop;
+		const bool bAtLift = FVector::Dist2D(Here,Spot) < 270. && FMath::Abs(Here.Z-Spot.Z) < 320.;
+		const bool bKey = PC->IsInputKeyDown(EKeys::E);
+		if (bAtLift)
+		{
+			const float Now = GetWorld()->GetTimeSeconds();
+			if (Now-LiftHintAt > 2.4f)
+			{
+				LiftHintAt = Now;
+				ShowMessage(bBelow ? TEXT("E    /    LIFT UP TO BLACKSITE OMEGA") : TEXT("E    /    LIFT DOWN TO THE REACTOR LEVEL"),FLinearColor(1.f,.58f,.21f),2.6f);
+			}
+			if (bKey && !bLiftHeld) { bLiftHeld = true; RideLift(!bBelow); return; }
+		}
+		bLiftHeld = bKey;
+	}
+	if (bBelow)
+	{
+		// Down here Home still goes to the entrance; a fall out of the hall goes back to the lift.
+		if (PC->IsInputKeyDown(EKeys::Home)) { bBelow = false; LastRoom = 0; RecallBlacksite(); return; }
+		if (Here.Z < ReactorOrigin.Z-1500.) { RideLift(true); }
+		return;
+	}
 	if (PC->IsInputKeyDown(EKeys::Home) || Here.Z < (bOverPit ? -900. : -200.)) { RecallBlacksite(); return; }
 	for (const auto& T : PWOmegaFour::Tiles)
 	{
@@ -1683,10 +1729,141 @@ void APWFractureMode::TrackModularOmega()
 			if (T.Zone!=LastRoom)
 			{
 				LastRoom=T.Zone;
-				ShowMessage(FString::Printf(TEXT("%02d    /    %s"), T.Zone+1, PWOmegaFour::Titles[T.Zone]), FLinearColor(.47f,.85f,1.f), 2.2f);
+				ShowMessage(FString::Printf(TEXT("%02d    /    %s"), T.Zone+1, (T.Zone==6 && bReactorLevel) ? TEXT("POWER RELAY") : PWOmegaFour::Titles[T.Zone]), FLinearColor(.47f,.85f,1.f), 2.2f);
 			}
 			break;
 		}
 	}
 }
 
+// The reactor pack ships its hall as a finished map. It is loaded whole, far under the site, and only what would leak into Blacksite is taken out of it.
+// Where a piece of a map that is loaded but not running stands: its own offset carried up through whatever it hangs from.
+static FTransform PWOmegaPlaced(const USceneComponent* Part)
+{
+	FTransform At = FTransform::Identity;
+	for (int32 Guard = 0; Part && Guard < 16; ++Guard, Part = Part->GetAttachParent()) { At = At*Part->GetRelativeTransform(); }
+	return At;
+}
+
+void APWFractureMode::StartReactorLevel()
+{
+	// Far above, not below: the world's height fog thickens downwards. The ride is a fade either way.
+	ReactorOrigin = FVector(8.*ModularPitch,0.,30000.);
+	// The pack's finished hall is read as a plan and rebuilt from our own actors. Streaming it in as a level drew its pieces and lamps in the wrong place.
+	UWorld* Plan = LoadObject<UWorld>(nullptr,TEXT("/Game/TheReactor/Maps/TheReactor.TheReactor"));
+	if (!Plan || !Plan->PersistentLevel) { UE_LOG(LogTemp, Warning, TEXT("Omega6 reactor level did not load")); return; }
+	FVector Arrival = ReactorOrigin+FVector(-169.,-6121.,122.);
+	int32 Skipped = 0, Hidden = 0, Pieces = 0, Lit = 0;
+	float Gain = 1.f;
+	FParse::Value(FCommandLine::Get(), TEXT("PWReactorLight="), Gain);
+	TArray<FVector4> Lamps;
+	TArray<FLinearColor> Tints;
+	const FTransform Shift(ReactorOrigin);
+	for (AActor* Actor : Plan->PersistentLevel->Actors)
+	{
+		if (!Actor) { continue; }
+		const FString Kind = Actor->GetClass()->GetName();
+		if (Actor->IsA<APlayerStart>() && Actor->GetRootComponent()) { Arrival = (PWOmegaPlaced(Actor->GetRootComponent())*Shift).GetLocation(); }
+		// Sky, sun, fog, cameras and the pack's film are left behind, and so are its doors, which answer only to its own demo character.
+		if (Actor->IsA<ADirectionalLight>() || Actor->IsA<ASkyLight>() || Actor->IsA<AExponentialHeightFog>() || Actor->IsA<ACameraActor>()
+			|| Kind.StartsWith(TEXT("BP_Sky_Sphere")) || Kind.StartsWith(TEXT("LevelSequenceActor")) || Kind.StartsWith(TEXT("BP_Door")))
+		{
+			++Skipped;
+			continue;
+		}
+		TInlineComponentArray<ULightComponent*> Lights(Actor);
+		// The pack's lamps are set for its own camera, so each becomes one of ours at the same spot and colour.
+		for (ULightComponent* Light : Lights) { Lamps.Add(FVector4((PWOmegaPlaced(Light)*Shift).GetLocation(),0.)); Tints.Add(Light->GetLightColor()); ++Lit; }
+		TInlineComponentArray<UStaticMeshComponent*> Parts(Actor);
+		for (UStaticMeshComponent* Part : Parts)
+		{
+			UStaticMesh* Shape = Part->GetStaticMesh();
+			if (!Shape || !Part->GetVisibleFlag()) { continue; }
+			// The band round the core carries the pack's own made-up company name.
+			if (Shape->GetName() == TEXT("SM_hologram_Band")) { ++Hidden; continue; }
+			AStaticMeshActor* Copy = GetWorld()->SpawnActor<AStaticMeshActor>(FVector::ZeroVector,FRotator::ZeroRotator);
+			if (!Copy) { continue; }
+			UStaticMeshComponent* Body = Copy->GetStaticMeshComponent();
+			Body->SetMobility(EComponentMobility::Movable);
+			Body->SetStaticMesh(Shape);
+			for (int32 Slot = 0; Slot < Part->GetNumMaterials(); ++Slot) { if (UMaterialInterface* Skin = Part->GetMaterial(Slot)) { Body->SetMaterial(Slot,Skin); } }
+			Copy->SetActorTransform(PWOmegaPlaced(Part)*Shift);
+			Body->SetCollisionEnabled(Part->GetCollisionEnabled());
+			Body->SetCastShadow(false);
+			++Pieces;
+		}
+	}
+	// The pack starts its visitor on the open apron outside, under a sky that is not here. The lift lets out in the entry corridor instead, with the apron walled off behind it.
+	Arrival = ReactorOrigin+FVector(0.,-4150.,100.);
+	if (UStaticMesh* Wall = LoadObject<UStaticMesh>(nullptr,TEXT("/Game/TheReactor/Meshes/StaticMesh/SM_TheWall.SM_TheWall")))
+	{
+		for (double X : { -250., 250. })
+		{
+			if (AStaticMeshActor* Back = GetWorld()->SpawnActor<AStaticMeshActor>(ReactorOrigin+FVector(X,-4400.,0.),FRotator::ZeroRotator))
+			{
+				Back->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+				Back->GetStaticMeshComponent()->SetStaticMesh(Wall);
+				Back->GetStaticMeshComponent()->SetCastShadow(false);
+			}
+		}
+	}
+	LiftBottom = Arrival;
+	// The hall was lit mostly by the sun and sky left behind, so a grid of soft fills stands in for them.
+	for (double X = -2200.; X <= 2200.; X += 2200.)
+	{
+		for (double Y = -6600.; Y <= 2200.; Y += 2200.)
+		{
+			for (double Z = 600.; Z <= 2600.; Z += 2000.) { Lamps.Add(FVector4(ReactorOrigin+FVector(X,Y,Z),1.)); Tints.Add(FLinearColor(.82f,.9f,1.f)); }
+		}
+	}
+	for (int32 i = 0; i < Lamps.Num(); ++i)
+	{
+		const bool bFill = Lamps[i].W > .5;
+		if (APointLight* Lamp = GetWorld()->SpawnActor<APointLight>(FVector(Lamps[i]),FRotator::ZeroRotator))
+		{
+			UPointLightComponent* Bulb = Cast<UPointLightComponent>(Lamp->GetLightComponent());
+			Bulb->SetMobility(EComponentMobility::Movable);
+			// Not the true falloff: that burns the nearest wall white and leaves the far one black in a hall this size.
+			Bulb->bUseInverseSquaredFalloff = false;
+			Bulb->SetLightFalloffExponent(2.f);
+			Bulb->SetIntensity((bFill ? .03f : .3f)*Gain);
+			Bulb->SetAttenuationRadius(bFill ? 4500.f : 1500.f);
+			Bulb->SetLightColor(Tints[i]);
+			Bulb->SetCastShadows(false);
+		}
+	}
+	bReactorLevel = Pieces > 500;
+	UE_LOG(LogTemp, Display, TEXT("Omega6 reactor level pieces=%d left_behind=%d bands_hidden=%d lights=%d gain=%.1f arrival=%s ready=%d"), Pieces, Skipped, Hidden, Lit, Gain, *(Arrival-ReactorOrigin).ToCompactString(), bReactorLevel ? 1 : 0);
+}
+
+void APWFractureMode::RideLift(bool bDown)
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	ACharacter* Hero = PC ? Cast<ACharacter>(PC->GetPawn()) : nullptr;
+	if (!Hero || !bReactorLevel) { return; }
+	if (PC->PlayerCameraManager) { PC->PlayerCameraManager->StartCameraFade(1.f,0.f,1.3f,FLinearColor::Black,false,false); }
+	Hero->GetCharacterMovement()->StopMovementImmediately();
+	Hero->SetActorLocation(bDown ? LiftBottom : LiftTop-FVector(0,70,0), false, nullptr, ETeleportType::TeleportPhysics);
+	Hero->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	PC->SetControlRotation(FRotator(0.,bDown ? 90. : -90.,0.));
+	bBelow = bDown;
+	LastRoom = bDown ? INDEX_NONE : 7;
+	ShowMessage(bDown ? TEXT("SUBLEVEL    /    REACTOR HALL     |     E at the lift: back up") : TEXT("08    /    EMERGENCY EVACUATION"),FLinearColor(1.f,.58f,.21f),4.f);
+}
+
+bool APWFractureMode::SelfTestLift()
+{
+	APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	ACharacter* Hero = PC ? Cast<ACharacter>(PC->GetPawn()) : nullptr;
+	if (!Hero || !bReactorLevel) { return false; }
+	const FVector Before = Hero->GetActorLocation();
+	RideLift(true);
+	FHitResult Under;
+	const FVector Feet = Hero->GetActorLocation();
+	const bool bFloor = GetWorld()->LineTraceSingleByChannel(Under,Feet,Feet-FVector(0,0,400),ECC_Visibility) && FVector::Dist2D(Feet,LiftBottom) < 50.;
+	RideLift(false);
+	const bool bBack = FVector::Dist(Hero->GetActorLocation(),LiftTop-FVector(0,70,0)) < 60. && !bBelow;
+	Hero->SetActorLocation(Before, false, nullptr, ETeleportType::TeleportPhysics);
+	UE_LOG(LogTemp, Display, TEXT("Omega6 lift test floor_below=%d back_up=%d"), bFloor ? 1 : 0, bBack ? 1 : 0);
+	return bFloor && bBack;
+}

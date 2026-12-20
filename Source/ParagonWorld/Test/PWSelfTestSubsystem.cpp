@@ -491,6 +491,11 @@ void UPWSelfTestSubsystem::BuildSteps()
 				// The V6 layer is optional: it is only expected where its pack is installed and it was not switched off.
 				if (!FParse::Param(FCommandLine::Get(), TEXT("PWOmegaV51")) && FPackageName::DoesPackageExist(TEXT("/Game/Sicka_EnvPack2/Sicka_Scifi_Interior2/Mesh/SM_Props3_Monitor2")))
 				{
+					if (!FParse::Param(FCommandLine::Get(), TEXT("PWOmegaPitReactor")) && !FParse::Param(FCommandLine::Get(), TEXT("PWOmegaNoReactorLevel")) && FPackageName::DoesPackageExist(TEXT("/Game/TheReactor/Maps/TheReactor")))
+					{
+						Check(ModularMode && ModularMode->HasReactorLevel(), TEXT("Reactor level loaded under Blacksite Omega"));
+						Check(ModularMode && ModularMode->SelfTestLift(), TEXT("The lift goes down to a floor in the reactor level and back up"));
+					}
 					Check(ModularMode && ModularMode->HasOmegaSix(), TEXT("Blacksite V6 interior layer placed: nothing left out, no plain materials"));
 				}
 			});

@@ -30,6 +30,12 @@ public:
 	bool HasModularOmega() const { return ModularPitch > 0. && bZoneReady && BlacksiteFrom.Num() == 24; }
 	bool HasOmegaFitout() const { return bOmegaFitout; }
 	bool HasOmegaSix() const { return bOmegaSix; }
+	// The reactor hall of the reactor pack, loaded as its own level far under Blacksite Omega and reached by a lift at the sealed door.
+	bool HasReactorLevel() const { return bReactorLevel; }
+	// Rides the lift down, checks there is floor under the hero, and rides back. For the self-test.
+	bool SelfTestLift();
+	void SelfTestRide(bool bDown) { RideLift(bDown); }
+	FVector GetReactorOrigin() const { return ReactorOrigin; }
 
 private:
 	bool bOmegaFitout = false;
@@ -37,6 +43,15 @@ private:
 	// The reactor room has a pit one storey down, so falling out of the site is judged lower there.
 	bool bOmegaDeep = false;
 	double ModularPitch = 0.;
+	bool bReactorLevel = false;
+	bool bBelow = false;
+	bool bLiftHeld = false;
+	float LiftHintAt = -10.f;
+	FVector ReactorOrigin = FVector::ZeroVector;
+	FVector LiftTop = FVector::ZeroVector;
+	FVector LiftBottom = FVector::ZeroVector;
+	void StartReactorLevel();
+	void RideLift(bool bDown);
 	void StartModularOmega();
 	void TrackModularOmega();
 	int32 BlacksiteWing = INDEX_NONE;
