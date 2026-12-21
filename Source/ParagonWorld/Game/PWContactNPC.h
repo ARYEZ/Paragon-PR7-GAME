@@ -69,6 +69,9 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Contact")
 	bool bBreachContact = false;
 
+	/** Stands in a safe place and has no jobs of their own: tells a hero which line has work for them (not an editor setting). */
+	bool bReferral = false;
+
 	/** Placeholder body colour when no model is configured. */
 	FLinearColor PlaceholderColor = FLinearColor(0.2f, 0.9f, 0.4f);
 

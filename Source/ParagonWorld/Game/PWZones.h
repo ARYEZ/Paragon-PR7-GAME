@@ -142,6 +142,10 @@ public:
 	FName DoorMission;
 	FVector DoorSpot = FVector::ZeroVector;
 
+	/** Where somebody at the junction said the work is, until the hero takes a job (this session only, never saved). */
+	FName LeadZone;
+	bool bLeadBreach = false;
+
 	FName PendingZone;
 	FName PendingAnchor;
 	bool bTravelling = false;

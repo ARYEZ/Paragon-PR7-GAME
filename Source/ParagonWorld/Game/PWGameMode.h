@@ -393,6 +393,7 @@ public:
 	 * and doors can be tried on a machine with no pack. The game itself never does this.
 	 */
 	void OpenSafeZoneForTest();
+	const TArray<TWeakObjectPtr<APWContactNPC>>& GetReferrers() const { return Referrers; }
 	/** True once a zone's gangs and contacts have been put out. */
 	bool IsZoneSettled() const { return bZoneSettled; }
 	/** The actor that laid this zone out, for the self-test to ask what it was made of. */
@@ -409,6 +410,14 @@ private:
 	TWeakObjectPtr<APWContactNPC> ZoneContact;
 	TWeakObjectPtr<APWZoneCrowd> ZoneCrowd;
 	bool bSafeZoneOpened = false;
+	/** The people of a safe place who send heroes down a line to where the work is. */
+	TArray<TWeakObjectPtr<APWContactNPC>> Referrers;
+	int32 ReferralTurn = 0;
+	/** Talks a hero through where to go, and marks the way. */
+	FString Refer(const APWContactNPC* Contact, int32 HeroLevel);
+	/** The contact a lead points at when the hero is in its zone, or the stop on the way there. */
+	AActor* FindLeadActor() const;
+	FString GetLeadText() const;
 	bool bArriving = false;
 	bool bDeparting = false;
 	bool bHeroHeld = false;

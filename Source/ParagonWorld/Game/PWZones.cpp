@@ -268,6 +268,8 @@ void UPWZoneSubsystem::ForgetSession()
 	Carried = nullptr;
 	ClearTrip();
 	Zone = Anchor = LastStation = NAME_None;
+	LeadZone = NAME_None;
+	bLeadBreach = false;
 	ForgetDoor();
 	bResumed = false;
 	bReadSave = false;

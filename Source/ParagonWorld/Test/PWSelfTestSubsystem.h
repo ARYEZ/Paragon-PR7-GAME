@@ -42,6 +42,7 @@ private:
 	/** The zones: a round trip that crosses three changes of level, picked up again after each. */
 	void AddZoneProbeSteps();
 	void AddZoneLookSteps();
+	void AddGateLookSteps();
 	/** The checks on the zones that need no travelling. */
 	void AddZoneChecks();
 	void Add(const TCHAR* Name, float Delay, TFunction<void()> Run);

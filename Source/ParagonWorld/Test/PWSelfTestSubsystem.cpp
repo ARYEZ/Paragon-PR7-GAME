@@ -525,6 +525,11 @@ void UPWSelfTestSubsystem::BuildSteps()
 		AddZoneLookSteps();
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWGateLook")))
+	{
+		AddGateLookSteps();
+		return;
+	}
 
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWSaveProbe")))
 	{
@@ -8136,6 +8141,64 @@ void UPWSelfTestSubsystem::AddZoneChecks()
 
 // A look round whatever zone the game was started in (the level and ?zone= are given on the command line):
 // arrival, each gang corner, the contact and the stop, with pictures and the frame rate at each.
+// Pictures of a zone's gate to the junction from outside it: started straight in the zone, for looking at, not for passing.
+void UPWSelfTestSubsystem::AddGateLookSteps()
+{
+	Add(TEXT("Gate look: arrive"), 14.f, [this]()
+	{
+		Check(GM() && !GM()->IsArriving() && Hero(), FString::Printf(TEXT("the hero has arrived in %s"), GM() ? *GM()->GetZoneName() : TEXT("?")));
+	});
+	Add(TEXT("Gate look: settled"), 14.f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		const APWTransitStop* Gate = nullptr;
+		for (const TWeakObjectPtr<APWTransitStop>& Stop : Mode ? Mode->GetTransitStops() : TArray<TWeakObjectPtr<APWTransitStop>>())
+		{
+			if (Stop.IsValid() && Stop->IsGate()) { Gate = Stop.Get(); break; }
+		}
+		Check(Gate != nullptr, TEXT("the zone has a gate to the junction"));
+		if (!Gate || !Hero()) { return; }
+		Note(FString::Printf(TEXT("LOOK gate in %s: %s, at %s"), *Mode->GetZoneName(), Gate->IsGrandGate() ? TEXT("full size") : TEXT("a smaller ring"), *Gate->GetActorLocation().ToCompactString()));
+		// The hero stands on the dais, as on arriving, a little off its middle so the ring shows behind.
+		const FVector Across = Gate->GetActorRotation().RotateVector(FVector(0.f, 1.f, 0.f));
+		Hero()->AddDamageResistance(0.99f, 120.f);
+		TeleportHero(Gate->GetActorLocation() - Across * 60.f + FVector(0.f, 0.f, 40.f));
+		if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(10.f, Across.Rotation().Yaw + 20.f, 0.f)); }
+	});
+	Add(TEXT("Gate look: from the dais"), 2.f, [this]() { Shot(TEXT("L_G0_dais")); });
+	// Then from outside: a camera of its own, pulled in front of anything between it and the gate.
+	static const FVector Views[4] = { FVector(-300.f, -1400.f, 280.f), FVector(1300.f, -500.f, 320.f), FVector(-900.f, -2600.f, 650.f), FVector(-1500.f, 600.f, 380.f) };
+	for (int32 i = 0; i < 4; ++i)
+	{
+		Add(TEXT("Gate look: camera"), 0.5f, [this, i]()
+		{
+			APWGameMode* Mode = GM();
+			const APWTransitStop* Gate = nullptr;
+			for (const TWeakObjectPtr<APWTransitStop>& Stop : Mode ? Mode->GetTransitStops() : TArray<TWeakObjectPtr<APWTransitStop>>())
+			{
+				if (Stop.IsValid() && Stop->IsGate()) { Gate = Stop.Get(); break; }
+			}
+			APlayerController* PC = GetWorld()->GetFirstPlayerController();
+			if (!Gate || !PC) { return; }
+			const FVector Aim = Gate->GetActorLocation() + Gate->GetActorRotation().RotateVector(FVector(0.f, 250.f, 0.f)) + FVector(0.f, 0.f, Gate->IsGrandGate() ? 620.f : 380.f);
+			FVector Eye = Gate->GetActorLocation() + Gate->GetActorRotation().RotateVector(Views[i] * (Gate->IsGrandGate() ? 1.5f : 1.f));
+			FHitResult Hit;
+			FCollisionQueryParams Params;
+			Params.AddIgnoredActor(Gate);
+			Params.AddIgnoredActor(Hero());
+			if (GetWorld()->LineTraceSingleByChannel(Hit, Aim, Eye, ECC_Visibility, Params)) { Eye = Hit.ImpactPoint + (Aim - Eye).GetSafeNormal() * 80.f; }
+			ACameraActor* Cam = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform((Aim - Eye).Rotation(), Eye));
+			if (Cam)
+			{
+				if (UCameraComponent* Lens = Cam->GetCameraComponent()) { Lens->SetConstraintAspectRatio(false); Lens->SetFieldOfView(80.f); }
+				PC->SetViewTarget(Cam);
+				Note(FString::Printf(TEXT("LOOK gate view %d from %.0f m"), i + 1, FVector::Dist(Eye, Aim) / 100.f));
+			}
+		});
+		Add(TEXT("Gate look: seen"), 2.f, [this, i]() { Shot(FString::Printf(TEXT("L_G%d_outside"), i + 1)); });
+	}
+}
+
 void UPWSelfTestSubsystem::AddZoneLookSteps()
 {
 	Add(TEXT("Zone look: arrive"), 14.f, [this]()
@@ -8412,6 +8475,52 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 					Check(Mode->GetTransitStops().Num() == 0 || Crowd->GetTrips() >= 1, FString::Printf(TEXT("travellers leave and arrive by the lines (%d so far)"), Crowd->GetTrips()));
 				}
 				Check(Mode->GetMissionObjectiveText().Contains(TEXT("safe place")), FString::Printf(TEXT("and the hero is told to take a line out for work (%s)"), *Mode->GetMissionObjectiveText()));
+			});
+			// The two who stand there have no fights to give: each says which line has work, and the way is marked.
+			Add(TEXT("Zone probe: to the stationmaster, who gives no fights"), 0.5f, [this]()
+			{
+				APWGameMode* Mode = GM();
+				if (!Mode || !Hero()) { return; }
+				const TArray<TWeakObjectPtr<APWContactNPC>>& Who = Mode->GetReferrers();
+				Check(Who.Num() == 2 && Who[0].IsValid() && Who[1].IsValid() && Who[0]->bReferral && Who[1]->bReferral, FString::Printf(TEXT("two people at the junction know where the work is (%d)"), Who.Num()));
+				Check(Who.Num() == 2 && Who[0].IsValid() && Who[0]->GetContactName().ToString() == TEXT("Stationmaster Odile Varn") && Who[1].IsValid() && Who[1]->GetContactName().ToString() == TEXT("Sergeant Ilse Brandt"), TEXT("the Stationmaster and the Sergeant are back"));
+				Check(Mode->GetObjectiveActor() == (Who.Num() > 0 ? Who[0].Get() : nullptr), TEXT("with no word yet, the marker points at the Stationmaster"));
+				if (Who.Num() > 0 && Who[0].IsValid()) { TeleportHero(Who[0]->GetActorLocation() + Who[0]->GetActorForwardVector() * 170.f - FVector(0.f, 0.f, 94.f)); }
+			});
+			Add(TEXT("Zone probe: the stationmaster's word"), 1.2f, [this]()
+			{
+				APWGameMode* Mode = GM();
+				UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(GetWorld());
+				if (!Mode || !Hero() || !Z || Mode->GetReferrers().Num() < 2) { return; }
+				Mode->TryInteract(Hero());
+				const FPWZoneDef* To = UPWZoneSubsystem::Find(Z->LeadZone);
+				const APWTransitStop* Way = Cast<APWTransitStop>(Mode->GetObjectiveActor());
+				int32 Villains = 0;
+				for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { ++Villains; }
+				Check(Mode->GetMissionState() == EPWMissionState::NotStarted && Villains == 0, TEXT("she gives no job and no fight"));
+				Check(To && !To->bSafe && !Z->bLeadBreach, FString::Printf(TEXT("she names a place with work (%s)"), To ? *To->DisplayName : TEXT("none")));
+				Check(To && Way && Way->GetToZone() == Z->LeadZone, TEXT("and the marker points at the line there"));
+				Check(To && Mode->GetMissionObjectiveText().Contains(To->DisplayName), FString::Printf(TEXT("the hero is told which line to take (%s)"), *Mode->GetMissionObjectiveText()));
+				Shot(TEXT("Z_1_junction_master"));
+			});
+			Add(TEXT("Zone probe: to the sergeant"), 1.f, [this]()
+			{
+				APWGameMode* Mode = GM();
+				if (!Mode || !Hero() || Mode->GetReferrers().Num() < 2 || !Mode->GetReferrers()[1].IsValid()) { return; }
+				Hero()->EndTalk();
+				const APWContactNPC* Sergeant = Mode->GetReferrers()[1].Get();
+				TeleportHero(Sergeant->GetActorLocation() + Sergeant->GetActorForwardVector() * 170.f - FVector(0.f, 0.f, 94.f));
+			});
+			Add(TEXT("Zone probe: the sergeant's word"), 1.2f, [this]()
+			{
+				APWGameMode* Mode = GM();
+				UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(GetWorld());
+				if (!Mode || !Hero() || !Z || Mode->GetReferrers().Num() < 2) { return; }
+				Mode->TryInteract(Hero());
+				const APWTransitStop* Way = Cast<APWTransitStop>(Mode->GetObjectiveActor());
+				Check(Mode->GetMissionState() == EPWMissionState::NotStarted && Z->LeadZone == UPWZoneSubsystem::CityId && Z->bLeadBreach, TEXT("the Sergeant sends a hero to the city's breach unit, and gives no job herself"));
+				Check(Way && Way->GetToZone() == UPWZoneSubsystem::CityId && Mode->GetMissionObjectiveText().Contains(TEXT("Captain Oriel Dask")), FString::Printf(TEXT("the city line is marked (%s)"), *Mode->GetMissionObjectiveText()));
+				Hero()->EndTalk();
 			});
 			// From here on the test fills the junction's corners and contact spots as any other zone's are filled, so that
 			// zone jobs and doors are tried even on a machine with no pack. The game never does this.
@@ -8757,6 +8866,8 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			const FPWZoneDef* Cove = UPWZoneSubsystem::Find(FName(TEXT("Rimewatch")));
 			const bool bCove = Cove && Cove->RequiredPacks.Num() > 0 && UPWZoneSubsystem::HasPack(Cove->RequiredPacks[0]) && Mode->FindStop(FName(TEXT("PlatformNorth")));
 			if (!bCove) { Note(TEXT("the Ice Lands pack is not installed: no side trip to Rimewatch Cove")); }
+			// As if the Stationmaster had named the cove: its contact is the one marked on arriving.
+			if (bCove) { if (UPWZoneSubsystem* Lead = UPWZoneSubsystem::Get(GetWorld())) { Lead->LeadZone = FName(TEXT("Rimewatch")); Lead->bLeadBreach = false; } }
 			GoToStop(bCove ? FName(TEXT("PlatformNorth")) : Platform);
 		});
 		Add(TEXT("Zone probe: boarding at the junction"), 1.5f, [this, Board, Platform]()
@@ -8780,6 +8891,8 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			Check(Hero()->GetCharacterMovement()->IsMovingOnGround() && Stats() == Z->ProbeNote, FString::Printf(TEXT("the hero stands on its ground, unchanged (%s)"), *Stats()));
 			Check(Mode->IsZoneSettled() && Mode->CountZoneVillains() >= 9 && Mode->GetZoneContact(), FString::Printf(TEXT("its gangs and its contact are out (%d villains)"), Mode->CountZoneVillains()));
 			Shot(TEXT("Z_6_cove"));
+			Check(Mode->GetMissionState() != EPWMissionState::NotStarted || (Mode->GetObjectiveActor() == Mode->GetZoneContact() && Mode->GetMissionObjectiveText().Contains(TEXT("Warden Sigrun Hale"))), FString::Printf(TEXT("sent there by the Stationmaster, the hero is pointed at the cove's contact (%s)"), *Mode->GetMissionObjectiveText()));
+			Z->LeadZone = NAME_None;
 			// The way back to the junction is a gate of the junction's stone when that kit is installed, and a plain post when not.
 			int32 Gates = 0;
 			for (const TWeakObjectPtr<APWTransitStop>& Stop : Mode->GetTransitStops()) { Gates += Stop.IsValid() && Stop->IsGate() ? 1 : 0; }

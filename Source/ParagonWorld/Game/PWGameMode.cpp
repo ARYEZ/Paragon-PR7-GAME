@@ -1561,6 +1561,14 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 		ShowMessage(FString::Printf(TEXT("%s: \"%s\""), *Name, *Line), FLinearColor(0.6f, 1.f, 0.7f), 7.f);
 	};
 
+	// Somebody with no jobs of their own, who knows which line has work.
+	if (Contact->bReferral)
+	{
+		const APWPlayerState* ReferPS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+		Say(Refer(Contact, ReferPS ? ReferPS->GetHeroLevel() : 1));
+		return;
+	}
+
 	// {Boss} / {Location} in the contact's authored lines.
 	const APWEnemySpawnGroup* Group = MissionGroup.IsValid() ? MissionGroup.Get() : FindMissionTargetGroup();
 	FFormatNamedArguments LineArgs;
@@ -1935,6 +1943,8 @@ void APWGameMode::AcceptMission(APWContactNPC* Contact)
 	{
 		return;
 	}
+	// With work in hand, the word from the junction has done its part.
+	if (UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(this)) { Z->LeadZone = NAME_None; }
 
 	// The no-contact fallback comes straight here.
 	if (!MissionGroup.IsValid() && SweepTarget == 0 && RecoverTarget == 0 && !Hostage.IsValid() && !bMissionInside)
@@ -2086,7 +2096,12 @@ FString APWGameMode::GetPlainObjectiveText() const
 	{
 		// A safe place has nobody handing out work: the hero is sent on down a line.
 		const FPWZoneDef* Here = UPWZoneSubsystem::Find(ZoneId);
-		if (!bMissionFailed && Here && Here->bSafe && !ZoneContact.IsValid() && !BreachContact.IsValid()) { return TEXT("A safe place. Take a line out to find work"); }
+		const FString Lead = GetLeadText();
+		if (!bMissionFailed && !Lead.IsEmpty()) { return Lead; }
+		if (!bMissionFailed && Here && Here->bSafe && !ZoneContact.IsValid() && !BreachContact.IsValid())
+		{
+			return Referrers.Num() > 0 ? TEXT("A safe place. Ask the Stationmaster where the work is") : TEXT("A safe place. Take a line out to find work");
+		}
 	}
 		return bMissionFailed ? TEXT("Mission failed - talk to your contact") : TEXT("Talk to your contact");
 	case EPWMissionState::Active:
@@ -2165,6 +2180,8 @@ AActor* APWGameMode::FindObjectiveActor() const
 	case EPWMissionState::NotStarted:
 	case EPWMissionState::Complete:
 	{
+		if (AActor* Lead = FindLeadActor()) { return Lead; }
+		if (Referrers.Num() > 0 && Referrers[0].IsValid()) { return Referrers[0].Get(); }
 		TActorIterator<APWContactNPC> It(GetWorld());
 		return It ? *It : nullptr;
 	}
@@ -3187,6 +3204,7 @@ void APWGameMode::PlaceZoneGates()
 		static const float Turns[8] = { 180.f, 135.f, -135.f, 90.f, -90.f, 45.f, -45.f, 0.f };
 		float BestYaw = Spot->Facing.Yaw + 180.f;
 		int32 Best = -1;
+		int32 BestRoom = -1;
 		bool bGrand = false;
 		for (int32 d = 0; d < 8 && !bGrand; ++d)
 		{
@@ -3211,7 +3229,15 @@ void APWGameMode::PlaceZoneGates()
 			// Nothing hanging over where the ring would stand, from head height up.
 			const bool bClear = !GetWorld()->OverlapAnyTestByObjectType(Spot->Location + Dir * 780.f + FVector(0.f, 0.f, 700.f), FRotator(0.f, Yaw, 0.f).Quaternion(),
 				FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), FCollisionShape::MakeBox(FVector(430.f, 400.f, 480.f)), Params);
-			if (Open > Best) { Best = Open; BestYaw = Yaw; }
+			// The smaller ring still wants its own footprint free of walls, and ground at the height of the dais: in the
+			// city that keeps it on the pavement, out of the wall beside it and off the road a kerb below.
+			const FVector RingAt = Spot->Location + Dir * 580.f;
+			const bool bRingClear = !GetWorld()->OverlapAnyTestByObjectType(RingAt + FVector(0.f, 0.f, 760.f), FRotator(0.f, Yaw, 0.f).Quaternion(),
+				FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), FCollisionShape::MakeBox(FVector(230.f, 330.f, 520.f)), Params);
+			FVector SpotFeet = Spot->Location, RingFeet = RingAt;
+			const bool bLevel = FindSolidGround(Spot->Location, SpotFeet) && FindSolidGround(RingAt, RingFeet) && FMath::Abs(RingFeet.Z - SpotFeet.Z) < 8.f;
+			const int32 Room = Open + (bRingClear ? 100 : 0) + (bLevel ? 40 : 0);
+			if (Room > BestRoom) { BestRoom = Room; Best = Open; BestYaw = Yaw; }
 			// (Never the great ring in the city, whose open ground is its streets.)
 			if (Open >= 10 && bClear && !IsCityZone()) { bGrand = true; BestYaw = Yaw; Best = Open; }
 		}
@@ -3221,9 +3247,103 @@ void APWGameMode::PlaceZoneGates()
 		FindSolidGround(Spot->Location, Feet);
 		Stop->SetActorLocationAndRotation(Feet, FRotator(0.f, BestYaw - 90.f, 0.f));
 		Stop->SetGate(bGrand, true);
-		UE_LOG(LogParagonWorld, Display, TEXT("Zone %s: the gate to the junction stands on the arrival spot, %s, its ring %.0f degrees round from behind the hero (%d of 12 open)"),
-			*ZoneId.ToString(), bGrand ? TEXT("at full size") : TEXT("with a smaller ring for want of room"), FRotator::NormalizeAxis(BestYaw - Spot->Facing.Yaw - 180.f), Best);
+		UE_LOG(LogParagonWorld, Display, TEXT("Zone %s: the gate to the junction stands on the arrival spot, %s, its ring %.0f degrees round from behind the hero (%d of 12 open, room %d)"),
+			*ZoneId.ToString(), bGrand ? TEXT("at full size") : TEXT("with a smaller ring for want of room"), FRotator::NormalizeAxis(BestYaw - Spot->Facing.Yaw - 180.f), Best, BestRoom);
 	}
+}
+
+FString APWGameMode::Refer(const APWContactNPC* Contact, int32 HeroLevel)
+{
+	UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(this);
+	if (!Z || !Contact) { return TEXT("Safe travels, hero."); }
+	auto LineTo = [this](FName To) -> const APWTransitStop*
+	{
+		for (const TWeakObjectPtr<APWTransitStop>& Stop : TransitStops)
+		{
+			if (Stop.IsValid() && Stop->GetToZone() == To) { return Stop.Get(); }
+		}
+		return nullptr;
+	};
+	if (Contact->bBreachContact)
+	{
+		// Doors are the city's work: this hall is held, and nothing in it wants kicking in.
+		if (!LineTo(UPWZoneSubsystem::CityId)) { return TEXT("My unit holds this hall, so there is no door here for you. Keep your eyes open on the lines, hero."); }
+		Z->LeadZone = UPWZoneSubsystem::CityId;
+		Z->bLeadBreach = true;
+		return HeroLevel < 2
+			? FString(TEXT("My unit holds this hall, so nothing here wants kicking in. Captain Oriel Dask runs the breach unit in the city. Get a little work behind you first, then take the city line and tell him Brandt sent you."))
+			: FString(TEXT("My unit holds this hall, so nothing here wants kicking in. Captain Oriel Dask in the city has doors his people cannot go through. Take the city line and tell him Brandt sent you."));
+	}
+	// Every place on a line from here that is installed and has somebody giving out work, the best fit for this hero first.
+	struct FChoice { const FPWZoneDef* Def; int32 Score; };
+	TArray<FChoice> Choices;
+	for (const FPWZoneDef& Def : UPWZoneSubsystem::All())
+	{
+		if (Def.bTestOnly || Def.bSafe || Def.ZoneId == ZoneId || !LineTo(Def.ZoneId)) { continue; }
+		if (Def.ZoneId != UPWZoneSubsystem::CityId && Def.ContactName.IsEmpty()) { continue; }
+		// The city takes anyone; the rest are best when the hero is inside their levels, nearest the top of them.
+		const bool bCity = Def.ZoneId == UPWZoneSubsystem::CityId;
+		const int32 Low = bCity ? 1 : Def.MinLevel;
+		const int32 High = bCity ? 50 : Def.MaxLevel;
+		const int32 Score = (HeroLevel >= Low && HeroLevel <= High) ? 1000 + Low : HeroLevel < Low ? 500 - (Low - HeroLevel) : 100 - (HeroLevel - High);
+		Choices.Add({ &Def, Score });
+	}
+	if (Choices.Num() == 0) { return TEXT("Every line is quiet today, hero. Enjoy it while it lasts."); }
+	Choices.Sort([](const FChoice& A, const FChoice& B) { return A.Score > B.Score; });
+	// Asked again, she names the next best.
+	const FChoice& Pick = Choices[ReferralTurn++ % Choices.Num()];
+	Z->LeadZone = Pick.Def->ZoneId;
+	Z->bLeadBreach = false;
+	if (Pick.Def->ZoneId == UPWZoneSubsystem::CityId)
+	{
+		return TEXT("Every line passes through my hall, and I hear what comes down each one. For you, the city: its contacts always have something. The city portal is marked for you.");
+	}
+	const FString Who = Pick.Def->ContactName;
+	if (HeroLevel < Pick.Def->MinLevel)
+	{
+		return FString::Printf(TEXT("%s is asking for heroes at %s, but it is hard country: level %d and up. Go if you are sure of yourself. The portal is marked."), *Who, *Pick.Def->DisplayName, Pick.Def->MinLevel);
+	}
+	if (HeroLevel > Pick.Def->MaxLevel)
+	{
+		return FString::Printf(TEXT("%s at %s would be glad of you, though it will be light work for a hero of your standing. The portal is marked."), *Who, *Pick.Def->DisplayName);
+	}
+	return FString::Printf(TEXT("Every line passes through my hall, and I hear what comes down each one. %s at %s is asking for a hero like you. The portal is marked: step through and find them."), *Who, *Pick.Def->DisplayName);
+}
+
+AActor* APWGameMode::FindLeadActor() const
+{
+	const UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(this);
+	if (!Z || Z->LeadZone.IsNone()) { return nullptr; }
+	if (Z->LeadZone == ZoneId)
+	{
+		// Arrived: the one who was asking.
+		if (Z->bLeadBreach) { return BreachContact.Get(); }
+		if (ZoneContact.IsValid()) { return ZoneContact.Get(); }
+		TActorIterator<APWContactNPC> It(GetWorld());
+		return It ? *It : nullptr;
+	}
+	// On the way: the line there, or the line to the junction that every line meets at.
+	AActor* ViaJunction = nullptr;
+	for (const TWeakObjectPtr<APWTransitStop>& Stop : TransitStops)
+	{
+		if (!Stop.IsValid()) { continue; }
+		if (Stop->GetToZone() == Z->LeadZone) { return Stop.Get(); }
+		if (Stop->GetToZone() == FName(TEXT("Junction"))) { ViaJunction = Stop.Get(); }
+	}
+	return ViaJunction;
+}
+
+FString APWGameMode::GetLeadText() const
+{
+	const UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(this);
+	const FPWZoneDef* To = (Z && !Z->LeadZone.IsNone()) ? UPWZoneSubsystem::Find(Z->LeadZone) : nullptr;
+	const AActor* Lead = To ? FindLeadActor() : nullptr;
+	if (!Lead) { return FString(); }
+	const FString Who = Z->bLeadBreach ? FString(TEXT("Captain Oriel Dask")) : To->ContactName.IsEmpty() ? FString(TEXT("a contact")) : To->ContactName;
+	if (const APWContactNPC* Contact = Cast<APWContactNPC>(Lead)) { return FString::Printf(TEXT("Talk to %s"), *Contact->GetContactName().ToString()); }
+	const APWTransitStop* Stop = Cast<APWTransitStop>(Lead);
+	if (Stop && Stop->GetToZone() == Z->LeadZone) { return (Z->bLeadBreach || !To->ContactName.IsEmpty()) ? FString::Printf(TEXT("Take the line to %s: %s has work"), *To->DisplayName, *Who) : FString::Printf(TEXT("Take the line to %s: its contacts have work"), *To->DisplayName); }
+	return FString::Printf(TEXT("Take the line to Kestrel Junction, then on to %s"), *To->DisplayName);
 }
 
 void APWGameMode::OpenSafeZoneForTest()
@@ -3232,6 +3352,12 @@ void APWGameMode::OpenSafeZoneForTest()
 	if (Def && Def->bSafe && !bSafeZoneOpened)
 	{
 		bSafeZoneOpened = true;
+		for (const TWeakObjectPtr<APWContactNPC>& Old : Referrers)
+		{
+			if (Old.IsValid()) { Old->Destroy(); }
+		}
+		Referrers.Reset();
+		if (UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(this)) { Z->LeadZone = NAME_None; }
 		SpawnZoneGangs();
 	}
 }
@@ -3252,7 +3378,23 @@ void APWGameMode::SpawnZoneGangs()
 			ZoneCrowd = GetWorld()->SpawnActor<APWZoneCrowd>(APWZoneCrowd::StaticClass(), FTransform::Identity);
 			if (ZoneCrowd.IsValid()) { ZoneCrowd->Setup(ZoneBuilder->GetGatherings(), Gates, FMath::Min(60, ZoneBuilder->GetGatherings().Num() * 3)); }
 		}
-		UE_LOG(LogParagonWorld, Display, TEXT("Zone %s is a safe place: no gangs, %d gates for its travellers"), *ZoneId.ToString(), Gates.Num());
+		// The people who stood there before still do, with no fights of their own to hand out: they know which line has work.
+		for (const FPWZoneAnchor& Spot : ZoneAnchors)
+		{
+			if (Spot.Kind != EPWAnchorKind::ContactSpot || Referrers.Num() >= 2) { continue; }
+			const bool bBreach = Spot.Tag == FName(TEXT("Breach"));
+			const FTransform At(Spot.Facing, Spot.Location + FVector(0.f, 0.f, 94.f));
+			if (APWContactNPC* Contact = GetWorld()->SpawnActorDeferred<APWContactNPC>(APWContactNPC::StaticClass(), At, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+			{
+				Contact->ContactName = FText::FromString(Spot.Label.IsEmpty() ? TEXT("The stationmaster") : Spot.Label);
+				Contact->bReferral = true;
+				Contact->bBreachContact = bBreach;
+				Contact->PlaceholderColor = bBreach ? FLinearColor(0.35f, 0.5f, 0.95f) : FLinearColor(1.f, 0.48f, 0.1f);
+				Contact->FinishSpawning(At);
+				Referrers.Add(Contact);
+			}
+		}
+		UE_LOG(LogParagonWorld, Display, TEXT("Zone %s is a safe place: no gangs, %d gates for its travellers, %d people who know where the work is"), *ZoneId.ToString(), Gates.Num(), Referrers.Num());
 		return;
 	}
 	for (const FPWZoneAnchor& Spot : ZoneAnchors)
