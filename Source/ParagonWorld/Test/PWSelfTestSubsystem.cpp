@@ -8239,6 +8239,50 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 		Mode->AbandonMission();
 		Hero()->EndTalk();
 	});
+	// A fight at each corner, with the whole gang coming on and the hero's powers going off: the frame rate through it.
+	for (int32 i = 0; i < 4; ++i)
+	{
+		Add(TEXT("Zone look: into a fight"), 0.5f, [this, i]()
+		{
+			APWGameMode* Mode = GM();
+			const FPWZoneAnchor* Spot = Mode ? Mode->FindZoneAnchor(FName(*FString::Printf(TEXT("Corner%d"), i + 1))) : nullptr;
+			if (!Spot || !Hero()) { return; }
+			Hero()->AddDamageResistance(0.99f, 40.f);
+			TeleportHero(Spot->Location + FVector(0.f, 0.f, 60.f));
+			for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It)
+			{
+				if (It->IsDead() || FVector::Dist(It->GetActorLocation(), Spot->Location) > 3000.f) { continue; }
+				if (APWEnemyAIController* AI = Cast<APWEnemyAIController>(It->GetController())) { AI->Aggro(Hero(), true); }
+			}
+		});
+		for (int32 k = 0; k < 6; ++k)
+		{
+			Add(TEXT("Zone look: fighting"), 1.5f, [this, i, k]()
+			{
+				APWGameMode* Mode = GM();
+				if (!Mode || !Hero() || !Mode->FindZoneAnchor(FName(*FString::Printf(TEXT("Corner%d"), i + 1)))) { return; }
+				extern ENGINE_API float GAverageFPS;
+				APWEnemyCharacter* Nearest = nullptr;
+				int32 Fighting = 0;
+				for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It)
+				{
+					if (It->IsDead()) { continue; }
+					const APWEnemyAIController* AI = Cast<APWEnemyAIController>(It->GetController());
+					Fighting += AI && AI->GetCombatTarget() ? 1 : 0;
+					if (!Nearest || FVector::DistSquared(It->GetActorLocation(), Hero()->GetActorLocation()) < FVector::DistSquared(Nearest->GetActorLocation(), Hero()->GetActorLocation())) { Nearest = *It; }
+				}
+				RefillHero();
+				Hero()->SetCurrentTarget(Nearest);
+				Hero()->UsePowerSlot(k % 4);
+				Note(FString::Printf(TEXT("LOOK fight at corner %d, moment %d: frame rate %.0f with %d fighting"), i + 1, k + 1, GAverageFPS, Fighting));
+				if (k == 5)
+				{
+					Check(GAverageFPS > 45.f, FString::Printf(TEXT("the frame rate holds in a fight at corner %d (%.0f, %d fighting)"), i + 1, GAverageFPS, Fighting));
+					Shot(FString::Printf(TEXT("L_5_fight%d"), i + 1));
+				}
+			});
+		}
+	}
 	Add(TEXT("Zone look: to the stop"), 0.6f, [this]()
 	{
 		APWGameMode* Mode = GM();

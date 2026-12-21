@@ -3445,6 +3445,12 @@ void APWGameMode::TickArrival()
 	}
 	UE_LOG(LogParagonWorld, Display, TEXT("Zone arrived zone=%s anchor=%s waited=%.1f paths=%d fallbacks=%d"), *ZoneId.ToString(), *Spot->AnchorId.ToString(), Waited, bPaths ? 1 : 0, ArrivalFallbacks);
 	FinishArrival(Hero, *Spot, Feet);
+	// Inside the editor the graphics card also holds the editor and the level open in it, and a pack's level on top of
+	// those can fill it: say so, since the cure is not in the game.
+	if (GetWorld()->WorldType == EWorldType::PIE)
+	{
+		ShowMessage(TEXT("Playing inside the Unreal editor: zones run far slower here. Close Unreal and use \"Play Paragon World\" on the desktop."), FLinearColor(1.f, 0.6f, 0.4f), 10.f);
+	}
 }
 
 void APWGameMode::TrySafeArrival(const TCHAR* Why)
