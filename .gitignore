@@ -104,3 +104,7 @@ Content/Sicka_EnvPack2/
 /Content/Alien_Biomass/
 /Content/Bunker/
 /Content/Data_Center/
+
+# Local zone illustrations and their imported textures
+/Content/PW/UI/LoadingScreens/PNG/
+/Content/PW/UI/LoadingScreens/Zones/

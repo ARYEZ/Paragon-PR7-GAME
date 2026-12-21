@@ -4,6 +4,7 @@
 #include "Engine/DeveloperSettings.h"
 #include "PWAssetSettings.generated.h"
 
+class UTexture2D;
 class USkeletalMesh;
 class UAnimInstance;
 class UAnimMontage;
@@ -680,6 +681,10 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual Player;
+
+	/** Local travel artwork by stable zone ID. Loose PNGs can be used before importing. */
+	UPROPERTY(Config, EditAnywhere, Category = "Zone travel")
+	TMap<FName, TSoftObjectPtr<UTexture2D>> ZoneTravelArt;
 
 	/** Extra costumes the player can pick on the hero info screen (F6). Costume 0 is always the Player mesh. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")

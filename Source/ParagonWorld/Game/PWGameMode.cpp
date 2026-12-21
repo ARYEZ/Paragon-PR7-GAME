@@ -3377,6 +3377,10 @@ void APWGameMode::BeginArrival(FName WantedAnchor)
 	ArrivalAnchor = WantedAnchor;
 	ArrivalStart = GetWorld()->GetTimeSeconds();
 	TravelTitle = GetZoneName();
+	if (UPWZoneSubsystem* Trip = UPWZoneSubsystem::Get(this))
+	{
+		Trip->ShowTravelScreen(ZoneId, false);
+	}
 	GetWorldTimerManager().SetTimer(ArrivalTimer, this, &APWGameMode::TickArrival, 0.05f, true);
 }
 

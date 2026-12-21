@@ -8319,6 +8319,9 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 		if (UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(GetWorld())) { Z->ProbeStage = NextStage; }
 		if (Mode && H) { Mode->TryInteract(H); }
 		Check(Mode && Mode->IsDeparting(), TEXT("pressing E at the stop starts the trip"));
+		const UPWZoneSubsystem* Screen = UPWZoneSubsystem::Get(GetWorld());
+		Check(Screen && Stop && Screen->GetTravelScreenZone() == Stop->GetToZone() && Screen->HasTravelScreen(),
+			TEXT("The travel card shows the destination before departure"));
 	};
 	auto GoToStop = [this](FName StopId)
 	{
@@ -8334,6 +8337,8 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			APWGameMode* Mode = GM();
 			if (!Z || !Mode || !HeroState()) { Check(false, TEXT("the zone list exists")); return; }
 			if (Mode) { Mode->CancelEvents(); }
+			Check(UPWZoneSubsystem::CheckTravelArt(FParse::Param(FCommandLine::Get(), TEXT("PWRequireZoneArt"))),
+				TEXT("Twelve distinct zone cards have tips and unique texture paths, with full-size art when required"));
 			Check(Mode->IsCityZone() && Z->Zone == UPWZoneSubsystem::CityId, TEXT("a hero with no zone saved starts in the city"));
 			HeroState()->AddInfluence(321);
 			Z->ProbeNote = Stats();
@@ -8354,6 +8359,7 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			if (!Z || !Mode || !H) { Check(false, TEXT("arrived")); return; }
 			const FPWZoneAnchor* Spot = Mode->FindZoneAnchor(Platform);
 			const float Off = Spot ? FVector::Dist2D(H->GetActorLocation(), Spot->Location) : -1.f;
+			Check(!Z->HasTravelScreen(), TEXT("Arrival at the junction releases the travel screen"));
 			Check(Mode->GetZoneId() == Junction && Z->Zone == Junction && Z->Anchor == Platform, Stage == 1 ? TEXT("the line from the city ends at Kestrel Junction") : TEXT("a hero saved at the junction is sent back there when the game starts"));
 			Check(Spot && Off >= 0.f && Off < 150.f && Mode->GetArrivalFallbacks() == 0, FString::Printf(TEXT("the hero stands at the platform (%.0f cm off)"), Off));
 			Check(H->GetCharacterMovement()->IsMovingOnGround() && !Mode->IsArriving(), TEXT("on solid ground, with control back"));
@@ -8707,6 +8713,7 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 		if (!Z || !Mode || !Hero()) { Check(false, TEXT("arrived")); return; }
 		const FPWZoneAnchor* Station = Mode->FindZoneAnchor(UPWZoneSubsystem::CityStation);
 		const float Off = Station ? FVector::Dist2D(Hero()->GetActorLocation(), Station->Location) : -1.f;
+		Check(!Z->HasTravelScreen(), TEXT("The travel screen is gone on returning to the city"));
 		Check(Mode->IsCityZone() && Z->Zone == UPWZoneSubsystem::CityId && Off >= 0.f && Off < 200.f, FString::Printf(TEXT("the line back ends at the city's stop (%.0f cm off)"), Off));
 		Check(Hero()->GetCharacterMovement()->IsMovingOnGround() && Stats() == Z->ProbeNote, FString::Printf(TEXT("the hero is on the ground and unchanged (%s)"), *Stats()));
 		Check(Z->LastStation == FName(TEXT("Platform")), TEXT("the stop last used is the junction's"));
