@@ -107,6 +107,8 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 				Z.GangTags.Add(FName(P.Tags[i]));
 			}
 			Z.ContactName = P.Contact;
+			// A city of night: the gate's daylight strength would wash the street out.
+			if (Z.ZoneId == FName(TEXT("LumenRow"))) { Z.GateGlow = 0.3f; }
 		}
 
 		FPWZoneDef& Halcyon = Zones.AddDefaulted_GetRef();

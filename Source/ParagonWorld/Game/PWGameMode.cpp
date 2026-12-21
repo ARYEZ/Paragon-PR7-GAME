@@ -3246,7 +3246,8 @@ void APWGameMode::PlaceZoneGates()
 		FVector Feet = Spot->Location;
 		FindSolidGround(Spot->Location, Feet);
 		Stop->SetActorLocationAndRotation(Feet, FRotator(0.f, BestYaw - 90.f, 0.f));
-		Stop->SetGate(bGrand, true);
+		const FPWZoneDef* Here = UPWZoneSubsystem::Find(ZoneId);
+		Stop->SetGate(bGrand, true, Here ? Here->GateGlow : 1.f);
 		UE_LOG(LogParagonWorld, Display, TEXT("Zone %s: the gate to the junction stands on the arrival spot, %s, its ring %.0f degrees round from behind the hero (%d of 12 open, room %d)"),
 			*ZoneId.ToString(), bGrand ? TEXT("at full size") : TEXT("with a smaller ring for want of room"), FRotator::NormalizeAxis(BestYaw - Spot->Facing.Yaw - 180.f), Best, BestRoom);
 	}

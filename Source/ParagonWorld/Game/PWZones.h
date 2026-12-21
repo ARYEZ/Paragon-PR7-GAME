@@ -78,6 +78,8 @@ struct FPWZoneDef
 	int32 AutoGangs = 0;
 	/** A place to travel through, not to fight in: no gangs, nobody handing out jobs, and a crowd of travellers. */
 	bool bSafe = false;
+	/** How strongly the gate to the junction glows here: under 1 in a dark place, where its full light is a white glare. */
+	float GateGlow = 1.f;
 	TArray<FString> GangLabels;
 	TArray<FName> GangTags;
 	FString ContactName;

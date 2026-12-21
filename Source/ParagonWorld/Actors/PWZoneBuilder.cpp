@@ -1477,8 +1477,9 @@ void APWTransitStop::SetBare()
 	Post->SetCollisionProfileName(TEXT("NoCollision"));
 }
 
-bool APWTransitStop::SetGate(bool bGrand, bool bCentred)
+bool APWTransitStop::SetGate(bool bGrand, bool bCentred, float Glow)
 {
+	GateGlow = Glow;
 	if (!UPWZoneSubsystem::HasPack(TEXT("/Game/Sun_Temple_Kit"))) { return false; }
 	auto Find = [](const TCHAR* Folder, const TCHAR* Name)
 	{
@@ -1507,7 +1508,7 @@ bool APWTransitStop::SetGate(bool bGrand, bool bCentred)
 		Made->RegisterComponent();
 		return Made;
 	};
-	auto Light = [Energy, Plain, Gold](UStaticMeshComponent* Disc, float Radius)
+	auto Light = [Energy, Plain, Gold, Glow](UStaticMeshComponent* Disc, float Radius)
 	{
 		Disc->SetCastShadow(false);
 		if (UMaterialInstanceDynamic* Paint = Disc->CreateDynamicMaterialInstance(0, Energy ? Energy : Plain))
@@ -1516,7 +1517,7 @@ bool APWTransitStop::SetGate(bool bGrand, bool bCentred)
 			Paint->SetVectorParameterValue(TEXT("Color"), Gold);
 			Paint->SetScalarParameterValue(TEXT("Radius"), Radius);
 			// Out of doors the picture is set for daylight: the junction's strength would be a white disc.
-			Paint->SetScalarParameterValue(TEXT("Strength"), 0.7f);
+			Paint->SetScalarParameterValue(TEXT("Strength"), 0.7f * Glow);
 		}
 	};
 	// Out in the zones the dais is the arrival spot itself and the ring stands behind it, as big as there is room for.
@@ -1532,9 +1533,14 @@ bool APWTransitStop::SetGate(bool bGrand, bool bCentred)
 	if (Beam)
 	{
 		const float Up = bGrand ? 1.6f : 1.f;
-		Part(Beam, Dais + FVector(0.f, 0.f, DaisTop), FRotator::ZeroRotator, FVector(3.f * Up, 3.f * Up, 1.1f * Up), false)->SetCastShadow(false);
-		Part(Beam, Dais + FVector(60.f, -40.f, DaisTop) * Up, FRotator::ZeroRotator, FVector(Up, Up, 0.9f * Up), false)->SetCastShadow(false);
-		Part(Beam, Dais + FVector(-55.f, 50.f, DaisTop) * Up, FRotator::ZeroRotator, FVector(Up, Up, 0.8f * Up), false)->SetCastShadow(false);
+		// (In a dark place one narrower beam: three wide ones are a wall of white there.)
+		const bool bDim = Glow < 0.5f;
+		Part(Beam, Dais + FVector(0.f, 0.f, DaisTop), FRotator::ZeroRotator, FVector((bDim ? 1.6f : 3.f) * Up, (bDim ? 1.6f : 3.f) * Up, 1.1f * Up), false)->SetCastShadow(false);
+		if (!bDim)
+		{
+			Part(Beam, Dais + FVector(60.f, -40.f, DaisTop) * Up, FRotator::ZeroRotator, FVector(Up, Up, 0.9f * Up), false)->SetCastShadow(false);
+			Part(Beam, Dais + FVector(-55.f, 50.f, DaisTop) * Up, FRotator::ZeroRotator, FVector(Up, Up, 0.8f * Up), false)->SetCastShadow(false);
+		}
 	}
 	// A wall of rising light round the dais, and a wider, fainter one beyond it.
 	if (Field)
@@ -1548,7 +1554,7 @@ bool APWTransitStop::SetGate(bool bGrand, bool bCentred)
 			{
 				Paint->SetVectorParameterValue(TEXT("Tint"), Gold);
 				Paint->SetScalarParameterValue(TEXT("Radius"), Wall.Height);
-				Paint->SetScalarParameterValue(TEXT("Strength"), Wall.Strength);
+				Paint->SetScalarParameterValue(TEXT("Strength"), Wall.Strength * Glow);
 			}
 		}
 	}
@@ -1573,7 +1579,7 @@ bool APWTransitStop::SetGate(bool bGrand, bool bCentred)
 			Sprite->SetCastShadow(false);
 			UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Puff, Sprite);
 			Paint->SetScalarParameterValue(TEXT("Seed"), n * 1.37f);
-			Paint->SetScalarParameterValue(TEXT("Strength"), bHigh ? 0.16f : 0.42f);
+			Paint->SetScalarParameterValue(TEXT("Strength"), (bHigh ? 0.16f : 0.42f) * Glow);
 			Paint->SetVectorParameterValue(TEXT("Tint"), FLinearColor(1.f, 0.9f, 0.72f));
 			Sprite->AddElement(Paint, nullptr, false, Wide, Tall, nullptr);
 			Sprite->RegisterComponent();
@@ -1601,12 +1607,12 @@ bool APWTransitStop::SetGate(bool bGrand, bool bCentred)
 		Shine->SetupAttachment(RootComponent);
 		Shine->SetRelativeLocation(Dais + FVector(0.f, 0.f, 240.f));
 		Shine->SetIntensityUnits(ELightUnits::Candelas);
-		Shine->SetIntensity(bGrand ? 240.f : 90.f);
+		Shine->SetIntensity((bGrand ? 240.f : 90.f) * Glow);
 		Shine->SetLightColor(Gold);
 		Shine->SetAttenuationRadius(bGrand ? 2600.f : 1400.f);
 		Shine->SetCastShadows(false);
 		// What lights the mist up.
-		Shine->SetVolumetricScatteringIntensity(2.f);
+		Shine->SetVolumetricScatteringIntensity(2.f * Glow);
 		Shine->RegisterComponent();
 	}
 	bGate = true;

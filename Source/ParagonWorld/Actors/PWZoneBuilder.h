@@ -179,7 +179,8 @@ public:
 	 * For a stop that leads to the junction: a ring of the junction's stone with the portal's light in it, behind a
 	 * round dais under beams of light, with a wall of rising light and mist about it. False (and the plain post stays) when the sun temple kit is not installed.
 	 */
-	bool SetGate(bool bGrand, bool bCentred);
+	bool SetGate(bool bGrand, bool bCentred, float Glow = 1.f);
+	float GetGateGlow() const { return GateGlow; }
 	bool IsGate() const { return bGate; }
 	/** True for a gate at full size: there was room behind the arrival spot for the great ring. */
 	bool IsGrandGate() const { return bGrandGate; }
@@ -202,4 +203,5 @@ private:
 	bool bGate = false;
 	bool bGrandGate = false;
 	int32 MistCount = 0;
+	float GateGlow = 1.f;
 };
