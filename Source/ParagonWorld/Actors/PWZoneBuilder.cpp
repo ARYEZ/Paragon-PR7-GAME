@@ -102,6 +102,59 @@ void APWZoneBuilder::Row(UStaticMesh* Shape, const FVector& First, const FVector
 	++Pieces;
 }
 
+UInstancedStaticMeshComponent* APWZoneBuilder::Kit(UStaticMesh* Shape)
+{
+	UInstancedStaticMeshComponent* Many = Shape ? NewObject<UInstancedStaticMeshComponent>(this) : nullptr;
+	if (Many)
+	{
+		Many->SetStaticMesh(Shape);
+		Many->SetMobility(EComponentMobility::Movable);
+		Many->SetupAttachment(RootComponent);
+		Many->SetCollisionProfileName(TEXT("NoCollision"));
+		Many->SetCanEverAffectNavigation(false);
+		Many->RegisterComponent();
+	}
+	return Many;
+}
+
+void APWZoneBuilder::Stand(UStaticMesh* Shape, const FTransform& Where)
+{
+	UStaticMeshComponent* Part = Shape ? NewObject<UStaticMeshComponent>(this) : nullptr;
+	if (!Part)
+	{
+		return;
+	}
+	Part->SetStaticMesh(Shape);
+	Part->SetMobility(EComponentMobility::Movable);
+	Part->SetupAttachment(RootComponent);
+	Part->SetWorldTransform(Where);
+	Part->SetCollisionProfileName(TEXT("NoCollision"));
+	Part->SetCanEverAffectNavigation(false);
+	Part->SetCastShadow(false);
+	Part->RegisterComponent();
+}
+
+void APWZoneBuilder::Solid(const FVector& Centre, const FVector& Size, bool bRoof)
+{
+	UStaticMeshComponent* Part = NewObject<UStaticMeshComponent>(this);
+	Part->SetStaticMesh(Cube);
+	Part->SetMobility(EComponentMobility::Movable);
+	Part->SetupAttachment(RootComponent);
+	Part->SetWorldLocation(Centre);
+	Part->SetWorldScale3D(Size / 100.f);
+	Part->SetCollisionProfileName(TEXT("BlockAll"));
+	if (bRoof)
+	{
+		// A door is looked for on open street, which is ground with nothing solid and still above it: the roof of a
+		// whole zone must stop a flying hero without making every floor under it "indoors" to that search.
+		Part->SetCollisionObjectType(ECC_WorldDynamic);
+	}
+	Part->SetCanEverAffectNavigation(!bRoof);
+	Part->SetVisibility(false);
+	Part->SetCastShadow(false);
+	Part->RegisterComponent();
+}
+
 void APWZoneBuilder::Paint(UPrimitiveComponent* Part, const FLinearColor& Colour, EPWSurface Kind, float Glow)
 {
 	UMaterialInstanceDynamic* Coat = Part ? Part->CreateDynamicMaterialInstance(0, Surface ? Surface.Get() : Plain.Get()) : nullptr;
@@ -187,7 +240,7 @@ void APWZoneBuilder::Daylight(const FRotator& SunAngle, float SunStrength, const
 	OpenExposure();
 }
 
-void APWZoneBuilder::OpenExposure()
+void APWZoneBuilder::OpenExposure(float Bias)
 {
 	if (OutdoorGrade.IsValid())
 	{
@@ -208,7 +261,7 @@ void APWZoneBuilder::OpenExposure()
 		S.bOverride_AutoExposureMethod = true;
 		S.AutoExposureMethod = AEM_Histogram;
 		S.bOverride_AutoExposureBias = true;
-		S.AutoExposureBias = 0.f;
+		S.AutoExposureBias = Bias;
 		S.bOverride_AutoExposureSpeedUp = true;
 		S.AutoExposureSpeedUp = 20.f;
 		S.bOverride_AutoExposureSpeedDown = true;
@@ -253,6 +306,247 @@ void APWZoneBuilder::Lamp(const FVector& Where, const FLinearColor& Colour, floa
 bool APWZoneJunction::Build(const FPWZoneDef& Def)
 {
 	Surface = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Zones/M_PW_ZoneSurface.M_PW_ZoneSurface"));
+	bUnderRoof = BuildTerminal(Def);
+	if (!bUnderRoof)
+	{
+		BuildYard(Def);
+	}
+	Walkable(FVector(0.f, 0.f, 150.f), FVector(6000.f, 6000.f, 500.f));
+
+	// The same spots either way, so a saved hero and the lines in and out do not care which was built.
+	Mark(FName(TEXT("Platform")), EPWAnchorKind::Station, FVector(-5000.f, 0.f, 40.f), 0.f);
+	Mark(FName(TEXT("PlatformNorth")), EPWAnchorKind::Station, FVector(-5000.f, 1300.f, 40.f), 0.f);
+	Mark(FName(TEXT("PlatformSouth")), EPWAnchorKind::Station, FVector(-5000.f, -1300.f, 40.f), 0.f);
+	// More lines out, to places that each need a pack: a stop is only stood here when its place can be opened.
+	Mark(FName(TEXT("PlatformSand")), EPWAnchorKind::Station, FVector(-5000.f, 650.f, 40.f), 0.f);
+	Mark(FName(TEXT("PlatformTemple")), EPWAnchorKind::Station, FVector(-5000.f, -650.f, 40.f), 0.f);
+	Mark(FName(TEXT("PlatformNeon")), EPWAnchorKind::Station, FVector(-5450.f, 1650.f, 40.f), 0.f);
+	Mark(FName(TEXT("PlatformSpire")), EPWAnchorKind::Station, FVector(-5450.f, -1650.f, 40.f), 0.f);
+	Mark(FName(TEXT("Yard")), EPWAnchorKind::Recovery, FVector(-3800.f, 0.f, 0.f), 0.f);
+	Mark(FName(TEXT("Stationmaster")), EPWAnchorKind::ContactSpot, FVector(-4300.f, -500.f, 0.f), 45.f, NAME_None, TEXT("Stationmaster Odile Varn"));
+	Mark(FName(TEXT("BreachSergeant")), EPWAnchorKind::ContactSpot, FVector(-4300.f, 500.f, 0.f), -45.f, FName(TEXT("Breach")), TEXT("Sergeant Ilse Brandt"));
+	Mark(FName(TEXT("GoodsShed")), EPWAnchorKind::GangSpot, FVector(2500.f, -2900.f, 0.f), 180.f, FName(TEXT("Scrap")), bUnderRoof ? TEXT("THE CARGO WING") : TEXT("THE GOODS SHED"));
+	Mark(FName(TEXT("CoalStage")), EPWAnchorKind::GangSpot, FVector(3200.f, 2600.f, 0.f), 180.f, FName(TEXT("Gilt")), bUnderRoof ? TEXT("THE FREIGHT HALL") : TEXT("THE COAL STAGE"));
+	Mark(FName(TEXT("Turntable")), EPWAnchorKind::GangSpot, FVector(-800.f, 3600.f, 0.f), -90.f, FName(TEXT("Scrap")), bUnderRoof ? TEXT("THE SERVICE BAY") : TEXT("THE TURNTABLE"));
+	if (bUnderRoof)
+	{
+		Mark(FName(TEXT("SignalMast")), EPWAnchorKind::Landmark, FVector(-600.f, 0.f, 0.f), 0.f, NAME_None, TEXT("The line board"));
+	}
+	else
+	{
+		Mark(FName(TEXT("SignalMast")), EPWAnchorKind::Landmark, FVector(5200.f, 5000.f, 0.f), 90.f, NAME_None, TEXT("The signal mast"));
+	}
+
+	bBuilt = true;
+	return true;
+}
+
+bool APWZoneJunction::BuildTerminal(const FPWZoneDef& Def)
+{
+	const TCHAR* Root = TEXT("/Game/ModularSciFiEnv_I");
+	if (!UPWZoneSubsystem::HasPack(Root))
+	{
+		return false;
+	}
+	auto Find = [](const TCHAR* Name) -> UStaticMesh*
+	{
+		for (const TCHAR* Folder : { TEXT("/Game/ModularSciFiEnv_I/Meshes"), TEXT("/Game/ModularSciFiEnv_I/StaticMeshes"), TEXT("/Game/ModularSciFiEnv_I/Mesh") })
+		{
+			if (UStaticMesh* Found = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s.%s"), Folder, Name, Name), nullptr, LOAD_NoWarn | LOAD_Quiet)) { return Found; }
+		}
+		return nullptr;
+	};
+	UStaticMesh* FloorA = Find(TEXT("SM_Floor_C_4x4m_A"));
+	UStaticMesh* FloorB = Find(TEXT("SM_Floor_CE_B_4x4m_A"));
+	UStaticMesh* WallA = Find(TEXT("SM_Wall_4x4m_E"));
+	UStaticMesh* WallB = Find(TEXT("SM_Wall_4x4m_EA"));
+	UStaticMesh* RoofA = Find(TEXT("SM_Ceiling_C_4x2m_B"));
+	UStaticMesh* RoofLamp = Find(TEXT("SM_Ceiling_C_4x1m_A"));
+	UStaticMesh* DoorWall = Find(TEXT("SM_Wall_C_Door_B"));
+	if (!FloorA || !WallA || !RoofA)
+	{
+		return false;
+	}
+	FloorB = FloorB ? FloorB : FloorA;
+	WallB = WallB ? WallB : WallA;
+
+	// The plan, in four-metre squares over the same hundred and twenty metres the yard had: an arrivals hall on the
+	// west side where the lines come in, a concourse in the middle, and three wings the gangs have taken.
+	constexpr int32 N = 30;
+	constexpr float Cell = 400.f;
+	constexpr float Tier = 420.f;
+	constexpr int32 Tiers = 2;
+	const float Top = Tier * Tiers;
+	RoofHeight = Top;
+	bool In[N][N] = {};
+	struct FRoom { int32 X0, X1, Y0, Y1; };
+	for (const FRoom& R : { FRoom{ 0, 8, 9, 21 }, FRoom{ 8, 19, 11, 19 }, FRoom{ 17, 27, 4, 11 }, FRoom{ 19, 28, 17, 26 }, FRoom{ 9, 17, 19, 28 } })
+	{
+		for (int32 i = R.X0; i < R.X1; ++i) { for (int32 j = R.Y0; j < R.Y1; ++j) { In[i][j] = true; } }
+	}
+	auto Inside = [&In](int32 i, int32 j) { return i >= 0 && j >= 0 && i < N && j < N && In[i][j]; };
+	auto At = [Cell](float i, float j, float Z) { return FVector(-6000.f + i * Cell, -6000.f + j * Cell, Z); };
+
+	// Each piece stands as a thing of its own: the kit's materials were not made to be drawn many-at-once.
+	UStaticMesh* Floors = FloorA;
+	UStaticMesh* Lanes = FloorB;
+	UStaticMesh* Walls = WallA;
+	UStaticMesh* WallsAlt = WallB;
+	UStaticMesh* Roofs = RoofA;
+	UStaticMesh* RoofLamps = RoofLamp;
+	UStaticMesh* Gates = DoorWall;
+	const FLinearColor Steel(0.05f, 0.055f, 0.065f);
+	const FLinearColor Cyan(0.25f, 0.85f, 1.f);
+	const FLinearColor Amber(1.f, 0.48f, 0.1f);
+	const FLinearColor White(0.82f, 0.9f, 1.f);
+
+	// One floor and one roof to stand on and be stopped by; the kit's pieces are only looked at.
+	Solid(FVector(0.f, 0.f, -50.f), FVector(12400.f, 12400.f, 100.f));
+	Solid(FVector(0.f, 0.f, Top + 30.f), FVector(12400.f, 12400.f, 60.f), true);
+	// Where a line comes in, the west wall has a gate in place of a panel.
+	TArray<int32> GateRows;
+	for (const FPWZoneConnection& Line : Def.Connections)
+	{
+		const FPWZoneDef* To = UPWZoneSubsystem::Find(Line.ToZone);
+		bool bThere = To != nullptr;
+		for (int32 p = 0; To && bThere && p < To->RequiredPacks.Num(); ++p) { bThere = UPWZoneSubsystem::HasPack(To->RequiredPacks[p]); }
+		static const TMap<FName, float> Rows = { { FName(TEXT("Platform")), 0.f }, { FName(TEXT("PlatformNorth")), 1300.f }, { FName(TEXT("PlatformSouth")), -1300.f }, { FName(TEXT("PlatformSand")), 650.f },
+			{ FName(TEXT("PlatformTemple")), -650.f }, { FName(TEXT("PlatformNeon")), 1650.f }, { FName(TEXT("PlatformSpire")), -1650.f } };
+		const float* Y = Rows.Find(Line.FromAnchor);
+		if (!bThere || !Y) { continue; }
+		GateRows.AddUnique(FMath::FloorToInt32((*Y + 6000.f) / Cell));
+		// The name of the place over its gate, read from the hall.
+		if (UTextRenderComponent* Name = NewObject<UTextRenderComponent>(this))
+		{
+			Name->SetupAttachment(RootComponent);
+			Name->SetWorldLocationAndRotation(FVector(-5925.f, *Y, 470.f), FRotator(0.f, 0.f, 0.f));
+			Name->SetHorizontalAlignment(EHTA_Center);
+			Name->SetVerticalAlignment(EVRTA_TextCenter);
+			Name->SetWorldSize(46.f);
+			Name->SetTextRenderColor(FColor(255, 170, 70));
+			Name->SetText(FText::FromString(To->DisplayName.ToUpper()));
+			Name->RegisterComponent();
+		}
+		Box(FVector(-5935.f, *Y, 400.f), FVector(10.f, 380.f, 14.f), Amber, EPWSurface::Plain, false, 10.f);
+	}
+
+	for (int32 i = 0; i < N; ++i)
+	{
+		for (int32 j = 0; j < N; ++j)
+		{
+			if (!In[i][j]) { continue; }
+			const bool bLane = (i % 4 == 2) || (j % 4 == 2);
+			Stand(bLane ? Lanes : Floors, FTransform(FRotator::ZeroRotator, At(i + 0.5f, j + 0.5f, 0.f)));
+			const bool bLit = (i % 4 == 1) && (j % 4 == 1);
+			for (const float Side : { -100.f, 100.f })
+			{
+				Stand(Roofs, FTransform(FRotator::ZeroRotator, At(i + 0.5f, j + 0.5f, Top) + FVector(0.f, Side, 0.f)));
+			}
+			Pieces += 3;
+			if (bLit)
+			{
+				// A light panel let into the roof, and the light it gives.
+				Box(At(i + 0.5f, j + 0.5f, Top - 56.f), FVector(240.f, 240.f, 8.f), White, EPWSurface::Plain, false, 7.f);
+				Lamp(At(i + 0.5f, j + 0.5f, Top - 140.f), White, 520.f, 2600.f);
+				if (RoofLamps) { Stand(RoofLamps, FTransform(FRotator(0.f, 90.f, 0.f), At(i + 0.5f, j + 0.5f, Top - 4.f))); }
+			}
+			// A wall wherever the plan stops, facing in.
+			struct FEdge { int32 Di, Dj; float Yaw; };
+			for (const FEdge& E : { FEdge{ 0, 1, 0.f }, FEdge{ 0, -1, 180.f }, FEdge{ 1, 0, -90.f }, FEdge{ -1, 0, 90.f } })
+			{
+				if (Inside(i + E.Di, j + E.Dj)) { continue; }
+				const FVector Mid = At(i + 0.5f + E.Di * 0.5f, j + 0.5f + E.Dj * 0.5f, 0.f);
+				const bool bGate = Gates && i == 0 && E.Di == -1 && GateRows.Contains(j);
+				for (int32 t = 0; t < Tiers; ++t)
+				{
+					UStaticMesh* Run = (t == 0 && bGate) ? Gates : ((i + j + t) % 5 == 0 ? WallsAlt : Walls);
+					Stand(Run, FTransform(FRotator(0.f, E.Yaw, 0.f), Mid + FVector(0.f, 0.f, t * Tier)));
+					++Pieces;
+				}
+				const FVector Out(E.Di, E.Dj, 0.f);
+				Solid(Mid + Out * 20.f + FVector(0.f, 0.f, Top * 0.5f), FVector(E.Di ? 40.f : Cell, E.Dj ? 40.f : Cell, Top));
+				// A line of light where wall meets floor, and an amber one where the two rows of panels meet.
+				Box(Mid - Out * 30.f + FVector(0.f, 0.f, Tier), FVector(E.Di ? 5.f : Cell, E.Dj ? 5.f : Cell, 5.f), Amber, EPWSurface::Plain, false, 4.f);
+				Box(Mid - Out * 28.f + FVector(0.f, 0.f, 6.f), FVector(E.Di ? 6.f : Cell, E.Dj ? 6.f : Cell, 6.f), Cyan, EPWSurface::Plain, false, 6.f);
+			}
+		}
+	}
+	// A post at every corner of the plan, covering the joins, and a row of pillars down the big rooms.
+	for (int32 i = 0; i <= N; ++i)
+	{
+		for (int32 j = 0; j <= N; ++j)
+		{
+			const int32 Count = (Inside(i - 1, j - 1) ? 1 : 0) + (Inside(i, j - 1) ? 1 : 0) + (Inside(i - 1, j) ? 1 : 0) + (Inside(i, j) ? 1 : 0);
+			const bool bCorner = Count == 1 || Count == 3;
+			const bool bPillar = Count == 4 && i % 4 == 0 && j % 4 == 3 && i > 8;
+			if (!bCorner && !bPillar) { continue; }
+			const float Wide = bCorner ? 130.f : 90.f;
+			Box(At(i, j, Top * 0.5f), FVector(Wide, Wide, Top), Steel, EPWSurface::Steel);
+			if (bPillar)
+			{
+				for (const FVector2D& Face : { FVector2D(1.f, 0.f), FVector2D(-1.f, 0.f), FVector2D(0.f, 1.f), FVector2D(0.f, -1.f) })
+				{
+					Box(At(i, j, 330.f) + FVector(Face.X, Face.Y, 0.f) * 46.f, FVector(Face.X != 0.f ? 4.f : 22.f, Face.Y != 0.f ? 4.f : 22.f, 420.f), Cyan, EPWSurface::Plain, false, 8.f);
+				}
+			}
+		}
+	}
+	// The line board: the junction's name hung where the arrivals hall opens into the concourse, read from the platforms.
+	Box(FVector(-2800.f, 0.f, 640.f), FVector(60.f, 1500.f, 190.f), Steel, EPWSurface::Steel, false);
+	Box(FVector(-2835.f, 0.f, 536.f), FVector(8.f, 1500.f, 10.f), Amber, EPWSurface::Plain, false, 10.f);
+	for (const float Y : { -700.f, 700.f })
+	{
+		Box(FVector(-2800.f, Y, 790.f), FVector(20.f, 20.f, 110.f), Steel, EPWSurface::Steel, false);
+	}
+	if (UTextRenderComponent* Name = NewObject<UTextRenderComponent>(this))
+	{
+		Name->SetupAttachment(RootComponent);
+		Name->SetWorldLocationAndRotation(FVector(-2834.f, 0.f, 650.f), FRotator(0.f, 180.f, 0.f));
+		Name->SetHorizontalAlignment(EHTA_Center);
+		Name->SetVerticalAlignment(EVRTA_TextCenter);
+		Name->SetWorldSize(120.f);
+		Name->SetTextRenderColor(FColor(140, 225, 255));
+		Name->SetText(FText::FromString(Def.DisplayName.ToUpper()));
+		Name->RegisterComponent();
+	}
+	// Desks for the two who work here, and freight left standing in the wings: cover in a fight.
+	for (const float Y : { -760.f, 760.f })
+	{
+		Box(FVector(-4300.f, Y, 55.f), FVector(360.f, 90.f, 110.f), Steel, EPWSurface::Steel);
+		Box(FVector(-4300.f, Y, 112.f), FVector(370.f, 100.f, 6.f), Cyan, EPWSurface::Plain, false, 5.f);
+	}
+	FRandomStream Lot(5519);
+	for (const FVector& Bay : { FVector(2500.f, -2900.f, 0.f), FVector(3200.f, 2600.f, 0.f), FVector(-800.f, 3600.f, 0.f) })
+	{
+		for (int32 k = 0; k < 7; ++k)
+		{
+			const float Angle = k * 51.4f + Lot.FRandRange(-12.f, 12.f);
+			const FVector Spot = Bay + FRotator(0.f, Angle, 0.f).Vector() * Lot.FRandRange(620.f, 1050.f);
+			const float Size = Lot.FRandRange(150.f, 230.f);
+			const FRotator Turn(0.f, Lot.FRandRange(0.f, 90.f), 0.f);
+			Piece(Cube, Spot + FVector(0.f, 0.f, Size * 0.5f), FVector(Size, Size * 1.3f, Size), Turn, Steel, EPWSurface::Steel);
+			Piece(Cube, Spot + FVector(0.f, 0.f, Size * 0.72f), FVector(Size + 4.f, Size * 1.3f + 4.f, 8.f), Turn, k % 2 ? Amber : Cyan, EPWSurface::Plain, false, 6.f);
+		}
+	}
+	// Benches down the arrivals hall, when our own props are there.
+	if (UStaticMesh* Bench = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/PW/Props/SM_PropBench.SM_PropBench")))
+	{
+		{
+			UStaticMesh* Seats = Bench;
+			for (const float Y : { -1900.f, -975.f, 975.f, 1900.f })
+			{
+				Stand(Seats, FTransform(FRotator(0.f, 90.f, 0.f), FVector(-3500.f, Y, 0.f)));
+				++Pieces;
+			}
+		}
+	}
+	// No sun in here: the picture settles to the roof lights, held a little under so the lit lines and gates stand out.
+	OpenExposure(-0.9f);
+	return true;
+}
+
+void APWZoneJunction::BuildYard(const FPWZoneDef& Def)
+{
 	const FLinearColor Ballast(0.085f, 0.08f, 0.076f);
 	const FLinearColor Concrete(0.36f, 0.35f, 0.33f);
 	const FLinearColor Brick(0.3f, 0.115f, 0.075f);
@@ -469,26 +763,6 @@ bool APWZoneJunction::Build(const FPWZoneDef& Def)
 	Backdrop();
 
 	Daylight(FRotator(-27.f, 215.f, 0.f), 5.5f, FLinearColor(1.f, 0.86f, 0.7f));
-	Walkable(FVector(0.f, 0.f, 150.f), FVector(6000.f, 6000.f, 500.f));
-
-	Mark(FName(TEXT("Platform")), EPWAnchorKind::Station, FVector(-5000.f, 0.f, 40.f), 0.f);
-	Mark(FName(TEXT("PlatformNorth")), EPWAnchorKind::Station, FVector(-5000.f, 1300.f, 40.f), 0.f);
-	Mark(FName(TEXT("PlatformSouth")), EPWAnchorKind::Station, FVector(-5000.f, -1300.f, 40.f), 0.f);
-	// Three more lines out, to places that each need a pack: a stop is only stood here when its place can be opened.
-	Mark(FName(TEXT("PlatformSand")), EPWAnchorKind::Station, FVector(-5000.f, 650.f, 40.f), 0.f);
-	Mark(FName(TEXT("PlatformTemple")), EPWAnchorKind::Station, FVector(-5000.f, -650.f, 40.f), 0.f);
-	Mark(FName(TEXT("PlatformNeon")), EPWAnchorKind::Station, FVector(-5450.f, 1650.f, 40.f), 0.f);
-	Mark(FName(TEXT("PlatformSpire")), EPWAnchorKind::Station, FVector(-5450.f, -1650.f, 40.f), 0.f);
-	Mark(FName(TEXT("Yard")), EPWAnchorKind::Recovery, FVector(-3800.f, 0.f, 0.f), 0.f);
-	Mark(FName(TEXT("Stationmaster")), EPWAnchorKind::ContactSpot, FVector(-4300.f, -500.f, 0.f), 45.f, NAME_None, TEXT("Stationmaster Odile Varn"));
-	Mark(FName(TEXT("BreachSergeant")), EPWAnchorKind::ContactSpot, FVector(-4300.f, 500.f, 0.f), -45.f, FName(TEXT("Breach")), TEXT("Sergeant Ilse Brandt"));
-	Mark(FName(TEXT("GoodsShed")), EPWAnchorKind::GangSpot, FVector(2500.f, -2900.f, 0.f), 180.f, FName(TEXT("Scrap")), TEXT("THE GOODS SHED"));
-	Mark(FName(TEXT("CoalStage")), EPWAnchorKind::GangSpot, FVector(3200.f, 2600.f, 0.f), 180.f, FName(TEXT("Gilt")), TEXT("THE COAL STAGE"));
-	Mark(FName(TEXT("Turntable")), EPWAnchorKind::GangSpot, FVector(-800.f, 3600.f, 0.f), -90.f, FName(TEXT("Scrap")), TEXT("THE TURNTABLE"));
-	Mark(FName(TEXT("SignalMast")), EPWAnchorKind::Landmark, FVector(5200.f, 5000.f, 0.f), 90.f, NAME_None, TEXT("The signal mast"));
-
-	bBuilt = true;
-	return true;
 }
 
 void APWZoneJunction::Track(float Y, float FromX, float ToX)

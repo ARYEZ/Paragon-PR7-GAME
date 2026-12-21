@@ -52,6 +52,9 @@ public:
 	/** How many shapes the zone was built from, and whether they have their brick and steel or only flat paint. */
 	int32 GetPieceCount() const { return Pieces; }
 	bool HasSurface() const { return Surface != nullptr; }
+	/** True for a zone that is one building with a roof over all of it. */
+	bool IsUnderRoof() const { return bUnderRoof; }
+	float GetRoofHeight() const { return RoofHeight; }
 
 protected:
 	/** A plain box, feet-first sizes in centimetres. Solid ones stop heroes and villains and can be walked on. */
@@ -62,13 +65,19 @@ protected:
 	/** Many of one shape in a line, drawn together: sleepers, piers. Nothing can bump into them. */
 	void Row(UStaticMesh* Shape, const FVector& First, const FVector& Step, int32 Count, const FVector& Size, const FLinearColor& Colour, EPWSurface Kind);
 	void Paint(UPrimitiveComponent* Part, const FLinearColor& Colour, EPWSurface Kind, float Glow);
+	/** Many of a pack's own piece, wearing the pack's own materials. Nothing can bump into them: see Solid(). */
+	class UInstancedStaticMeshComponent* Kit(UStaticMesh* Shape);
+	/** One of a pack's own pieces, wearing the pack's own materials, to be looked at only. */
+	void Stand(UStaticMesh* Shape, const FTransform& Where);
+	/** Something to stand on or be stopped by that is not drawn. A roof is not counted as one by a search for open street. */
+	void Solid(const FVector& Centre, const FVector& Size, bool bRoof = false);
 	void Mark(FName AnchorId, EPWAnchorKind Kind, const FVector& Feet, float Yaw, FName Tag = NAME_None, const FString& Label = FString());
 	/** Where villains may find their way about. */
 	void Walkable(const FVector& Centre, const FVector& HalfSize);
 	/** Sun, sky and haze for a zone with none of its own. */
 	void Daylight(const FRotator& SunAngle, float SunStrength, const FLinearColor& SunColour);
 	// Lets the picture's brightness follow what is in view. Daylight() does this itself.
-	void OpenExposure();
+	void OpenExposure(float Bias = 0.f);
 	void Lamp(const FVector& Where, const FLinearColor& Colour, float Strength, float Reach);
 
 	TArray<FPWZoneAnchor> Anchors;
@@ -91,9 +100,14 @@ protected:
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> Surface;
 	int32 Pieces = 0;
+	bool bUnderRoof = false;
+	float RoofHeight = 0.f;
 };
 
-/** Kestrel Junction: a walled goods yard at the end of the line, built by code from the engine's plain shapes and our own surfaces. */
+/**
+ * Kestrel Junction, where the lines meet. With the modular sci-fi kit installed it is a roofed terminal built from that
+ * kit's floors, walls and ceilings; without it, a walled goods yard made of the engine's plain shapes and our own surfaces.
+ */
 UCLASS()
 class APWZoneJunction : public APWZoneBuilder
 {
@@ -103,6 +117,8 @@ public:
 	virtual bool Build(const FPWZoneDef& Def) override;
 
 private:
+	bool BuildTerminal(const FPWZoneDef& Def);
+	void BuildYard(const FPWZoneDef& Def);
 	void Track(float Y, float FromX, float ToX);
 	void Wagon(const FVector& At, int32 Sort, const FLinearColor& Colour);
 	void YardLamp(const FVector& Foot);

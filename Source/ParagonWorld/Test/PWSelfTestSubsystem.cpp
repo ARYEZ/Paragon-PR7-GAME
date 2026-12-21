@@ -8496,10 +8496,31 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 				Check(Built && Built->GetPieceCount() > 250, FString::Printf(TEXT("the junction is a dressed yard, not a few boxes (%d shapes)"), Built ? Built->GetPieceCount() : 0));
 				Check(Built && Built->HasSurface() == bOurs, bOurs ? TEXT("its shapes wear our own brick, steel and timber") : TEXT("without our surface material it is flat paint, and still stands"));
 				FHitResult Hit;
-				const bool bVan = GetWorld()->LineTraceSingleByChannel(Hit, FVector(3650.f, -1100.f, 900.f), FVector(3650.f, -1100.f, 0.f), ECC_WorldStatic);
-				Check(bVan && Hit.ImpactPoint.Z > 250.f, FString::Printf(TEXT("a van stands on the south siding (top at %.0f)"), Hit.ImpactPoint.Z));
-				const bool bOut = GetWorld()->LineTraceSingleByChannel(Hit, FVector(30000.f, 20000.f, 900.f), FVector(30000.f, 20000.f, -900.f), ECC_WorldStatic);
-				Check(bOut, TEXT("there is ground far beyond the walls"));
+				const bool bKit = UPWZoneSubsystem::HasPack(TEXT("/Game/ModularSciFiEnv_I"));
+				Check(Built && Built->IsUnderRoof() == bKit, bKit ? TEXT("with the modular sci-fi kit here the junction is a roofed terminal") : TEXT("without the kit the junction is the open goods yard"));
+				if (Built && Built->IsUnderRoof())
+				{
+					// Indoors: a roof over the hall, a wall round it, a floor in each wing, and nothing to walk on outside.
+					const bool bRoof = GetWorld()->LineTraceSingleByChannel(Hit, FVector(-3000.f, 0.f, 200.f), FVector(-3000.f, 0.f, 3000.f), ECC_Visibility);
+					Check(bRoof && Hit.ImpactPoint.Z > 700.f && Hit.ImpactPoint.Z < 1000.f, FString::Printf(TEXT("the arrivals hall has a roof (at %.0f)"), Hit.ImpactPoint.Z));
+					const bool bWall = GetWorld()->LineTraceSingleByChannel(Hit, FVector(-3000.f, 0.f, 200.f), FVector(-9000.f, 0.f, 200.f), ECC_Visibility);
+					Check(bWall && Hit.ImpactPoint.X > -6100.f, FString::Printf(TEXT("and a west wall behind the platforms (at %.0f)"), Hit.ImpactPoint.X));
+					int32 Reached = 0;
+					UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+					for (const FVector& Wing : { FVector(2500.f, -2900.f, 0.f), FVector(3200.f, 2600.f, 0.f), FVector(-800.f, 3600.f, 0.f) })
+					{
+						const UNavigationPath* Route = Nav ? UNavigationSystemV1::FindPathToLocationSynchronously(GetWorld(), FVector(-3800.f, 0.f, 0.f), Wing) : nullptr;
+						Reached += Route && Route->IsValid() && !Route->IsPartial() ? 1 : 0;
+					}
+					Check(Reached == 3, FString::Printf(TEXT("all three wings can be walked to from the arrivals hall (%d of 3)"), Reached));
+				}
+				else
+				{
+					const bool bVan = GetWorld()->LineTraceSingleByChannel(Hit, FVector(3650.f, -1100.f, 900.f), FVector(3650.f, -1100.f, 0.f), ECC_WorldStatic);
+					Check(bVan && Hit.ImpactPoint.Z > 250.f, FString::Printf(TEXT("a van stands on the south siding (top at %.0f)"), Hit.ImpactPoint.Z));
+					const bool bOut = GetWorld()->LineTraceSingleByChannel(Hit, FVector(30000.f, 20000.f, 900.f), FVector(30000.f, 20000.f, -900.f), ECC_WorldStatic);
+					Check(bOut, TEXT("there is ground far beyond the walls"));
+				}
 			});
 			{
 				struct FView { const TCHAR* Name; FVector From; FRotator Look; };
@@ -8513,14 +8534,27 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 					{ TEXT("Z_1_junction_gates"), FVector(3400.f, 300.f, 0.f), FRotator(6.f, -5.f, 0.f) },
 					{ TEXT("Z_1_junction_wall"), FVector(-600.f, -5300.f, 0.f), FRotator(0.f, -70.f, 0.f) },
 				};
-				for (const FView& View : Views)
+				// The same eight pictures of the terminal, when that is what was built.
+				static const FView Indoors[] = {
+					{ TEXT("Z_1_junction_station"), FVector(-3300.f, 900.f, 0.f), FRotator(4.f, 200.f, 0.f) },
+					{ TEXT("Z_1_junction_tracks"), FVector(-5200.f, -300.f, 0.f), FRotator(2.f, 5.f, 0.f) },
+					{ TEXT("Z_1_junction_sidings"), FVector(-2400.f, 0.f, 0.f), FRotator(2.f, 0.f, 0.f) },
+					{ TEXT("Z_1_junction_shed"), FVector(1200.f, -1900.f, 0.f), FRotator(2.f, -35.f, 0.f) },
+					{ TEXT("Z_1_junction_coal"), FVector(1900.f, 1200.f, 0.f), FRotator(2.f, 45.f, 0.f) },
+					{ TEXT("Z_1_junction_tower"), FVector(-800.f, 1800.f, 0.f), FRotator(4.f, 90.f, 0.f) },
+					{ TEXT("Z_1_junction_gates"), FVector(-4000.f, 300.f, 0.f), FRotator(6.f, 175.f, 0.f) },
+					{ TEXT("Z_1_junction_wall"), FVector(1000.f, 0.f, 0.f), FRotator(4.f, 180.f, 0.f) },
+				};
+				for (int32 v = 0; v < UE_ARRAY_COUNT(Views); ++v)
 				{
-					Add(TEXT("Zone probe: round the yard"), 0.5f, [this, View]()
+					Add(TEXT("Zone probe: round the yard"), 0.5f, [this, v]()
 					{
+						const APWZoneBuilder* Built = GM() ? GM()->GetZoneBuilder() : nullptr;
+						const FView& View = Built && Built->IsUnderRoof() ? Indoors[v] : Views[v];
 						TeleportHero(View.From);
 						if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(View.Look); }
 					});
-					Add(TEXT("Zone probe: round the yard, seen"), 1.f, [this, View]() { Shot(View.Name); });
+					Add(TEXT("Zone probe: round the yard, seen"), 1.f, [this, v]() { Shot(Views[v].Name); });
 				}
 				Add(TEXT("Zone probe: back to the middle"), 0.5f, [this]()
 				{
@@ -8545,7 +8579,8 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			Add(TEXT("Zone probe: the ceiling"), 0.6f, [this]()
 			{
 				const float Z = Hero() ? Hero()->GetActorLocation().Z : 0.f;
-				Check(Z < 2800.f, FString::Printf(TEXT("a hero put far above the yard is held under its ceiling (at %.0f)"), Z));
+				const APWZoneBuilder* Built = GM() ? GM()->GetZoneBuilder() : nullptr;
+				Check(Z < (Built && Built->IsUnderRoof() ? Built->GetRoofHeight() : 2800.f), FString::Printf(TEXT("a hero put far above the yard is held under its ceiling (at %.0f)"), Z));
 				if (Hero()) { Hero()->SetActorLocation(FVector(-9000.f, 800.f, 300.f), false, nullptr, ETeleportType::TeleportPhysics); }
 			});
 			Add(TEXT("Zone probe: the edge"), 0.6f, [this]()

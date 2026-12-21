@@ -3556,7 +3556,9 @@ void APWGameMode::KeepInZone()
 		return;
 	}
 	FVector At = Hero->GetActorLocation();
-	if (At.Z < Def->Bounds.Min.Z)
+	// A zone that is one roofed building has nothing above the roof: a hero who gets there is under the world the other way up.
+	const bool bOverRoof = ZoneBuilder.IsValid() && ZoneBuilder->IsUnderRoof() && At.Z > ZoneBuilder->GetRoofHeight();
+	if (At.Z < Def->Bounds.Min.Z || bOverRoof)
 	{
 		// Under the world: back to the zone's safe spot.
 		FVector Feet;
