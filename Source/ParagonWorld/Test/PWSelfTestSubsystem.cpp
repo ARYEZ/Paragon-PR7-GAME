@@ -8901,7 +8901,27 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			{
 				const FPWZoneAnchor* Arrive = Mode->FindZoneAnchor(FName(TEXT("Arrive")));
 				if (Gate->IsGate() && Arrive) { Check(FVector::Dist2D(Gate->GetActorLocation(), Arrive->Location) < 50.f, TEXT("and its dais is the arrival spot itself: a hero arrives standing in the light")); }
+				if (Gate->IsGate())
+				{
+					// The dais is solid: it has to be under the hero who arrived there, not round them.
+					const float FeetZ = Hero()->GetActorLocation().Z - Hero()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+					const float Over = FeetZ - (Gate->GetActorLocation().Z + APWTransitStop::CentredDaisTop);
+					Check(FVector::Dist2D(Hero()->GetActorLocation(), Gate->GetActorLocation()) > Gate->GetDaisRadius() + 40.f || (Over > -3.f && Over < 30.f),
+						FString::Printf(TEXT("the hero stands on top of the dais, not shut inside it (feet %.0f cm over its top)"), Over));
+					// Walked off it, as a player would: straight away from the ring.
+					GateWalkFrom = Hero()->GetActorLocation();
+					GateWalk = Gate->GetActorRotation().RotateVector(FVector(0.f, -1.f, 0.f));
+					static FTimerHandle WalkTimer;
+					GetWorld()->GetTimerManager().SetTimer(WalkTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { if (APWPlayerCharacter* Now = Hero()) { if (!GateWalk.IsZero()) { Now->AddMovementInput(GateWalk, 1.f); } } }), 0.004f, true);
+				}
 			}
+		});
+		Add(TEXT("Zone probe: off the dais on foot"), 2.5f, [this]()
+		{
+			if (GateWalk.IsZero() || !Hero()) { return; }
+			const float Walked = FVector::Dist2D(Hero()->GetActorLocation(), GateWalkFrom);
+			GateWalk = FVector::ZeroVector;
+			Check(Walked > 300.f, FString::Printf(TEXT("and walks off the dais freely (%.1f m in two and a half seconds)"), Walked / 100.f));
 		});
 		Add(TEXT("Zone probe: to the cove's gate"), 0.5f, [this]()
 		{

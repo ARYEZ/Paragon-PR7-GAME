@@ -1192,8 +1192,8 @@ float APWGameMode::GetOpenSkyline(const FVector& Spot) const
 		// (The far-off backdrop towers past the last street are scenery, not somewhere to stand among.)
 		if (!GetWorld()->LineTraceSingleByChannel(Hit, From, To, ECC_Visibility, Params) || GetNameSafe(Hit.GetActor()).StartsWith(TEXT("BG_")))
 		{
-			++Open;
-		}
+			++Open;
+		}
 	}
 	return static_cast<float>(Open) / NumRays;
 }
@@ -3080,9 +3080,16 @@ APWTransitStop* APWGameMode::FindStop(FName AnchorId) const
 bool APWGameMode::FindSolidGround(const FVector& Near, FVector& OutFeet) const
 {
 	FHitResult Hit;
-	const FCollisionQueryParams Params(SCENE_QUERY_STAT(PWZoneGround), false);
-	if (GetWorld()->LineTraceSingleByChannel(Hit, Near + FVector(0.f, 0.f, 200.f), Near - FVector(0.f, 0.f, 400.f), ECC_WorldStatic, Params))
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(PWZoneGround), false);
+	// (Past anybody standing there: a hero's own head is not ground, and a dais set on it shuts them inside.)
+	for (int32 Try = 0; Try < 6; ++Try)
 	{
+		if (!GetWorld()->LineTraceSingleByChannel(Hit, Near + FVector(0.f, 0.f, 200.f), Near - FVector(0.f, 0.f, 400.f), ECC_WorldStatic, Params)) { break; }
+		if (Hit.GetActor() && Hit.GetActor()->IsA<APawn>())
+		{
+			Params.AddIgnoredActor(Hit.GetActor());
+			continue;
+		}
 		OutFeet = Hit.ImpactPoint;
 		return true;
 	}
@@ -3186,7 +3193,6 @@ void APWGameMode::PlaceZoneGates()
 	// Out in the zones the way back to the junction is a gate of the junction's own stone, when that kit is installed:
 	// a hero arrives standing on its dais, as if stepping out of the ring behind them.
 	if (ZoneBuilder.IsValid() && ZoneBuilder->GetPortalCount() > 0) { return; }
-	UNavigationSystemV1* Nav = UNavigationSystemV1::GetCurrent(GetWorld());
 	for (const TWeakObjectPtr<APWTransitStop>& Held : TransitStops)
 	{
 		APWTransitStop* Stop = Held.Get();
@@ -3197,59 +3203,36 @@ void APWGameMode::PlaceZoneGates()
 			Stop->SetGate(false, false);
 			continue;
 		}
-		// The arrival spot is open ground for certain, so the dais goes there. The ring wants room behind it: the way
-		// with the most ground laid out for walking, behind the arriving hero for choice, and clear of whoever stands about.
+		// The arrival spot is open ground for certain, so the pad goes there, and the ring hangs over it: the great one
+		// where there is open sky for it, the smaller where a roof or a bough is in the way.
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(GateRoom), false);
 		if (const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0)) { Params.AddIgnoredActor(Hero); }
-		static const float Turns[8] = { 180.f, 135.f, -135.f, 90.f, -90.f, 45.f, -45.f, 0.f };
-		float BestYaw = Spot->Facing.Yaw + 180.f;
-		int32 Best = -1;
-		int32 BestRoom = -1;
-		bool bGrand = false;
-		for (int32 d = 0; d < 8 && !bGrand; ++d)
-		{
-			const float Yaw = Spot->Facing.Yaw + Turns[d];
-			const FVector Dir = FRotator(0.f, Yaw, 0.f).Vector();
-			const FVector Side(-Dir.Y, Dir.X, 0.f);
-			bool bTaken = false;
-			for (const FPWZoneAnchor& Other : ZoneAnchors)
-			{
-				const FVector Off = Other.Location - Spot->Location;
-				const float Along = FVector::DotProduct(Off, Dir), Across = FVector::DotProduct(Off, Side);
-				bTaken |= &Other != Spot && Along > 250.f && Along < 1600.f && FMath::Abs(Across) < 750.f;
-			}
-			if (bTaken) { continue; }
-			int32 Open = 0;
-			for (int32 r = 0; Nav && r < 12; ++r)
-			{
-				FNavLocation On;
-				const FVector At = Spot->Location + Dir * (420.f + 280.f * (r / 3)) + Side * (300.f * (r % 3 - 1));
-				Open += Nav->ProjectPointToNavigation(At, On, FVector(60.f, 60.f, 160.f)) ? 1 : 0;
-			}
-			// Nothing hanging over where the ring would stand, from head height up.
-			const bool bClear = !GetWorld()->OverlapAnyTestByObjectType(Spot->Location + Dir * 780.f + FVector(0.f, 0.f, 700.f), FRotator(0.f, Yaw, 0.f).Quaternion(),
-				FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), FCollisionShape::MakeBox(FVector(430.f, 400.f, 480.f)), Params);
-			// The smaller ring still wants its own footprint free of walls, and ground at the height of the dais: in the
-			// city that keeps it on the pavement, out of the wall beside it and off the road a kerb below.
-			const FVector RingAt = Spot->Location + Dir * 580.f;
-			const bool bRingClear = !GetWorld()->OverlapAnyTestByObjectType(RingAt + FVector(0.f, 0.f, 760.f), FRotator(0.f, Yaw, 0.f).Quaternion(),
-				FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), FCollisionShape::MakeBox(FVector(230.f, 330.f, 520.f)), Params);
-			FVector SpotFeet = Spot->Location, RingFeet = RingAt;
-			const bool bLevel = FindSolidGround(Spot->Location, SpotFeet) && FindSolidGround(RingAt, RingFeet) && FMath::Abs(RingFeet.Z - SpotFeet.Z) < 8.f;
-			const int32 Room = Open + (bRingClear ? 100 : 0) + (bLevel ? 40 : 0);
-			if (Room > BestRoom) { BestRoom = Room; Best = Open; BestYaw = Yaw; }
-			// (Never the great ring in the city, whose open ground is its streets.)
-			if (Open >= 10 && bClear && !IsCityZone()) { bGrand = true; BestYaw = Yaw; Best = Open; }
-		}
-		// The stop's own Y runs from the dais to the ring.
+		Params.AddIgnoredActor(Stop);
+		const float BestYaw = Spot->Facing.Yaw + 180.f;
+		// (Never the great ring in the city, whose open ground is its streets.)
+		const bool bGrand = !IsCityZone() && !GetWorld()->OverlapAnyTestByObjectType(Spot->Location + FVector(0.f, 0.f, 620.f), FQuat::Identity,
+			FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), FCollisionShape::MakeBox(FVector(560.f, 560.f, 420.f)), Params);
 		// (On the ground under the spot: a level's own start point hangs at waist height.)
 		FVector Feet = Spot->Location;
 		FindSolidGround(Spot->Location, Feet);
 		Stop->SetActorLocationAndRotation(Feet, FRotator(0.f, BestYaw - 90.f, 0.f));
 		const FPWZoneDef* Here = UPWZoneSubsystem::Find(ZoneId);
-		Stop->SetGate(bGrand, true, Here ? Here->GateGlow : 1.f);
-		UE_LOG(LogParagonWorld, Display, TEXT("Zone %s: the gate to the junction stands on the arrival spot, %s, its ring %.0f degrees round from behind the hero (%d of 12 open, room %d)"),
-			*ZoneId.ToString(), bGrand ? TEXT("at full size") : TEXT("with a smaller ring for want of room"), FRotator::NormalizeAxis(BestYaw - Spot->Facing.Yaw - 180.f), Best, BestRoom);
+		if (Stop->SetGate(bGrand, true, Here ? Here->GateGlow : 1.f))
+		{
+			// The dais is solid and has just risen where the hero stands: up onto it, never left inside it.
+			if (ACharacter* Hero = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+			{
+				const float Half = Hero->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+				const FVector At = Hero->GetActorLocation();
+				const float Top = Feet.Z + APWTransitStop::CentredDaisTop;
+				if (FVector::Dist2D(At, Feet) < Stop->GetDaisRadius() + 60.f && At.Z - Half < Top + 2.f && At.Z + Half > Feet.Z - 220.f)
+				{
+					Hero->SetActorLocation(FVector(At.X, At.Y, Top + Half + 4.f), false, nullptr, ETeleportType::TeleportPhysics);
+				}
+			}
+		}
+		UE_LOG(LogParagonWorld, Display, TEXT("Zone %s: the gate to the junction stands on the arrival spot, %s"),
+			*ZoneId.ToString(), bGrand ? TEXT("at full size") : TEXT("with a smaller ring for want of sky"));
 	}
 }
 

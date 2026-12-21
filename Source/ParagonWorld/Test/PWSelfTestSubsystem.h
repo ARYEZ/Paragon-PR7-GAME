@@ -98,4 +98,7 @@ private:
 	int32 SavedInt = 0;
 	int32 SavedC = 0;
 	FVector SavedLoc = FVector::ZeroVector;
+	/** The walk off a gate's dais: which way, and from where. */
+	FVector GateWalk = FVector::ZeroVector;
+	FVector GateWalkFrom = FVector::ZeroVector;
 };

@@ -181,6 +181,9 @@ public:
 	 */
 	bool SetGate(bool bGrand, bool bCentred, float Glow = 1.f);
 	float GetGateGlow() const { return GateGlow; }
+	/** How high the top of a centred dais stands over the stop, and how wide the dais of this stop is. */
+	static constexpr float CentredDaisTop = 40.f;
+	float GetDaisRadius() const { return DaisRadius; }
 	bool IsGate() const { return bGate; }
 	/** True for a gate at full size: there was room behind the arrival spot for the great ring. */
 	bool IsGrandGate() const { return bGrandGate; }
@@ -204,4 +207,5 @@ private:
 	bool bGrandGate = false;
 	int32 MistCount = 0;
 	float GateGlow = 1.f;
+	float DaisRadius = 150.f;
 };

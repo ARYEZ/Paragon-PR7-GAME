@@ -1520,9 +1520,10 @@ bool APWTransitStop::SetGate(bool bGrand, bool bCentred, float Glow)
 			Paint->SetScalarParameterValue(TEXT("Strength"), 0.7f * Glow);
 		}
 	};
-	// Out in the zones the dais is the arrival spot itself and the ring stands behind it, as big as there is room for.
-	// In the city both are small and squeezed in beside where heroes arrive.
-	const float DaisRadius = bGrand ? 300.f : bCentred ? 240.f : 150.f, DaisTop = bCentred ? 20.f : 26.f;
+	// A raised pad to stand on and a ring hanging over it, light falling from the one to the other. Out in the zones the
+	// pad is the arrival spot itself and both are as big as there is sky for; in the city they are smaller.
+	DaisRadius = bGrand ? 300.f : bCentred ? 240.f : 150.f;
+	const float DaisTop = bCentred ? CentredDaisTop : 26.f;
 	const FVector Dais(0.f, bCentred ? 0.f : 120.f, 0.f);
 	const float Sunk = bCentred ? 200.f : 40.f;
 	if (Drum) { Part(Drum, Dais, FRotator::ZeroRotator, FVector(DaisRadius / 1688.f, DaisRadius / 1688.f, DaisTop / 530.f), false); }
@@ -1591,17 +1592,16 @@ bool APWTransitStop::SetGate(bool bGrand, bool bCentred, float Glow)
 	{
 		UNiagaraFunctionLibrary::SpawnSystemAttached(Motes, RootComponent, NAME_None, Dais + FVector(0.f, 0.f, 200.f), FRotator::ZeroRotator, FVector(Mist), EAttachLocation::KeepRelativeOffset, false, ENCPoolMethod::None);
 	}
-	const float RingScale = bGrand ? 2.3f : bCentred ? 1.5f : 1.7f;
-	// (Sunk a little: the ground under it is seldom level.)
-	const FVector RingAt = Dais + FVector(0.f, DaisRadius + 185.f * RingScale + 60.f, bCentred ? -120.f : -50.f);
-	UStaticMeshComponent* Arch = Part(Ring, RingAt, FRotator::ZeroRotator, FVector(RingScale), true);
-	if (Ring->GetBodySetup() && Ring->GetBodySetup()->AggGeom.GetElementCount() == 0)
-	{
-		Ring->GetBodySetup()->CollisionTraceFlag = CTF_UseComplexAsSimple;
-		Arch->RecreatePhysicsState();
-	}
+	// The ring lies flat overhead, its hole over the middle of the pad. (Nothing to walk or fly into: it is out of reach
+	// of anyone on foot, and a flying hero passes through.)
+	const float RingScale = bGrand ? 2.2f : 1.5f;
+	const float RingHigh = bGrand ? 820.f : 500.f;
+	const FRotator Flat(0.f, 0.f, 90.f);
+	const FVector Middle = Dais + FVector(0.f, 0.f, RingHigh);
+	// (Squashed along its own depth: the kit's ring is a length of tunnel, and whole it hangs there like a barrel.)
+	Part(Ring, Middle - Flat.RotateVector(FVector(0.f, 0.f, 280.f * RingScale)), Flat, FVector(RingScale, RingScale * 0.3f, RingScale), false);
 	const float Hole = 86.f * RingScale;
-	Light(Part(Round, RingAt + FVector(0.f, 0.f, 280.f * RingScale), FRotationMatrix::MakeFromZ(FVector(0.f, -1.f, 0.f)).Rotator(), FVector(Hole / 50.f, Hole / 50.f, 0.1f), false), Hole);
+	Light(Part(Round, Middle, FRotator::ZeroRotator, FVector(Hole / 50.f, Hole / 50.f, 0.1f), false), Hole);
 	if (UPointLightComponent* Shine = NewObject<UPointLightComponent>(this))
 	{
 		Shine->SetupAttachment(RootComponent);
