@@ -387,6 +387,8 @@ public:
 	APWContactNPC* GetZoneContact() const { return ZoneContact.Get(); }
 	/** True once a zone's gangs and contacts have been put out. */
 	bool IsZoneSettled() const { return bZoneSettled; }
+	/** The actor that laid this zone out, for the self-test to ask what it was made of. */
+	const APWZoneBuilder* GetZoneBuilder() const;
 	/** What the last arrival had to fall back on: 0 nothing, 1 the zone's safe spot. */
 	int32 GetArrivalFallbacks() const { return ArrivalFallbacks; }
 

@@ -3193,6 +3193,11 @@ void APWGameMode::SpawnZoneGangs()
 	UE_LOG(LogParagonWorld, Display, TEXT("Zone %s gangs=%d villains=%d contact=%d"), *ZoneId.ToString(), ZoneGangs.Num(), CountZoneVillains(), ZoneContact.IsValid() ? 1 : 0);
 }
 
+const APWZoneBuilder* APWGameMode::GetZoneBuilder() const
+{
+	return ZoneBuilder.Get();
+}
+
 int32 APWGameMode::CountZoneVillains() const
 {
 	int32 Sum = 0;

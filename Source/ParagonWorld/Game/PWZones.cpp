@@ -45,7 +45,7 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 		Junction.Arrivals.Add(FName(TEXT("PlatformNorth")));
 		Junction.Arrivals.Add(FName(TEXT("PlatformSouth")));
 		static const TCHAR* const MoreLines[][2] = { { TEXT("PlatformSand"), TEXT("Amarketh") }, { TEXT("PlatformTemple"), TEXT("Ushemra") },
-			{ TEXT("PlatformNeon"), TEXT("LumenRow") } };
+			{ TEXT("PlatformNeon"), TEXT("LumenRow") }, { TEXT("PlatformSpire"), TEXT("Aurelis") } };
 		for (const TCHAR* const* Line : MoreLines)
 		{
 			Junction.Connections.Add({ FName(Line[0]), EPWAnchorKind::Station, FName(Line[1]), FName(TEXT("Arrive")) });
@@ -70,8 +70,7 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 		Rime.GangTags = { FName(TEXT("Hollow")), FName(TEXT("Scrap")), FName(TEXT("Hollow")), FName(TEXT("Gilt")) };
 		Rime.ContactName = TEXT("Warden Sigrun Hale");
 
-		// Three more of the same kind, each on its own platform at the junction. (A science fiction showcase level was
-		// tried as well: it has no ground the game can find.)
+		// Four more of the same kind, each on its own platform at the junction.
 		struct FPackZone
 		{
 			const TCHAR* Id; const TCHAR* Name; const TCHAR* Map; const TCHAR* Pack; const TCHAR* Platform; int32 MinLevel; int32 MaxLevel;
@@ -84,6 +83,8 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 				{ TEXT("THE HALL OF PILLARS"), TEXT("THE JACKAL GATE"), TEXT("THE LAMP COURT"), TEXT("THE SEALED STAIR") }, { TEXT("Gilt"), TEXT("Hollow"), TEXT("Gilt"), TEXT("Hollow") }, TEXT("Keeper Amunet Sor") },
 			{ TEXT("LumenRow"), TEXT("Lumen Row"), TEXT("/Game/Cyberpunk_City/Level/L_Cyberpunk_city"), TEXT("/Game/Cyberpunk_City"), TEXT("PlatformNeon"), 15, 35,
 				{ TEXT("THE NOODLE ARCADE"), TEXT("THE SIGNAL MARKET"), TEXT("THE UNDERPASS"), TEXT("THE PAWN STACKS") }, { TEXT("Scrap"), TEXT("Gilt"), TEXT("Scrap"), TEXT("Hollow") }, TEXT("Fixer Juno Okabe") },
+			{ TEXT("Aurelis"), TEXT("Aurelis Spire"), TEXT("/Game/Sci_Fi_city/Maps/L_showcase_map"), TEXT("/Game/Sci_Fi_city"), TEXT("PlatformSpire"), 20, 40,
+				{ TEXT("THE TRANSIT RING"), TEXT("THE CARGO TERRACE"), TEXT("THE GARDEN DECK"), TEXT("THE UNDERDECK") }, { TEXT("Gilt"), TEXT("Scrap"), TEXT("Hollow"), TEXT("Gilt") }, TEXT("Warden Sabine Okoro") },
 		};
 		for (const FPackZone& P : PackZones)
 		{

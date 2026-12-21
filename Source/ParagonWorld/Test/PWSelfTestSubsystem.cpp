@@ -56,6 +56,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 #include "NavigationSystem.h"
@@ -8443,6 +8444,49 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 				if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(-6.f, 0.f, 0.f)); }
 			});
 			Add(TEXT("Zone probe: the yard, seen"), 1.2f, [this]() { Shot(TEXT("Z_1_junction_yard")); });
+			// The junction is dressed: brick, track, wagons, a station and a town behind the walls.
+			Add(TEXT("Zone probe: what the yard is made of"), 0.3f, [this]()
+			{
+				const APWZoneBuilder* Built = GM() ? GM()->GetZoneBuilder() : nullptr;
+				const bool bOurs = FPackageName::DoesPackageExist(TEXT("/Game/PW/Zones/M_PW_ZoneSurface"));
+				Check(Built && Built->GetPieceCount() > 250, FString::Printf(TEXT("the junction is a dressed yard, not a few boxes (%d shapes)"), Built ? Built->GetPieceCount() : 0));
+				Check(Built && Built->HasSurface() == bOurs, bOurs ? TEXT("its shapes wear our own brick, steel and timber") : TEXT("without our surface material it is flat paint, and still stands"));
+				FHitResult Hit;
+				const bool bVan = GetWorld()->LineTraceSingleByChannel(Hit, FVector(3650.f, -1100.f, 900.f), FVector(3650.f, -1100.f, 0.f), ECC_WorldStatic);
+				Check(bVan && Hit.ImpactPoint.Z > 250.f, FString::Printf(TEXT("a van stands on the south siding (top at %.0f)"), Hit.ImpactPoint.Z));
+				const bool bOut = GetWorld()->LineTraceSingleByChannel(Hit, FVector(30000.f, 20000.f, 900.f), FVector(30000.f, 20000.f, -900.f), ECC_WorldStatic);
+				Check(bOut, TEXT("there is ground far beyond the walls"));
+			});
+			{
+				struct FView { const TCHAR* Name; FVector From; FRotator Look; };
+				static const FView Views[] = {
+					{ TEXT("Z_1_junction_station"), FVector(-3300.f, 900.f, 0.f), FRotator(4.f, 200.f, 0.f) },
+					{ TEXT("Z_1_junction_tracks"), FVector(-3900.f, -350.f, 0.f), FRotator(-2.f, -8.f, 0.f) },
+					{ TEXT("Z_1_junction_sidings"), FVector(1500.f, -2000.f, 0.f), FRotator(0.f, 35.f, 0.f) },
+					{ TEXT("Z_1_junction_shed"), FVector(1000.f, -1700.f, 0.f), FRotator(2.f, -40.f, 0.f) },
+					{ TEXT("Z_1_junction_coal"), FVector(1700.f, 1900.f, 0.f), FRotator(2.f, 45.f, 0.f) },
+					{ TEXT("Z_1_junction_tower"), FVector(-1900.f, 2000.f, 0.f), FRotator(8.f, 120.f, 0.f) },
+					{ TEXT("Z_1_junction_gates"), FVector(3400.f, 300.f, 0.f), FRotator(6.f, -5.f, 0.f) },
+					{ TEXT("Z_1_junction_wall"), FVector(-600.f, -5300.f, 0.f), FRotator(0.f, -70.f, 0.f) },
+				};
+				for (const FView& View : Views)
+				{
+					Add(TEXT("Zone probe: round the yard"), 0.5f, [this, View]()
+					{
+						TeleportHero(View.From);
+						if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(View.Look); }
+					});
+					Add(TEXT("Zone probe: round the yard, seen"), 1.f, [this, View]() { Shot(View.Name); });
+				}
+				Add(TEXT("Zone probe: back to the middle"), 0.5f, [this]()
+				{
+					extern ENGINE_API float GAverageFPS;
+					Note(FString::Printf(TEXT("ZONES dressed junction frame rate %.0f"), GAverageFPS));
+					Check(GAverageFPS > 45.f, FString::Printf(TEXT("the dressed yard keeps its frame rate (%.0f)"), GAverageFPS));
+					TeleportHero(FVector(-3000.f, 0.f, 0.f));
+					if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(-6.f, 0.f, 0.f)); }
+				});
+			}
 			Add(TEXT("Zone probe: the map"), 0.5f, [this]() { if (Hero()) { Hero()->SetMapOpen(true); } });
 			Add(TEXT("Zone probe: the map, seen"), 0.6f, [this]() { Shot(TEXT("Z_1_junction_map")); });
 			Add(TEXT("Zone probe: the map, read"), 0.4f, [this]()
@@ -8515,6 +8559,23 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			const float Off = Yard ? FVector::Dist2D(Hero()->GetActorLocation(), Yard->Location) : -1.f;
 			Check(Mode->GetZoneId() == Junction && Mode->GetArrivalFallbacks() == 1 && Off >= 0.f && Off < 150.f, FString::Printf(TEXT("an arrival spot that does not exist puts the hero on the zone's safe spot (%.0f cm off)"), Off));
 			Check(Z->Zone == Junction && Z->Anchor == FName(TEXT("Yard")) && Stats() == Z->ProbeNote, TEXT("and that spot, with the hero unchanged, is what is remembered"));
+			// Every line out of the junction has a stop exactly when its place can be opened on this machine.
+			int32 Lines = 0;
+			int32 Wrong = 0;
+			if (const FPWZoneDef* Here = UPWZoneSubsystem::Find(Junction))
+			{
+				for (const FPWZoneConnection& Line : Here->Connections)
+				{
+					const FPWZoneDef* To = UPWZoneSubsystem::Find(Line.ToZone);
+					bool bOpen = To != nullptr;
+					for (int32 i = 0; To && i < To->RequiredPacks.Num(); ++i) { bOpen &= UPWZoneSubsystem::HasPack(To->RequiredPacks[i]); }
+					Lines += bOpen ? 1 : 0;
+					Wrong += (Mode->FindStop(Line.FromAnchor) != nullptr) == bOpen ? 0 : 1;
+				}
+			}
+			Check(Lines >= 1 && Wrong == 0, FString::Printf(TEXT("the junction has a stop for each place installed here and none for the rest (%d lines)"), Lines));
+			const FPWZoneDef* Spire = UPWZoneSubsystem::Find(FName(TEXT("Aurelis")));
+			Check(Spire && Spire->RequiredPacks.Num() == 1 && Mode->FindZoneAnchor(FName(TEXT("PlatformSpire"))), TEXT("Aurelis Spire is on the line from its own platform"));
 			// With the Ice Lands pack installed: a side trip to a zone that is a pack's own level, and back.
 			const FPWZoneDef* Cove = UPWZoneSubsystem::Find(FName(TEXT("Rimewatch")));
 			const bool bCove = Cove && Cove->RequiredPacks.Num() > 0 && UPWZoneSubsystem::HasPack(Cove->RequiredPacks[0]) && Mode->FindStop(FName(TEXT("PlatformNorth")));

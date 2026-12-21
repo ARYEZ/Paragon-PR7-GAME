@@ -9,6 +9,21 @@ class UStaticMesh;
 class UStaticMeshComponent;
 class UMaterialInterface;
 class APostProcessVolume;
+class UPrimitiveComponent;
+
+/** What a piece of a zone built by code is made of. The patterns are drawn by Tools/make_zone_materials.py. */
+enum class EPWSurface : uint8
+{
+	Plain,
+	Slabs,
+	Brick,
+	Sheet,
+	Planks,
+	Gravel,
+	Steel,
+	Slates,
+	Windows
+};
 
 /**
  * Builds an outdoor zone by code on an empty map and hands the game its marked spots.
@@ -34,10 +49,19 @@ public:
 	/** Off while the hero is behind a mission door, whose rooms are lit for the project's fixed exposure. */
 	void SetOutdoors(bool bOutdoors);
 	const TArray<FPWZoneAnchor>& GetAnchors() const { return Anchors; }
+	/** How many shapes the zone was built from, and whether they have their brick and steel or only flat paint. */
+	int32 GetPieceCount() const { return Pieces; }
+	bool HasSurface() const { return Surface != nullptr; }
 
 protected:
 	/** A plain box, feet-first sizes in centimetres. Solid ones stop heroes and villains and can be walked on. */
 	UStaticMeshComponent* Block(const FVector& Centre, const FVector& Size, const FLinearColor& Colour, bool bSolid = true);
+	/** Any shape, turned any way, made of a surface. Sizes are in centimetres for the engine's one-metre shapes. */
+	UStaticMeshComponent* Piece(UStaticMesh* Shape, const FVector& Centre, const FVector& Size, const FRotator& Turn, const FLinearColor& Colour, EPWSurface Kind, bool bSolid = true, float Glow = 0.f);
+	UStaticMeshComponent* Box(const FVector& Centre, const FVector& Size, const FLinearColor& Colour, EPWSurface Kind, bool bSolid = true, float Glow = 0.f);
+	/** Many of one shape in a line, drawn together: sleepers, piers. Nothing can bump into them. */
+	void Row(UStaticMesh* Shape, const FVector& First, const FVector& Step, int32 Count, const FVector& Size, const FLinearColor& Colour, EPWSurface Kind);
+	void Paint(UPrimitiveComponent* Part, const FLinearColor& Colour, EPWSurface Kind, float Glow);
 	void Mark(FName AnchorId, EPWAnchorKind Kind, const FVector& Feet, float Yaw, FName Tag = NAME_None, const FString& Label = FString());
 	/** Where villains may find their way about. */
 	void Walkable(const FVector& Centre, const FVector& HalfSize);
@@ -57,9 +81,19 @@ protected:
 	TObjectPtr<UStaticMesh> Cube;
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> Plain;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> Cylinder;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> Cone;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> Ball;
+	/** Our own brick, concrete and steel. Without it everything is flat paint, as it was first built. */
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> Surface;
+	int32 Pieces = 0;
 };
 
-/** Kestrel Junction: a walled goods yard at the end of the line, made of plain shapes. */
+/** Kestrel Junction: a walled goods yard at the end of the line, built by code from the engine's plain shapes and our own surfaces. */
 UCLASS()
 class APWZoneJunction : public APWZoneBuilder
 {
@@ -67,6 +101,12 @@ class APWZoneJunction : public APWZoneBuilder
 
 public:
 	virtual bool Build(const FPWZoneDef& Def) override;
+
+private:
+	void Track(float Y, float FromX, float ToX);
+	void Wagon(const FVector& At, int32 Sort, const FLinearColor& Colour);
+	void YardLamp(const FVector& Foot);
+	void Backdrop();
 };
 
 /**
@@ -84,6 +124,8 @@ public:
 
 private:
 	bool GroundUnder(const FVector& Near, FVector& OutFeet) const;
+	/** For a level with no start point whose middle is empty air: a street where the small things stand thickest. */
+	bool StartAmongDetail();
 
 	FVector Arrival = FVector::ZeroVector;
 	float ArrivalYaw = 0.f;
