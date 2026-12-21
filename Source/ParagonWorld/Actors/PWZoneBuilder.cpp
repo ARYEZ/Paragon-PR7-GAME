@@ -4,6 +4,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/MaterialBillboardComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -1551,15 +1552,33 @@ bool APWTransitStop::SetGate(bool bGrand, bool bCentred)
 			}
 		}
 	}
-	// Mist about the dais, and motes of light in it: the kit's own.
+	// Mist about the dais: pale puffs of our own that only add light (the kit's smoke is brown out of its temple), and
+	// the kit's motes of light in it.
 	const float Mist = bGrand ? 0.7f : 0.35f;
-	if (UNiagaraSystem* Smoke = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/Sun_Temple_Kit/FX/NS_smoke_01.NS_smoke_01"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	if (UMaterialInterface* Puff = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Zones/M_PW_GateMist.M_PW_GateMist"), nullptr, LOAD_NoWarn | LOAD_Quiet))
 	{
-		for (const float Angle : { 20.f, 140.f, 260.f })
+		const float Big = bGrand ? 1.5f : 1.f;
+		int32 n = 0;
+		for (const float Angle : { 15.f, 70.f, 125.f, 185.f, 240.f, 300.f, 345.f, 100.f, 215.f })
 		{
-			const FVector Out = FRotator(0.f, Angle, 0.f).RotateVector(FVector(DaisRadius * 1.25f, 0.f, 20.f));
-			UNiagaraFunctionLibrary::SpawnSystemAttached(Smoke, RootComponent, NAME_None, Dais + Out, FRotator::ZeroRotator, FVector(Mist), EAttachLocation::KeepRelativeOffset, false, ENCPoolMethod::None);
+			// Seven low and wide round the foot of the dais, two higher and fainter over it.
+			const bool bHigh = n >= 7;
+			const float Out = DaisRadius * (bHigh ? 0.5f : 1.15f + 0.45f * ((n * 37) % 10) / 10.f);
+			const float Wide = (bHigh ? 300.f : 330.f + 22.f * ((n * 53) % 7)) * Big, Tall = (bHigh ? 260.f : 135.f) * Big;
+			UMaterialBillboardComponent* Sprite = NewObject<UMaterialBillboardComponent>(this);
+			Sprite->SetMobility(EComponentMobility::Movable);
+			Sprite->SetupAttachment(RootComponent);
+			Sprite->SetRelativeLocation(Dais + FRotator(0.f, Angle, 0.f).RotateVector(FVector(Out, 0.f, 0.f)) + FVector(0.f, 0.f, DaisTop + (bHigh ? 330.f * Big : Tall * 0.55f)));
+			Sprite->SetCollisionProfileName(TEXT("NoCollision"));
+			Sprite->SetCastShadow(false);
+			UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Puff, Sprite);
+			Paint->SetScalarParameterValue(TEXT("Seed"), n * 1.37f);
+			Paint->SetScalarParameterValue(TEXT("Strength"), bHigh ? 0.16f : 0.42f);
+			Paint->SetVectorParameterValue(TEXT("Tint"), FLinearColor(1.f, 0.9f, 0.72f));
+			Sprite->AddElement(Paint, nullptr, false, Wide, Tall, nullptr);
+			Sprite->RegisterComponent();
 			++MistCount;
+			++n;
 		}
 	}
 	if (UNiagaraSystem* Motes = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/Sun_Temple_Kit/FX/NS_light_particules_01.NS_light_particules_01"), nullptr, LOAD_NoWarn | LOAD_Quiet))

@@ -8918,7 +8918,7 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 				const FVector From = Stop->GetActorLocation() - Across * 60.f + FVector(0.f, 0.f, 40.f);
 				TeleportHero(From);
 				if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(10.f, Across.Rotation().Yaw + 20.f, 0.f)); }
-				if (Stop->IsGate() && UPWZoneSubsystem::HasPack(TEXT("/Game/Sun_Temple_Kit"))) { Check(Stop->GetMistCount() == 3, TEXT("the gate has its mist about it")); }
+				if (Stop->IsGate() && UPWZoneSubsystem::HasPack(TEXT("/Game/Sun_Temple_Kit"))) { Check(Stop->GetMistCount() >= 7, TEXT("the gate has its mist about it")); }
 			}
 		});
 		Add(TEXT("Zone probe: the cove's gate, seen"), 2.f, [this, GoToStop]()
