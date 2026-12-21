@@ -56,6 +56,8 @@ public:
 	bool IsUnderRoof() const { return bUnderRoof; }
 	/** How many lit rings lead out of a zone whose lines are portals, not platforms. None for any other zone. */
 	int32 GetPortalCount() const { return Portals; }
+	/** Where the people of a safe zone stand about. */
+	const TArray<FVector>& GetGatherings() const { return Gatherings; }
 	float GetRoofHeight() const { return RoofHeight; }
 
 protected:
@@ -87,6 +89,7 @@ protected:
 	void Lamp(const FVector& Where, const FLinearColor& Colour, float Strength, float Reach);
 
 	TArray<FPWZoneAnchor> Anchors;
+	TArray<FVector> Gatherings;
 	bool bBuilt = false;
 	TWeakObjectPtr<APostProcessVolume> OutdoorGrade;
 	/** Sun, sky and haze: an open-air haze is a solid wall of fog a hundred metres underground. */
@@ -169,6 +172,12 @@ public:
 	void Setup(FName InAnchor, FName InToZone, FName InToAnchor);
 	/** For a stop that is a portal in the wall: nothing of its own is drawn or stood. */
 	void SetBare();
+	/**
+	 * For a stop that leads to the junction: a ring of the junction's stone with the portal's light in it, on a
+	 * round dais under beams of light. False (and the plain post stays) when the sun temple kit is not installed.
+	 */
+	bool SetGate();
+	bool IsGate() const { return bGate; }
 	bool IsInRange(const AActor* Player) const;
 	FName GetAnchorId() const { return AnchorId; }
 	FName GetToZone() const { return ToZone; }
@@ -184,4 +193,5 @@ private:
 	FName AnchorId;
 	FName ToZone;
 	FName ToAnchor;
+	bool bGate = false;
 };

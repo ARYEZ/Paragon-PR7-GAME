@@ -368,6 +368,13 @@ bool APWZoneJunction::Build(const FPWZoneDef& Def)
 	Mark(FName(TEXT("GoodsShed")), EPWAnchorKind::GangSpot, FVector(2500.f, -2900.f, 0.f), 180.f, FName(TEXT("Scrap")), bUnderRoof ? TEXT("THE CARGO WING") : TEXT("THE GOODS SHED"));
 	Mark(FName(TEXT("CoalStage")), EPWAnchorKind::GangSpot, FVector(3200.f, 2600.f, 0.f), 180.f, FName(TEXT("Gilt")), bUnderRoof ? TEXT("THE FREIGHT HALL") : TEXT("THE COAL STAGE"));
 	Mark(FName(TEXT("Turntable")), EPWAnchorKind::GangSpot, FVector(-800.f, 3600.f, 0.f), -90.f, FName(TEXT("Scrap")), bUnderRoof ? TEXT("THE SERVICE BAY") : TEXT("THE TURNTABLE"));
+	// The junction is a safe place: the game leaves its corners and contact spots empty and fills it with travellers.
+	for (const FVector& Where : { FVector(-4300.f, -500.f, 0.f), FVector(-4300.f, 500.f, 0.f), FVector(-3400.f, 0.f, 0.f), FVector(-2400.f, -900.f, 0.f), FVector(-2400.f, 900.f, 0.f),
+		FVector(-1200.f, 0.f, 0.f), FVector(-600.f, -1500.f, 0.f), FVector(-600.f, 1500.f, 0.f), FVector(600.f, 0.f, 0.f), FVector(1500.f, -1200.f, 0.f), FVector(1500.f, 1200.f, 0.f),
+		FVector(2500.f, -2900.f, 0.f), FVector(3200.f, 2600.f, 0.f), FVector(-800.f, 3600.f, 0.f) })
+	{
+		Gatherings.Add(Where);
+	}
 	if (bUnderRoof)
 	{
 		Mark(FName(TEXT("SignalMast")), EPWAnchorKind::Landmark, FVector(-600.f, 0.f, 0.f), 0.f, NAME_None, TEXT("The line board"));
@@ -596,6 +603,19 @@ bool APWZoneJunction::BuildRotunda(const FPWZoneDef& Def)
 	Mark(FName(TEXT("CoalStage")), EPWAnchorKind::GangSpot, FVector(4000.f, 3600.f, Z), -90.f, FName(TEXT("Gilt")), TEXT("THE NORTH GALLERY"));
 	Mark(FName(TEXT("Turntable")), EPWAnchorKind::GangSpot, FVector(5000.f, 0.f, Z), 180.f, FName(TEXT("Scrap")), TEXT("THE GREAT HALL"));
 	Mark(FName(TEXT("SignalMast")), EPWAnchorKind::Landmark, Spot(C.X + 300.f, 0.f), 0.f, NAME_None, TEXT("The sun stone"));
+	// The junction is a safe place: the game leaves its corners and contact spots empty and fills it with travellers.
+	// Round the sun stone, about the round hall, at the door, and through the great hall.
+	for (const float Angle : { 0.f, 72.f, 144.f, 216.f, 288.f })
+	{
+		const FVector Out = FRotator(0.f, Angle, 0.f).RotateVector(FVector(1.f, 0.f, 0.f));
+		Gatherings.Add(Spot(C.X + Out.X * 620.f, Out.Y * 620.f));
+		Gatherings.Add(Spot(C.X + Out.X * 1500.f, Out.Y * 1500.f));
+	}
+	for (const FVector2D& At : { FVector2D(1300.f, 0.f), FVector2D(2700.f, -600.f), FVector2D(2700.f, 700.f), FVector2D(3500.f, 0.f), FVector2D(4500.f, -800.f), FVector2D(4500.f, 800.f),
+		FVector2D(5400.f, 0.f), FVector2D(3500.f, -2700.f), FVector2D(3500.f, 2700.f), FVector2D(4600.f, -3600.f), FVector2D(4600.f, 3600.f), FVector2D(2900.f, -4200.f), FVector2D(2900.f, 4200.f) })
+	{
+		Gatherings.Add(Spot(At.X, At.Y));
+	}
 	return true;
 }
 
@@ -1426,6 +1446,87 @@ void APWTransitStop::SetBare()
 		}
 	}
 	Post->SetCollisionProfileName(TEXT("NoCollision"));
+}
+
+bool APWTransitStop::SetGate()
+{
+	if (!UPWZoneSubsystem::HasPack(TEXT("/Game/Sun_Temple_Kit"))) { return false; }
+	auto Find = [](const TCHAR* Folder, const TCHAR* Name)
+	{
+		return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Sun_Temple_Kit/Meshes/Modules/%s/%s.%s"), Folder, Name, Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	};
+	UStaticMesh* Ring = Find(TEXT("Circle_Architecture"), TEXT("SM_circle_module_05"));
+	UStaticMesh* Drum = Find(TEXT("Circular_module"), TEXT("SM_circular_module_02"));
+	UStaticMesh* Beam = Find(TEXT("Light_beam"), TEXT("SM_light_beam_03"));
+	UStaticMesh* Round = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	if (!Ring || !Round) { return false; }
+	SetBare();
+	const FLinearColor Gold(1.f, 0.78f, 0.42f);
+	UMaterialInterface* Plain = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	UMaterialInterface* Energy = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Zones/M_PW_Portal.M_PW_Portal"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	auto Part = [this](UStaticMesh* Mesh, const FVector& At, const FRotator& Turn, const FVector& Scale, bool bSolid)
+	{
+		UStaticMeshComponent* Made = NewObject<UStaticMeshComponent>(this);
+		Made->SetStaticMesh(Mesh);
+		Made->SetMobility(EComponentMobility::Movable);
+		Made->SetupAttachment(RootComponent);
+		Made->SetRelativeLocationAndRotation(At, Turn);
+		Made->SetRelativeScale3D(Scale);
+		Made->SetCollisionProfileName(bSolid ? TEXT("BlockAll") : TEXT("NoCollision"));
+		Made->SetCanEverAffectNavigation(false);
+		Made->RegisterComponent();
+		return Made;
+	};
+	auto Light = [Energy, Plain, Gold](UStaticMeshComponent* Disc, float Radius)
+	{
+		Disc->SetCastShadow(false);
+		if (UMaterialInstanceDynamic* Paint = Disc->CreateDynamicMaterialInstance(0, Energy ? Energy : Plain))
+		{
+			Paint->SetVectorParameterValue(TEXT("Tint"), Gold);
+			Paint->SetVectorParameterValue(TEXT("Color"), Gold);
+			Paint->SetScalarParameterValue(TEXT("Radius"), Radius);
+			// Out of doors the picture is set for daylight: the junction's strength would be a white disc.
+			Paint->SetScalarParameterValue(TEXT("Strength"), 0.7f);
+		}
+	};
+	// The stop stands beside where heroes arrive (they are at -190 on its Y): the dais at the stop, the ring behind it.
+	// Both stand clear of the arrival spot, which has to stay open.
+	const float DaisRadius = 150.f, DaisTop = 26.f;
+	const FVector Dais(0.f, 120.f, 0.f);
+	if (Drum) { Part(Drum, Dais, FRotator::ZeroRotator, FVector(DaisRadius / 1688.f, DaisRadius / 1688.f, DaisTop / 530.f), false); }
+	// (A low step a hero walks up onto; the kit's own pieces have nothing to stand on.)
+	UStaticMeshComponent* Step = Part(Round, Dais + FVector(0.f, 0.f, DaisTop * 0.5f - 1.f), FRotator::ZeroRotator, FVector(DaisRadius / 50.f, DaisRadius / 50.f, DaisTop / 100.f), true);
+	if (UMaterialInstanceDynamic* Paint = Step->CreateDynamicMaterialInstance(0, Plain)) { Paint->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.05f, 0.045f, 0.04f)); }
+	Light(Part(Round, Dais + FVector(0.f, 0.f, DaisTop + 1.f), FRotator::ZeroRotator, FVector((DaisRadius - 22.f) / 50.f, (DaisRadius - 22.f) / 50.f, 0.01f), false), DaisRadius - 22.f);
+	if (Beam)
+	{
+		Part(Beam, Dais + FVector(0.f, 0.f, DaisTop), FRotator::ZeroRotator, FVector(3.f, 3.f, 1.1f), false)->SetCastShadow(false);
+		Part(Beam, Dais + FVector(60.f, -40.f, DaisTop), FRotator::ZeroRotator, FVector(1.f, 1.f, 0.9f), false)->SetCastShadow(false);
+		Part(Beam, Dais + FVector(-55.f, 50.f, DaisTop), FRotator::ZeroRotator, FVector(1.f, 1.f, 0.8f), false)->SetCastShadow(false);
+	}
+	const float RingScale = 1.7f;
+	const FVector RingAt = Dais + FVector(0.f, 400.f, 0.f);
+	UStaticMeshComponent* Arch = Part(Ring, RingAt, FRotator::ZeroRotator, FVector(RingScale), true);
+	if (Ring->GetBodySetup() && Ring->GetBodySetup()->AggGeom.GetElementCount() == 0)
+	{
+		Ring->GetBodySetup()->CollisionTraceFlag = CTF_UseComplexAsSimple;
+		Arch->RecreatePhysicsState();
+	}
+	const float Hole = 86.f * RingScale;
+	Light(Part(Round, RingAt + FVector(0.f, 0.f, 280.f * RingScale), FRotationMatrix::MakeFromZ(FVector(0.f, -1.f, 0.f)).Rotator(), FVector(Hole / 50.f, Hole / 50.f, 0.1f), false), Hole);
+	if (UPointLightComponent* Shine = NewObject<UPointLightComponent>(this))
+	{
+		Shine->SetupAttachment(RootComponent);
+		Shine->SetRelativeLocation(Dais + FVector(0.f, 60.f, 260.f));
+		Shine->SetIntensityUnits(ELightUnits::Candelas);
+		Shine->SetIntensity(110.f);
+		Shine->SetLightColor(Gold);
+		Shine->SetAttenuationRadius(1400.f);
+		Shine->SetCastShadows(false);
+		Shine->RegisterComponent();
+	}
+	bGate = true;
+	return true;
 }
 
 bool APWTransitStop::IsInRange(const AActor* Player) const

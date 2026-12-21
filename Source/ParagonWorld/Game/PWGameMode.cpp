@@ -6,6 +6,7 @@
 #include "Actors/PWInterior.h"
 #include "Actors/PWMissionDoor.h"
 #include "Actors/PWZoneBuilder.h"
+#include "Actors/PWZoneCrowd.h"
 #include "Game/PWSaveGame.h"
 #include "Characters/PWAllyCharacter.h"
 #include "Camera/PlayerCameraManager.h"
@@ -2082,6 +2083,11 @@ FString APWGameMode::GetPlainObjectiveText() const
 	switch (MissionState)
 	{
 	case EPWMissionState::NotStarted:
+	{
+		// A safe place has nobody handing out work: the hero is sent on down a line.
+		const FPWZoneDef* Here = UPWZoneSubsystem::Find(ZoneId);
+		if (!bMissionFailed && Here && Here->bSafe && !ZoneContact.IsValid() && !BreachContact.IsValid()) { return TEXT("A safe place. Take a line out to find work"); }
+	}
 		return bMissionFailed ? TEXT("Mission failed - talk to your contact") : TEXT("Talk to your contact");
 	case EPWMissionState::Active:
 		if (MissionType == EPWMissionType::Sweep)
@@ -3139,6 +3145,8 @@ void APWGameMode::SpawnZoneStops()
 		{
 			Stop->Setup(Way.FromAnchor, Way.ToZone, Way.ToAnchor);
 			if (bPortal) { Stop->SetBare(); }
+			// Out in the zones the way back to the junction is a gate of the junction's own stone, when that kit is installed.
+			else if (Way.ToZone == FName(TEXT("Junction"))) { Stop->SetGate(); }
 			TransitStops.Add(Stop);
 		}
 	}
@@ -3157,8 +3165,35 @@ void APWGameMode::SettleZone()
 	bZoneSettled = true;
 }
 
+void APWGameMode::OpenSafeZoneForTest()
+{
+	const FPWZoneDef* Def = UPWZoneSubsystem::Find(ZoneId);
+	if (Def && Def->bSafe && !bSafeZoneOpened)
+	{
+		bSafeZoneOpened = true;
+		SpawnZoneGangs();
+	}
+}
+
 void APWGameMode::SpawnZoneGangs()
 {
+	const FPWZoneDef* Def = UPWZoneSubsystem::Find(ZoneId);
+	if (Def && Def->bSafe && !bSafeZoneOpened)
+	{
+		// A place to travel through: its corners stay empty, and travellers come and go by the lines out.
+		TArray<FVector> Gates;
+		for (const TWeakObjectPtr<APWTransitStop>& Stop : TransitStops)
+		{
+			if (Stop.IsValid()) { Gates.Add(Stop->GetActorLocation()); }
+		}
+		if (ZoneBuilder.IsValid() && ZoneBuilder->GetGatherings().Num() > 0)
+		{
+			ZoneCrowd = GetWorld()->SpawnActor<APWZoneCrowd>(APWZoneCrowd::StaticClass(), FTransform::Identity);
+			if (ZoneCrowd.IsValid()) { ZoneCrowd->Setup(ZoneBuilder->GetGatherings(), Gates, FMath::Min(60, ZoneBuilder->GetGatherings().Num() * 3)); }
+		}
+		UE_LOG(LogParagonWorld, Display, TEXT("Zone %s is a safe place: no gangs, %d gates for its travellers"), *ZoneId.ToString(), Gates.Num());
+		return;
+	}
 	for (const FPWZoneAnchor& Spot : ZoneAnchors)
 	{
 		if (Spot.Kind == EPWAnchorKind::GangSpot)

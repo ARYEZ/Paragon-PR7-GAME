@@ -17,6 +17,7 @@ class APWInterior;
 class APWMissionDoor;
 class APWZoneBuilder;
 class APWTransitStop;
+class APWZoneCrowd;
 
 UENUM(BlueprintType)
 enum class EPWMissionState : uint8
@@ -385,6 +386,13 @@ public:
 	const TArray<TWeakObjectPtr<APWEnemySpawnGroup>>& GetZoneGangs() const { return ZoneGangs; }
 	/** The zone's first contact, who gives street jobs. */
 	APWContactNPC* GetZoneContact() const { return ZoneContact.Get(); }
+	/** The travellers of a safe zone; none anywhere else. */
+	APWZoneCrowd* GetZoneCrowd() const { return ZoneCrowd.Get(); }
+	/**
+	 * For the self-test: fills a safe zone's corners and contact spots as any other zone's would be, so zone jobs
+	 * and doors can be tried on a machine with no pack. The game itself never does this.
+	 */
+	void OpenSafeZoneForTest();
 	/** True once a zone's gangs and contacts have been put out. */
 	bool IsZoneSettled() const { return bZoneSettled; }
 	/** The actor that laid this zone out, for the self-test to ask what it was made of. */
@@ -399,6 +407,8 @@ private:
 	TArray<TWeakObjectPtr<APWTransitStop>> TransitStops;
 	TArray<TWeakObjectPtr<APWEnemySpawnGroup>> ZoneGangs;
 	TWeakObjectPtr<APWContactNPC> ZoneContact;
+	TWeakObjectPtr<APWZoneCrowd> ZoneCrowd;
+	bool bSafeZoneOpened = false;
 	bool bArriving = false;
 	bool bDeparting = false;
 	bool bHeroHeld = false;

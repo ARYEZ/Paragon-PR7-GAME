@@ -34,6 +34,7 @@
 #include "Game/PWSaveGame.h"
 #include "Game/PWZones.h"
 #include "Actors/PWZoneBuilder.h"
+#include "Actors/PWZoneCrowd.h"
 #include "GAS/PWCombatLibrary.h"
 #include "GAS/PWPlayerPowers.h"
 #include "GAS/PWAttributeSet.h"
@@ -8363,10 +8364,62 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 		});
 		if (Stage == 1)
 		{
+			// The junction is a safe place: nobody to fight, nobody handing out fights, and travellers coming and going.
+			Add(TEXT("Zone probe: a safe place"), 10.f, [this]()
+			{
+				APWGameMode* Mode = GM();
+				if (!Mode || !Hero()) { Check(false, TEXT("at the junction")); return; }
+				extern ENGINE_API float GAverageFPS;
+				int32 Villains = 0;
+				for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { ++Villains; }
+				Check(Mode->IsZoneSettled() && Mode->GetZoneGangs().Num() == 0 && Villains == 0, FString::Printf(TEXT("the junction has no gangs: a hero is safe there (%d villains)"), Villains));
+				Check(!Mode->GetZoneContact() && !Mode->GetBreachContact(), TEXT("and nobody there hands out a fight"));
+				const APWZoneCrowd* Crowd = Mode->GetZoneCrowd();
+				Check(Crowd != nullptr && Crowd->GetNumPlaces() >= 8, FString::Printf(TEXT("it has places for people to gather (%d)"), Crowd ? Crowd->GetNumPlaces() : 0));
+				if (Crowd && UPWAssetSettings::Get()->CityLife.People.Num() > 0)
+				{
+					Check(Crowd->GetNumPeople() >= 24, FString::Printf(TEXT("a crowd of travellers is out (%d people)"), Crowd->GetNumPeople()));
+					Check(Crowd->GetNumWalking() >= 3 && Crowd->GetDistanceWalked() > 1000.f, FString::Printf(TEXT("some of them are on their way somewhere (%d walking, %.0f m walked between them)"), Crowd->GetNumWalking(), Crowd->GetDistanceWalked() / 100.f));
+				}
+				else
+				{
+					Note(TEXT("no sidewalk people are set up: the junction is only quieter"));
+				}
+				Note(FString::Printf(TEXT("ZONES crowd: frame rate %.0f at the platform"), GAverageFPS));
+				const bool bHall = Mode->GetZoneBuilder() && Mode->GetZoneBuilder()->GetPortalCount() > 0;
+				TeleportHero(bHall ? FVector(-600.f, 0.f, 260.f) : FVector(-3000.f, 0.f, 150.f));
+				if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(-2.f, bHall ? 180.f : 0.f, 0.f)); }
+			});
+			Add(TEXT("Zone probe: the crowd, seen"), 2.5f, [this]()
+			{
+				APWGameMode* Mode = GM();
+				if (!Mode || !Hero()) { return; }
+				Shot(TEXT("Z_1_junction_crowd"));
+				const bool bHall = Mode->GetZoneBuilder() && Mode->GetZoneBuilder()->GetPortalCount() > 0;
+				TeleportHero(bHall ? FVector(2500.f, 0.f, 260.f) : FVector(-600.f, 0.f, 150.f));
+				if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(-2.f, bHall ? 20.f : 180.f, 0.f)); }
+			});
+			Add(TEXT("Zone probe: the crowd, seen again"), 12.f, [this]()
+			{
+				APWGameMode* Mode = GM();
+				if (!Mode || !Hero()) { return; }
+				extern ENGINE_API float GAverageFPS;
+				Shot(TEXT("Z_1_junction_crowd2"));
+				const APWZoneCrowd* Crowd = Mode->GetZoneCrowd();
+				if (Crowd && Crowd->GetNumPeople() > 0)
+				{
+					Check(GAverageFPS > 45.f, FString::Printf(TEXT("the frame rate holds among the crowd (%.0f)"), GAverageFPS));
+					Check(Mode->GetTransitStops().Num() == 0 || Crowd->GetTrips() >= 1, FString::Printf(TEXT("travellers leave and arrive by the lines (%d so far)"), Crowd->GetTrips()));
+				}
+				Check(Mode->GetMissionObjectiveText().Contains(TEXT("safe place")), FString::Printf(TEXT("and the hero is told to take a line out for work (%s)"), *Mode->GetMissionObjectiveText()));
+			});
+			// From here on the test fills the junction's corners and contact spots as any other zone's are filled, so that
+			// zone jobs and doors are tried even on a machine with no pack. The game never does this.
+			Add(TEXT("Zone probe: filled for the test"), 0.5f, [this]() { if (GM()) { GM()->OpenSafeZoneForTest(); } });
 			Add(TEXT("Zone probe: the yard"), 6.f, [this]()
 			{
 				APWGameMode* Mode = GM();
-				Check(Mode && Mode->GetZoneGangs().Num() == 3 && Mode->CountZoneVillains() >= 9, FString::Printf(TEXT("three gangs hold the yard (%d villains)"), Mode ? Mode->CountZoneVillains() : 0));
+				Check(Mode && Mode->GetZoneGangs().Num() == 3 && Mode->CountZoneVillains() >= 9, FString::Printf(TEXT("filled for the test as any other zone is, three gangs hold its corners (%d villains)"), Mode ? Mode->CountZoneVillains() : 0));
 				// The stationmaster's jobs are the same kinds as the city's, played against the yard's own gangs.
 				APWContactNPC* Master = Mode ? Mode->GetZoneContact() : nullptr;
 				Check(Master && Master->GetContactName().ToString() == TEXT("Stationmaster Odile Varn"), TEXT("the junction has a contact of its own"));
@@ -8726,6 +8779,23 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			Check(Hero()->GetCharacterMovement()->IsMovingOnGround() && Stats() == Z->ProbeNote, FString::Printf(TEXT("the hero stands on its ground, unchanged (%s)"), *Stats()));
 			Check(Mode->IsZoneSettled() && Mode->CountZoneVillains() >= 9 && Mode->GetZoneContact(), FString::Printf(TEXT("its gangs and its contact are out (%d villains)"), Mode->CountZoneVillains()));
 			Shot(TEXT("Z_6_cove"));
+			// The way back to the junction is a gate of the junction's stone when that kit is installed, and a plain post when not.
+			int32 Gates = 0;
+			for (const TWeakObjectPtr<APWTransitStop>& Stop : Mode->GetTransitStops()) { Gates += Stop.IsValid() && Stop->IsGate() ? 1 : 0; }
+			Check((Gates == 1) == UPWZoneSubsystem::HasPack(TEXT("/Game/Sun_Temple_Kit")), FString::Printf(TEXT("the stop for the junction is a ring and a dais of light exactly when the sun temple kit is installed (%d)"), Gates));
+		});
+		Add(TEXT("Zone probe: to the cove's gate"), 0.5f, [this]()
+		{
+			const FPWZoneAnchor* Back = GM() ? GM()->FindZoneAnchor(FName(TEXT("Arrive"))) : nullptr;
+			if (Back && Hero())
+			{
+				TeleportHero(Back->Location + FVector(0.f, 0.f, 20.f));
+				if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(4.f, Back->Facing.Yaw + 75.f, 0.f)); }
+			}
+		});
+		Add(TEXT("Zone probe: the cove's gate, seen"), 2.f, [this, GoToStop]()
+		{
+			Shot(TEXT("Z_6_cove_gate"));
 			GoToStop(FName(TEXT("Arrive")));
 		});
 		Add(TEXT("Zone probe: boarding at the cove"), 1.5f, [this, Board]() { Board(FName(TEXT("Arrive")), 7); });

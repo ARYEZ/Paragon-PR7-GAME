@@ -38,6 +38,7 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 		Junction.FlightCeiling = 2500.f;
 		Junction.Bounds = FBox(FVector(-6000.f, -6000.f, -400.f), FVector(6000.f, 6000.f, 3200.f));
 		Junction.SafeArrival = FName(TEXT("Yard"));
+		Junction.bSafe = true;
 		Junction.Arrivals = { FName(TEXT("Platform")), FName(TEXT("Yard")) };
 		Junction.Connections.Add({ FName(TEXT("Platform")), EPWAnchorKind::Station, CityId, CityStation });
 		Junction.Connections.Add({ FName(TEXT("PlatformNorth")), EPWAnchorKind::Station, FName(TEXT("Rimewatch")), FName(TEXT("Arrive")) });

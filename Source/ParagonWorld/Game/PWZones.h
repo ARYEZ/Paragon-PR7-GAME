@@ -76,6 +76,8 @@ struct FPWZoneDef
 	/** Only reachable by the self-test. */
 	/** For a zone that is a pack's own level: how many gang corners to find on its ground, what they are called, and who lives there. */
 	int32 AutoGangs = 0;
+	/** A place to travel through, not to fight in: no gangs, nobody handing out jobs, and a crowd of travellers. */
+	bool bSafe = false;
 	TArray<FString> GangLabels;
 	TArray<FName> GangTags;
 	FString ContactName;
