@@ -8493,12 +8493,45 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			{
 				const APWZoneBuilder* Built = GM() ? GM()->GetZoneBuilder() : nullptr;
 				const bool bOurs = FPackageName::DoesPackageExist(TEXT("/Game/PW/Zones/M_PW_ZoneSurface"));
-				Check(Built && Built->GetPieceCount() > 250, FString::Printf(TEXT("the junction is a dressed yard, not a few boxes (%d shapes)"), Built ? Built->GetPieceCount() : 0));
+				// The round hall is a few very large pieces of its kit; the yard and the terminal are many small ones.
+				const bool bHall = UPWZoneSubsystem::HasPack(TEXT("/Game/Sun_Temple_Kit"));
+				Check(Built && Built->GetPieceCount() > (bHall ? 60 : 250), FString::Printf(TEXT("the junction is a dressed place, not a few boxes (%d shapes)"), Built ? Built->GetPieceCount() : 0));
 				Check(Built && Built->HasSurface() == bOurs, bOurs ? TEXT("its shapes wear our own brick, steel and timber") : TEXT("without our surface material it is flat paint, and still stands"));
 				FHitResult Hit;
-				const bool bKit = UPWZoneSubsystem::HasPack(TEXT("/Game/ModularSciFiEnv_I"));
-				Check(Built && Built->IsUnderRoof() == bKit, bKit ? TEXT("with the modular sci-fi kit here the junction is a roofed terminal") : TEXT("without the kit the junction is the open goods yard"));
-				if (Built && Built->IsUnderRoof())
+				const bool bKit = bHall || UPWZoneSubsystem::HasPack(TEXT("/Game/ModularSciFiEnv_I"));
+				Check(Built && Built->IsUnderRoof() == bKit, bKit ? TEXT("with the sun temple or modular sci-fi kit here the junction is under a roof") : TEXT("without either kit the junction is the open goods yard"));
+				Check(Built && (Built->GetPortalCount() > 0) == bHall, bHall ? TEXT("with the sun temple kit here the lines out are portals") : TEXT("without the sun temple kit there are no portals"));
+				if (Built && Built->GetPortalCount() > 0)
+				{
+					// The round hall: a lit ring for every line that can be ridden, a dome overhead, a wall behind the
+					// rings, and a great hall through the door that villains can walk the length of.
+					int32 Lines = 0;
+					const FPWZoneDef* Def = UPWZoneSubsystem::Find(FName(TEXT("Junction")));
+					for (int32 i = 0; Def && i < Def->Connections.Num(); ++i)
+					{
+						const FPWZoneDef* To = UPWZoneSubsystem::Find(Def->Connections[i].ToZone);
+						bool bThere = To != nullptr;
+						for (int32 k = 0; To && bThere && k < To->RequiredPacks.Num(); ++k) { bThere = UPWZoneSubsystem::HasPack(To->RequiredPacks[k]); }
+						Lines += bThere ? 1 : 0;
+					}
+					Check(Built->GetPortalCount() == Lines, FString::Printf(TEXT("every line that can be ridden has its lit ring (%d rings, %d lines)"), Built->GetPortalCount(), Lines));
+					Check(FPackageName::DoesPackageExist(TEXT("/Game/PW/Zones/M_PW_Portal")), TEXT("the portals have our own turning energy to wear"));
+					const bool bDome = GetWorld()->LineTraceSingleByChannel(Hit, FVector(-2136.f, 1500.f, 400.f), FVector(-2136.f, 1500.f, 6000.f), ECC_Visibility);
+					Check(bDome && Hit.ImpactPoint.Z > 1500.f && Hit.ImpactPoint.Z < 3300.f, FString::Printf(TEXT("the round hall has its dome overhead (at %.0f)"), Hit.ImpactPoint.Z));
+					const bool bRound = GetWorld()->LineTraceSingleByChannel(Hit, FVector(-3600.f, 0.f, 1500.f), FVector(-9000.f, 0.f, 1500.f), ECC_Visibility);
+					Check(bRound && Hit.ImpactPoint.X > -6200.f, FString::Printf(TEXT("and a wall behind the rings (at %.0f)"), Hit.ImpactPoint.X));
+					const bool bFloor = GetWorld()->LineTraceSingleByChannel(Hit, FVector(-3336.f, 0.f, 900.f), FVector(-3336.f, 0.f, -600.f), ECC_Visibility);
+					Check(bFloor && Hit.ImpactPoint.Z > -50.f && Hit.ImpactPoint.Z < 400.f, FString::Printf(TEXT("the kit's own floor can be stood on (at %.0f)"), Hit.ImpactPoint.Z));
+					int32 Reached = 0;
+					UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+					for (const FVector& Wing : { FVector(4000.f, -3600.f, 0.f), FVector(4000.f, 3600.f, 0.f), FVector(5000.f, 0.f, 0.f) })
+					{
+						const UNavigationPath* Route = Nav ? UNavigationSystemV1::FindPathToLocationSynchronously(GetWorld(), FVector(-1136.f, 0.f, 150.f), Wing) : nullptr;
+						Reached += Route && Route->IsValid() && !Route->IsPartial() ? 1 : 0;
+					}
+					Check(Reached == 3, FString::Printf(TEXT("all three parts of the great hall can be walked to from the round hall (%d of 3)"), Reached));
+				}
+				else if (Built && Built->IsUnderRoof())
 				{
 					// Indoors: a roof over the hall, a wall round it, a floor in each wing, and nothing to walk on outside.
 					const bool bRoof = GetWorld()->LineTraceSingleByChannel(Hit, FVector(-3000.f, 0.f, 200.f), FVector(-3000.f, 0.f, 3000.f), ECC_Visibility);
@@ -8545,12 +8578,23 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 					{ TEXT("Z_1_junction_gates"), FVector(-4000.f, 300.f, 0.f), FRotator(6.f, 175.f, 0.f) },
 					{ TEXT("Z_1_junction_wall"), FVector(1000.f, 0.f, 0.f), FRotator(4.f, 180.f, 0.f) },
 				};
+				// And of the round hall of portals and the great hall behind it.
+				static const FView Halls[] = {
+					{ TEXT("Z_1_junction_station"), FVector(-900.f, 0.f, 260.f), FRotator(8.f, 180.f, 0.f) },
+					{ TEXT("Z_1_junction_tracks"), FVector(-3500.f, 0.f, 260.f), FRotator(4.f, 180.f, 0.f) },
+					{ TEXT("Z_1_junction_sidings"), FVector(-2136.f, -1500.f, 260.f), FRotator(38.f, 90.f, 0.f) },
+					{ TEXT("Z_1_junction_shed"), FVector(-3000.f, 1000.f, 260.f), FRotator(4.f, 150.f, 0.f) },
+					{ TEXT("Z_1_junction_coal"), FVector(2600.f, 0.f, 260.f), FRotator(6.f, 0.f, 0.f) },
+					{ TEXT("Z_1_junction_tower"), FVector(3000.f, -2300.f, 260.f), FRotator(8.f, -60.f, 0.f) },
+					{ TEXT("Z_1_junction_gates"), FVector(4800.f, 600.f, 260.f), FRotator(8.f, 185.f, 0.f) },
+					{ TEXT("Z_1_junction_wall"), FVector(-600.f, 0.f, 260.f), FRotator(8.f, 0.f, 0.f) },
+				};
 				for (int32 v = 0; v < UE_ARRAY_COUNT(Views); ++v)
 				{
 					Add(TEXT("Zone probe: round the yard"), 0.5f, [this, v]()
 					{
 						const APWZoneBuilder* Built = GM() ? GM()->GetZoneBuilder() : nullptr;
-						const FView& View = Built && Built->IsUnderRoof() ? Indoors[v] : Views[v];
+						const FView& View = Built && Built->GetPortalCount() > 0 ? Halls[v] : (Built && Built->IsUnderRoof() ? Indoors[v] : Views[v]);
 						TeleportHero(View.From);
 						if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(View.Look); }
 					});

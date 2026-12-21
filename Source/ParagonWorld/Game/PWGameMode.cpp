@@ -3132,10 +3132,13 @@ void APWGameMode::SpawnZoneStops()
 			continue;
 		}
 		// Beside the spot, not on it: the spot is where a hero arrives.
-		const FVector Where = Spot->Location + Spot->Facing.RotateVector(FVector(0.f, 190.f, 0.f));
+		// Where the lines are portals the stop is the ring behind the arriving hero, and has no post of its own.
+		const bool bPortal = ZoneBuilder.IsValid() && ZoneBuilder->GetPortalCount() > 0;
+		const FVector Where = Spot->Location + Spot->Facing.RotateVector(bPortal ? FVector(-230.f, 0.f, 0.f) : FVector(0.f, 190.f, 0.f));
 		if (APWTransitStop* Stop = GetWorld()->SpawnActor<APWTransitStop>(APWTransitStop::StaticClass(), FTransform(Spot->Facing, Where)))
 		{
 			Stop->Setup(Way.FromAnchor, Way.ToZone, Way.ToAnchor);
+			if (bPortal) { Stop->SetBare(); }
 			TransitStops.Add(Stop);
 		}
 	}

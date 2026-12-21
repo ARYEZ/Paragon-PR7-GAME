@@ -54,6 +54,8 @@ public:
 	bool HasSurface() const { return Surface != nullptr; }
 	/** True for a zone that is one building with a roof over all of it. */
 	bool IsUnderRoof() const { return bUnderRoof; }
+	/** How many lit rings lead out of a zone whose lines are portals, not platforms. None for any other zone. */
+	int32 GetPortalCount() const { return Portals; }
 	float GetRoofHeight() const { return RoofHeight; }
 
 protected:
@@ -69,6 +71,10 @@ protected:
 	class UInstancedStaticMeshComponent* Kit(UStaticMesh* Shape);
 	/** One of a pack's own pieces, wearing the pack's own materials, to be looked at only. */
 	void Stand(UStaticMesh* Shape, const FTransform& Where);
+	/** One of a pack's own pieces to walk in and be stopped by, using its own shape when it brings no simpler one. */
+	void StandSolid(UStaticMesh* Shape, const FTransform& Where);
+	/** How high the floor is at a place, looking down from a height. */
+	float FloorAt(float X, float Y, float From = 1200.f) const;
 	/** Something to stand on or be stopped by that is not drawn. A roof is not counted as one by a search for open street. */
 	void Solid(const FVector& Centre, const FVector& Size, bool bRoof = false);
 	void Mark(FName AnchorId, EPWAnchorKind Kind, const FVector& Feet, float Yaw, FName Tag = NAME_None, const FString& Label = FString());
@@ -101,12 +107,14 @@ protected:
 	TObjectPtr<UMaterialInterface> Surface;
 	int32 Pieces = 0;
 	bool bUnderRoof = false;
+	int32 Portals = 0;
 	float RoofHeight = 0.f;
 };
 
 /**
- * Kestrel Junction, where the lines meet. With the modular sci-fi kit installed it is a roofed terminal built from that
- * kit's floors, walls and ceilings; without it, a walled goods yard made of the engine's plain shapes and our own surfaces.
+ * Kestrel Junction, where the lines meet. With the sun temple kit installed it is a round hall whose rings are portals
+ * to the other zones; with only the modular sci-fi kit, a roofed terminal built from that kit's floors, walls and
+ * ceilings; with neither, a walled goods yard made of the engine's plain shapes and our own surfaces.
  */
 UCLASS()
 class APWZoneJunction : public APWZoneBuilder
@@ -117,6 +125,8 @@ public:
 	virtual bool Build(const FPWZoneDef& Def) override;
 
 private:
+	bool BuildRotunda(const FPWZoneDef& Def);
+	void Portal(const FVector& Centre, const FVector& Facing, float Radius, const FLinearColor& Tint, const FString& Name);
 	bool BuildTerminal(const FPWZoneDef& Def);
 	void BuildYard(const FPWZoneDef& Def);
 	void Track(float Y, float FromX, float ToX);
@@ -157,6 +167,8 @@ public:
 	APWTransitStop();
 
 	void Setup(FName InAnchor, FName InToZone, FName InToAnchor);
+	/** For a stop that is a portal in the wall: nothing of its own is drawn or stood. */
+	void SetBare();
 	bool IsInRange(const AActor* Player) const;
 	FName GetAnchorId() const { return AnchorId; }
 	FName GetToZone() const { return ToZone; }

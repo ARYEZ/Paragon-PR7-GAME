@@ -7,6 +7,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/DirectionalLight.h"
@@ -132,6 +133,38 @@ void APWZoneBuilder::Stand(UStaticMesh* Shape, const FTransform& Where)
 	Part->SetCanEverAffectNavigation(false);
 	Part->SetCastShadow(false);
 	Part->RegisterComponent();
+	++Pieces;
+}
+
+void APWZoneBuilder::StandSolid(UStaticMesh* Shape, const FTransform& Where)
+{
+	UStaticMeshComponent* Part = Shape ? NewObject<UStaticMeshComponent>(this) : nullptr;
+	if (!Part)
+	{
+		return;
+	}
+	// A pack's room often brings no simple shape to bump into: its own drawn shape is used, steps and all.
+	if (UBodySetup* Body = Shape->GetBodySetup())
+	{
+		if (Body->AggGeom.GetElementCount() == 0)
+		{
+			Body->CollisionTraceFlag = CTF_UseComplexAsSimple;
+		}
+	}
+	Part->SetStaticMesh(Shape);
+	Part->SetMobility(EComponentMobility::Movable);
+	Part->SetupAttachment(RootComponent);
+	Part->SetWorldTransform(Where);
+	Part->SetCollisionProfileName(TEXT("BlockAll"));
+	Part->SetCanEverAffectNavigation(true);
+	Part->RegisterComponent();
+	++Pieces;
+}
+
+float APWZoneBuilder::FloorAt(float X, float Y, float From) const
+{
+	FHitResult Hit;
+	return GetWorld()->LineTraceSingleByChannel(Hit, FVector(X, Y, From), FVector(X, Y, -600.f), ECC_Visibility) ? Hit.ImpactPoint.Z : 0.f;
 }
 
 void APWZoneBuilder::Solid(const FVector& Centre, const FVector& Size, bool bRoof)
@@ -306,6 +339,13 @@ void APWZoneBuilder::Lamp(const FVector& Where, const FLinearColor& Colour, floa
 bool APWZoneJunction::Build(const FPWZoneDef& Def)
 {
 	Surface = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Zones/M_PW_ZoneSurface.M_PW_ZoneSurface"));
+	// Best first: the round hall of portals, which marks its own spots.
+	if (BuildRotunda(Def))
+	{
+		bUnderRoof = true;
+		bBuilt = true;
+		return true;
+	}
 	bUnderRoof = BuildTerminal(Def);
 	if (!bUnderRoof)
 	{
@@ -338,6 +378,224 @@ bool APWZoneJunction::Build(const FPWZoneDef& Def)
 	}
 
 	bBuilt = true;
+	return true;
+}
+
+void APWZoneJunction::Portal(const FVector& Centre, const FVector& Facing, float Radius, const FLinearColor& Tint, const FString& Name)
+{
+	// A disc across the ring, turning with light, and that light thrown on the floor in front of it.
+	if (UStaticMeshComponent* Disc = NewObject<UStaticMeshComponent>(this))
+	{
+		Disc->SetStaticMesh(Cylinder);
+		Disc->SetMobility(EComponentMobility::Movable);
+		Disc->SetupAttachment(RootComponent);
+		Disc->SetWorldLocationAndRotation(Centre, FRotationMatrix::MakeFromZ(Facing).Rotator());
+		Disc->SetWorldScale3D(FVector(Radius / 50.f, Radius / 50.f, 0.1f));
+		Disc->SetCollisionProfileName(TEXT("NoCollision"));
+		Disc->SetCanEverAffectNavigation(false);
+		Disc->SetCastShadow(false);
+		UMaterialInterface* Energy = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Zones/M_PW_Portal.M_PW_Portal"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (UMaterialInstanceDynamic* Paint = Disc->CreateDynamicMaterialInstance(0, Energy ? Energy : Plain.Get()))
+		{
+			Paint->SetVectorParameterValue(TEXT("Tint"), Tint);
+			Paint->SetVectorParameterValue(TEXT("Color"), Tint);
+			Paint->SetScalarParameterValue(TEXT("Radius"), Radius);
+		}
+		Disc->RegisterComponent();
+		++Pieces;
+	}
+	Lamp(Centre + Facing * 260.f, Tint, 420.f, 1500.f);
+	if (UTextRenderComponent* Label = NewObject<UTextRenderComponent>(this))
+	{
+		Label->SetupAttachment(RootComponent);
+		// The name on a dark plate over the ring: bare letters are lost against the gold behind them.
+		const FVector Plate = Centre + Facing * 300.f + FVector(0.f, 0.f, Radius + 200.f);
+		if (UStaticMeshComponent* Back = Box(Plate, FVector(24.f, 60.f + 40.f * Name.Len(), 96.f), FLinearColor(0.012f, 0.011f, 0.014f), EPWSurface::Plain, false))
+		{
+			Back->SetWorldRotation(Facing.Rotation());
+		}
+		Label->SetWorldLocationAndRotation(Plate + Facing * 14.f, Facing.Rotation());
+		Label->SetHorizontalAlignment(EHTA_Center);
+		Label->SetVerticalAlignment(EVRTA_TextCenter);
+		Label->SetWorldSize(56.f);
+		Label->SetTextRenderColor((Tint * 0.75f + FLinearColor(0.25f, 0.25f, 0.25f)).ToFColor(true));
+		Label->SetText(FText::FromString(Name.ToUpper()));
+		Label->RegisterComponent();
+	}
+	++Portals;
+}
+
+bool APWZoneJunction::BuildRotunda(const FPWZoneDef& Def)
+{
+	if (!UPWZoneSubsystem::HasPack(TEXT("/Game/Sun_Temple_Kit")))
+	{
+		return false;
+	}
+	auto Find = [](const TCHAR* Name) -> UStaticMesh*
+	{
+		// The kit keeps each kind of piece in a folder of its own.
+		for (const TCHAR* Folder : { TEXT("Circular_module"), TEXT("Floor"), TEXT("Wall"), TEXT("Altar"), TEXT("Circle_Architecture"), TEXT("Pillar"), TEXT("Light_beam"), TEXT("Lamp"), TEXT("Throne") })
+		{
+			if (UStaticMesh* Found = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Sun_Temple_Kit/Meshes/Modules/%s/%s.%s"), Folder, Name, Name), nullptr, LOAD_NoWarn | LOAD_Quiet)) { return Found; }
+		}
+		return nullptr;
+	};
+	UStaticMesh* Room = Find(TEXT("SM_circular_room"));
+	UStaticMesh* Floor = Find(TEXT("SM_floor_module_04"));
+	UStaticMesh* Wall = Find(TEXT("SM_wall"));
+	if (!Room || !Floor || !Wall)
+	{
+		return false;
+	}
+	UStaticMesh* Altar = Find(TEXT("SM_central_altar"));
+	UStaticMesh* RingPillar = Find(TEXT("SM_circle_module_05"));
+	UStaticMesh* GoldPillar = Find(TEXT("SM_pillar_04"));
+	UStaticMesh* Beam = Find(TEXT("SM_light_beam_03"));
+
+	// The kit's round room, half as big again, with its doorway turned to the east. Its rings stand eighteen metres
+	// out from the middle of the room as the kit made it, every twenty degrees round the side away from the door.
+	constexpr float K = 1.5f;
+	const FVector C(-2136.f, 0.f, 0.f);
+	StandSolid(Room, FTransform(FRotator(0.f, -90.f, 0.f), C, FVector(K)));
+	RoofHeight = 3200.f;
+	// Nothing flies out through the eye of the dome.
+	Solid(FVector(0.f, 0.f, RoofHeight + 30.f), FVector(12400.f, 12400.f, 60.f), true);
+
+	const FLinearColor Sun(1.f, 0.8f, 0.5f);
+	// Daylight down through the eye onto the stone in the middle: the one light here that throws shadows.
+	if (USpotLightComponent* Eye = NewObject<USpotLightComponent>(this))
+	{
+		Eye->SetMobility(EComponentMobility::Movable);
+		Eye->SetupAttachment(RootComponent);
+		Eye->SetWorldLocationAndRotation(C + FVector(0.f, 0.f, 3050.f), FRotator(-90.f, 0.f, 0.f));
+		Eye->SetIntensityUnits(ELightUnits::Candelas);
+		Eye->SetIntensity(90000.f);
+		Eye->SetLightColor(Sun);
+		Eye->SetAttenuationRadius(4200.f);
+		Eye->SetInnerConeAngle(16.f);
+		Eye->SetOuterConeAngle(34.f);
+		Eye->SetCastShadows(true);
+		Eye->RegisterComponent();
+	}
+	Piece(Cylinder, C + FVector(0.f, 0.f, 2080.f * K + 20.f), FVector(2300.f, 2300.f, 20.f), FRotator::ZeroRotator, Sun, EPWSurface::Plain, false, 30.f);
+	Lamp(C + FVector(0.f, 0.f, 1500.f), Sun, 1500.f, 5200.f);
+	if (Altar)
+	{
+		Stand(Altar, FTransform(FRotator(0.f, -90.f, 0.f), C + FVector(0.f, 0.f, 140.f * K), FVector(K)));
+	}
+	if (Beam)
+	{
+		Stand(Beam, FTransform(FRotator::ZeroRotator, C + FVector(0.f, 0.f, 300.f), FVector(9.f, 9.f, 1.5f)));
+	}
+
+	// A ring for each line, the city's straight across from the door. A ring whose place is not installed stays dark.
+	struct FRing { const TCHAR* Anchor; float Angle; FLinearColor Tint; };
+	static const FRing Rings[] = {
+		{ TEXT("Platform"), 180.f, FLinearColor(1.f, 0.78f, 0.42f) },
+		{ TEXT("PlatformNorth"), 140.f, FLinearColor(0.3f, 0.62f, 1.f) },
+		{ TEXT("PlatformSouth"), 220.f, FLinearColor(0.25f, 1.f, 0.62f) },
+		{ TEXT("PlatformSand"), 160.f, FLinearColor(1.f, 0.42f, 0.08f) },
+		{ TEXT("PlatformTemple"), 200.f, FLinearColor(1.f, 0.2f, 0.5f) },
+		{ TEXT("PlatformNeon"), 120.f, FLinearColor(0.62f, 0.3f, 1.f) },
+		{ TEXT("PlatformSpire"), 240.f, FLinearColor(0.15f, 0.9f, 1.f) },
+	};
+	for (const FRing& Ring : Rings)
+	{
+		const float Rad = FMath::DegreesToRadians(Ring.Angle);
+		const FVector Out(FMath::Cos(Rad), FMath::Sin(Rad), 0.f);
+		const FVector Feet = C + Out * (1330.f * K);
+		Mark(FName(Ring.Anchor), EPWAnchorKind::Station, FVector(Feet.X, Feet.Y, FloorAt(Feet.X, Feet.Y)), Ring.Angle + 180.f);
+		for (const FPWZoneConnection& Line : Def.Connections)
+		{
+			if (Line.FromAnchor != FName(Ring.Anchor)) { continue; }
+			const FPWZoneDef* To = UPWZoneSubsystem::Find(Line.ToZone);
+			bool bThere = To != nullptr;
+			for (int32 p = 0; To && bThere && p < To->RequiredPacks.Num(); ++p) { bThere = UPWZoneSubsystem::HasPack(To->RequiredPacks[p]); }
+			if (bThere)
+			{
+				Portal(C + Out * (1797.f * K) + FVector(0.f, 0.f, 280.f * K), -Out, 96.f * K, Ring.Tint, To->DisplayName);
+			}
+			break;
+		}
+	}
+
+	// Through the door, a great hall the gangs have taken: forty metres by a hundred, thirty high.
+	constexpr float H = 3000.f;
+	const float Z = FloorAt(1900.f, 0.f);
+	Solid(FVector(4000.f, 0.f, Z - 50.f), FVector(4000.f, 10000.f, 100.f));
+	Solid(FVector(4000.f, 0.f, Z + H + 30.f), FVector(4300.f, 10300.f, 60.f), true);
+	Solid(FVector(6075.f, 0.f, Z + H * 0.5f), FVector(150.f, 10300.f, H));
+	Solid(FVector(4000.f, 5075.f, Z + H * 0.5f), FVector(4300.f, 150.f, H));
+	Solid(FVector(4000.f, -5075.f, Z + H * 0.5f), FVector(4300.f, 150.f, H));
+	Solid(FVector(1925.f, 2900.f, Z + H * 0.5f), FVector(150.f, 4200.f, H));
+	Solid(FVector(1925.f, -2900.f, Z + H * 0.5f), FVector(150.f, 4200.f, H));
+	const FVector Tall(1.f, 1.f, H / 2000.f);
+	for (int32 i = 0; i < 2; ++i)
+	{
+		for (int32 j = 0; j < 5; ++j)
+		{
+			Stand(Floor, FTransform(FRotator::ZeroRotator, FVector(2000.f + 2000.f * i, -5000.f + 2000.f * j, Z)));
+			Stand(Floor, FTransform(FRotator::ZeroRotator, FVector(2000.f + 2000.f * i, -5000.f + 2000.f * j, Z + H + 150.f)));
+		}
+		Stand(Wall, FTransform(FRotator::ZeroRotator, FVector(2000.f + 2000.f * i, 5000.f, Z), Tall));
+		Stand(Wall, FTransform(FRotator::ZeroRotator, FVector(2000.f + 2000.f * i, -5150.f, Z), Tall));
+	}
+	for (int32 j = 0; j < 5; ++j)
+	{
+		Stand(Wall, FTransform(FRotator(0.f, 90.f, 0.f), FVector(6150.f, -5000.f + 2000.f * j, Z), Tall));
+		if (j != 2)
+		{
+			Stand(Wall, FTransform(FRotator(0.f, 90.f, 0.f), FVector(2000.f, -5000.f + 2000.f * j, Z), Tall));
+		}
+	}
+	// The kit's ring pillars down the walls, as in the round room, and two rows of gold ones that part the hall in three.
+	if (RingPillar)
+	{
+		const FVector Big(1.9f);
+		for (float Y = -4500.f; Y <= 4500.f; Y += 1000.f)
+		{
+			Stand(RingPillar, FTransform(FRotator(0.f, 90.f, 0.f), FVector(5650.f, Y, Z), Big));
+			if (FMath::Abs(Y) > 1200.f)
+			{
+				Stand(RingPillar, FTransform(FRotator(0.f, 90.f, 0.f), FVector(2350.f, Y, Z), Big));
+			}
+		}
+		for (float X = 2500.f; X <= 5500.f; X += 1000.f)
+		{
+			Stand(RingPillar, FTransform(FRotator::ZeroRotator, FVector(X, 4650.f, Z), Big));
+			Stand(RingPillar, FTransform(FRotator::ZeroRotator, FVector(X, -4650.f, Z), Big));
+		}
+	}
+	if (GoldPillar)
+	{
+		for (const float Y : { -1700.f, 1700.f })
+		{
+			for (const float X : { 3000.f, 4000.f, 5000.f })
+			{
+				Stand(GoldPillar, FTransform(FRotator(0.f, 90.f, 0.f), FVector(X, Y, Z), FVector(1.2f, 1.2f, H / 1465.f)));
+				Solid(FVector(X, Y, Z + H * 0.5f), FVector(660.f, 340.f, H));
+			}
+		}
+	}
+	for (const float Y : { -4000.f, -2000.f, 0.f, 2000.f, 4000.f })
+	{
+		for (const float X : { 3000.f, 5000.f })
+		{
+			Lamp(FVector(X, Y, Z + 1900.f), Sun, 1000.f, 4200.f);
+		}
+	}
+	OpenExposure(-0.6f);
+	Walkable(FVector(0.f, 0.f, 150.f), FVector(6000.f, 6000.f, 500.f));
+
+	// The same names as the yard and the terminal, so a saved hero and the lines in and out do not care which was built.
+	auto Spot = [this](float X, float Y) { return FVector(X, Y, FloorAt(X, Y)); };
+	Mark(FName(TEXT("Yard")), EPWAnchorKind::Recovery, Spot(C.X + 1000.f, 0.f), 180.f);
+	Mark(FName(TEXT("Stationmaster")), EPWAnchorKind::ContactSpot, Spot(C.X - 900.f, -800.f), 205.f, NAME_None, TEXT("Stationmaster Odile Varn"));
+	Mark(FName(TEXT("BreachSergeant")), EPWAnchorKind::ContactSpot, Spot(C.X - 900.f, 800.f), 155.f, FName(TEXT("Breach")), TEXT("Sergeant Ilse Brandt"));
+	Mark(FName(TEXT("GoodsShed")), EPWAnchorKind::GangSpot, FVector(4000.f, -3600.f, Z), 90.f, FName(TEXT("Scrap")), TEXT("THE SOUTH GALLERY"));
+	Mark(FName(TEXT("CoalStage")), EPWAnchorKind::GangSpot, FVector(4000.f, 3600.f, Z), -90.f, FName(TEXT("Gilt")), TEXT("THE NORTH GALLERY"));
+	Mark(FName(TEXT("Turntable")), EPWAnchorKind::GangSpot, FVector(5000.f, 0.f, Z), 180.f, FName(TEXT("Scrap")), TEXT("THE GREAT HALL"));
+	Mark(FName(TEXT("SignalMast")), EPWAnchorKind::Landmark, Spot(C.X + 300.f, 0.f), 0.f, NAME_None, TEXT("The sun stone"));
 	return true;
 }
 
@@ -1155,6 +1413,19 @@ void APWTransitStop::Setup(FName InAnchor, FName InToZone, FName InToAnchor)
 	{
 		Paint->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.f, 0.48f, 0.1f));
 	}
+}
+
+void APWTransitStop::SetBare()
+{
+	TInlineComponentArray<USceneComponent*> Parts(this);
+	for (USceneComponent* Part : Parts)
+	{
+		if (Part != RootComponent)
+		{
+			Part->SetVisibility(false);
+		}
+	}
+	Post->SetCollisionProfileName(TEXT("NoCollision"));
 }
 
 bool APWTransitStop::IsInRange(const AActor* Player) const
