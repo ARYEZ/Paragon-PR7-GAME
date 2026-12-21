@@ -8568,6 +8568,7 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 						Lines += bThere ? 1 : 0;
 					}
 					Check(Built->GetPortalCount() == Lines, FString::Printf(TEXT("every line that can be ridden has its lit ring (%d rings, %d lines)"), Built->GetPortalCount(), Lines));
+					Check(Built->GetArrivalLightCount() == Lines, FString::Printf(TEXT("and a disc of light under a beam where a hero arrives by it (%d)"), Built->GetArrivalLightCount()));
 					Check(FPackageName::DoesPackageExist(TEXT("/Game/PW/Zones/M_PW_Portal")), TEXT("the portals have our own turning energy to wear"));
 					const bool bDome = GetWorld()->LineTraceSingleByChannel(Hit, FVector(-2136.f, 1500.f, 400.f), FVector(-2136.f, 1500.f, 6000.f), ECC_Visibility);
 					Check(bDome && Hit.ImpactPoint.Z > 1500.f && Hit.ImpactPoint.Z < 3300.f, FString::Printf(TEXT("the round hall has its dome overhead (at %.0f)"), Hit.ImpactPoint.Z));
@@ -8783,21 +8784,36 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			int32 Gates = 0;
 			for (const TWeakObjectPtr<APWTransitStop>& Stop : Mode->GetTransitStops()) { Gates += Stop.IsValid() && Stop->IsGate() ? 1 : 0; }
 			Check((Gates == 1) == UPWZoneSubsystem::HasPack(TEXT("/Game/Sun_Temple_Kit")), FString::Printf(TEXT("the stop for the junction is a ring and a dais of light exactly when the sun temple kit is installed (%d)"), Gates));
+			if (const APWTransitStop* Gate = Mode->FindStop(FName(TEXT("Arrive"))))
+			{
+				const FPWZoneAnchor* Arrive = Mode->FindZoneAnchor(FName(TEXT("Arrive")));
+				if (Gate->IsGate() && Arrive) { Check(FVector::Dist2D(Gate->GetActorLocation(), Arrive->Location) < 50.f, TEXT("and its dais is the arrival spot itself: a hero arrives standing in the light")); }
+			}
 		});
 		Add(TEXT("Zone probe: to the cove's gate"), 0.5f, [this]()
 		{
-			const FPWZoneAnchor* Back = GM() ? GM()->FindZoneAnchor(FName(TEXT("Arrive"))) : nullptr;
-			if (Back && Hero())
+			const APWTransitStop* Stop = GM() ? GM()->FindStop(FName(TEXT("Arrive"))) : nullptr;
+			if (Stop && Hero())
 			{
-				TeleportHero(Back->Location + FVector(0.f, 0.f, 20.f));
-				if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(4.f, Back->Facing.Yaw + 75.f, 0.f)); }
+				// From a few steps short of the dais, looking across it at the ring.
+				const FVector Across = Stop->GetActorRotation().RotateVector(FVector(0.f, 1.f, 0.f));
+				Note(FString::Printf(TEXT("ZONES gate: %s, %d mists, %.0f m from the arrival spot"), Stop->IsGrandGate() ? TEXT("full size") : TEXT("a smaller ring"), Stop->GetMistCount(),
+					GM()->FindZoneAnchor(FName(TEXT("Arrive"))) ? FVector::Dist2D(Stop->GetActorLocation(), GM()->FindZoneAnchor(FName(TEXT("Arrive")))->Location) / 100.f : -1.f));
+				// Seen as a hero sees it on arriving: from the arrival spot, looking over at it.
+				const FPWZoneAnchor* Arrive = GM()->FindZoneAnchor(FName(TEXT("Arrive")));
+				// As a hero arrives: on the dais, seen with the ring beyond.
+				const FVector From = Stop->GetActorLocation() - Across * 60.f + FVector(0.f, 0.f, 40.f);
+				TeleportHero(From);
+				if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(10.f, Across.Rotation().Yaw + 20.f, 0.f)); }
+				if (Stop->IsGate() && UPWZoneSubsystem::HasPack(TEXT("/Game/Sun_Temple_Kit"))) { Check(Stop->GetMistCount() == 3, TEXT("the gate has its mist about it")); }
 			}
 		});
 		Add(TEXT("Zone probe: the cove's gate, seen"), 2.f, [this, GoToStop]()
 		{
 			Shot(TEXT("Z_6_cove_gate"));
-			GoToStop(FName(TEXT("Arrive")));
 		});
+		// (A picture is taken on the next frame: going to the stop is a step of its own.)
+		Add(TEXT("Zone probe: to the cove's stop"), 0.5f, [this, GoToStop]() { GoToStop(FName(TEXT("Arrive"))); });
 		Add(TEXT("Zone probe: boarding at the cove"), 1.5f, [this, Board]() { Board(FName(TEXT("Arrive")), 7); });
 		return;
 	}

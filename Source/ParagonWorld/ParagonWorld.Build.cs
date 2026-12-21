@@ -18,6 +18,7 @@ public class ParagonWorld : ModuleRules
 			"GameplayTasks",
 			"AIModule",
 			"NavigationSystem",
+			"Niagara",
 			"DeveloperSettings",
 			"LevelSequence",
 			"AudioMixer",

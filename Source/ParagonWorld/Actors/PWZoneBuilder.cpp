@@ -22,6 +22,9 @@
 #include "NavMesh/NavMeshBoundsVolume.h"
 #include "NavigationSystem.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
+#include "NiagaraComponent.h"
 #include "UObject/ConstructorHelpers.h"
 
 // ---------------------------------------------------------------------------
@@ -521,6 +524,31 @@ bool APWZoneJunction::BuildRotunda(const FPWZoneDef& Def)
 			if (bThere)
 			{
 				Portal(C + Out * (1797.f * K) + FVector(0.f, 0.f, 280.f * K), -Out, 96.f * K, Ring.Tint, To->DisplayName);
+				// As at every gate: a hero arrives on a disc of light, in a beam. (Only light: nothing to trip an arrival.)
+				const FVector Lit(Feet.X, Feet.Y, FloorAt(Feet.X, Feet.Y));
+				if (UStaticMeshComponent* Disc = NewObject<UStaticMeshComponent>(this))
+				{
+					Disc->SetStaticMesh(Cylinder);
+					Disc->SetMobility(EComponentMobility::Movable);
+					Disc->SetupAttachment(RootComponent);
+					Disc->SetWorldLocation(Lit + FVector(0.f, 0.f, 3.f));
+					Disc->SetWorldScale3D(FVector(3.2f, 3.2f, 0.02f));
+					Disc->SetCollisionProfileName(TEXT("NoCollision"));
+					Disc->SetCanEverAffectNavigation(false);
+					Disc->SetCastShadow(false);
+					UMaterialInterface* Energy = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Zones/M_PW_Portal.M_PW_Portal"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+					if (UMaterialInstanceDynamic* Paint = Disc->CreateDynamicMaterialInstance(0, Energy ? Energy : Plain.Get()))
+					{
+						Paint->SetVectorParameterValue(TEXT("Tint"), Ring.Tint);
+						Paint->SetVectorParameterValue(TEXT("Color"), Ring.Tint);
+						Paint->SetScalarParameterValue(TEXT("Radius"), 160.f);
+						Paint->SetScalarParameterValue(TEXT("Strength"), 1.2f);
+					}
+					Disc->RegisterComponent();
+					++Pieces;
+				}
+				if (Beam) { Stand(Beam, FTransform(FRotator::ZeroRotator, Lit, FVector(3.f, 3.f, 0.8f))); }
+				++ArrivalLights;
 			}
 			break;
 		}
@@ -1448,7 +1476,7 @@ void APWTransitStop::SetBare()
 	Post->SetCollisionProfileName(TEXT("NoCollision"));
 }
 
-bool APWTransitStop::SetGate()
+bool APWTransitStop::SetGate(bool bGrand, bool bCentred)
 {
 	if (!UPWZoneSubsystem::HasPack(TEXT("/Game/Sun_Temple_Kit"))) { return false; }
 	auto Find = [](const TCHAR* Folder, const TCHAR* Name)
@@ -1464,6 +1492,7 @@ bool APWTransitStop::SetGate()
 	const FLinearColor Gold(1.f, 0.78f, 0.42f);
 	UMaterialInterface* Plain = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 	UMaterialInterface* Energy = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Zones/M_PW_Portal.M_PW_Portal"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UMaterialInterface* Field = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Zones/M_PW_GateField.M_PW_GateField"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	auto Part = [this](UStaticMesh* Mesh, const FVector& At, const FRotator& Turn, const FVector& Scale, bool bSolid)
 	{
 		UStaticMeshComponent* Made = NewObject<UStaticMeshComponent>(this);
@@ -1489,23 +1518,57 @@ bool APWTransitStop::SetGate()
 			Paint->SetScalarParameterValue(TEXT("Strength"), 0.7f);
 		}
 	};
-	// The stop stands beside where heroes arrive (they are at -190 on its Y): the dais at the stop, the ring behind it.
-	// Both stand clear of the arrival spot, which has to stay open.
-	const float DaisRadius = 150.f, DaisTop = 26.f;
-	const FVector Dais(0.f, 120.f, 0.f);
+	// Out in the zones the dais is the arrival spot itself and the ring stands behind it, as big as there is room for.
+	// In the city both are small and squeezed in beside where heroes arrive.
+	const float DaisRadius = bGrand ? 300.f : bCentred ? 240.f : 150.f, DaisTop = bCentred ? 20.f : 26.f;
+	const FVector Dais(0.f, bCentred ? 0.f : 120.f, 0.f);
+	const float Sunk = bCentred ? 200.f : 40.f;
 	if (Drum) { Part(Drum, Dais, FRotator::ZeroRotator, FVector(DaisRadius / 1688.f, DaisRadius / 1688.f, DaisTop / 530.f), false); }
-	// (A low step a hero walks up onto; the kit's own pieces have nothing to stand on.)
-	UStaticMeshComponent* Step = Part(Round, Dais + FVector(0.f, 0.f, DaisTop * 0.5f - 1.f), FRotator::ZeroRotator, FVector(DaisRadius / 50.f, DaisRadius / 50.f, DaisTop / 100.f), true);
+	// (A low step a hero walks up onto; the kit's own pieces have nothing to stand on. It goes well into the ground, for a slope.)
+	UStaticMeshComponent* Step = Part(Round, Dais + FVector(0.f, 0.f, (DaisTop - Sunk) * 0.5f - 1.f), FRotator::ZeroRotator, FVector(DaisRadius / 50.f, DaisRadius / 50.f, (DaisTop + Sunk) / 100.f), true);
 	if (UMaterialInstanceDynamic* Paint = Step->CreateDynamicMaterialInstance(0, Plain)) { Paint->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.05f, 0.045f, 0.04f)); }
 	Light(Part(Round, Dais + FVector(0.f, 0.f, DaisTop + 1.f), FRotator::ZeroRotator, FVector((DaisRadius - 22.f) / 50.f, (DaisRadius - 22.f) / 50.f, 0.01f), false), DaisRadius - 22.f);
 	if (Beam)
 	{
-		Part(Beam, Dais + FVector(0.f, 0.f, DaisTop), FRotator::ZeroRotator, FVector(3.f, 3.f, 1.1f), false)->SetCastShadow(false);
-		Part(Beam, Dais + FVector(60.f, -40.f, DaisTop), FRotator::ZeroRotator, FVector(1.f, 1.f, 0.9f), false)->SetCastShadow(false);
-		Part(Beam, Dais + FVector(-55.f, 50.f, DaisTop), FRotator::ZeroRotator, FVector(1.f, 1.f, 0.8f), false)->SetCastShadow(false);
+		const float Up = bGrand ? 1.6f : 1.f;
+		Part(Beam, Dais + FVector(0.f, 0.f, DaisTop), FRotator::ZeroRotator, FVector(3.f * Up, 3.f * Up, 1.1f * Up), false)->SetCastShadow(false);
+		Part(Beam, Dais + FVector(60.f, -40.f, DaisTop) * Up, FRotator::ZeroRotator, FVector(Up, Up, 0.9f * Up), false)->SetCastShadow(false);
+		Part(Beam, Dais + FVector(-55.f, 50.f, DaisTop) * Up, FRotator::ZeroRotator, FVector(Up, Up, 0.8f * Up), false)->SetCastShadow(false);
 	}
-	const float RingScale = 1.7f;
-	const FVector RingAt = Dais + FVector(0.f, 400.f, 0.f);
+	// A wall of rising light round the dais, and a wider, fainter one beyond it.
+	if (Field)
+	{
+		struct FWall { float Radius; float Height; float Strength; };
+		for (const FWall& Wall : { FWall{ DaisRadius + 14.f, bGrand ? 900.f : 520.f, 0.55f }, FWall{ DaisRadius * 1.7f, bGrand ? 420.f : 240.f, 0.25f } })
+		{
+			UStaticMeshComponent* Shell = Part(Round, Dais + FVector(0.f, 0.f, Wall.Height * 0.5f), FRotator::ZeroRotator, FVector(Wall.Radius / 50.f, Wall.Radius / 50.f, Wall.Height / 100.f), false);
+			Shell->SetCastShadow(false);
+			if (UMaterialInstanceDynamic* Paint = Shell->CreateDynamicMaterialInstance(0, Field))
+			{
+				Paint->SetVectorParameterValue(TEXT("Tint"), Gold);
+				Paint->SetScalarParameterValue(TEXT("Radius"), Wall.Height);
+				Paint->SetScalarParameterValue(TEXT("Strength"), Wall.Strength);
+			}
+		}
+	}
+	// Mist about the dais, and motes of light in it: the kit's own.
+	const float Mist = bGrand ? 0.7f : 0.35f;
+	if (UNiagaraSystem* Smoke = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/Sun_Temple_Kit/FX/NS_smoke_01.NS_smoke_01"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		for (const float Angle : { 20.f, 140.f, 260.f })
+		{
+			const FVector Out = FRotator(0.f, Angle, 0.f).RotateVector(FVector(DaisRadius * 1.25f, 0.f, 20.f));
+			UNiagaraFunctionLibrary::SpawnSystemAttached(Smoke, RootComponent, NAME_None, Dais + Out, FRotator::ZeroRotator, FVector(Mist), EAttachLocation::KeepRelativeOffset, false, ENCPoolMethod::None);
+			++MistCount;
+		}
+	}
+	if (UNiagaraSystem* Motes = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/Sun_Temple_Kit/FX/NS_light_particules_01.NS_light_particules_01"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		UNiagaraFunctionLibrary::SpawnSystemAttached(Motes, RootComponent, NAME_None, Dais + FVector(0.f, 0.f, 200.f), FRotator::ZeroRotator, FVector(Mist), EAttachLocation::KeepRelativeOffset, false, ENCPoolMethod::None);
+	}
+	const float RingScale = bGrand ? 2.3f : bCentred ? 1.5f : 1.7f;
+	// (Sunk a little: the ground under it is seldom level.)
+	const FVector RingAt = Dais + FVector(0.f, DaisRadius + 185.f * RingScale + 60.f, bCentred ? -120.f : -50.f);
 	UStaticMeshComponent* Arch = Part(Ring, RingAt, FRotator::ZeroRotator, FVector(RingScale), true);
 	if (Ring->GetBodySetup() && Ring->GetBodySetup()->AggGeom.GetElementCount() == 0)
 	{
@@ -1517,15 +1580,18 @@ bool APWTransitStop::SetGate()
 	if (UPointLightComponent* Shine = NewObject<UPointLightComponent>(this))
 	{
 		Shine->SetupAttachment(RootComponent);
-		Shine->SetRelativeLocation(Dais + FVector(0.f, 60.f, 260.f));
+		Shine->SetRelativeLocation(Dais + FVector(0.f, 0.f, 240.f));
 		Shine->SetIntensityUnits(ELightUnits::Candelas);
-		Shine->SetIntensity(110.f);
+		Shine->SetIntensity(bGrand ? 240.f : 90.f);
 		Shine->SetLightColor(Gold);
-		Shine->SetAttenuationRadius(1400.f);
+		Shine->SetAttenuationRadius(bGrand ? 2600.f : 1400.f);
 		Shine->SetCastShadows(false);
+		// What lights the mist up.
+		Shine->SetVolumetricScatteringIntensity(2.f);
 		Shine->RegisterComponent();
 	}
 	bGate = true;
+	bGrandGate = bGrand;
 	return true;
 }
 

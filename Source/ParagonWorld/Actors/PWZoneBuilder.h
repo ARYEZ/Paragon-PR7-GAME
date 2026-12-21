@@ -56,6 +56,8 @@ public:
 	bool IsUnderRoof() const { return bUnderRoof; }
 	/** How many lit rings lead out of a zone whose lines are portals, not platforms. None for any other zone. */
 	int32 GetPortalCount() const { return Portals; }
+	/** How many arrival spots are a disc of light under a beam. */
+	int32 GetArrivalLightCount() const { return ArrivalLights; }
 	/** Where the people of a safe zone stand about. */
 	const TArray<FVector>& GetGatherings() const { return Gatherings; }
 	float GetRoofHeight() const { return RoofHeight; }
@@ -111,6 +113,7 @@ protected:
 	int32 Pieces = 0;
 	bool bUnderRoof = false;
 	int32 Portals = 0;
+	int32 ArrivalLights = 0;
 	float RoofHeight = 0.f;
 };
 
@@ -173,11 +176,14 @@ public:
 	/** For a stop that is a portal in the wall: nothing of its own is drawn or stood. */
 	void SetBare();
 	/**
-	 * For a stop that leads to the junction: a ring of the junction's stone with the portal's light in it, on a
-	 * round dais under beams of light. False (and the plain post stays) when the sun temple kit is not installed.
+	 * For a stop that leads to the junction: a ring of the junction's stone with the portal's light in it, behind a
+	 * round dais under beams of light, with a wall of rising light and mist about it. False (and the plain post stays) when the sun temple kit is not installed.
 	 */
-	bool SetGate();
+	bool SetGate(bool bGrand, bool bCentred);
 	bool IsGate() const { return bGate; }
+	/** True for a gate at full size: there was room behind the arrival spot for the great ring. */
+	bool IsGrandGate() const { return bGrandGate; }
+	int32 GetMistCount() const { return MistCount; }
 	bool IsInRange(const AActor* Player) const;
 	FName GetAnchorId() const { return AnchorId; }
 	FName GetToZone() const { return ToZone; }
@@ -194,4 +200,6 @@ private:
 	FName ToZone;
 	FName ToAnchor;
 	bool bGate = false;
+	bool bGrandGate = false;
+	int32 MistCount = 0;
 };

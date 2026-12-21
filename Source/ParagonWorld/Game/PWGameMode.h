@@ -432,6 +432,8 @@ private:
 	void StartTrip(FName ToZone, FName ToAnchor);
 	void SpawnZoneStops();
 	void SpawnZoneGangs();
+	/** Stands the gates that lead to the junction: at full size on open ground near by when there is some, else small and in place. */
+	void PlaceZoneGates();
 	void SettleZone();
 	FTimerHandle ZoneSettleTimer;
 	double ZoneSettleStart = 0.;

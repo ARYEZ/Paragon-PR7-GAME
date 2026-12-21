@@ -3145,8 +3145,6 @@ void APWGameMode::SpawnZoneStops()
 		{
 			Stop->Setup(Way.FromAnchor, Way.ToZone, Way.ToAnchor);
 			if (bPortal) { Stop->SetBare(); }
-			// Out in the zones the way back to the junction is a gate of the junction's own stone, when that kit is installed.
-			else if (Way.ToZone == FName(TEXT("Junction"))) { Stop->SetGate(); }
 			TransitStops.Add(Stop);
 		}
 	}
@@ -3161,8 +3159,71 @@ void APWGameMode::SettleZone()
 	}
 	GetWorldTimerManager().ClearTimer(ZoneSettleTimer);
 	ZoneAnchors = ZoneBuilder->GetAnchors();
+	PlaceZoneGates();
 	SpawnZoneGangs();
 	bZoneSettled = true;
+}
+
+void APWGameMode::PlaceZoneGates()
+{
+	// Out in the zones the way back to the junction is a gate of the junction's own stone, when that kit is installed:
+	// a hero arrives standing on its dais, as if stepping out of the ring behind them.
+	if (ZoneBuilder.IsValid() && ZoneBuilder->GetPortalCount() > 0) { return; }
+	UNavigationSystemV1* Nav = UNavigationSystemV1::GetCurrent(GetWorld());
+	for (const TWeakObjectPtr<APWTransitStop>& Held : TransitStops)
+	{
+		APWTransitStop* Stop = Held.Get();
+		if (!Stop || Stop->IsGate() || Stop->GetToZone() != FName(TEXT("Junction"))) { continue; }
+		const FPWZoneAnchor* Spot = FindZoneAnchor(Stop->GetAnchorId());
+		if (!Spot)
+		{
+			Stop->SetGate(false, false);
+			continue;
+		}
+		// The arrival spot is open ground for certain, so the dais goes there. The ring wants room behind it: the way
+		// with the most ground laid out for walking, behind the arriving hero for choice, and clear of whoever stands about.
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(GateRoom), false);
+		if (const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0)) { Params.AddIgnoredActor(Hero); }
+		static const float Turns[8] = { 180.f, 135.f, -135.f, 90.f, -90.f, 45.f, -45.f, 0.f };
+		float BestYaw = Spot->Facing.Yaw + 180.f;
+		int32 Best = -1;
+		bool bGrand = false;
+		for (int32 d = 0; d < 8 && !bGrand; ++d)
+		{
+			const float Yaw = Spot->Facing.Yaw + Turns[d];
+			const FVector Dir = FRotator(0.f, Yaw, 0.f).Vector();
+			const FVector Side(-Dir.Y, Dir.X, 0.f);
+			bool bTaken = false;
+			for (const FPWZoneAnchor& Other : ZoneAnchors)
+			{
+				const FVector Off = Other.Location - Spot->Location;
+				const float Along = FVector::DotProduct(Off, Dir), Across = FVector::DotProduct(Off, Side);
+				bTaken |= &Other != Spot && Along > 250.f && Along < 1600.f && FMath::Abs(Across) < 750.f;
+			}
+			if (bTaken) { continue; }
+			int32 Open = 0;
+			for (int32 r = 0; Nav && r < 12; ++r)
+			{
+				FNavLocation On;
+				const FVector At = Spot->Location + Dir * (420.f + 280.f * (r / 3)) + Side * (300.f * (r % 3 - 1));
+				Open += Nav->ProjectPointToNavigation(At, On, FVector(60.f, 60.f, 160.f)) ? 1 : 0;
+			}
+			// Nothing hanging over where the ring would stand, from head height up.
+			const bool bClear = !GetWorld()->OverlapAnyTestByObjectType(Spot->Location + Dir * 780.f + FVector(0.f, 0.f, 700.f), FRotator(0.f, Yaw, 0.f).Quaternion(),
+				FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllStaticObjects), FCollisionShape::MakeBox(FVector(430.f, 400.f, 480.f)), Params);
+			if (Open > Best) { Best = Open; BestYaw = Yaw; }
+			// (Never the great ring in the city, whose open ground is its streets.)
+			if (Open >= 10 && bClear && !IsCityZone()) { bGrand = true; BestYaw = Yaw; Best = Open; }
+		}
+		// The stop's own Y runs from the dais to the ring.
+		// (On the ground under the spot: a level's own start point hangs at waist height.)
+		FVector Feet = Spot->Location;
+		FindSolidGround(Spot->Location, Feet);
+		Stop->SetActorLocationAndRotation(Feet, FRotator(0.f, BestYaw - 90.f, 0.f));
+		Stop->SetGate(bGrand, true);
+		UE_LOG(LogParagonWorld, Display, TEXT("Zone %s: the gate to the junction stands on the arrival spot, %s, its ring %.0f degrees round from behind the hero (%d of 12 open)"),
+			*ZoneId.ToString(), bGrand ? TEXT("at full size") : TEXT("with a smaller ring for want of room"), FRotator::NormalizeAxis(BestYaw - Spot->Facing.Yaw - 180.f), Best);
+	}
 }
 
 void APWGameMode::OpenSafeZoneForTest()
@@ -3278,6 +3339,7 @@ void APWGameMode::SpawnCityStation()
 	}
 	ZoneAnchors.Add(Station);
 	SpawnZoneStops();
+	PlaceZoneGates();
 	UE_LOG(LogParagonWorld, Display, TEXT("Zone City station at %s stops=%d"), *Station.Location.ToCompactString(), TransitStops.Num());
 }
 
