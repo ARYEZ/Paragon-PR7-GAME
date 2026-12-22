@@ -1,5 +1,6 @@
 #include "Test/PWLookStudio.h"
 #include "Core/PWLook.h"
+#include "Core/PWHeldMesh.h"
 #include "ParagonWorld.h"
 #include "Animation/AnimSequenceBase.h"
 #include "Camera/CameraActor.h"
@@ -219,6 +220,15 @@ AActor* APWLookStudio::Stand(const FPWCharacterVisual& Visual, const FVector& At
 		{
 			Mesh->SetPosition(FMath::Clamp(Time, 0.f, Anim->GetPlayLength()), false);
 			Mesh->SetPlayRate(0.f);
+			// (An attack is photographed with what is held at the same moment of its own part in it.)
+			for (USceneComponent* Child : Mesh->GetAttachChildren())
+			{
+				UPWHeldMesh* Held = Cast<UPWHeldMesh>(Child);
+				if (Held && Anim == Visual.AttackAnim.Get())
+				{
+					Held->ShowActionAt(Time);
+				}
+			}
 		}
 	}
 

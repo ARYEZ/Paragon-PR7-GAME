@@ -24,7 +24,7 @@ def P(name, under='/Game/QuangPhan', cls=None):
 
 def V(mesh, parts=(), cloth=None, held=(), mats=(), colors=(), scalars=(), morphs=(), idle=None, extra=''):
     """A character as DefaultGame.ini writes it. parts: names; cloth: {part name: cloth asset name};
-    held: (mesh, bone, (x,y,z), (pitch,yaw,roll), scale); mats: (slot, material path)."""
+    held: (mesh, bone, (x,y,z), (pitch,yaw,roll), scale[, its own looped animation, its own animation during an attack]); mats: (slot, material path)."""
     cloth = cloth or {}
     bits = ['Mesh="%s"' % mesh, 'YawOffset=-90']
     if parts:
@@ -37,7 +37,8 @@ def V(mesh, parts=(), cloth=None, held=(), mats=(), colors=(), scalars=(), morph
         bits.append('Parts=(' + ','.join(made) + ')')
     if held:
         bits.append('Attachments=(' + ','.join(
-            '(Mesh="%s",Bone="%s",Offset=(X=%s,Y=%s,Z=%s),Turn=(Pitch=%s,Yaw=%s,Roll=%s),Scale=%s)' % ((h[0], h[1]) + tuple(h[2]) + tuple(h[3]) + (h[4],)) for h in held) + ')')
+            '(Mesh="%s",Bone="%s",Offset=(X=%s,Y=%s,Z=%s),Turn=(Pitch=%s,Yaw=%s,Roll=%s),Scale=%s%s)' % ((h[0], h[1]) + tuple(h[2]) + tuple(h[3]) + (h[4],) + (
+                ''.join(',%s="%s"' % (key, path) for key, path in zip(('Anim', 'ActionAnim'), h[5:]) if path),)) for h in held) + ')')
     if mats:
         bits.append('Materials=(' + ','.join('(Part="%s",Material="%s")' % m for m in mats) + ')')
     if colors:
@@ -188,6 +189,7 @@ def outfit(slot, main, second, third, dirt=0.0):
 # slid along its handle so that the hand is on the wrap.
 BOW_GRIP = ('hand_l', (-1.52, -5.20, -0.38), (2.14, -83.75, 0.22), 1)
 AXE_GRIP = ('hand_r', (-9.42, 3.26, -6), (0, 0, -90), 1)
+HELD = lambda name: '%s/Animations/Held/%s.%s' % (FN, name, name)
 QUIVER_BACK = ('spine_05', (-24, -15, 8), (-90, 0, 0), 0.8)
 
 
@@ -197,7 +199,10 @@ def archer():
     look = body(BASE_F, None, upper=P('SK_UpperBody_C'), bottom=P('SK_BottomBody_B'), feet=P('SK_Boots'),
                 add=[P('SK_Bracelets'), P('SK_NomadicBraids')],
                 cloth={P('SK_BottomBody_B'): P('CA_BottomBody_B'), P('SK_NomadicBraids'): P('CA_NomadicBraids')} if 'cloth' in sys.argv else None,
-                held=[(P('SK_FWVBow'),) + BOW_GRIP, (P('SK_FWVQuiver'),) + QUIVER_BACK],
+                # (The bow's string and the arrow in her fingers move by animations of their own, made to fit her shot by
+                #  Tools/make_first_nation.py; the arrow is too small to see except while she draws.)
+                held=[(P('SK_FWVBow'),) + BOW_GRIP + (None, HELD('Anim_FN_BowString')), (P('SK_FWVQuiver'),) + QUIVER_BACK,
+                      (P('SK_FWVArrow'), 'hand_r', (0, 0, 0), (0, 0, 0), 1, HELD('Anim_FN_ArrowAway'), HELD('Anim_FN_ArrowDrawn'))],
                 colors=colors, scalars=scalars, morphs=[('browDownLeft', 0.35), ('browDownRight', 0.35), ('eyeSquintLeft', 0.3), ('eyeSquintRight', 0.3)])
     extra = ','.join([
         'IdleAnim="%s"' % anim('F', 'Anim_FN_Idle'), 'MoveAnim="%s"' % anim('F', 'Anim_FN_Run'),

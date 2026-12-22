@@ -132,8 +132,7 @@ Look studio, 1920x1080 window, every warrior on screen and running, RTX 5060 Ti 
 - Cloth is **off in the game** (the settings are written without it). It works in the studio; it has not been
   watched in a fight.
 - The archer's draw and release are real motion now (Mixamo), and the arrow leaves when the draw ends
-  (`LooseDelay` 1.03 s in `UPWAbility_NationArrow`). Still missing: the bowstring does not move and there is no
-  arrow in her hand or on the string. The Mixamo files are licensed downloads kept in `MixamoDownloads/` and
+  (`LooseDelay` 1.03 s in `UPWAbility_NationArrow`). The bowstring and an arrow in her fingers move with the shot: animations of the bow and the arrow themselves, made from her shot by `Tools/make_first_nation.py` (`make_bow_parts`) and played by `Core/PWHeldMesh` (`ActionAnim` of an attachment). The Mixamo files are licensed downloads kept in `MixamoDownloads/` and
   `Content/Mixamo/`, both off GitHub; without them her animations are simply not made.
 - All his axe moves still come from the older packs.
 - The pack's own animation blueprints, IK rigs and control rigs are not used (the game plays single animations).

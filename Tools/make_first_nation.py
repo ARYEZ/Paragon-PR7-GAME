@@ -342,6 +342,14 @@ def on_the_spot(anim):
     return drift
 
 
+LOOSE_AT = {}
+
+
+def smooth(x):
+    x = max(0.0, min(1.0, x))
+    return x * x * (3 - 2 * x)
+
+
 def make_archer():
     rest = find(N5, IDLES['F'], 'AnimSequence')
     if not rest:
@@ -370,6 +378,7 @@ def make_archer():
                 opened = open_hand.get(bone, closed)
                 shapes[bone] = [closed if k <= loose else u.MathLibrary.t_lerp(closed, opened, min(1.0, (k - loose) / 3.0)) for k in range(keys)]
             note += ', arrow leaves at %.2fs' % starts[1]
+            LOOSE_AT[name] = starts[1]
         else:
             shapes.update(open_hand)
         done = set_hands(out, shapes, keys)
@@ -378,9 +387,118 @@ def make_archer():
     eal.save_directory(ROOT)
 
 
+# The bow and the arrow during her shot. The bow has a skeleton of its own (its maker's: the string is the bone
+# "bowrope", pulled straight back from the grip, and the limbs bend by b1..b8 as in his Anim_BowAim). Here the string
+# is put where her string fingers are, frame by frame of her shot, from the moment they reach it until they open;
+# the limbs bend as far as his do for that much pull. The arrow is a second thing in her string hand: from the moment
+# the hand comes back from the quiver it lies from her fingers to the bow, as his blueprint lays it on the bow, and it
+# is shrunk to nothing the rest of the time (the arrow that flies is the game's).
+BOW_HOLD = ((-1.52, -5.20, -0.38), (2.14, -83.75, 0.22))  # on hand_l: BOW_GRIP of Tools/first_nation_shots.py
+STRING_REST, STRING_FULL = -9.5, -65.0  # his bowrope, along the bow's Y, at rest and in Anim_BowAim
+ARROW_ON_BOW = u.Vector(0.26, 0.0, 0.50)  # where his blueprint's arrow crosses the grip
+TWANG = (9.0, -5.0, 3.0, -1.5, 0.5)  # the string after the fingers open: cm past rest, a frame each
+GONE = 0.001
+
+
+def keys_of(ctrl, bone, poses):
+    ctrl.set_bone_track_keys(bone, [x.translation for x in poses], [x.rotation for x in poses], [x.scale3d for x in poses], False)
+
+
+def make_bow_parts():
+    shot = u.load_asset('%s/Animations/F/Anim_FN_BowShot_Grip_F' % ROOT)
+    bow_idle, bow_aim = find(N5, 'Anim_BowIdle', 'AnimSequence'), find(N5, 'Anim_BowAim', 'AnimSequence')
+    arrow = find(N5, 'SK_FWVArrow', 'SkeletalMesh')
+    if not (shot and bow_idle and bow_aim and arrow and 'Anim_FN_BowShot' in LOOSE_AT):
+        say('no bow shot, bow or arrow here: the string and the arrow in hand are not made')
+        return
+    lib = u.AnimationLibrary
+    frames = lib.get_num_frames(shot)
+    keys = frames + 1
+    loose = int(round(LOOSE_AT['Anim_FN_BowShot'] / shot.get_play_length() * frames))
+    hold = u.Transform(u.Vector(*BOW_HOLD[0]), u.Rotator(pitch=BOW_HOLD[1][0], yaw=BOW_HOLD[1][1], roll=BOW_HOLD[1][2]), u.Vector(1, 1, 1))
+    rest = u.Vector(0.0, STRING_REST, 0.0)
+    # Her string fingers and string hand as the bow sees them, each frame
+    fingers, hands, height = [], [], []
+    for k in range(keys):
+        bow = hold * in_body(shot, 'hand_l', k)
+        a, b = in_body(shot, 'index_02_r', k).translation, in_body(shot, 'middle_02_r', k).translation
+        point = u.Transform(u.Vector((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), u.Rotator(0, 0, 0), u.Vector(1, 1, 1))
+        fingers.append(point.make_relative(bow).translation)
+        hand = in_body(shot, 'hand_r', k)
+        hands.append(hand.make_relative(bow))
+        height.append(hand.translation.z)
+    grab = min(range(1, loose), key=lambda k: (fingers[k] - rest).length())
+    quiver = max(range(0, grab + 1), key=lambda k: height[k])
+    say('her shot: %d frames, hand highest (at the quiver) at frame %d, fingers reach the string at frame %d (%.1f cm from it), open at frame %d; '
+        'fullest pull %.1f cm (his: %.1f)' % (frames, quiver, grab, (fingers[grab] - rest).length(), loose,
+        max(-fingers[k].y for k in range(grab, loose + 1)) + STRING_REST, STRING_REST - STRING_FULL))
+
+    def string_at(k):
+        if k < grab:
+            return rest
+        if k <= loose:
+            w = smooth((k - grab) / 3.0)
+            f = fingers[k]
+            return u.Vector(rest.x + (f.x - rest.x) * w, rest.y + (f.y - rest.y) * w, rest.z + (f.z - rest.z) * w)
+        after = k - loose - 1
+        return u.Vector(0.0, STRING_REST + (TWANG[after] if after < len(TWANG) else 0.0), 0.0)
+
+    # The bow
+    held = ROOT + '/Animations/Held'
+    out = fresh_copy(bow_idle.get_path_name().split('.')[0], held + '/Anim_FN_BowString')
+    ctrl = out.controller
+    ctrl.open_bracket(u.Text('string'), False)
+    ctrl.set_number_of_frames(u.FrameNumber(frames), False)
+    pulls = [max(-0.2, min(1.0, (string_at(k).y - STRING_REST) / (STRING_FULL - STRING_REST))) for k in range(keys)]
+    for bone in [str(n) for n in lib.get_animation_track_names(bow_idle)]:
+        at_rest, at_full = lib.get_bone_pose_for_frame(bow_idle, bone, 0, False), lib.get_bone_pose_for_frame(bow_aim, bone, 0, False)
+        if bone.lower() == 'bowrope':
+            keys_of(ctrl, bone, [u.Transform(string_at(k), at_rest.rotation.rotator(), at_rest.scale3d) for k in range(keys)])
+        else:
+            keys_of(ctrl, bone, [u.MathLibrary.t_lerp(at_rest, at_full, max(0.0, pulls[k])) for k in range(keys)])
+    ctrl.close_bracket(False)
+    eal.save_loaded_asset(out)
+    say('Anim_FN_BowString: %.2fs at %.0f frames a second (her shot: %.2fs)' % (out.get_play_length(), frames / max(out.get_play_length(), 0.001), shot.get_play_length()))
+
+    # The arrow, in her string hand
+    def arrow_on_bow(k):
+        nock = string_at(k)
+        way = ARROW_ON_BOW - nock
+        return u.Transform(nock, u.MathLibrary.make_rot_from_y(way), u.Vector(1, 1, 1))
+
+    settled = min(loose, grab + 3)
+    in_hand = arrow_on_bow(settled).make_relative(hands[settled])  # how she carries it from the quiver to the string
+    shown, small = [], u.Vector(GONE, GONE, GONE)
+    for k in range(keys):
+        if k < quiver or k > loose:
+            shown.append(u.Transform(in_hand.translation, in_hand.rotation.rotator(), small))
+        elif k < settled:
+            shown.append(in_hand)
+        else:
+            shown.append(arrow_on_bow(k).make_relative(hands[k]))
+    for name, poses in (('Anim_FN_ArrowDrawn', shown), ('Anim_FN_ArrowAway', [u.Transform(in_hand.translation, in_hand.rotation.rotator(), small)] * 2)):
+        path = held + '/' + name
+        if eal.does_asset_exist(path):
+            eal.delete_asset(path)
+        factory = u.AnimSequenceFactory()
+        factory.set_editor_property('target_skeleton', arrow.skeleton)
+        made = tools.create_asset(name, held, u.AnimSequence, factory)
+        ctrl = made.controller
+        ctrl.open_bracket(u.Text('arrow'), False)
+        ctrl.set_frame_rate(u.FrameRate(30, 1), False)
+        ctrl.set_number_of_frames(u.FrameNumber(len(poses) - 1), False)
+        ctrl.add_bone_curve('Weapon_root', False)
+        keys_of(ctrl, 'Weapon_root', poses)
+        ctrl.close_bracket(False)
+        eal.save_loaded_asset(made)
+        say('%s: %.2fs, %d keys, shown from frame %d to %d' % (name, made.get_play_length(), len(poses), quiver, loose))
+    eal.save_directory(ROOT)
+
+
 def make_grips():
     report_holds()
     make_archer()
+    make_bow_parts()
     for letter, target_name in TARGETS:
         rest = find(N5, IDLES[letter], 'AnimSequence')
         if not rest:

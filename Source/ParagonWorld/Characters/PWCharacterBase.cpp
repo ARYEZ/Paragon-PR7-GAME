@@ -2,6 +2,7 @@
 #include "Core/PWSound.h"
 #include "Kismet/GameplayStatics.h"
 #include "Core/PWLook.h"
+#include "Core/PWHeldMesh.h"
 #include "Core/PWFeel.h"
 #include "GAS/PWCombatLibrary.h"
 #include "TimerManager.h"
@@ -955,6 +956,14 @@ void APWCharacterBase::PlayMontageByKey(FName Key)
 			}
 			LastSimpleAttack = Index;
 			Simple->PlayAction(SimpleAttacks[Index], 2, 0.1f, 0.25f);
+			// What is held moves with the attack too (a bowstring drawn and let go).
+			for (USceneComponent* Child : GetMesh()->GetAttachChildren())
+			{
+				if (UPWHeldMesh* Held = Cast<UPWHeldMesh>(Child))
+				{
+					Held->PlayAction();
+				}
+			}
 		}
 		return;
 	}

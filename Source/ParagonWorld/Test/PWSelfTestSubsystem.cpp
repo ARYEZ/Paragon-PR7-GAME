@@ -9,6 +9,7 @@
 #include "Actors/PWPsychicFX.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Core/PWLook.h"
+#include "Core/PWHeldMesh.h"
 #include "UI/PWHUDArt.h"
 #include "Actors/PWCityLife.h"
 #include "Actors/PWCityLook.h"
@@ -8261,6 +8262,11 @@ void UPWSelfTestSubsystem::AddNationFightSteps()
 				const FPWVillainLook& Look = Settings->VillainLooks[V->GetVillainLook()];
 				Check(Look.Kind.ToString().StartsWith(TEXT("FirstNation")) && Pieces == Look.Visual.Parts.Num() + Look.Visual.Attachments.Num() && Pieces > 0 && V->GetNumSimpleAttacks() > 0 && V->GetNumSimpleDeaths() > 0,
 					FString::Printf(TEXT("%s wears a First Nation body of %d pieces with its own attacks and falls"), *V->GetCharacterName().ToString(), Pieces));
+				// What is held may move with the attack (the bowstring, the arrow in the fingers).
+				int32 Wanted = 0, Moving = 0;
+				for (const FPWAttachment& Thing : Look.Visual.Attachments) { Wanted += (Thing.Mesh.LoadSynchronous() && Thing.ActionAnim.LoadSynchronous()) ? 1 : 0; }
+				for (USceneComponent* Kid : Kids) { const UPWHeldMesh* Held = Cast<UPWHeldMesh>(Kid); Moving += (Held && Held->HasAction()) ? 1 : 0; }
+				Check(Wanted == Moving, FString::Printf(TEXT("%s holds %d things that move with the attack (%d written down)"), *V->GetCharacterName().ToString(), Moving, Wanted));
 			}
 			else
 			{

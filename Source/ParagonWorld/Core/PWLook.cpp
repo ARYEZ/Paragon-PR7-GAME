@@ -1,4 +1,5 @@
 #include "Core/PWLook.h"
+#include "Core/PWHeldMesh.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Rendering/SkeletalMeshRenderData.h"
@@ -199,17 +200,14 @@ int32 PWLook::Assemble(USkeletalMeshComponent* Mesh, const FPWCharacterVisual& V
 		{
 			continue;
 		}
-		USkeletalMeshComponent* Held = NewObject<USkeletalMeshComponent>(Owner);
+		UPWHeldMesh* Held = NewObject<UPWHeldMesh>(Owner);
 		Held->ComponentTags.Add(PieceTag);
 		Held->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Held->SetupAttachment(Mesh, Thing.Bone);
 		Held->RegisterComponent();
 		Held->SetSkeletalMeshAsset(Model);
 		Held->SetRelativeTransform(FTransform(Thing.Turn, Thing.Offset, FVector(Thing.Scale)));
-		if (UAnimSequenceBase* Anim = Cast<UAnimSequenceBase>(Thing.Anim.LoadSynchronous()))
-		{
-			Held->PlayAnimation(Anim, true);
-		}
+		Held->SetAnims(Thing.Anim.LoadSynchronous(), Thing.ActionAnim.LoadSynchronous());
 		Tint(Held, Visual.Colors, Visual.Scalars, Visual.Materials);
 		++Pieces;
 	}

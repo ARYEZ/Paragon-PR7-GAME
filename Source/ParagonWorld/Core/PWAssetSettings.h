@@ -302,6 +302,10 @@ struct FPWAttachment
 	/** Looped on the thing itself (a bow at rest), if it has a skeleton of its own. */
 	UPROPERTY(EditAnywhere, Category = "Held")
 	TSoftObjectPtr<UAnimSequenceBase> Anim;
+
+	/** Played once on the thing itself each time its bearer attacks, in step with the attack (the string drawn and let go). */
+	UPROPERTY(EditAnywhere, Category = "Held")
+	TSoftObjectPtr<UAnimSequenceBase> ActionAnim;
 };
 
 /** One of the face's shapes held at a strength, so the same head does not always wear the same expression. */
