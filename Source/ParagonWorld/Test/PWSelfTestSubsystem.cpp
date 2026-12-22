@@ -1,4 +1,7 @@
 #include "Test/PWSelfTestSubsystem.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/StaticMesh.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMeshSocket.h"
 #include "GameFramework/HUD.h"
 #include "Camera/CameraComponent.h"
@@ -5645,9 +5648,10 @@ void UPWSelfTestSubsystem::BuildSteps()
 			{
 				if (!Look.Kind.ToString().StartsWith(TEXT("FirstNation"))) { continue; }
 				++Bodies;
-				Built += (Look.Visual.Parts.Num() >= 4 && Look.Visual.Attachments.Num() >= 1 && Look.Visual.Colors.Num() >= 3 && Look.HalfHeight > 0.f) ? 1 : 0;
+				const bool bWhole = Look.Visual.Parts.Num() == 0 && !Look.Visual.Mesh.IsNull() && !Look.Visual.AttackAnim.IsNull();
+				Built += ((bWhole || (Look.Visual.Parts.Num() >= 4 && Look.Visual.Attachments.Num() >= 1 && Look.Visual.Colors.Num() >= 3)) && Look.HalfHeight > 0.f) ? 1 : 0;
 			}
-			Check(Bodies >= 2 && Built == Bodies, FString::Printf(TEXT("the First Nation has %d bodies written down, each of separate pieces with a weapon in hand and colours of its own (%d are)"), Bodies, Built));
+			Check(Bodies >= 2 && Built == Bodies, FString::Printf(TEXT("the First Nation has %d bodies written down, each either of separate pieces with a weapon in hand and colours of its own, or one whole body with its own attack (%d are)"), Bodies, Built));
 		}
 		TSet<FString> Names;
 		for (const FPWCostume& Look : Settings->CityLife.People) { Names.Add(Look.Name); }
@@ -6705,6 +6709,67 @@ void UPWSelfTestSubsystem::BuildSteps()
 		APWPlayerState* PS = HeroState();
 		if (!H || !PS) { return; }
 		Check(H->GetCurrentTarget() != nullptr, FString::Printf(TEXT("the Tab key selects a villain (%s)"), H->GetCurrentTarget() ? *H->GetCurrentTarget()->GetCharacterName().ToString() : TEXT("nobody")));
+	});
+	Add(TEXT("Keys: Tab takes the nearest and turns the hero"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		APWCharacterBase* T = H ? H->GetCurrentTarget() : nullptr;
+		if (!H || !T) { return; }
+		const float Mine = FVector::Dist(T->GetActorLocation(), H->GetActorLocation());
+		float Nearest = Mine;
+		for (APWCharacterBase* Other : H->GetSightedEnemies()) { Nearest = FMath::Min(Nearest, FVector::Dist(Other->GetActorLocation(), H->GetActorLocation())); }
+		Check(Mine <= Nearest + 1.f, FString::Printf(TEXT("Tab takes the nearest villain in sight (%.0f cm away, nearest %.0f, %d in sight)"), Mine, Nearest, H->GetSightedEnemies().Num()));
+		const float Off = FMath::Abs(FMath::FindDeltaAngleDegrees(H->GetActorRotation().Yaw, (T->GetActorLocation() - H->GetActorLocation()).Rotation().Yaw));
+		Check(Off < 20.f, FString::Printf(TEXT("the hero turns to face the Tab target (%.0f degrees off)"), Off));
+		// A second villain, farther off and to one side, for the ` key.
+		const FVector Away = (T->GetActorLocation() - H->GetActorLocation()).GetSafeNormal2D();
+		const FVector Spot = T->GetActorLocation() + Away * 350.f + FVector(-Away.Y, Away.X, 0.f) * 300.f;
+		const FTransform At(FRotator(0.f, Away.Rotation().Yaw + 180.f, 0.f), Spot);
+		if (APWEnemyCharacter* V = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn))
+		{
+			V->SetupEnemy(EPWEnemyRank::MeleeMinion, H->GetCharacterLevel(), nullptr, FText::GetEmpty(), EPWFaction::Scrap);
+			V->FinishSpawning(At);
+			V->Stun(30.f);
+			FarVictim = V;
+		}
+	});
+	Add(TEXT("Keys: ` goes to the next villain (press)"), 0.6f, [this]()
+	{
+		PressKey(EKeys::Tilde, 0.12f);
+	});
+	Add(TEXT("Keys: ` goes to the next villain (result)"), 0.5f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !Victim.IsValid() || !FarVictim.IsValid()) { return; }
+		const TArray<APWCharacterBase*> Seen = H->GetSightedEnemies();
+		Check(Seen.Contains(FarVictim.Get()), FString::Printf(TEXT("a second villain in the open is in sight (%d in sight)"), Seen.Num()));
+		Check(H->GetCurrentTarget() && H->GetCurrentTarget() != Victim.Get(), FString::Printf(TEXT("the ` key moves on from the nearest villain (%s)"), H->GetCurrentTarget() ? *H->GetCurrentTarget()->GetCharacterName().ToString() : TEXT("nobody")));
+		// Going round: as many presses as villains in sight visits each of them once.
+		H->SetCurrentTarget(nullptr);
+		TSet<APWCharacterBase*> Visited;
+		for (int32 i = 0; i < Seen.Num(); ++i) { H->CycleTarget(); Visited.Add(H->GetCurrentTarget()); }
+		Check(Visited.Num() == Seen.Num() && !Visited.Contains(nullptr), FString::Printf(TEXT("` goes through every villain in sight once (%d of %d)"), Visited.Num(), Seen.Num()));
+		// A wall between the hero and the far villain takes it out of the round.
+		UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		const FVector Mid = (H->GetActorLocation() + FarVictim->GetActorLocation()) * 0.5f;
+		const float Yaw = (FarVictim->GetActorLocation() - H->GetActorLocation()).Rotation().Yaw;
+		AStaticMeshActor* Wall = Cube ? GetWorld()->SpawnActor<AStaticMeshActor>(Mid, FRotator(0.f, Yaw, 0.f)) : nullptr;
+		if (Wall)
+		{
+			Wall->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+			Wall->GetStaticMeshComponent()->SetStaticMesh(Cube);
+			Wall->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
+			Wall->SetActorScale3D(FVector(0.3f, 4.f, 6.f));
+			SightWall = Wall;
+			Check(!H->GetSightedEnemies().Contains(FarVictim.Get()), TEXT("a villain behind a wall is not in sight"));
+			H->SetCurrentTarget(nullptr);
+			bool bReached = false;
+			for (int32 i = 0; i < Seen.Num() + 1; ++i) { H->CycleTarget(); bReached |= H->GetCurrentTarget() == FarVictim.Get(); }
+			Check(!bReached, TEXT("` skips the villain behind the wall"));
+		}
+		if (SightWall.IsValid()) { SightWall->Destroy(); }
+		FarVictim->Destroy();
+		H->SetCurrentTarget(Victim.Get());
 	});
 	Add(TEXT("Keys: 1 fires the first power"), 0.5f, [this]()
 	{
@@ -8260,7 +8325,8 @@ void UPWSelfTestSubsystem::AddNationFightSteps()
 			if (bHasLook)
 			{
 				const FPWVillainLook& Look = Settings->VillainLooks[V->GetVillainLook()];
-				Check(Look.Kind.ToString().StartsWith(TEXT("FirstNation")) && Pieces == Look.Visual.Parts.Num() + Look.Visual.Attachments.Num() && Pieces > 0 && V->GetNumSimpleAttacks() > 0 && V->GetNumSimpleDeaths() > 0,
+				// (A warrior is either built of separate pieces or, like the huntress, one whole body.)
+				Check(Look.Kind.ToString().StartsWith(TEXT("FirstNation")) && Pieces == Look.Visual.Parts.Num() + Look.Visual.Attachments.Num() && V->GetMesh()->GetSkeletalMeshAsset() && V->GetNumSimpleAttacks() > 0 && V->GetNumSimpleDeaths() > 0,
 					FString::Printf(TEXT("%s wears a First Nation body of %d pieces with its own attacks and falls"), *V->GetCharacterName().ToString(), Pieces));
 				// What is held may move with the attack (the bowstring, the arrow in the fingers).
 				int32 Wanted = 0, Moving = 0;

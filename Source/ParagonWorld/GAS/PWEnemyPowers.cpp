@@ -1,5 +1,6 @@
 #include "GAS/PWEnemyPowers.h"
 #include "Core/PWFeel.h"
+#include "Core/PWAssetSettings.h"
 #include "EngineUtils.h"
 #include "UI/PWHUD.h"
 #include "Characters/PWEnemyCharacter.h"
@@ -128,6 +129,14 @@ bool UPWAbility_NationArrow::ExecutePower(APWCharacterBase* Character)
 	Character->FaceTowards(Character->GetAimPoint());
 	TWeakObjectPtr<UPWAbility_NationArrow> Self(this);
 	TWeakObjectPtr<APWCharacterBase> Archer(Character);
+	// (Each body draws at its own pace: one with its own animations says when its string hand opens.)
+	float Delay = LooseDelay;
+	const UPWAssetSettings* Settings = GetDefault<UPWAssetSettings>();
+	const APWEnemyCharacter* Enemy = Cast<APWEnemyCharacter>(Character);
+	if (Enemy && Settings->VillainLooks.IsValidIndex(Enemy->GetVillainLook()) && Settings->VillainLooks[Enemy->GetVillainLook()].ShotDelay > 0.f)
+	{
+		Delay = Settings->VillainLooks[Enemy->GetVillainLook()].ShotDelay;
+	}
 	FTimerHandle Handle;
 	Character->GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(Character, [Self, Archer]()
 	{
@@ -135,7 +144,7 @@ bool UPWAbility_NationArrow::ExecutePower(APWCharacterBase* Character)
 		{
 			Self->UPWAbility_MindBolt::ExecutePower(Archer.Get());
 		}
-	}), LooseDelay, false);
+	}), Delay, false);
 	return false;
 }
 

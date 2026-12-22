@@ -553,8 +553,47 @@ def make_grips():
     eal.save_directory(ROOT)
 
 
+SPARROW = '/Game/ParagonSparrow/Characters/Heroes/Sparrow/Animations/'
+# The huntress (Paragon's Sparrow) has a draw and a release of her own, in two animations made for a held aim:
+# the lively part of the draw, then the release, become one shot. (name, first second, last second) of each.
+HUNTRESS = {
+    'Anim_FN_HuntressShot': [('RMB_Drawback', 0.55, 1.75), ('RMB_Fire', 0.0, 0.8)],
+    # Her own flinches are made to be laid over another pose and show nothing alone: the start of her stagger and of
+    # her landings serve instead.
+    'Anim_FN_HuntressHit1': [('Stunned_Start', 0.0, 0.5)],
+    'Anim_FN_HuntressHit2': [('Jump_Land', 0.0, 0.35)],
+    'Anim_FN_HuntressHit3': [('Jump_Recovery', 0.0, 0.4)],
+    'Anim_FN_HuntressHit4': [('Stunned_Start', 0.08, 0.4)],
+}
+
+
+def make_huntress():
+    for made, pieces in HUNTRESS.items():
+        parts = [(u.load_asset(SPARROW + name), first, last) for name, first, last in pieces]
+        if not all(anim for anim, _, _ in parts):
+            say('no Sparrow on this PC: %s not made' % made)
+            continue
+        out = fresh_copy(SPARROW + pieces[0][0], '%s/Animations/Huntress/%s' % (ROOT, made))
+        rate = u.AnimationLibrary.get_num_frames(out) / max(out.get_play_length(), 0.001)
+        counts = [int(round((last - first) * rate)) for _, first, last in parts]
+        ctrl = out.controller
+        ctrl.open_bracket(u.Text('huntress'), False)
+        ctrl.set_number_of_frames(u.FrameNumber(sum(counts)), False)
+        for bone in [str(n) for n in u.AnimationLibrary.get_animation_track_names(out)]:
+            poses = []
+            for index, ((anim, first, last), count) in enumerate(zip(parts, counts)):
+                poses += [u.AnimationLibrary.get_bone_pose_for_time(anim, bone, min(anim.get_play_length(), first + k / rate), False)
+                          for k in range(count + (1 if index == len(parts) - 1 else 0))]
+            keys_of(ctrl, bone, poses)
+        ctrl.close_bracket(False)
+        eal.save_loaded_asset(out)
+        say('%s: %.2f s, its first part ends at %.2f s' % (made, out.get_play_length(), counts[0] / rate))
+
+
 if ONLY in ('', 'materials'):
     make_materials()
 if ONLY in ('', 'anims', 'grip'):
     make_grips()
+if ONLY in ('', 'huntress'):
+    make_huntress()
 say('done')

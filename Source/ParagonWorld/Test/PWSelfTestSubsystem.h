@@ -83,6 +83,9 @@ private:
 	TWeakObjectPtr<APWEnemySpawnGroup> StreetGroup;
 	TWeakObjectPtr<APWEnemySpawnGroup> BossGroup;
 	TWeakObjectPtr<APWEnemyCharacter> Victim;
+	/** A second held villain and a wall for the target-key checks. */
+	TWeakObjectPtr<APWEnemyCharacter> FarVictim;
+	TWeakObjectPtr<AActor> SightWall;
 	TWeakObjectPtr<APWEnemyCharacter> TestPet;
 	// Fight probe: a bot plays the hero with the three starting powers against a street gang.
 	FTimerHandle ProbeTimer;

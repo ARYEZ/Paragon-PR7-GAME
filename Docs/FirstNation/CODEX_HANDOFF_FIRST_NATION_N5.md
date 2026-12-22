@@ -99,6 +99,15 @@ has a hand close-up view (`at-hand_r`).
 "Heavier armor" for the male is the heaviest thing the pack has (a layered tunic with a bone chest piece and
 gauntlets): the packs contain no plate or hide armour for him.
 
+## A third warrior: the Thornwind Huntress
+
+Paragon's Sparrow in her "Zechin Huntress" skin (`Content/ParagonSparrow/`, off GitHub) is a `FirstNationRanged`
+look beside the archer: one whole body, nothing put in her hands, her own idle (bow down), sprint, falls, stun and
+knock. Her shot (`Anim_FN_HuntressShot`) is her `RMB_Drawback` (0.55-1.75 s) and `RMB_Fire` (0-0.8 s) joined by
+`Tools/make_first_nation.py -FNOnly=huntress`; the arrow leaves 1.25 s in (`ShotDelay` on her villain look). Her
+own flinches are additive and show a bare pose alone, so four short ones are cut from her stagger and landings.
+Seen in the studio only; her other seven skins do not suit the faction.
+
 ## Tested in the game
 
 `-PWSelfTest -PWNationProbe` (run twice, 11 of 11 checks both times): both spawn in their piece-built bodies, are of

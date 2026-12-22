@@ -234,25 +234,46 @@ def breaker():
     return dict(Name='Ironroot Breaker', Kind='FirstNationMelee', HalfHeight=96, Health=1.15, Speed=0.95, Visual=look[:-1] + ',' + extra + ')')
 
 
+SPARROW = '/Game/ParagonSparrow/Characters/Heroes/Sparrow'
+
+
+def huntress():
+    """Paragon's Sparrow in her hide-and-fur skin: one whole body with a bow and animations of its own, so nothing is
+    put in her hands. Her shot is her own draw and release made one by Tools/make_first_nation.py (-FNOnly=huntress)."""
+    own = lambda name: '%s/Animations/%s.%s' % (SPARROW, name, name)
+    lists = lambda key, names: '%s=(%s)' % (key, ','.join('"%s"' % own(n) for n in names))
+    made = lambda name: '%s/Animations/Huntress/%s.%s' % (FN, name, name)
+    visual = '(' + ','.join([
+        'Mesh="%s/Skins/ZechinHuntress/Meshes/Sparrow_ZechinHuntress.Sparrow_ZechinHuntress"' % SPARROW, 'YawOffset=-90',
+        'IdleAnim="%s"' % own('Travel_Mode_Idle_BowDown'), 'MoveAnim="%s"' % own('Sprint_Fwd'),
+        'AttackAnim="%s"' % made('Anim_FN_HuntressShot'),
+        'HitAnims=(%s)' % ','.join('"%s"' % made('Anim_FN_HuntressHit%d' % n) for n in (1, 2, 3, 4)),
+        lists('DeathAnims', ['Death_Fwd', 'Death_Bwd']), 'DeathAnim="%s"' % own('Death_Fwd'),
+        'StunAnim="%s"' % own('Stunned_Loop'), 'KnockAnim="%s"' % own('Knock_Bwd'),
+        'ShotMesh="%s"' % P('SK_FWVArrow')]) + ')'
+    # (Her arrow leaves 1.25 s into the shot: 1.2 s of draw, then the fingers open.)
+    return dict(Name='Thornwind Huntress', Kind='FirstNationRanged', Tag='huntress', HalfHeight=90, Health=1.0, Speed=1.05, ShotDelay=1.25, Visual=visual)
+
+
 def roster():
-    return [archer(), breaker()]
+    return [archer(), breaker(), huntress()]
 
 
 def proto():
     setting('cloth', 1 if 'cloth' in sys.argv else 0)
     for who in roster():
-        tag = who['Kind'][11:].lower()
+        tag = who.get('Tag', who['Kind'][11:].lower())
         for view, yaw in (('front', 0), ('threeq', 40), ('side', 90), ('back', 180), ('backq', 220)):
             shot('proto_' + tag, '%s_%s' % (tag, view), '%s %s' % (who['Name'], view), 'body:%d' % yaw, who['Visual'])
         shot('proto_' + tag, '%s_face' % tag, 'face', 'face:15', who['Visual'])
         shot('proto_' + tag, '%s_upper' % tag, 'upper', 'upper:25', who['Visual'])
         shot('proto_' + tag, '%s_upper_back' % tag, 'upper back', 'upper:205', who['Visual'])
         shot('proto_' + tag, '%s_legs' % tag, 'legs', 'legs:25', who['Visual'])
-        hand = 'hand_l' if tag == 'ranged' else 'hand_r'
+        hand = 'hand_r' if tag == 'melee' else 'hand_l'
         for yaw in (20, 110, 200):
             shot('proto_' + tag, '%s_hand_%d' % (tag, yaw), 'weapon hand, from %d' % yaw, 'at-%s:%d:10' % (hand, yaw), who['Visual'])
         shot('proto_' + tag, '%s_hand_attack' % tag, 'weapon hand in the attack', 'at-%s:60:10' % hand, who['Visual'], 'attack@0.7')
-        for t in (0.3, 0.7, 1.0):
+        for t in (0.3, 0.7, 1.0, 1.3):
             shot('proto_' + tag, '%s_attack_%02d' % (tag, t * 10), 'attack @%.1fs' % t, 'body:50', who['Visual'], 'attack@%s' % t)
             shot('proto_' + tag, '%s_attackside_%02d' % (tag, t * 10), 'attack side @%.1fs' % t, 'body:90', who['Visual'], 'attack@%s' % t)
         shot('proto_' + tag, '%s_move' % tag, 'move', 'body:50', who['Visual'], 'move@0.3')
@@ -272,7 +293,7 @@ def ini():
     if BEGIN in lines:
         lines = lines[:lines.index(BEGIN)] + lines[lines.index(END) + 1:]
     last = max(i for i, line in enumerate(lines) if line.startswith('+VillainLooks='))
-    made = [BEGIN] + ['+VillainLooks=(Name="%(Name)s",Kind="%(Kind)s",HalfHeight=%(HalfHeight)s,Health=%(Health)s,Speed=%(Speed)s,Visual=%(Visual)s)' % who for who in roster()] + [END]
+    made = [BEGIN] + ['+VillainLooks=(Name="%(Name)s",Kind="%(Kind)s",HalfHeight=%(HalfHeight)s,Health=%(Health)s,Speed=%(Speed)s,' % who + ('ShotDelay=%s,' % who['ShotDelay'] if who.get('ShotDelay') else '') + 'Visual=%(Visual)s)' % who for who in roster()] + [END]
     lines[last + 1:last + 1] = made
     open(path, 'w', encoding='utf-8', newline='').write(eol.join(lines))
     print('%d warriors written to Config/DefaultGame.ini' % len(roster()))

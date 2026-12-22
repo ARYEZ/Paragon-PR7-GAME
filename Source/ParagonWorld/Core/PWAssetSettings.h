@@ -457,6 +457,10 @@ struct FPWVillainLook
 	/** How far up its capsule reaches, for a taller or shorter body than the kind's usual. 0 = the usual. */
 	UPROPERTY(EditAnywhere, Category = "Villain")
 	float HalfHeight = 0.f;
+
+	/** Seconds into this body's attack animation when its arrow leaves the string. 0 = the power's usual moment. */
+	UPROPERTY(EditAnywhere, Category = "Villain")
+	float ShotDelay = 0.f;
 };
 
 /** One more look for the hero: the same skeleton as the Player mesh, so it keeps the Player's animation. */
