@@ -5,6 +5,7 @@
 #   pip install bpy scipy scikit-image pillow
 #   python Tools/Wayfarer/build.py              (all of it; first put the sheet, which is not in this public repository,
 #                                                at Art/Characters/Wayfarer/design_sheet.webp)
+#   python Tools/Wayfarer/match.py              (after a change to her face, before build.py: fits its colours to the sheet)
 #   python Tools/Wayfarer/build.py moves        (only the movements, after a change to rig.py: a few seconds)
 import os
 import sys

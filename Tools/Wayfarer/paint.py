@@ -200,7 +200,29 @@ def look(img, px, py):
     return np.stack([nd.map_coordinates(img[..., c], q, order=3, mode='nearest', prefilter=True) for c in range(3)], 1)
 
 
-SKIN = rgb(200, 143, 109)
+SKIN = rgb(206, 147, 104)
+
+
+def around(x, y):
+    """How far round the side of her head a spot is: 0 where the front view shows it best, 1 where the side view does."""
+    return smooth(np.degrees(np.arctan2(np.abs(x), -1.0 - y)), 28, 72) * smooth(np.abs(x), 1.6, 3.2)
+
+
+def match(col, p, n):
+    """The last step towards the sheet: how much lighter, darker or warmer each spot of her face has to be for the finished
+    head to come out as the sheet has it. Measured by comparing the two, four dots to a centimetre from z 173.5 down: the
+    first 72 columns from the front (x -9 to 9), the other 48 from her left (y -12 to 0). Mid grey is no change, white four
+    times as light."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'face_match.png')
+    if not os.path.exists(path):
+        return col
+    m = np.asarray(Image.open(path).convert('RGB')).astype(np.float32) / 255
+    x, y, z = p.T
+    look_up = lambda part, u: np.stack([nd.map_coordinates(part[..., c], [(173.5 - z) * 4 - .5, u * 4 - .5], order=1, mode='nearest') for c in range(3)], 1)
+    side = around(x, y)
+    gain = 2 * mix(look_up(m[:, :72], x + 9), look_up(m[:, 72:], y + 12), side) - 1
+    gain = np.maximum(gain, -.9 + .85 * smooth(z, 158.6, 157.0)[:, None] * smooth(np.abs(x) - y * .35, 2.6, 4.2)[:, None])        # (no painted shadow under her jaw: the game throws its own)
+    return np.clip(col, 0, 1) * 4 ** (gain * (smooth(y, -.5, -3.0) * smooth(z, 154.8, 156.4) * smooth(-n[:, 2], .85, .45))[:, None] / 2.2)
 
 
 def paint_skin(p, n, v, head):
@@ -244,7 +266,7 @@ def paint_skin(p, n, v, head):
         b = (nd.map_coordinates(good, np.stack([py, qx]), order=1) ** 2) * (1 - .98 * smooth(a, .15, .85)) + 1e-3
         fc = (look(v['face'][0], px, py) * a[:, None] + look(v['face'][0], qx, py) * b[:, None]) / (a + b)[:, None] * tone('face')
         sc = look(v['side'][0], 757 + 4 * (-9.03 + (y + 9.1) / .925), 730 - 4 * (166.89 + (z - 166.56) / .925)) * tone('side')      # (drawn a little larger than the front: see body.PROFILE)
-        ws = smooth(np.degrees(np.arctan2(np.abs(x), -1.0 - y)), 28, 72) * smooth(np.abs(x), 1.6, 3.2) + 1e-3        # (from one picture to the other gradually, going round her head)
+        ws = around(x, y) + 1e-3        # (from one picture to the other gradually, going round her head)
         wf = 1.002 - ws
         fc = (fc * wf[:, None] + sc * ws[:, None]) / (wf + ws)[:, None]
         behind = smooth(y, -3.0, 1.0) * (1 - smooth(-n[:, 1], .3, .7))
@@ -253,7 +275,7 @@ def paint_skin(p, n, v, head):
         col = mix(col, fc, face)
         chin = np.linalg.norm(np.stack([x, (z - 157.9) * 1.2], 1), axis=1)
         col = mix(col, SKIN, .25 * smooth(chin, 2.6, .8) * face)      # (the sheet's light on her chin)
-        col = mix(col, SKIN * .90, .35 * smooth(-n[:, 2], .15, .6) * smooth(z, 160.5, 159) * (y < 3))      # (and the shadow under her jaw)
+        col = mix(col, SKIN * .90, .85 * smooth(-n[:, 2], .10, .5) * smooth(z, 160.5, 159) * (y < 3))      # (and the shadow under her jaw)
         ax = np.abs(x)
         front = smooth(y, -5.0, -6.5)
         # warmth: cheeks, nose, ears
@@ -271,7 +293,7 @@ def paint_skin(p, n, v, head):
         e = (ax - body.EYE[0]) / wide
         arch = np.sqrt(np.maximum(1 - np.abs(e) ** 2.2, 0))
         up, lo = body.EYE[2] + slant * e + high * arch, body.EYE[2] + slant * e - low * arch
-        near = smooth(e, -1.12, -1.0) * smooth(e, 1.30, 1.05) * front
+        near = smooth(e, -1.12, -1.0) * smooth(e, 1.20, 1.02) * front
         col = mix(col, rgb(112, 68, 48), near * smooth(z - up, 1.0, .15) * (z > up - .2) * .34)
         col = mix(col, rgb(56, 30, 20), near * smooth(z - up, .56 - .13 * (1 - np.clip(e, -1, 1)) - .25 * np.clip(e - .9, 0, .4) / .4, .10) * (z > up - .35) * smooth(z - up, -.16, -.08) ** (e > 1) * .92)
         col = mix(col, rgb(110, 66, 48), near * smooth(lo - z, .22, .02) * (z < lo + .3) * .55)
@@ -297,6 +319,8 @@ def paint_skin(p, n, v, head):
         scalp = smooth(edge + .5 * noise(p, .8, 2), -.3, .7) * ~ear
         col = mix(col, rgb(112, 101, 104) * (1 + .3 * noise(p, .5, 2, (1, 1, 4)))[:, None], scalp)
         rough = mix(rough, .75, scalp)
+    if head:
+        col = match(col, p, n)
     fine = 1 + .035 * noise(p, .5, 3) + .03 * noise(p, 5, 2)
     return np.clip(col * fine[:, None], 0, 1), h, np.clip(rough, .2, 1), np.zeros(len(p))
 
@@ -543,10 +567,10 @@ def paint_eye(size=512):
     r, a = np.hypot(x, y) / 1.13, np.arctan2(y, x)
     p = np.stack([np.cos(a).ravel() * 3, np.sin(a).ravel() * 3, r.ravel() * .6], 1)
     ray = noise(p, .35, 3).reshape(size, size)
-    col = mix(np.broadcast_to(rgb(196, 184, 176), (size, size, 3)), rgb(196, 150, 138), .5 * smooth(np.abs(x), .7, 1.25))
-    iris = mix(rgb(76, 46, 28) * (1 + .3 * ray)[..., None], rgb(44, 25, 15), smooth(r, .36, .60))
+    col = mix(np.broadcast_to(rgb(210, 184, 170), (size, size, 3)), rgb(196, 150, 138), .5 * smooth(np.abs(x), .7, 1.25))
+    iris = mix(rgb(92, 48, 22) * (1 + .3 * ray)[..., None], rgb(48, 22, 9), smooth(r, .36, .60))
     col = mix(col, iris, smooth(r, .64, .59))
-    col = mix(col, rgb(10, 8, 8), smooth(r, .25, .21))
+    col = mix(col, rgb(16, 6, 3), smooth(r, .25, .21))
     col = mix(col, rgb(255, 255, 255), .55 * smooth(np.hypot(x - .17, y - .16), .09, .04))
     col = col * ((1 - .75 * smooth(y, -.06, .40)) * (1 - .65 * smooth(x, .70, 1.15)))[..., None]       # (in the shade of the lid, and at the outer corner)
     save('Eye_Color.jpg', col)
