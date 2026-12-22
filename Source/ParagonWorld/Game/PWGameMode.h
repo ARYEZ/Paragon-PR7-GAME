@@ -382,6 +382,10 @@ public:
 	bool IsDeparting() const { return bDeparting; }
 	/** How much of the screen the travel card covers (0 to 1), and what it says. */
 	float GetTravelCover(FString& OutTitle) const;
+	/** The zone the travel card is for: where the hero is going, or has just arrived. */
+	FName GetTravelZone() const { return TravelZone; }
+	/** The self-test's: holds the travel card up for a zone (or takes it down, with no zone) so it can be looked at. */
+	void HoldTravelCardForTest(FName Zone);
 	int32 CountZoneVillains() const;
 	const TArray<TWeakObjectPtr<APWEnemySpawnGroup>>& GetZoneGangs() const { return ZoneGangs; }
 	/** The zone's first contact, who gives street jobs. */
@@ -428,6 +432,8 @@ private:
 	double DepartStart = 0.0;
 	double LastEdgeNote = -100.0;
 	FString TravelTitle;
+	FName TravelZone;
+	bool bCardHeld = false;
 	FTimerHandle ArrivalTimer;
 	FTimerHandle DepartTimer;
 	FTimerHandle ZoneEdgeTimer;

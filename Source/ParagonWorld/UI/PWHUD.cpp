@@ -264,9 +264,21 @@ void APWHUD::DrawHUD()
 			float TW = 0.f, TH = 0.f;
 			GetTextSize(Where, TW, TH, EPWFace::Title, 1.6f);
 			DrawRect(PR7Screen(Cover), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+			UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(this);
+			if (UTexture2D* Art = Zones ? Zones->GetZoneArt(GM->GetTravelZone()) : nullptr)
+			{
+				// The zone's own picture, whole and as wide as the screen (its name is painted in its corner).
+				const float Wide = Canvas->ClipX, Tall = Wide * Art->GetSizeY() / FMath::Max(1, Art->GetSizeX());
+				const float Top = (Canvas->ClipY - Tall) * 0.5f;
+				DrawTexture(Art, 0.f, Top, Wide, Tall, 0.f, 0.f, 1.f, 1.f, FLinearColor(1.f, 1.f, 1.f, Cover), BLEND_Translucent);
+				DrawText(FString(TEXT("Travelling")), PR7Hex(0xFF7A1A, Cover), 28.f, FMath::Max(8.f, Top - 30.f), EPWFace::Medium, 1.f);
+			}
+			else
+			{
 			DrawRect(PR7Hex(0xF4353A, Cover), Mid - FMath::Max(TW * 0.5f + 40.f, 180.f), Y - 6.f, FMath::Max(TW + 80.f, 360.f), 2.f);
 			DrawTextCentered(Where, Mid, Y, PR7Hex(0xE8E8EA, Cover), 1.6f, EPWFace::Title);
 			DrawTextCentered(TEXT("Travelling"), Mid, Y + TH + 6.f, PR7Hex(0xFF7A1A, Cover), 1.f, EPWFace::Medium);
+			}
 		}
 	}
 

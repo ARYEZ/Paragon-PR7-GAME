@@ -121,6 +121,11 @@ public:
 	static UPWZoneSubsystem* Get(const UObject* WorldContext);
 	/** True when a content folder such as /Game/SomePack is on this PC. */
 	static bool HasPack(const FString& Root);
+	/** The file name of a zone's travel picture, or nothing for a zone without one. */
+	static const TCHAR* ArtFileFor(FName ZoneId);
+	/** A zone's travel picture, read once from `Content/PW/UI/LoadingScreens/PNG` (pictures kept off GitHub) and
+	    kept across changes of level. Null when the zone has none or the file is not on this PC. */
+	class UTexture2D* GetZoneArt(FName ZoneId);
 
 	/** What can be known without loading the zone: it exists, its packs are here, the arrival is one it promises. */
 	bool Preflight(FName ZoneId, FName AnchorId, FString& OutWhy) const;
@@ -177,4 +182,6 @@ public:
 private:
 	UPROPERTY()
 	TObjectPtr<UPWSaveGame> Carried;
+	UPROPERTY()
+	TMap<FName, TObjectPtr<class UTexture2D>> ZoneArt;
 };

@@ -1,4 +1,7 @@
 #include "Game/PWZones.h"
+#include "Engine/Texture2D.h"
+#include "ImageUtils.h"
+#include "Misc/Paths.h"
 #include "Game/PWSaveGame.h"
 #include "Actors/PWZoneBuilder.h"
 #include "Engine/GameInstance.h"
@@ -57,7 +60,7 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 		// for a contact by itself. Each needs its pack, and is left off the line without it.
 		FPWZoneDef& Rime = Zones.AddDefaulted_GetRef();
 		Rime.ZoneId = FName(TEXT("Rimewatch"));
-		Rime.DisplayName = TEXT("Rimewatch Cove");
+		Rime.DisplayName = TEXT("Frostfall");
 		Rime.Map = TEXT("/Game/InfinityBladeIceLands/Maps/FrozenCove");
 		Rime.Builder = APWZoneMapBuilder::StaticClass();
 		Rime.RequiredPacks = { TEXT("/Game/InfinityBladeIceLands") };
@@ -78,13 +81,13 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 			const TCHAR* Labels[4]; const TCHAR* Tags[4]; const TCHAR* Contact;
 		};
 		static const FPackZone PackZones[] = {
-			{ TEXT("Amarketh"), TEXT("Amarketh"), TEXT("/Game/Ancient_City/Level/L_ancient_city"), TEXT("/Game/Ancient_City"), TEXT("PlatformSand"), 10, 30,
+			{ TEXT("Amarketh"), TEXT("Kemet"), TEXT("/Game/Ancient_City/Level/L_ancient_city"), TEXT("/Game/Ancient_City"), TEXT("PlatformSand"), 10, 30,
 				{ TEXT("THE DYERS' STEPS"), TEXT("THE GRAIN COURT"), TEXT("THE WELL OF KITES"), TEXT("THE POTTERS' ROW") }, { TEXT("Scrap"), TEXT("Gilt"), TEXT("Hollow"), TEXT("Scrap") }, TEXT("Scribe Neferu Kal") },
-			{ TEXT("Ushemra"), TEXT("The Halls of Ushemra"), TEXT("/Game/Egyptian_Temple_kit/Levels/L_Egyptian_temple"), TEXT("/Game/Egyptian_Temple_kit"), TEXT("PlatformTemple"), 12, 32,
+			{ TEXT("Ushemra"), TEXT("The Temples of Kemet"), TEXT("/Game/Egyptian_Temple_kit/Levels/L_Egyptian_temple"), TEXT("/Game/Egyptian_Temple_kit"), TEXT("PlatformTemple"), 12, 32,
 				{ TEXT("THE HALL OF PILLARS"), TEXT("THE JACKAL GATE"), TEXT("THE LAMP COURT"), TEXT("THE SEALED STAIR") }, { TEXT("Gilt"), TEXT("Hollow"), TEXT("Gilt"), TEXT("Hollow") }, TEXT("Keeper Amunet Sor") },
-			{ TEXT("LumenRow"), TEXT("Lumen Row"), TEXT("/Game/Cyberpunk_City/Level/L_Cyberpunk_city"), TEXT("/Game/Cyberpunk_City"), TEXT("PlatformNeon"), 15, 35,
+			{ TEXT("LumenRow"), TEXT("Neo Meridian"), TEXT("/Game/Cyberpunk_City/Level/L_Cyberpunk_city"), TEXT("/Game/Cyberpunk_City"), TEXT("PlatformNeon"), 15, 35,
 				{ TEXT("THE NOODLE ARCADE"), TEXT("THE SIGNAL MARKET"), TEXT("THE UNDERPASS"), TEXT("THE PAWN STACKS") }, { TEXT("Scrap"), TEXT("Gilt"), TEXT("Scrap"), TEXT("Hollow") }, TEXT("Fixer Juno Okabe") },
-			{ TEXT("Aurelis"), TEXT("Aurelis Spire"), TEXT("/Game/Sci_Fi_city/Maps/L_showcase_map"), TEXT("/Game/Sci_Fi_city"), TEXT("PlatformSpire"), 20, 40,
+			{ TEXT("Aurelis"), TEXT("New Atlantis"), TEXT("/Game/Sci_Fi_city/Maps/L_showcase_map"), TEXT("/Game/Sci_Fi_city"), TEXT("PlatformSpire"), 20, 40,
 				{ TEXT("THE TRANSIT RING"), TEXT("THE CARGO TERRACE"), TEXT("THE GARDEN DECK"), TEXT("THE UNDERDECK") }, { TEXT("Gilt"), TEXT("Scrap"), TEXT("Hollow"), TEXT("Gilt") }, TEXT("Warden Sabine Okoro") },
 		};
 		for (const FPackZone& P : PackZones)
@@ -114,7 +117,7 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 
 		FPWZoneDef& Halcyon = Zones.AddDefaulted_GetRef();
 		Halcyon.ZoneId = FName(TEXT("Halcyon"));
-		Halcyon.DisplayName = TEXT("Halcyon Heights");
+		Halcyon.DisplayName = TEXT("Aeternum");
 		Halcyon.Map = TEXT("/Game/UtopianCity/Maps/UtopianCityDemoMap");
 		Halcyon.Builder = APWZoneMapBuilder::StaticClass();
 		Halcyon.RequiredPacks = { TEXT("/Game/UtopianCity") };
@@ -290,4 +293,36 @@ void UPWZoneSubsystem::ForgetDoor()
 {
 	DoorZone = DoorAnchor = DoorMission = NAME_None;
 	DoorSpot = FVector::ZeroVector;
+}
+
+const TCHAR* UPWZoneSubsystem::ArtFileFor(FName ZoneId)
+{
+	// (The zones keep the ids their saves know them by; the names on the pictures are the names shown.)
+	static const TCHAR* const Files[][2] = {
+		{ TEXT("City"), TEXT("T_Zone_City.png") }, { TEXT("Junction"), TEXT("T_Zone_KestrelJunction.png") },
+		{ TEXT("LumenRow"), TEXT("01-Neo-Meridian.png") }, { TEXT("Halcyon"), TEXT("02-Aeternum.png") },
+		{ TEXT("Amarketh"), TEXT("03-Kemet.png") }, { TEXT("Ushemra"), TEXT("03-Kemet.png") },
+		{ TEXT("Rimewatch"), TEXT("08-Frostfall.png") }, { TEXT("Aurelis"), TEXT("09-New-Atlantis.png") } };
+	for (const TCHAR* const* File : Files)
+	{
+		if (ZoneId == FName(File[0])) { return File[1]; }
+	}
+	return ZoneId == CityId ? Files[0][1] : nullptr;
+}
+
+UTexture2D* UPWZoneSubsystem::GetZoneArt(FName ZoneId)
+{
+	if (const TObjectPtr<UTexture2D>* Held = ZoneArt.Find(ZoneId))
+	{
+		return Held->Get();
+	}
+	UTexture2D* Art = nullptr;
+	if (const TCHAR* File = ArtFileFor(ZoneId))
+	{
+		const FString Path = FPaths::ProjectContentDir() / TEXT("PW/UI/LoadingScreens/PNG") / File;
+		if (FPaths::FileExists(Path)) { Art = FImageUtils::ImportFileAsTexture2D(Path); }
+	}
+	// (Remembered when missing too: the file is not looked for on every frame of the card.)
+	ZoneArt.Add(ZoneId, Art);
+	return Art;
 }

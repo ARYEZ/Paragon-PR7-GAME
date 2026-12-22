@@ -3653,6 +3653,7 @@ void APWGameMode::StartTrip(FName ToZone, FName ToAnchor)
 	Zones->BeginTrip(ToZone, ToAnchor, PS->MakeSnapshot());
 	const FPWZoneDef* Def = UPWZoneSubsystem::Find(ToZone);
 	TravelTitle = Def ? Def->DisplayName : FString();
+	TravelZone = ToZone;
 	bDeparting = true;
 	DepartStart = GetWorld()->GetTimeSeconds();
 	if (APawn* Pawn = PC->GetPawn())
@@ -3673,11 +3674,22 @@ void APWGameMode::StartTrip(FName ToZone, FName ToAnchor)
 float APWGameMode::GetTravelCover(FString& OutTitle) const
 {
 	OutTitle = TravelTitle;
-	if (bArriving)
+	if (bArriving || bCardHeld)
 	{
 		return 1.f;
 	}
 	return bDeparting ? FMath::Clamp(static_cast<float>(GetWorld()->GetTimeSeconds() - DepartStart) / 0.45f, 0.f, 1.f) : 0.f;
+}
+
+void APWGameMode::HoldTravelCardForTest(FName Zone)
+{
+	const FPWZoneDef* Def = UPWZoneSubsystem::Find(Zone);
+	bCardHeld = Def != nullptr;
+	if (Def)
+	{
+		TravelZone = Zone;
+		TravelTitle = Def->DisplayName;
+	}
 }
 
 void APWGameMode::BeginArrival(FName WantedAnchor)
@@ -3689,6 +3701,7 @@ void APWGameMode::BeginArrival(FName WantedAnchor)
 	ArrivalAnchor = WantedAnchor;
 	ArrivalStart = GetWorld()->GetTimeSeconds();
 	TravelTitle = GetZoneName();
+	TravelZone = ZoneId;
 	GetWorldTimerManager().SetTimer(ArrivalTimer, this, &APWGameMode::TickArrival, 0.05f, true);
 }
 

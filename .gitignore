@@ -107,3 +107,7 @@ Content/Sicka_EnvPack2/
 
 # Sun Temple Modular Kit (purchased pack)
 /Content/Sun_Temple_Kit/
+
+# Zone travel pictures (kept on the owner's PC)
+/Content/PW/UI/LoadingScreens/PNG/
+/Content/PW/UI/LoadingScreens/Zones/

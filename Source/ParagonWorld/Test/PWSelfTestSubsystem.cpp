@@ -525,6 +525,11 @@ void UPWSelfTestSubsystem::BuildSteps()
 		AddZoneLookSteps();
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWCardLook")))
+	{
+		AddCardLookSteps();
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWGateLook")))
 	{
 		AddGateLookSteps();
@@ -8105,11 +8110,33 @@ void UPWSelfTestSubsystem::AddZoneChecks()
 		const FPWZoneDef* City = UPWZoneSubsystem::Find(UPWZoneSubsystem::CityId);
 		const FPWZoneDef* Junction = UPWZoneSubsystem::Find(FName(TEXT("Junction")));
 		Check(City && Junction && Junction->Builder && Mode->IsCityZone(), TEXT("Zones: the city and Kestrel Junction are on the list, and this is the city"));
-		// A pack's level is left as it came unless its zone asks; Lumen Row asks for a darker, paler night.
+		// Travel pictures: every zone on a line has a picture named for it, each is shown only when its file is on this
+		// PC, and the card comes down again.
+		{
+			int32 Named = 0, Lines = 0, Found = 0, Wrong = 0;
+			for (const FPWZoneDef& Def : UPWZoneSubsystem::All())
+			{
+				if (Def.bTestOnly) { continue; }
+				++Lines;
+				const TCHAR* File = UPWZoneSubsystem::ArtFileFor(Def.ZoneId);
+				Named += File ? 1 : 0;
+				const bool bOnDisk = File && FPaths::FileExists(FPaths::ProjectContentDir() / TEXT("PW/UI/LoadingScreens/PNG") / File);
+				const bool bShown = Zones->GetZoneArt(Def.ZoneId) != nullptr;
+				Found += bShown ? 1 : 0;
+				Wrong += bShown != bOnDisk ? 1 : 0;
+			}
+			Check(Named == Lines && Wrong == 0, FString::Printf(TEXT("Zones: all %d zones have a travel picture named (%d on this PC), and the plain card stands in for a missing one"), Lines, Found));
+			Mode->HoldTravelCardForTest(UPWZoneSubsystem::CityId);
+			FString Title;
+			const bool bUp = Mode->GetTravelCover(Title) >= 1.f && Mode->GetTravelZone() == UPWZoneSubsystem::CityId;
+			Mode->HoldTravelCardForTest(NAME_None);
+			Check(bUp && Mode->GetTravelCover(Title) <= 0.f, TEXT("Zones: the travel card can be held up for a zone and comes down again"));
+		}
+		// A pack's level is left as it came unless its zone asks; Neo Meridian asks for a darker, paler night.
 		if (const FPWZoneDef* Neon = UPWZoneSubsystem::Find(FName(TEXT("LumenRow"))))
 		{
 			Check(Neon->Exposure < 0.f && Neon->Colour < 1.f && Neon->HazeDim < 1.f && City->Exposure == 0.f && City->Colour == 1.f,
-				FString::Printf(TEXT("Zones: Lumen Row is toned down (%.1f stops, colour %.2f, haze %.2f) and the city is left alone"), Neon->Exposure, Neon->Colour, Neon->HazeDim));
+				FString::Printf(TEXT("Zones: Neo Meridian is toned down (%.1f stops, colour %.2f, haze %.2f) and the city is left alone"), Neon->Exposure, Neon->Colour, Neon->HazeDim));
 		}
 		// Every way out of every zone leads to a spot its far end promises.
 		int32 Ways = 0, Sound = 0;
@@ -8148,6 +8175,25 @@ void UPWSelfTestSubsystem::AddZoneChecks()
 // A look round whatever zone the game was started in (the level and ?zone= are given on the command line):
 // arrival, each gang corner, the contact and the stop, with pictures and the frame rate at each.
 // Pictures of a zone's gate to the junction from outside it: started straight in the zone, for looking at, not for passing.
+void UPWSelfTestSubsystem::AddCardLookSteps()
+{
+	// The travel card of every zone that has a picture, held up and photographed.
+	Add(TEXT("Card look: arrive"), 12.f, [this]() {});
+	for (const FPWZoneDef& Def : UPWZoneSubsystem::All())
+	{
+		const FName Id = Def.ZoneId;
+		if (!UPWZoneSubsystem::ArtFileFor(Id)) { continue; }
+		Add(TEXT("Card look: held up"), 0.5f, [this, Id]() { if (GM()) { GM()->HoldTravelCardForTest(Id); } });
+		Add(TEXT("Card look: seen"), 1.5f, [this, Id]()
+		{
+			UPWZoneSubsystem* Z = UPWZoneSubsystem::Get(GetWorld());
+			Note(FString::Printf(TEXT("LOOK card %s: %s"), *Id.ToString(), Z && Z->GetZoneArt(Id) ? TEXT("its picture") : TEXT("no picture on this PC, the plain card")));
+			Shot(*FString::Printf(TEXT("L_C_%s"), *Id.ToString()));
+		});
+	}
+	Add(TEXT("Card look: down"), 1.f, [this]() { if (GM()) { GM()->HoldTravelCardForTest(NAME_None); } });
+}
+
 void UPWSelfTestSubsystem::AddGateLookSteps()
 {
 	Add(TEXT("Gate look: arrive"), 14.f, [this]()
@@ -8871,7 +8917,7 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			// With the Ice Lands pack installed: a side trip to a zone that is a pack's own level, and back.
 			const FPWZoneDef* Cove = UPWZoneSubsystem::Find(FName(TEXT("Rimewatch")));
 			const bool bCove = Cove && Cove->RequiredPacks.Num() > 0 && UPWZoneSubsystem::HasPack(Cove->RequiredPacks[0]) && Mode->FindStop(FName(TEXT("PlatformNorth")));
-			if (!bCove) { Note(TEXT("the Ice Lands pack is not installed: no side trip to Rimewatch Cove")); }
+			if (!bCove) { Note(TEXT("the Ice Lands pack is not installed: no side trip to Frostfall")); }
 			// As if the Stationmaster had named the cove: its contact is the one marked on arriving.
 			if (bCove) { if (UPWZoneSubsystem* Lead = UPWZoneSubsystem::Get(GetWorld())) { Lead->LeadZone = FName(TEXT("Rimewatch")); Lead->bLeadBreach = false; } }
 			GoToStop(bCove ? FName(TEXT("PlatformNorth")) : Platform);

@@ -43,6 +43,7 @@ private:
 	void AddZoneProbeSteps();
 	void AddZoneLookSteps();
 	void AddGateLookSteps();
+	void AddCardLookSteps();
 	/** The checks on the zones that need no travelling. */
 	void AddZoneChecks();
 	void Add(const TCHAR* Name, float Delay, TFunction<void()> Run);
