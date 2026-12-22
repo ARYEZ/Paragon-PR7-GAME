@@ -183,13 +183,14 @@ def views():
     f = [(283, 38), (291, 60), (292.5, 77), (290, 92), (286.5, 101), (278, 107), (260, 107), (248, 101), (243.5, 90), (242, 80), (244, 68), (250, 57), (262, 45), (272, 38)]
     good = poly_mask((H, W), f)
     good |= poly_mask((H, W), [(249, 106), (284, 106), (286, 118), (286, 133), (243, 133), (246, 118)])
-    out['face'] = (a, nd.binary_erosion(good, iterations=1))
+    trim = nd.binary_erosion(good, iterations=3)      # (beside her jaw the paper shows between the tips of her hair)
+    out['face'] = (a, np.where(py > 86, trim, nd.binary_erosion(good, iterations=1)))
     s = [(731, 38), (738, 44), (744, 55), (750, 68), (752, 80), (752, 92), (757, 104), (772, 110), (778, 118), (780, 128), (745, 132), (742, 118), (737, 106), (724, 105), (718, 100), (716, 90), (714, 78), (720, 66), (721, 52), (726, 42)]
     good = poly_mask((H, W), s) & ink
     out['side'] = (a, nd.binary_erosion(good, iterations=2))
     done = {}
     for k, (img, good) in out.items():
-        flat = flatten(img, good, .45 if k in ('front', 'back') else .62)
+        flat = flatten(img, good, .45 if k in ('front', 'back') else .92)
         done[k] = spread(flat, good), good
     return done
 
@@ -251,7 +252,8 @@ def paint_skin(p, n, v, head):
         fc = mix(fc, SKIN * np.array([.97, .95, .94]), behind)
         col = mix(col, fc, face)
         chin = np.linalg.norm(np.stack([x, (z - 157.9) * 1.2], 1), axis=1)
-        col = mix(col, SKIN, .6 * smooth(chin, 2.6, .8) * face)      # (the sheet's light on her chin)
+        col = mix(col, SKIN, .25 * smooth(chin, 2.6, .8) * face)      # (the sheet's light on her chin)
+        col = mix(col, SKIN * .95, .65 * smooth(-n[:, 2], .15, .6) * smooth(z, 160.5, 159) * (y < 3))      # (and the shadow under her jaw)
         ax = np.abs(x)
         front = smooth(y, -5.0, -6.5)
         # warmth: cheeks, nose, ears
@@ -259,10 +261,10 @@ def paint_skin(p, n, v, head):
             d = np.linalg.norm(np.stack([ax, y, z], 1) - c, axis=1)
             col = mix(col, rgb(198, 112, 84), amt * smooth(d, r, r * .2))
         # brows, hair by hair: soft where they begin, thin where they end
-        bz = np.interp(ax, [1.1, 2.2, 3.3, 4.4, 5.4], [167.95, 168.25, 168.52, 168.62, 168.05])
-        bw = np.interp(ax, [1.0, 1.5, 3.3, 4.4, 5.5], [.20, .29, .25, .17, .04])
+        bz = np.interp(ax, [1.1, 2.2, 3.3, 4.0, 4.7, 5.2], [168.14, 168.33, 168.56, 168.62, 168.48, 168.20])
+        bw = np.interp(ax, [1.0, 1.5, 3.3, 4.4, 5.2], [.16, .26, .24, .17, .05])
         lean = np.sin((ax * 1.0 + (z - bz) * -1.3) * 17 + 3 * noise(p, .5, 2)) * .5 + .5
-        brow = smooth(np.abs(z - bz) / bw, 1.45, .35) * smooth(ax, .95, 1.75) * smooth(ax, 5.55, 5.2) * front
+        brow = smooth(np.abs(z - bz) / bw, 1.45, .35) * smooth(ax, .95, 2.1) * smooth(ax, 5.35, 5.0) * front
         col = mix(col, rgb(60, 36, 25), brow * (.62 + .30 * lean))
         # lids: a dark line of lashes above that runs out past the corner, a soft one below, and a shade in the fold
         wide, high, low, slant = body.EYE_SLOT
@@ -270,26 +272,27 @@ def paint_skin(p, n, v, head):
         arch = np.sqrt(np.maximum(1 - np.abs(e) ** 2.2, 0))
         up, lo = body.EYE[2] + slant * e + high * arch, body.EYE[2] + slant * e - low * arch
         near = smooth(e, -1.12, -1.0) * smooth(e, 1.30, 1.05) * front
-        col = mix(col, rgb(112, 68, 48), near * smooth(z - up, .75, .10) * (z > up - .2) * .55)
-        col = mix(col, rgb(44, 27, 21), near * smooth(z - up, .36 - .10 * (1 - np.clip(e, -1, 1)) - .15 * np.clip(e - .9, 0, .4) / .4, .05) * (z > up - .35) * smooth(z - up, -.16, -.08) ** (e > 1) * .92)
+        col = mix(col, rgb(112, 68, 48), near * smooth(z - up, 1.0, .15) * (z > up - .2) * .34)
+        col = mix(col, rgb(56, 30, 20), near * smooth(z - up, .56 - .13 * (1 - np.clip(e, -1, 1)) - .25 * np.clip(e - .9, 0, .4) / .4, .10) * (z > up - .35) * smooth(z - up, -.16, -.08) ** (e > 1) * .92)
         col = mix(col, rgb(110, 66, 48), near * smooth(lo - z, .22, .02) * (z < lo + .3) * .55)
+        rough = mix(rough, .85, np.maximum(brow, near * smooth(z - up, .6, .3) * (z > up - .35)))      # (hair does not shine like skin)
         # lips
         line = body.mouth_line(ax)
         m = np.clip(1 - (ax / 2.5) ** 2, 0, 1)
-        top = line + .10 + .40 * m ** .8 - .10 * smooth(ax, .4, 0)
-        low_ = line - .06 - .86 * np.clip(1 - (ax / 1.95) ** 2, 0, 1) ** .9
+        top = line + .10 + .46 * m ** .9 - .14 * smooth(ax, .45, 0)
+        low_ = line - .06 - .76 * np.clip(1 - (ax / 1.95) ** 2, 0, 1) ** .9
         upper = smooth(z, top + .10, top - .08) * (z >= line) * (ax < 2.5) * front * (y < -8.4)
         lower = smooth(z, low_ - .16, low_ + .14) * (z < line) * (ax < 1.95) * front * (y < -8.4)
         lip = np.maximum(upper, lower)
-        col = mix(col, rgb(152, 92, 70), upper * .60)
-        col = mix(col, rgb(190, 116, 94), lower * .72)
+        col = mix(col, rgb(134, 68, 52), upper * .72)
+        col = mix(col, rgb(212, 136, 118), lower * .75)
         col = mix(col, rgb(92, 46, 36), smooth(np.abs(z - line), .12, .03) * smooth(ax, 2.5, 1.7) * front * .75)
         rough = rough - .06 * face - .12 * lip
-        col = mix(col, rgb(70, 36, 28), smooth(np.linalg.norm(np.stack([ax - .52, (y + 10.0) * .6, z - 162.95], 1), axis=1), .34, .12) * .85)
+        col = mix(col, rgb(70, 36, 28), smooth(np.linalg.norm(np.stack([(ax - .68) * .85, (y + 10.3) * .5, z - 163.0], 1), axis=1), .42, .10) * .60)
         fk = noise(p, .42, 1)
         col = mix(col, rgb(150, 92, 64), smooth(fk, .72, .95) * .10 * smooth(np.abs(z - 163.8), 2.6, .8) * front)
         # under the hair
-        edge = np.maximum(z - (174.5 - .55 * np.maximum(ax - 2, 0)), np.minimum(y + 1.6 + .30 * (z - 164), z - 158.5 + .5 * np.maximum(3 - y, 0)))
+        edge = np.maximum(z - (172.5 - .30 * np.maximum(ax - 2, 0)), np.minimum(y + 1.6 + .30 * (z - 164), z - 158.5 + .5 * np.maximum(3 - y, 0)))
         ear = np.linalg.norm(np.stack([ax - 7.0, (y - 1.6) * .8, (z - 164.2) * .55], 1), axis=1) < 1.5
         scalp = smooth(edge + .5 * noise(p, .8, 2), -.3, .7) * ~ear
         col = mix(col, rgb(112, 101, 104) * (1 + .3 * noise(p, .5, 2, (1, 1, 4)))[:, None], scalp)
@@ -539,7 +542,7 @@ def paint_eye(size=512):
     p = np.stack([np.cos(a).ravel() * 3, np.sin(a).ravel() * 3, r.ravel() * .6], 1)
     ray = noise(p, .35, 3).reshape(size, size)
     col = mix(np.broadcast_to(rgb(196, 184, 176), (size, size, 3)), rgb(196, 150, 138), .5 * smooth(np.abs(x), .7, 1.25))
-    iris = mix(rgb(86, 62, 46) * (1 + .3 * ray)[..., None], rgb(42, 28, 22), smooth(r, .36, .60))
+    iris = mix(rgb(66, 44, 32) * (1 + .3 * ray)[..., None], rgb(32, 21, 16), smooth(r, .36, .60))
     col = mix(col, iris, smooth(r, .64, .59))
     col = mix(col, rgb(10, 8, 8), smooth(r, .25, .21))
     col = mix(col, rgb(255, 255, 255), .55 * smooth(np.hypot(x - .17, y - .16), .09, .04))

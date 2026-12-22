@@ -495,8 +495,11 @@ def round_head(a, z, scale=1.0):
 
 def part(t):
     """The parting: from her forehead, left of the middle, back to the crown."""
-    p = np.array([(4.1, -7.5, 174.1), (3.9, -5.0, 176.3), (3.4, -1.5, 177.5), (2.5, 2.2, 177.6), (1.4, 5.0, 176.8)])
+    p = np.array([(3.0, -8.3, 172.5), (3.6, -6.4, 175.0), (3.4, -1.9, 177.4), (2.5, 2.2, 177.6), (1.4, 5.0, 176.8)])
     return np.array([np.interp(t, np.linspace(0, 1, 5), p[:, k]) for k in range(3)])
+
+
+FRINGE = (12, 48, 8, 18)       # how much nearer the middle of her face the front locks fall: end and start on her left, end and start on her right (degrees)
 
 
 def hair(head):
@@ -531,12 +534,16 @@ def hair(head):
         p, uv = [], []
         for i in range(seg):
             for u in np.linspace(-1, 1, across):
-                p.append(path[i] + w[i] * width * u - up[i] * (width ** 2 * u * u * .055 - side * width * u * .13))      # (they overlap like shingles, so that none cuts through the next)
+                p.append(path[i] + w[i] * width * u * (1 if start < .02 else .12 + .88 * smooth(i, 0, 3)) - up[i] * (width ** 2 * u * u * .055 - side * width * u * .13))      # (they overlap like shingles, so that none cuts through the next)
                 uv.append(((shade + .5 + flip * u * .485) / 8, 1 - i / (seg - 1)))
         p = np.array(p)
         floor = .34 + .26 * layer + side * .13 * width * np.tile(np.linspace(-1, 1, across), seg)
         for _ in range(3):      # (nor may its edges cut into her forehead, or lie level with the next strip)
             p += head.slope(p) * np.maximum(np.maximum(floor, .16) - head.at(p), 0)[:, None] * .8
+            q = p.reshape(seg, across, 3)
+            q[1:-1] = q[1:-1] * .5 + (q[:-2] + q[2:]) * .25
+        for _ in range(2):
+            p += head.slope(p) * np.maximum(np.maximum(floor * .8, .16) - head.at(p), 0)[:, None]
         f = sheet_faces(seg, across)
         n = np.cross(np.subtract(p[across], p[0]), np.subtract(p[1], p[0]))
         if n @ up[0] < 0:
@@ -551,11 +558,11 @@ def hair(head):
             left = u < .42
             if left:            # her left: from the parting down and back past the ear
                 v = u / .42
-                a1, a0 = (76 + 106 * v) * D, (32 + 132 * v) * D
+                a1, a0 = (76 + 106 * v - FRINGE[0] * smooth(v, .3, 0)) * D, (32 + 132 * v - FRINGE[1] * smooth(v, .3, 0)) * D
                 root = part(.02 + .98 * v) + np.array([-.30, 0, .10 * layer])
             else:               # everything else sweeps over to her right
                 v = (u - .42) / .58
-                a1, a0 = -(66 + 115 * v) * D, (10 - 158 * v) * D
+                a1, a0 = -(66 + 115 * v - FRINGE[2] * smooth(v, .3, 0)) * D, (10 - 158 * v + FRINGE[3] * smooth(v, .3, 0)) * D
                 root = part(.01 + .99 * v) + np.array([.30, 0, .10 * layer])
             close = smooth(v, .26, 0)       # the ones around her face lie close to it
             a1 += rng.normal(0, 3.5) * D
@@ -571,9 +578,11 @@ def hair_normals(p):
     return n / np.linalg.norm(n, axis=1, keepdims=True)
 
 
-def earring():
+def earring(head):
     """A thin gold hoop in her left ear."""
+    xs = np.arange(5, 9, .02)
+    lobe = xs[np.nonzero(head.at(np.stack([xs, 0 * xs + 1.75, 0 * xs + 162.5], 1)) < 0)[0].max()]
     piece = Piece()
     a = np.linspace(0, 2 * np.pi, 19)
-    tube(piece, np.stack([7.55 + .12 * np.cos(a), 1.75 + .78 * np.sin(a), 161.7 + .78 * np.cos(a)], 1), .075, 5, caps=False)
+    tube(piece, np.stack([lobe - .10 + .12 * np.cos(a), 1.75 + .78 * np.sin(a), 161.7 + .78 * np.cos(a)], 1), .075, 5, caps=False)
     return piece.done()

@@ -10,7 +10,7 @@ EYE_SLOT = (1.42, .42, .33, .11)         # the opening between the lids: half it
 
 def mouth_line(ax):
     """How high her lips meet, away from the middle: the corners turn down."""
-    return 160.62 - .52 * (np.minimum(ax, 2.6) / 2.5) ** 1.6
+    return 160.70 - .48 * (np.minimum(ax, 2.5) / 2.4) ** 1.7
 
 # Joints of her left arm and hand, in the pose of the sheet.
 SHOULDER = np.array([16.8, 3.2, 141.5])
@@ -23,6 +23,16 @@ FINGERS = {     # knuckle, two joints, tip, and how thick at each
     'pinky': [(36.9, 3.2, 87.2), (36.1, 3.3, 84.0), (34.8, 3.2, 82.0), (33.5, 3.1, 80.5), (.76, .68, .62, .54)],
 }
 THUMB = [(33.4, -2.2, 91.2), (32.6, -4.6, 88.2), (32.0, -5.7, 85.6), (31.6, -6.2, 83.2), (1.25, 1.02, .88, .72)]
+
+
+# The outline of her face, traced from the design sheet by its edges. From the front: how far it is from MIDDLE, going round
+# from straight down (0 degrees) past the corner of the jaw (45) and the cheek (90) to the temple; both sides averaged.
+MIDDLE = 163.2
+FRONT = ((0, 7.25), (8, 7.18), (16, 7.05), (24, 6.95), (32, 6.98), (40, 7.10), (48, 7.13), (56, 6.98), (64, 6.70), (72, 6.46), (80, 6.30), (88, 6.22), (96, 6.30), (104, 6.36), (112, 6.48))
+# From the side: how far forward the middle of her face comes at each height; both side views averaged.
+PROFILE = ((155.75, -7.64), (156, -9.35), (156.25, -9.85), (156.5, -10.1), (157, -10.23), (157.5, -10.16), (158, -10.03), (158.5, -10.05), (159, -10.35), (159.5, -10.42), (160, -10.39), (160.5, -10.57),
+           (160.75, -10.65), (161.25, -10.48), (161.75, -10.29), (162, -10.33), (162.5, -10.78), (163, -11.33), (163.25, -11.4), (163.75, -11.25), (164.25, -10.91), (164.75, -10.48), (165.25, -10.08),
+           (165.75, -9.73), (166.25, -9.43), (166.75, -9.24), (167.25, -9.48), (167.75, -9.63), (168.25, -9.55), (169.1, -9.3), (170.5, -8.75), (172, -8.2))
 
 
 def torso(f, plain=False):
@@ -109,20 +119,21 @@ def head(f):
     f.put(loft([(155.3, 0, 1.4, -7.8, -4.0), (156.0, 0, 3.0, -8.75, -1.8), (156.9, 0, 4.1, -9.15, .3), (158.4, 0, 4.95, -9.3, 2.0), (160.4, 0, 5.75, -9.3, 3.0),
                 (162.5, 0, 6.2, -9.1, 3.5), (165, 0, 6.45, -8.75, 4), (167, 0, 6.45, -8.6, 4), (169.5, 0, 6.5, -8.95, 4), (172, 0, 6.0, -8.5, 4),
                 (174, 0, 4.4, -6.6, 4), (175, 0, 2.2, -3.5, 3)], 2.12), 1.2)
-    f.put(limb((4.9, .4, 160.1), (1.9, -6.8, 157.2), .7, .95), 2.0)                     # jaw
+    f.put(limb((4.8, -1.5, 160.0), (2.0, -6.9, 157.6), .8, .8), 2.8)                     # jaw
     f.put(ball((0, -8.7, 157.4), (1.8, 1.15, 1.1)), 1.5)                                # chin
-    f.put(ball((4.4, -5.7, 163.9), (1.9, 1.75, 1.5)), 2.6)                               # cheek bones
+    f.put(ball((4.6, -5.7, 165.0), (1.8, 1.7, 1.05)), 1.8)                               # cheek bones, and the hollow under them
+    f.put(ball((6.3, -5.2, 161.9), (1.0, 2.0, 1.3)), 1.8, cut=True)
     f.put(muscle((1.2, -8.55, 168.5), (5.2, -6.5, 169.2), .75, .62, (0, 1, 0)), 1.6)     # brow
     # the hollows the eyes sit in
     f.put(ball(EYE + (-.1, -2.15, .15), (2.15, 1.35, 1.05)), 1.5, cut=True)
     f.put(ball((1.55, -9.75, 166.7), (.6, .8, 1.1)), 1.1, cut=True)
     # nose
-    f.put(limb((0, -8.55, 167.8), (0, -10.15, 164.0), .58, .68), 1.6)
-    f.put(ball((0, -10.4, 163.8), (.80, .74, .66)), .8)
-    f.put(ball((1.02, -9.45, 163.2), (.58, .82, .5)), .6)
+    f.put(limb((0, -8.55, 167.8), (0, -10.4, 163.7), .62, .74), 1.6)
+    f.put(ball((0, -10.62, 163.4), (.82, .78, .66)), .9)
+    f.put(ball((1.10, -9.6, 163.2), (.60, .9, .5)), .75)
     # mouth
-    f.put(ball((0, -8.65, 160.4), (2.9, 1.2, 1.9)), 1.4)
-    f.put(ball((0, -10.65, 161.9), (.3, .45, .6)), .7, cut=True)
+    f.put(ball((0, -8.95, 160.4), (2.9, 1.25, 1.9)), 1.6)
+    f.put(ball((0, -10.85, 162.0), (.3, .4, .45)), .6, cut=True)
     f.put(ball((0, -10.4, 159.05), (1.4, .6, .3)), .9, cut=True)
     # ear
     f.put(ball((6.7, 1.7, 164.2), (.55, 1.45, 2.6), [[.94, .3, 0], [-.3, .94, .15], [0, -.15, .98]]), .7)
@@ -132,9 +143,14 @@ def head(f):
 def lids(f):
     """What has to stay sharp after the softening: the eyelids and the slot between them, the nostrils, the line of the mouth."""
     c = EYE
-    f.put(muscle((.45, -9.85, 160.98), (2.25, -8.95, 160.25), .30, .42, (0, 1, 0), 1.25), .4)
-    f.put(muscle((0, -9.78, 160.08), (1.6, -9.1, 160.08), .52, .6, (0, 1, 0), 1.25), .45)
-    f.put(ball((0, -10.55, 161.45), (.28, .3, .35)), .4, cut=True)
+    ys = np.arange(-12, -7, .02)
+
+    def skin_at(ax, z, deep=0.0):      # the spot on her skin right behind (ax, z), or a little under it
+        v = f.at(np.stack([np.full(len(ys), ax), ys, np.full(len(ys), z)], 1))
+        return np.array([ax, ys[np.argmax(v < 0)] + deep, z])
+    f.put(muscle(skin_at(.45, 161.05, .22), skin_at(2.2, 160.4, .30), .28, .34, (0, 1, 0), 1.25), .4)
+    f.put(muscle(skin_at(0, 160.24, .34), skin_at(1.45, 160.22, .40), .42, .46, (0, 1, 0), 1.25), .45)
+    f.put(ball(skin_at(0, 161.55, -.12), (.26, .26, .3)), .4, cut=True)
     f.put(ball(c, EYE_R + .17), .45)
 
     wide, high, low, slant = EYE_SLOT
@@ -151,10 +167,10 @@ def lids(f):
         u, v = i / 4 - 1, (i + 1) / 4 - 1
         q = [np.array((t * 1.5, -np.sqrt(max((EYE_R + .2) ** 2 - (t * .95) ** 2 - .75, .1)), .84 - .46 * abs(t) ** 2.2 + slant * t)) for t in (u, v)]
         f.put(limb(c + q[0], c + q[1], .07, .07), .3, cut=True)
-    f.put(ball((.5, -10.05, 162.95), (.24, .48, .25)), .25, cut=True)
-    line = [np.array((x, y, mouth_line(x))) for x, y in ((0, -10.5), (.9, -10.32), (1.7, -9.85), (2.4, -9.25))]
+    f.put(ball((.70, -10.2, 162.86), (.24, .45, .15)), .25, cut=True)
+    line = [skin_at(x, mouth_line(x), .02) for x in (0, .5, 1.0, 1.5, 2.0, 2.4)]
     for a, b in zip(line, line[1:]):
-        f.put(limb(a, b, .09, .08), .25, cut=True)
+        f.put(limb(a, b, .09, .07), .3, cut=True)
 
 
 def soften(f):
@@ -169,6 +185,59 @@ def soften(f):
     f.v = (f.v * (1 - trunk - face) + big * trunk + small * face).astype(np.float32)
 
 
+def outline(f):
+    """The sculpt's own outline, the way FRONT and PROFILE give the sheet's: (angles, distances), (heights, how far forward)."""
+    from scipy.ndimage import gaussian_filter1d, map_coordinates
+    inside = f.v < 0
+    ys, zs = f.lo[1] + np.arange(f.v.shape[1]) * f.step, f.lo[2] + np.arange(f.v.shape[2]) * f.step
+    first = inside.argmax(1)
+    some = inside.any(1)
+    before = np.take_along_axis(f.v, np.maximum(first - 1, 0)[:, None], 1)[:, 0]
+    at = np.take_along_axis(f.v, first[:, None], 1)[:, 0]
+    near = np.where(some, ys[first] - f.step * at / np.minimum(at - before, -1e-6), 20.0)       # how near each spot is, seen from the front
+    ang = np.arange(0, 121, 2.0)
+    r = np.arange(5.0, 9.0, .05)
+    a = np.radians(ang)[:, None]
+    d = map_coordinates(near, [(np.sin(a) * r - f.lo[0]) / f.step, (MIDDLE - np.cos(a) * r - f.lo[2]) / f.step], order=1, mode='nearest')
+    edge = r[np.argmax(np.gradient(np.clip(d, -12, 1), axis=1), axis=1)]
+    side = r[np.argmax(d > -.3, axis=1)]        # (up at the cheeks: where the face ends and not the ear behind it)
+    edge = np.where(ang > 62, side, edge)
+    return (ang, gaussian_filter1d(edge, 1.5)), (zs, near[int(round(-f.lo[0] / f.step))])
+
+
+def trace(f):
+    """Pulls the head onto the outlines traced from the sheet. What lies well inside the face (eyes, mouth) stays where it is."""
+    from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates
+    ramp = lambda t, a, b: (lambda q: q * q * (3 - 2 * q))(np.clip((t - a) / (b - a), 0, 1))
+    x, y, z = np.broadcast_arrays(*f.points())
+    ax = np.abs(x)
+    ang, r = np.degrees(np.arctan2(ax, MIDDLE - z)), np.hypot(ax, z - MIDDLE)
+    want = np.interp(ang, *np.array(FRONT).T)
+    for turn in range(5):
+        if turn == 3:       # the pulling must leave no creases along the jaw and cheek
+            w = ramp(r / want, .55, .8) * ramp(z, 154, 156) * np.maximum(ramp(z, 164.5, 161.5), ramp(ax, 4.9, 5.6) * ramp(z, 169, 166.5)) * ramp(y, 1.5, -.5)
+            f.v = (f.v * (1 - w) + gaussian_filter(f.v, .45 / f.step) * w).astype(np.float32)
+        (a, have), _ = outline(f)
+        k = np.interp(a, *np.array(FRONT).T)
+        k = np.where(a <= 112, have / k, 1) - 1
+        k[a > 112] = k[a <= 112][-1]
+        k = np.interp(ang, a, gaussian_filter1d(k, 2)) * ramp(ang, 175, 115)
+        neck = ramp(y, -5.5, -2.5) * ramp(ang, 52, 40)
+        w = ramp(r / want, .60, .97) * ramp(z, 153.6, 155.2) * (1 - neck)
+        q = 1 + k * w
+        f.v = map_coordinates(f.v, [(x * q - f.lo[0]) / f.step, (y - f.lo[1]) / f.step, (MIDDLE + (z - MIDDLE) * q - f.lo[2]) / f.step], order=1, mode='nearest').astype(np.float32)
+        _, (zs, have) = outline(f)
+        off = np.interp(zs, *np.array(PROFILE).T) - have
+        off *= ramp(zs, 155.6, 156.1) * ramp(zs, 175.5, 171)
+        off = np.clip(off, -2.2, 1)
+        high = ramp(zs, 168.0, 169.5)       # (between the two lie the eyes, which stay)
+        broad = (gaussian_filter1d(off, .8 / f.step) * (1 - high) + off * high) * (1 - ramp(zs, 164.3, 165.3) * (1 - high))
+        fine = off - broad
+        fade = ramp(y, -2.0, -7.0)
+        far = fade * (np.interp(z, zs, broad) * ramp(ax, 5.5, 1.5) + np.interp(z, zs, fine) * np.exp(-(ax / 1.15) ** 2))
+        f.v = map_coordinates(f.v, [(x - f.lo[0]) / f.step, (y - far - f.lo[1]) / f.step, (z - f.lo[2]) / f.step], order=1, mode='nearest').astype(np.float32)
+
+
 NECK = 153.0    # the head is sculpted finer than the rest, and the two meet on this level
 
 
@@ -181,6 +250,8 @@ def sculpt(fine=False):
     head(f)
     neck(f)
     soften(f)
+    if fine:
+        trace(f)
     lids(f)
     return f
 
