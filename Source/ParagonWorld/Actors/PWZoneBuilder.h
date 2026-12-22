@@ -183,6 +183,12 @@ public:
 	int32 GetPlantCount() const { return Plants; }
 	int32 GetTrailStoneCount() const { return TrailStones; }
 	int32 GetCairnCount() const { return Cairns; }
+	/** What was built from the camp, village and windmill packs (none of it without them). */
+	int32 GetTentCount() const { return Tents; }
+	int32 GetHouseCount() const { return Houses; }
+	int32 GetMillCount() const { return Mills; }
+	int32 GetPoolCount() const { return Pools; }
+	int32 GetMountainCount() const { return Mountains; }
 
 private:
 	void Dress();
@@ -190,6 +196,11 @@ private:
 	int32 Plants = 0;
 	int32 TrailStones = 0;
 	int32 Cairns = 0;
+	int32 Tents = 0;
+	int32 Houses = 0;
+	int32 Mills = 0;
+	int32 Pools = 0;
+	int32 Mountains = 0;
 };
 
 /** A stop on the line: stand at it and press E to travel to where it leads. */

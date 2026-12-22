@@ -8501,6 +8501,12 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 			Check(Canyon->GetRockCount() >= 300 && Canyon->GetPlantCount() >= 300, FString::Printf(TEXT("the canyon's own country is laid out (%d rocks, %d plants)"), Canyon->GetRockCount(), Canyon->GetPlantCount()));
 			Check(Canyon->GetTrailStoneCount() >= 1000 && Canyon->GetCairnCount() >= 6, FString::Printf(TEXT("trails of stones run between its neighbourhoods (%d stones, %d cairns)"), Canyon->GetTrailStoneCount(), Canyon->GetCairnCount()));
 			Check(Levelled >= 10 && Hoods >= 6, FString::Printf(TEXT("with %d camps of a set level in %d neighbourhoods"), Levelled, Hoods));
+			// (Built from three more packs, and none of it there without them: the country then stands as rock and scrub.)
+			const bool bCampPack = FPackageName::DoesPackageExist(TEXT("/Game/Cave_Camp/Meshes/Props_02/SM_tent_01"));
+			const bool bTownPack = FPackageName::DoesPackageExist(TEXT("/Game/Forest_village/Meshes/Kit/SM_round_house02"));
+			Check(Canyon->GetPlantCount() >= 6000 && Canyon->GetMountainCount() >= 20, FString::Printf(TEXT("the country is covered in scrub and walled by far cliffs (%d plants, %d far cliffs)"), Canyon->GetPlantCount(), Canyon->GetMountainCount()));
+			Check(!bCampPack || Canyon->GetTentCount() >= 30, FString::Printf(TEXT("its camps have tents (%d tents, camp pack %s)"), Canyon->GetTentCount(), bCampPack ? TEXT("in") : TEXT("missing")));
+			Check(!bTownPack || Canyon->GetHouseCount() >= 6, FString::Printf(TEXT("and the town by the gate has houses (%d houses, village pack %s; %d mills, %d pools)"), Canyon->GetHouseCount(), bTownPack ? TEXT("in") : TEXT("missing"), Canyon->GetMillCount(), Canyon->GetPoolCount()));
 			Check(HighEnough >= 40, FString::Printf(TEXT("whose villains are of the neighbourhood's level (%d of level 20 or more)"), HighEnough));
 			Check(Resting >= 8, FString::Printf(TEXT("and the camps far from the hero stand at rest (%d at rest, %d near and awake)"), Resting, Awake));
 			const FPWZoneAnchor* Hood = Mode->FindZoneAnchor(Mode->GetCurrentHood());

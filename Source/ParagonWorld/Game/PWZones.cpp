@@ -118,9 +118,10 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 			// (A canyon's walking ground is its floor and ledges: camps closer together than in a city.)
 			if (Z.ZoneId == FName(TEXT("Canyon")))
 			{
-				// Country of our own is laid out on the level's floor, two kilometres square, with the floor's edge as the zone's.
+				// Country of our own is laid out on the level's floor south and west of the rock, about a kilometre across and
+				// walled by cliffs: small enough to fill properly. The zone ends at that wall.
 				Z.Builder = APWZoneCanyon::StaticClass();
-				Z.Bounds = FBox(FVector(-97000.f, -105500.f, -3000.f), FVector(97500.f, 95500.f, 45000.f));
+				Z.Bounds = FBox(FVector(-73000.f, -101000.f, -3000.f), FVector(63000.f, 45000.f, 45000.f));
 				Z.FlightCeiling = 40000.f;
 				// Twice the usual reach, and two more camps for the room.
 				Z.Reach = 30000.f;
