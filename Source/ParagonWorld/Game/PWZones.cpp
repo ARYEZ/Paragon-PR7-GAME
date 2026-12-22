@@ -116,7 +116,16 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 			// A city of night: the gate's daylight strength would wash the street out.
 			// (A city of night: black sky with the signs' colours in it, not a wash of blue and purple over everything.)
 			// (A canyon's walking ground is its floor and ledges: camps closer together than in a city.)
-			if (Z.ZoneId == FName(TEXT("Canyon"))) { Z.GangApart = 1800.f; }
+			if (Z.ZoneId == FName(TEXT("Canyon")))
+			{
+				// Twice the usual reach, and two more camps for the room.
+				Z.Reach = 30000.f;
+				Z.GangApart = 3000.f;
+				Z.AutoGangs = 6;
+				Z.bCampsAnywhere = true;
+				Z.GangLabels.Append({ TEXT("THE DRY FALLS"), TEXT("THE EAGLE STAIR") });
+				Z.GangTags.Append({ FName(TEXT("FirstNation")), FName(TEXT("FirstNation")) });
+			}
 			if (Z.ZoneId == FName(TEXT("LumenRow"))) { Z.GateGlow = 0.3f; Z.SkyDim = 0.5f; Z.HazeDim = 0.5f; Z.Colour = 0.7f; Z.Exposure = -1.2f; }
 		}
 

@@ -97,6 +97,9 @@ struct FPWZoneDef
 	float Reach = 15000.f;
 	/** How far apart its gang corners must be; 0 = a fifth of its reach. Less for a place of narrow walkable ground. */
 	float GangApart = 0.f;
+	/** Camps may stand on any walkable ground, not only ground a villain could walk to from the arrival spot: for
+	    broken country (ledges, mesas) that heroes cross by flying or leaping. Such a camp needs wider ground round it. */
+	bool bCampsAnywhere = false;
 	/** Where heroes arrive in a pack's level that has no start point of its own, or a poor one. */
 	bool bHasStart = false;
 	FVector Start = FVector::ZeroVector;

@@ -1358,6 +1358,17 @@ bool APWZoneMapBuilder::Build(const FPWZoneDef& Def)
 	// A pack's showcase level is shipped without its lighting built; the engine says so in red on every frame.
 	GAreScreenMessagesEnabled = false;
 	UE_LOG(LogParagonWorld, Display, TEXT("Zone %s: level start at %s, own sun %d"), *Def.ZoneId.ToString(), *Arrival.ToCompactString(), bSun ? 1 : 0);
+	{
+		// How much ground the level has, for choosing a zone's reach (sky domes and far backdrops left out).
+		FBox Ground(ForceInit);
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			const FBox Box = It->GetComponentsBoundingBox(false);
+			if (Box.IsValid && Box.GetSize().GetMax() < 300000.f && FMath::Abs(Box.GetCenter().Z - Arrival.Z) < 20000.f) { Ground += Box; }
+		}
+		UE_LOG(LogParagonWorld, Display, TEXT("Zone %s: the level's ground spans %.0f by %.0f m, the arrival spot %.0f and %.0f m from its west and south edges"), *Def.ZoneId.ToString(),
+			Ground.GetSize().X / 100.f, Ground.GetSize().Y / 100.f, (Arrival.X - Ground.Min.X) / 100.f, (Arrival.Y - Ground.Min.Y) / 100.f);
+	}
 	bBuilt = true;
 	return true;
 }
@@ -1371,7 +1382,9 @@ bool APWZoneMapBuilder::Settle(const FPWZoneDef& Def, float Waited)
 	for (int32 Try = 0; Nav && Try < 400 && Corners.Num() < Def.AutoGangs; ++Try)
 	{
 		FNavLocation Spot;
-		if (!Nav->GetRandomReachablePointInRadius(Arrival, Def.Reach * 0.95f, Spot))
+		// (Every other try anywhere, where the zone allows it: the rest still prefer ground joined to the arrival spot.)
+		const bool bAnywhere = Def.bCampsAnywhere && (Try % 2) == 1;
+		if (bAnywhere ? !Nav->GetRandomPointInNavigableRadius(Arrival, Def.Reach * 0.95f, Spot) : !Nav->GetRandomReachablePointInRadius(Arrival, Def.Reach * 0.95f, Spot))
 		{
 			continue;
 		}
@@ -1382,6 +1395,22 @@ bool APWZoneMapBuilder::Settle(const FPWZoneDef& Def, float Waited)
 		{
 			FNavLocation Near;
 			bGood = Nav->ProjectPointToNavigation(Spot.Location + FRotator(0.f, Side * 90.f, 0.f).RotateVector(FVector(280.f, 0.f, 0.f)), Near, FVector(80.f, 80.f, 150.f));
+		}
+		// Ground on its own has to be a proper shelf: six metres of it every way, under open sky.
+		for (int32 Side = 0; bGood && bAnywhere && Side < 8; ++Side)
+		{
+			FNavLocation Near;
+			bGood = Nav->ProjectPointToNavigation(Spot.Location + FRotator(0.f, Side * 45.f, 0.f).RotateVector(FVector(600.f, 0.f, 0.f)), Near, FVector(100.f, 100.f, 200.f));
+		}
+		FVector Under;
+		bGood = bGood && (!bAnywhere || GroundUnder(Spot.Location, Under));
+		if (bGood && bAnywhere)
+		{
+			// (Under an overhang or inside a rock is walkable ground too, and no place for a camp.)
+			FHitResult Roof;
+			FCollisionObjectQueryParams Solid;
+			Solid.AddObjectTypesToQuery(ECC_WorldStatic);
+			bGood = !GetWorld()->LineTraceSingleByObjectType(Roof, Spot.Location + FVector(0.f, 0.f, 150.f), Spot.Location + FVector(0.f, 0.f, 20000.f), Solid);
 		}
 		if (bGood) { Corners.Add(Spot.Location); }
 	}

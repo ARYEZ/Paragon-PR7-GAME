@@ -8534,7 +8534,11 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 			if (!Mode || !Hero() || !Mode->FindZoneAnchor(FName(*FString::Printf(TEXT("Corner%d"), i + 1)))) { return; }
 			extern ENGINE_API float GAverageFPS;
 			Note(FString::Printf(TEXT("LOOK corner %d frame rate %.0f, hero at height %.0f"), i + 1, GAverageFPS, Hero()->GetActorLocation().Z));
-			Check(!Hero()->IsDead() && Hero()->GetCharacterMovement() && !Hero()->GetCharacterMovement()->IsFalling(), FString::Printf(TEXT("corner %d has ground to stand on"), i + 1));
+			// (Solid ground close under the feet: a hero knocked off them for a moment by the camp is still on ground.)
+			FHitResult Floor;
+			const FVector Feet = Hero()->GetActorLocation() - FVector(0.f, 0.f, Hero()->GetSimpleCollisionHalfHeight());
+			const bool bFloor = GetWorld()->LineTraceSingleByChannel(Floor, Feet + FVector(0.f, 0.f, 50.f), Feet - FVector(0.f, 0.f, 250.f), ECC_Visibility, FCollisionQueryParams(NAME_None, false, Hero()));
+			Check(!Hero()->IsDead() && bFloor, FString::Printf(TEXT("corner %d has ground to stand on"), i + 1));
 			Shot(FString::Printf(TEXT("L_2_corner%d"), i + 1));
 		});
 	}
@@ -9126,7 +9130,7 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			const FPWZoneDef* Canyon = UPWZoneSubsystem::Find(FName(TEXT("Canyon")));
 			int32 NationCamps = 0;
 			for (int32 i = 0; Canyon && i < Canyon->GangTags.Num(); ++i) { NationCamps += Canyon->GangTags[i] == FName(TEXT("FirstNation")) ? 1 : 0; }
-			Check(Canyon && Canyon->RequiredPacks.Num() == 1 && Mode->FindZoneAnchor(FName(TEXT("PlatformCanyon"))) && Canyon->AutoGangs == 4 && NationCamps == 4,
+			Check(Canyon && Canyon->RequiredPacks.Num() == 1 && Mode->FindZoneAnchor(FName(TEXT("PlatformCanyon"))) && Canyon->AutoGangs >= 4 && NationCamps == Canyon->AutoGangs,
 				FString::Printf(TEXT("Thornwind Canyon is on the line from its own platform, and its %d camps are the First Nation's"), NationCamps));
 			{
 				// A camp's leader is of the First Nation too, with the axe's blow, and they bring no artillery.
