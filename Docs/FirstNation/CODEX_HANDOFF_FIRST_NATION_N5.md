@@ -94,7 +94,7 @@ has a hand close-up view (`at-hand_r`).
 | Colours | dusk blue cloth, ochre sash, ochre markings | dark red tunic, charcoal trousers, bone trim, charcoal markings |
 | Role | stands off at 15 m and shoots (9 damage, every 2.8 s) | closes in and chops (11 damage, knocks back) |
 | Health at level 1 | 55 | 98 |
-| Animations | Mixamo "Pro Longbow Pack" fitted to her body (`Tools/import_mixamo.py`, target `N5F`): bow idle, run, draw then release as one 1.73 s attack, two flinches, two falls; fingers are the maker's | older pack's two-axe idle, run, three attacks, flinches and falls |
+| Animations | Mixamo "Pro Longbow Pack" fitted to her body (`Tools/import_mixamo.py`, target `N5F`): bow idle, run, draw then release as one 1.73 s attack, two flinches, two falls; fingers are the maker's | Mixamo "Pro Melee Axe Pack" fitted to his body (target `N5M`): idle, run, five swings each cut so its blow lands 0.5 s in (the game's `HitDelay`), four flinches; the two falls are still the older pack's; fingers are the maker's |
 
 "Heavier armor" for the male is the heaviest thing the pack has (a layered tunic with a bone chest piece and
 gauntlets): the packs contain no plate or hide armour for him.
@@ -134,7 +134,7 @@ Look studio, 1920x1080 window, every warrior on screen and running, RTX 5060 Ti 
 - The archer's draw and release are real motion now (Mixamo), and the arrow leaves when the draw ends
   (`LooseDelay` 1.03 s in `UPWAbility_NationArrow`). The bowstring and an arrow in her fingers move with the shot: animations of the bow and the arrow themselves, made from her shot by `Tools/make_first_nation.py` (`make_bow_parts`) and played by `Core/PWHeldMesh` (`ActionAnim` of an attachment). The Mixamo files are licensed downloads kept in `MixamoDownloads/` and
   `Content/Mixamo/`, both off GitHub; without them her animations are simply not made.
-- All his axe moves still come from the older packs.
+- His two falls still come from the older packs (the Mixamo axe set has none).
 - The pack's own animation blueprints, IK rigs and control rigs are not used (the game plays single animations).
   Nothing from the vendor's demo input setup was imported.
 - Lower-detail versions were not made.

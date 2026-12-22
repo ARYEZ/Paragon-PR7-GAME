@@ -195,7 +195,7 @@ if ONLY in ('', 'anims'):
 # The archer moves by the Mixamo longbow set (Tools/import_mixamo.py fits it to her body), which holds the bow in the
 # LEFT hand and draws with the right: for her the maker's two hands are swapped over, each onto the other side.
 # ---------------------------------------------------------------------------------------------------------------
-MIXAMO = '/Game/Mixamo/N5F/A_%s_N5F'
+MIXAMO = '/Game/Mixamo/N5%s/A_%s_N5%s'
 SHAPES = {  # name: (the maker's pose, seconds into it, which hand of it)
     'bow': ('Anim_FWV_Pose_02', 0.6, 'r'),
     'string': ('Anim_FWV_Pose_02', 0.6, 'l'),
@@ -208,7 +208,18 @@ ARCHER = [
     ('Anim_FN_BowHit1', ['BowHitFront'], False), ('Anim_FN_BowHit2', ['BowHitHead'], False),
     ('Anim_FN_BowFall1', ['BowDeathBack'], False), ('Anim_FN_BowFall2', ['BowDeathFront'], False),
 ]
-# The axe fighter: animations fitted from the older pack, right hand on the haft
+# The axe fighter moves by the Mixamo melee axe set, axe in the right hand as the maker holds his spear. That set has
+# no falls: those stay the older pack's. Its swings take a second to wind up and another to stand down; the game lands
+# an axe blow HIT_AT seconds after the swing begins (HitDelay of UPWAbility_NationAxe), so each swing ('swing' below)
+# is cut to begin that long before its fastest moment and to end AFTER_HIT seconds after it.
+HIT_AT, AFTER_HIT = 0.5, 0.75
+BREAKER = [
+    ('Anim_FN_AxeIdle', ['AxeIdle'], False), ('Anim_FN_AxeRun', ['AxeRun'], True),
+    ('Anim_FN_AxeDown', ['AxeDown'], 'swing'), ('Anim_FN_AxeSide', ['AxeSide'], 'swing'), ('Anim_FN_AxeBackhand', ['AxeBackhand'], 'swing'),
+    ('Anim_FN_AxeSpin', ['AxeSpin'], 'swing'), ('Anim_FN_AxeCombo3', ['AxeCombo3'], 'swing'),
+    ('Anim_FN_AxeHit1', ['AxeHitLeft'], False), ('Anim_FN_AxeHit2', ['AxeHitRight'], False),
+    ('Anim_FN_AxeHit3', ['AxeHitGut'], False), ('Anim_FN_AxeHit4', ['AxeHitBlock'], False), ('Anim_FN_AxeCry', ['AxeCry'], False),
+]
 GRIPS = {
     # (The longbow set has only two flinches, and a villain has four: the other two are the older pack's, bow in the left hand.)
     'F': [(name, {'l': 'bow', 'r': 'rest'}) for name in ('Anim_DAxe_Dame1', 'Anim_DAxe_Dame2')],
@@ -216,6 +227,10 @@ GRIPS = {
         'Anim_DAxe_Idle', 'Anim_DAxe_Run', 'Anim_DAxe_Attack1', 'Anim_DAxe_Attack3', 'Anim_DAxe_ShortAttack2',
         'Anim_DAxe_Dame1', 'Anim_DAxe_Dame2', 'Anim_SpearDame_01', 'Anim_SpearDame_02', 'Anim_SpearDeath', 'Anim_DP_Death')],
 }
+
+
+def keys_of(ctrl, bone, poses):
+    ctrl.set_bone_track_keys(bone, [x.translation for x in poses], [x.rotation for x in poses], [x.scale3d for x in poses], False)
 
 
 def frame_at(anim, seconds):
@@ -329,6 +344,24 @@ def join(out, parts):
     return [sum(counts[:i]) / rate for i in range(len(parts))]
 
 
+def cut_to_swing(out, anim):
+    """Makes out the part of anim around its blow: the moment the weapon hand moves fastest. Returns that moment."""
+    lib = u.AnimationLibrary
+    frames = lib.get_num_frames(anim)
+    rate = frames / max(anim.get_play_length(), 0.001)
+    at = [in_body(anim, 'hand_r', k).translation for k in range(frames + 1)]
+    blow = max(range(1, frames), key=lambda k: (at[k + 1] - at[k - 1]).length())
+    first = max(0, blow - int(round(HIT_AT * rate)))
+    last = min(frames, blow + int(round(AFTER_HIT * rate)))
+    ctrl = out.controller
+    ctrl.open_bracket(u.Text('swing'), False)
+    for bone in [str(n) for n in lib.get_animation_track_names(anim)]:
+        keys_of(ctrl, bone, [lib.get_bone_pose_for_frame(anim, bone, k, False) for k in range(first, last + 1)] + [lib.get_bone_pose_for_frame(anim, bone, last, False)] * (frames - (last - first)))
+    ctrl.set_number_of_frames(u.FrameNumber(last - first), False)
+    ctrl.close_bracket(False)
+    return blow / rate, (blow - first) / rate
+
+
 def on_the_spot(anim):
     """A run that travels is held where it starts: the game moves her, the animation only steps."""
     keys = u.AnimationLibrary.get_num_frames(anim) + 1
@@ -350,24 +383,29 @@ def smooth(x):
     return x * x * (3 - 2 * x)
 
 
-def make_archer():
-    rest = find(N5, IDLES['F'], 'AnimSequence')
+def make_mixamo(letter, roster):
+    rest = find(N5, IDLES[letter], 'AnimSequence')
     if not rest:
         return
-    bow_hand = hand_shape('bow', 'l', rest)
-    string_hand = hand_shape('string', 'r', rest)
-    open_hand = hand_shape('rest', 'r', rest)
-    for name, sources, still in ARCHER:
-        parts = [u.load_asset(MIXAMO % source) for source in sources]
+    if letter == 'F':
+        bow_hand = hand_shape('bow', 'l', rest)
+        string_hand = hand_shape('string', 'r', rest)
+        open_hand = hand_shape('rest', 'r', rest)
+    else:
+        bow_hand, string_hand, open_hand = hand_shape('haft', 'r', rest), {}, hand_shape('rest', 'l', rest)
+    for name, sources, still in roster:
+        parts = [u.load_asset(MIXAMO % (letter, source, letter)) for source in sources]
         if not all(parts):
             say('no Mixamo %s on this PC (Tools/import_mixamo.py): %s not made' % ('+'.join(sources), name))
             continue
-        out = fresh_copy(parts[0].get_path_name().split('.')[0], '%s/Animations/F/%s_Grip_F' % (ROOT, name))
+        out = fresh_copy(parts[0].get_path_name().split('.')[0], '%s/Animations/%s/%s_Grip_%s' % (ROOT, letter, name, letter))
         note = ''
         starts = [0.0]
         if len(parts) > 1:
             starts = join(out, parts)
-        if still:
+        if still == 'swing':
+            note += ', cut round its blow at %.2fs: the blow now lands at %.2fs' % cut_to_swing(out, parts[0])
+        elif still:
             note += ', held on the spot (it travelled %.0f cm)' % on_the_spot(out)
         keys = u.AnimationLibrary.get_num_frames(out) + 1
         shapes = dict(bow_hand)
@@ -383,7 +421,7 @@ def make_archer():
             shapes.update(open_hand)
         done = set_hands(out, shapes, keys)
         eal.save_loaded_asset(out)
-        say('%s_Grip_F: %.2fs from Mixamo %s, %d of %d finger bones set%s' % (name, out.get_play_length(), '+'.join(sources), done, len(shapes), note))
+        say('%s_Grip_%s: %.2fs from Mixamo %s, %d of %d finger bones set%s' % (name, letter, out.get_play_length(), '+'.join(sources), done, len(shapes), note))
     eal.save_directory(ROOT)
 
 
@@ -398,10 +436,6 @@ STRING_REST, STRING_FULL = -9.5, -65.0  # his bowrope, along the bow's Y, at res
 ARROW_ON_BOW = u.Vector(0.26, 0.0, 0.50)  # where his blueprint's arrow crosses the grip
 TWANG = (9.0, -5.0, 3.0, -1.5, 0.5)  # the string after the fingers open: cm past rest, a frame each
 GONE = 0.001
-
-
-def keys_of(ctrl, bone, poses):
-    ctrl.set_bone_track_keys(bone, [x.translation for x in poses], [x.rotation for x in poses], [x.scale3d for x in poses], False)
 
 
 def make_bow_parts():
@@ -497,7 +531,8 @@ def make_bow_parts():
 
 def make_grips():
     report_holds()
-    make_archer()
+    make_mixamo('F', ARCHER)
+    make_mixamo('M', BREAKER)
     make_bow_parts()
     for letter, target_name in TARGETS:
         rest = find(N5, IDLES[letter], 'AnimSequence')

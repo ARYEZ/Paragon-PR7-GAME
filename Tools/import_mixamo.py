@@ -15,6 +15,7 @@ TARGETS = [
     ('Ariana', '/Game/ArianaCharacter/Meshes/Characters/Combines/SK_Ariana_A'),
     # (The First Nation's women: Tools/make_first_nation.py gives these copies the pack maker's hands.)
     ('N5F', '/Game/QuangPhan/N5_FemaleWildlandVanguard/Meshes/Combines/SK_Linhi_A'),
+    ('N5M', '/Game/QuangPhan/N5_MWV/Meshes/Combines/SK_Kasqir_A'),
 ]
 eal = u.EditorAssetLibrary
 tools = u.AssetToolsHelpers.get_asset_tools()

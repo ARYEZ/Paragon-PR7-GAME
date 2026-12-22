@@ -225,10 +225,10 @@ def breaker():
                 colors=colors, scalars=scalars, morphs=[('browDownLeft', 0.6), ('browDownRight', 0.6), ('noseSneerLeft', 0.25), ('noseSneerRight', 0.25), ('mouthPressLeft', 0.4), ('mouthPressRight', 0.4)])
     extra = ','.join([
         'Scale=1.06',
-        'IdleAnim="%s"' % anim('M', 'Anim_DAxe_Idle'), 'MoveAnim="%s"' % anim('M', 'Anim_DAxe_Run'),
-        'AttackAnim="%s"' % anim('M', 'Anim_DAxe_Attack1'),
-        anims('AttackAnims', 'M', ['Anim_DAxe_Attack1', 'Anim_DAxe_Attack3', 'Anim_DAxe_ShortAttack2']),
-        anims('HitAnims', 'M', ['Anim_DAxe_Dame1', 'Anim_DAxe_Dame2', 'Anim_SpearDame_01', 'Anim_SpearDame_02']),
+        'IdleAnim="%s"' % anim('M', 'Anim_FN_AxeIdle'), 'MoveAnim="%s"' % anim('M', 'Anim_FN_AxeRun'),
+        'AttackAnim="%s"' % anim('M', 'Anim_FN_AxeDown'),
+        anims('AttackAnims', 'M', ['Anim_FN_AxeDown', 'Anim_FN_AxeSide', 'Anim_FN_AxeBackhand', 'Anim_FN_AxeSpin', 'Anim_FN_AxeCombo3']),
+        anims('HitAnims', 'M', ['Anim_FN_AxeHit1', 'Anim_FN_AxeHit2', 'Anim_FN_AxeHit3', 'Anim_FN_AxeHit4']),
         anims('DeathAnims', 'M', ['Anim_SpearDeath', 'Anim_DP_Death']),
         'DeathAnim="%s"' % anim('M', 'Anim_SpearDeath')])
     return dict(Name='Ironroot Breaker', Kind='FirstNationMelee', HalfHeight=96, Health=1.15, Speed=0.95, Visual=look[:-1] + ',' + extra + ')')
