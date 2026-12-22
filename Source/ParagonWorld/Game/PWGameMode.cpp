@@ -3550,7 +3550,7 @@ void APWGameMode::SpawnZoneGangs()
 		if (Spot.Kind == EPWAnchorKind::GangSpot)
 		{
 			// A street corner like the city's: the gang comes back after a while, and contacts send heroes after it.
-			const EPWFaction Gang = Spot.Tag == FName(TEXT("Gilt")) ? EPWFaction::Gilt : Spot.Tag == FName(TEXT("Hollow")) ? EPWFaction::Hollow : EPWFaction::Scrap;
+			const EPWFaction Gang = Spot.Tag == FName(TEXT("Gilt")) ? EPWFaction::Gilt : Spot.Tag == FName(TEXT("Hollow")) ? EPWFaction::Hollow : Spot.Tag == FName(TEXT("FirstNation")) ? EPWFaction::FirstNation : EPWFaction::Scrap;
 			const FTransform At(Spot.Facing, Spot.Location + FVector(0.f, 0.f, 20.f));
 			if (APWEnemySpawnGroup* Group = GetWorld()->SpawnActorDeferred<APWEnemySpawnGroup>(APWEnemySpawnGroup::StaticClass(), At, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
 			{

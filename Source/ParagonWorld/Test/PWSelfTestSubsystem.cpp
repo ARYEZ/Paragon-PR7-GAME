@@ -9122,6 +9122,24 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			Check(Lines >= 1 && Wrong == 0, FString::Printf(TEXT("the junction has a stop for each place installed here and none for the rest (%d lines)"), Lines));
 			const FPWZoneDef* Spire = UPWZoneSubsystem::Find(FName(TEXT("Aurelis")));
 			Check(Spire && Spire->RequiredPacks.Num() == 1 && Mode->FindZoneAnchor(FName(TEXT("PlatformSpire"))), TEXT("Aurelis Spire is on the line from its own platform"));
+			// The First Nation's canyon: its own platform, and every camp in it theirs.
+			const FPWZoneDef* Canyon = UPWZoneSubsystem::Find(FName(TEXT("Canyon")));
+			int32 NationCamps = 0;
+			for (int32 i = 0; Canyon && i < Canyon->GangTags.Num(); ++i) { NationCamps += Canyon->GangTags[i] == FName(TEXT("FirstNation")) ? 1 : 0; }
+			Check(Canyon && Canyon->RequiredPacks.Num() == 1 && Mode->FindZoneAnchor(FName(TEXT("PlatformCanyon"))) && Canyon->AutoGangs == 4 && NationCamps == 4,
+				FString::Printf(TEXT("Thornwind Canyon is on the line from its own platform, and its %d camps are the First Nation's"), NationCamps));
+			{
+				// A camp's leader is of the First Nation too, with the axe's blow, and they bring no artillery.
+				const FTransform At(FRotator::ZeroRotator, Hero()->GetActorLocation() + FVector(0.f, 0.f, 3000.f));
+				if (APWEnemyCharacter* Leader = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+				{
+					Leader->SetupEnemy(EPWEnemyRank::Lieutenant, 20, nullptr, FText::GetEmpty(), EPWFaction::FirstNation);
+					Leader->FinishSpawning(At);
+					Check(Leader->GetFaction() == EPWFaction::FirstNation && Leader->GetMaxHealth() > 0.f && !Leader->GetCharacterName().ToString().Contains(TEXT("Scrap")),
+						FString::Printf(TEXT("a First Nation camp is led by one of its own (%s, health %.0f)"), *Leader->GetCharacterName().ToString(), Leader->GetMaxHealth()));
+					Leader->Destroy();
+				}
+			}
 			// With the Ice Lands pack installed: a side trip to a zone that is a pack's own level, and back.
 			const FPWZoneDef* Cove = UPWZoneSubsystem::Find(FName(TEXT("Rimewatch")));
 			const bool bCove = Cove && Cove->RequiredPacks.Num() > 0 && UPWZoneSubsystem::HasPack(Cove->RequiredPacks[0]) && Mode->FindStop(FName(TEXT("PlatformNorth")));

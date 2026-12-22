@@ -236,6 +236,16 @@ void APWEnemyCharacter::ApplyRankDefaults()
 			BaseMaxHealth = 240.f;
 			PrimaryAttack = UPWAbility_LieutenantMelee::StaticClass();
 		}
+		if (bNation)
+		{
+			// (Its own body is a Villain Look, as for the axe and the archer.)
+			CharacterName = LOCTEXT("NationLieutenant", "First Nation Warleader");
+			BaseMaxHealth = 230.f;
+			XPReward = 75;
+			PrimaryAttack = UPWAbility_NationAxe::StaticClass();
+			AttackRange = 190.f;
+			Move->MaxWalkSpeed = 450.f;
+		}
 		if (bHollow && !Settings->HollowLieutenant.Mesh.IsNull())
 		{
 			ApplyVisual(Settings->HollowLieutenant, HollowTint);

@@ -366,6 +366,7 @@ bool APWZoneJunction::Build(const FPWZoneDef& Def)
 	Mark(FName(TEXT("PlatformTemple")), EPWAnchorKind::Station, FVector(-5000.f, -650.f, 40.f), 0.f);
 	Mark(FName(TEXT("PlatformNeon")), EPWAnchorKind::Station, FVector(-5450.f, 1650.f, 40.f), 0.f);
 	Mark(FName(TEXT("PlatformSpire")), EPWAnchorKind::Station, FVector(-5450.f, -1650.f, 40.f), 0.f);
+	Mark(FName(TEXT("PlatformCanyon")), EPWAnchorKind::Station, FVector(-5450.f, 2000.f, 40.f), 0.f);
 	Mark(FName(TEXT("Yard")), EPWAnchorKind::Recovery, FVector(-3800.f, 0.f, 0.f), 0.f);
 	Mark(FName(TEXT("Stationmaster")), EPWAnchorKind::ContactSpot, FVector(-4300.f, -500.f, 0.f), 45.f, NAME_None, TEXT("Stationmaster Odile Varn"));
 	Mark(FName(TEXT("BreachSergeant")), EPWAnchorKind::ContactSpot, FVector(-4300.f, 500.f, 0.f), -45.f, FName(TEXT("Breach")), TEXT("Sergeant Ilse Brandt"));
@@ -509,6 +510,7 @@ bool APWZoneJunction::BuildRotunda(const FPWZoneDef& Def)
 		{ TEXT("PlatformTemple"), 200.f, FLinearColor(1.f, 0.2f, 0.5f) },
 		{ TEXT("PlatformNeon"), 120.f, FLinearColor(0.62f, 0.3f, 1.f) },
 		{ TEXT("PlatformSpire"), 240.f, FLinearColor(0.15f, 0.9f, 1.f) },
+		{ TEXT("PlatformCanyon"), 100.f, FLinearColor(0.9f, 0.16f, 0.08f) },
 	};
 	for (const FRing& Ring : Rings)
 	{
@@ -718,7 +720,7 @@ bool APWZoneJunction::BuildTerminal(const FPWZoneDef& Def)
 		bool bThere = To != nullptr;
 		for (int32 p = 0; To && bThere && p < To->RequiredPacks.Num(); ++p) { bThere = UPWZoneSubsystem::HasPack(To->RequiredPacks[p]); }
 		static const TMap<FName, float> Rows = { { FName(TEXT("Platform")), 0.f }, { FName(TEXT("PlatformNorth")), 1300.f }, { FName(TEXT("PlatformSouth")), -1300.f }, { FName(TEXT("PlatformSand")), 650.f },
-			{ FName(TEXT("PlatformTemple")), -650.f }, { FName(TEXT("PlatformNeon")), 1650.f }, { FName(TEXT("PlatformSpire")), -1650.f } };
+			{ FName(TEXT("PlatformTemple")), -650.f }, { FName(TEXT("PlatformNeon")), 1650.f }, { FName(TEXT("PlatformSpire")), -1650.f }, { FName(TEXT("PlatformCanyon")), 2000.f } };
 		const float* Y = Rows.Find(Line.FromAnchor);
 		if (!bThere || !Y) { continue; }
 		GateRows.AddUnique(FMath::FloorToInt32((*Y + 6000.f) / Cell));
@@ -1365,7 +1367,7 @@ bool APWZoneMapBuilder::Settle(const FPWZoneDef& Def, float Waited)
 	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
 	// Gang corners: ground a villain can walk to from the arrival spot, well away from it and from each other.
 	TArray<FVector> Corners;
-	const float Apart = FMath::Max(2200.f, Def.Reach * 0.22f);
+	const float Apart = Def.GangApart > 0.f ? Def.GangApart : FMath::Max(2200.f, Def.Reach * 0.22f);
 	for (int32 Try = 0; Nav && Try < 400 && Corners.Num() < Def.AutoGangs; ++Try)
 	{
 		FNavLocation Spot;

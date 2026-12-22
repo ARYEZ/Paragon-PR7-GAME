@@ -255,8 +255,17 @@ def huntress():
     return dict(Name='Thornwind Huntress', Kind='FirstNationRanged', Tag='huntress', HalfHeight=90, Health=1.0, Speed=1.05, ShotDelay=1.25, Visual=visual)
 
 
+def warleader():
+    """Who leads a camp: the axe fighter's build a head taller."""
+    who = breaker()
+    assert 'Scale=1.06' in who['Visual']
+    who.update(Name='Ironroot Warleader', Kind='FirstNationLieutenant', Tag='warleader', HalfHeight=106, Health=1.0, Speed=1.0,
+               Visual=who['Visual'].replace('Scale=1.06', 'Scale=1.17'))
+    return who
+
+
 def roster():
-    return [archer(), breaker(), huntress()]
+    return [archer(), breaker(), huntress(), warleader()]
 
 
 def proto():

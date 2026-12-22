@@ -95,6 +95,8 @@ struct FPWZoneDef
 	FString BreachName;
 	/** How far from the arrival spot the zone reaches, when it has no edge of its own (centimetres). */
 	float Reach = 15000.f;
+	/** How far apart its gang corners must be; 0 = a fifth of its reach. Less for a place of narrow walkable ground. */
+	float GangApart = 0.f;
 	/** Where heroes arrive in a pack's level that has no start point of its own, or a poor one. */
 	bool bHasStart = false;
 	FVector Start = FVector::ZeroVector;

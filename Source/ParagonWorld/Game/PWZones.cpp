@@ -49,7 +49,7 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 		Junction.Arrivals.Add(FName(TEXT("PlatformNorth")));
 		Junction.Arrivals.Add(FName(TEXT("PlatformSouth")));
 		static const TCHAR* const MoreLines[][2] = { { TEXT("PlatformSand"), TEXT("Amarketh") }, { TEXT("PlatformTemple"), TEXT("Ushemra") },
-			{ TEXT("PlatformNeon"), TEXT("LumenRow") }, { TEXT("PlatformSpire"), TEXT("Aurelis") } };
+			{ TEXT("PlatformNeon"), TEXT("LumenRow") }, { TEXT("PlatformSpire"), TEXT("Aurelis") }, { TEXT("PlatformCanyon"), TEXT("Canyon") } };
 		for (const TCHAR* const* Line : MoreLines)
 		{
 			Junction.Connections.Add({ FName(Line[0]), EPWAnchorKind::Station, FName(Line[1]), FName(TEXT("Arrive")) });
@@ -89,6 +89,9 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 				{ TEXT("THE NOODLE ARCADE"), TEXT("THE SIGNAL MARKET"), TEXT("THE UNDERPASS"), TEXT("THE PAWN STACKS") }, { TEXT("Scrap"), TEXT("Gilt"), TEXT("Scrap"), TEXT("Hollow") }, TEXT("Fixer Juno Okabe") },
 			{ TEXT("Aurelis"), TEXT("New Atlantis"), TEXT("/Game/Sci_Fi_city/Maps/L_showcase_map"), TEXT("/Game/Sci_Fi_city"), TEXT("PlatformSpire"), 20, 40,
 				{ TEXT("THE TRANSIT RING"), TEXT("THE CARGO TERRACE"), TEXT("THE GARDEN DECK"), TEXT("THE UNDERDECK") }, { TEXT("Gilt"), TEXT("Scrap"), TEXT("Hollow"), TEXT("Gilt") }, TEXT("Warden Sabine Okoro") },
+			// The First Nation's own country: red rock and sand, and every camp in it is theirs.
+			{ TEXT("Canyon"), TEXT("Thornwind Canyon"), TEXT("/Game/Canyon_Desert_biome/Level/L_desert_biome"), TEXT("/Game/Canyon_Desert_biome"), TEXT("PlatformCanyon"), 18, 38,
+				{ TEXT("THE WATCH LEDGE"), TEXT("THE RED FORD"), TEXT("THE STONE ARCH"), TEXT("THE HIGH CAMP") }, { TEXT("FirstNation"), TEXT("FirstNation"), TEXT("FirstNation"), TEXT("FirstNation") }, TEXT("Ranger Odessa Pike") },
 		};
 		for (const FPackZone& P : PackZones)
 		{
@@ -112,6 +115,8 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 			Z.ContactName = P.Contact;
 			// A city of night: the gate's daylight strength would wash the street out.
 			// (A city of night: black sky with the signs' colours in it, not a wash of blue and purple over everything.)
+			// (A canyon's walking ground is its floor and ledges: camps closer together than in a city.)
+			if (Z.ZoneId == FName(TEXT("Canyon"))) { Z.GangApart = 1800.f; }
 			if (Z.ZoneId == FName(TEXT("LumenRow"))) { Z.GateGlow = 0.3f; Z.SkyDim = 0.5f; Z.HazeDim = 0.5f; Z.Colour = 0.7f; Z.Exposure = -1.2f; }
 		}
 
@@ -302,7 +307,9 @@ const TCHAR* UPWZoneSubsystem::ArtFileFor(FName ZoneId)
 		{ TEXT("City"), TEXT("T_Zone_City.png") }, { TEXT("Junction"), TEXT("T_Zone_KestrelJunction.png") },
 		{ TEXT("LumenRow"), TEXT("01-Neo-Meridian.png") }, { TEXT("Halcyon"), TEXT("02-Aeternum.png") },
 		{ TEXT("Amarketh"), TEXT("03-Kemet.png") }, { TEXT("Ushemra"), TEXT("03-Kemet.png") },
-		{ TEXT("Rimewatch"), TEXT("08-Frostfall.png") }, { TEXT("Aurelis"), TEXT("09-New-Atlantis.png") } };
+		{ TEXT("Rimewatch"), TEXT("08-Frostfall.png") }, { TEXT("Aurelis"), TEXT("09-New-Atlantis.png") },
+		// (No picture of the canyon has been made yet: the plain card with its name stands in until this file exists.)
+		{ TEXT("Canyon"), TEXT("11-Thornwind-Canyon.png") } };
 	for (const TCHAR* const* File : Files)
 	{
 		if (ZoneId == FName(File[0])) { return File[1]; }
