@@ -299,6 +299,7 @@ def build():
     h['set'] = 'Hair'
     parts.append(h)
     parts.append(piece('Earring', outfit.earring(fields['head']), 'earring', grow=.7))
+    parts.append(piece('Lashes', outfit.lashes(), 'lash', grow=.4))
     e = outfit.Piece()
     outfit.bead(e, body.EYE, body.EYE_R, (0, 1, 0), 1.0, 20, 14)
     left = piece('Eye', e.done(), 'eye')

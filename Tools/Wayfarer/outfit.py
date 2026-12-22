@@ -499,7 +499,7 @@ def part(t):
     return np.array([np.interp(t, np.linspace(0, 1, 5), p[:, k]) for k in range(3)])
 
 
-FRINGE = (2, 46, 8, 18)       # how much nearer the middle of her face the front locks fall: end and start on her left, end and start on her right (degrees)
+FRINGE = (-10, 46, 8, 18)       # how much nearer the middle of her face the front locks fall: end and start on her left, end and start on her right (degrees)
 
 
 def hair(head):
@@ -585,4 +585,22 @@ def earring(head):
     piece = Piece()
     a = np.linspace(0, 2 * np.pi, 19)
     tube(piece, np.stack([lobe - .10 + .12 * np.cos(a), 1.75 + .78 * np.sin(a), 161.7 + .78 * np.cos(a)], 1), .075, 5, caps=False)
+    return piece.done()
+
+
+def lashes():
+    """Her upper lashes, one by one: from the side they are what shades the eye."""
+    piece = Piece()
+    rng = np.random.default_rng(5)
+    wide, high, low, slant = body.EYE_SLOT
+    for sx in (1, -1):
+        for e in np.linspace(-.80, 1.0, 22):
+            e = np.clip(e + rng.normal(0, .015), -.85, 1.0)
+            d = np.array([wide * e, 0, slant * e + high * np.sqrt(max(1 - abs(e) ** 2.2, 0))])
+            d[1] = -np.sqrt((body.EYE_R + .06) ** 2 - d[0] ** 2 - d[2] ** 2)
+            out = d / np.linalg.norm(d) + np.array([.30 * e, -.10, -.02])
+            t = np.linspace(0, 1, 4)[:, None]
+            long = (.26 + .12 * (e + .8) / 1.8) * rng.uniform(.88, 1.1)
+            path = body.EYE + d + out * long * t + np.array([.05 * e, 0, .20]) * long / .3 * t ** 2 * .8
+            tube(piece, path * [sx, 1, 1], np.array([.042, .034, .022, .006]), 3, caps=False)
     return piece.done()

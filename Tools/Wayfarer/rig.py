@@ -153,7 +153,7 @@ def hang(parts, full, w):
                 if low.any():
                     r[low] = shoe(p[low])
                 r[on & ~low, index['lowerarm_' + s]] = 1
-        elif k in ('hair', 'eye', 'earring'):
+        elif k in ('hair', 'eye', 'earring', 'lash'):
             r = fixed(p, head=1.0)
         else:
             r = cloth(p)

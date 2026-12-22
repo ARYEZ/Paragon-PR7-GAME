@@ -284,8 +284,8 @@ def paint_skin(p, n, v, head):
         upper = smooth(z, top + .10, top - .08) * (z >= line) * (ax < 2.5) * front * (y < -8.4)
         lower = smooth(z, low_ - .16, low_ + .14) * (z < line) * (ax < 1.95) * front * (y < -8.4)
         lip = np.maximum(upper, lower)
-        col = mix(col, rgb(134, 68, 52), upper * .72)
-        col = mix(col, rgb(212, 136, 118), lower * .75)
+        col = mix(col, rgb(122, 58, 44), upper * .78)
+        col = mix(col, rgb(222, 142, 125), lower * .78)
         col = mix(col, rgb(92, 46, 36), smooth(np.abs(z - line), .12, .03) * smooth(ax, 2.5, 1.7) * front * .75)
         rough = rough - .06 * face - .12 * lip
         col = mix(col, rgb(70, 36, 28), smooth(np.linalg.norm(np.stack([(ax - .68) * .85, (y + 10.3) * .5, z - 163.0], 1), axis=1), .42, .10) * .42)
@@ -437,6 +437,8 @@ def paint_part(kind, p, n, cm, fields, v):
         return leather(p, rgb(84, 56, 42)) + (metal,)
     if kind in ('brass', 'earring'):
         return rgb(196, 146, 74) * (1 + .10 * noise(p, .4, 2))[:, None], .01 * noise(p, .3, 2), np.full(len(p), .36), metal + 1
+    if kind == 'lash':
+        return np.broadcast_to(rgb(34, 22, 18), (len(p), 3)), np.zeros(len(p)), np.full(len(p), .8), metal
     raise KeyError(kind)
 
 
@@ -542,7 +544,7 @@ def paint_eye(size=512):
     p = np.stack([np.cos(a).ravel() * 3, np.sin(a).ravel() * 3, r.ravel() * .6], 1)
     ray = noise(p, .35, 3).reshape(size, size)
     col = mix(np.broadcast_to(rgb(196, 184, 176), (size, size, 3)), rgb(196, 150, 138), .5 * smooth(np.abs(x), .7, 1.25))
-    iris = mix(rgb(96, 58, 34) * (1 + .3 * ray)[..., None], rgb(44, 25, 15), smooth(r, .36, .60))
+    iris = mix(rgb(76, 46, 28) * (1 + .3 * ray)[..., None], rgb(44, 25, 15), smooth(r, .36, .60))
     col = mix(col, iris, smooth(r, .64, .59))
     col = mix(col, rgb(10, 8, 8), smooth(r, .25, .21))
     col = mix(col, rgb(255, 255, 255), .55 * smooth(np.hypot(x - .17, y - .16), .09, .04))
