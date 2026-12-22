@@ -930,6 +930,10 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Animation")
 	TMap<FName, TSoftObjectPtr<UAnimMontage>> PowerMontages;
 
+	/** Optional Niagara accents for Arclight. The drawn powers work independently of these systems. */
+	UPROPERTY(Config, EditAnywhere, Category = "Arclight")
+	TMap<FName, TSoftObjectPtr<class UNiagaraSystem>> ArcLaserSystems;
+
 	/**
 	 * The hero's own animations: plain sequences played in the slot the power montages use. A power key found here
 	 * wins over Power Montages. Other keys used by code: HitFront (and HitBack, HitLeft, HitRight if the pack has them), Knock, Stun, Death,

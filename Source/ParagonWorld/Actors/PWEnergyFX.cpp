@@ -5,7 +5,15 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/PWAssetSettings.h"
 #include "Core/PWFeel.h"
+#include "HAL/IConsoleManager.h"
+#include "NiagaraComponent.h"
+#include "NiagaraParameterStore.h"
+#include "NiagaraSystem.h"
+#include "NiagaraTypes.h"
+#include "NiagaraUserRedirectionParameterStore.h"
+#include "Misc/PackageName.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
@@ -15,6 +23,7 @@
 namespace PWEnergyArt
 {
 	static int32 NumPlayed = 0;
+	static constexpr float MaxTrail = 2200.f;
 	static const TCHAR* const Shapes[] = { TEXT("Tube"), TEXT("Cone"), TEXT("Comet"), TEXT("Orb"), TEXT("Ring"), TEXT("Helix"), TEXT("Shard"), TEXT("Burst"),
 		TEXT("Arc1"), TEXT("Arc2"), TEXT("Arc3"), TEXT("Arc4"), TEXT("Star1"), TEXT("Star2"), TEXT("Crackle1"), TEXT("Crackle2"), TEXT("Ragged"), TEXT("Dome"), TEXT("Crown"),
 		TEXT("Chunk1"), TEXT("Chunk2"), TEXT("Chunk3") };
@@ -29,6 +38,67 @@ namespace PWEnergyArt
 		if (Found) { Found->AddToRoot(); }
 		return Loaded.Add(Path, Found);
 	}
+
+	// The drawn bands own the silhouette. Niagara only adds moving detail over them.
+	static TAutoConsoleVariable<int32> CVarLaser(TEXT("pw.ArcLaser"), 1,
+		TEXT("Optional Arclight accents for new shots. 0 = drawn only, 1 = local beam end, 2 = world beam end for calibration."));
+
+	static UNiagaraSystem* LaserAsset(FName Slot)
+	{
+		const auto* Ref = UPWAssetSettings::Get()->ArcLaserSystems.Find(Slot);
+		if (!Ref || Ref->IsNull()) { return nullptr; }
+		if (!Ref->IsValid() && !FPackageName::DoesPackageExist(Ref->ToSoftObjectPath().GetLongPackageName())) { return nullptr; }
+		return Find<UNiagaraSystem>(Ref->ToSoftObjectPath().ToString());
+	}
+
+	static bool Exposes(UNiagaraSystem* System, FName Key, const FNiagaraTypeDefinition& Type)
+	{
+		return System && System->GetExposedParameters().IndexOf(FNiagaraVariable(Type, Key)) != INDEX_NONE;
+	}
+
+	static UNiagaraComponent* Accent(APWEnergyFX* Owner, const TCHAR* Role, int32 Style)
+	{
+		if (CVarLaser.GetValueOnGameThread() <= 0 || Owner->GetNetMode() == NM_DedicatedServer ||
+			APWEnergyFX::GetInk(Owner) >= 0.5f) { return nullptr; }
+
+		const FName Slot(*FString::Printf(TEXT("%s%d"), Role, Style));
+		UNiagaraSystem* System = LaserAsset(Slot);
+		if (!System) { return nullptr; }
+		const bool bCore = FCString::Strcmp(Role, TEXT("Core")) == 0;
+		if (bCore && !Exposes(System, TEXT("User.LaserEnd"), FNiagaraTypeDefinition::GetVec3Def())) { return nullptr; }
+		const bool bDual = bCore && Style == 3;
+		if (!Exposes(System, bDual ? TEXT("User.Color_01") : TEXT("User.Color"), FNiagaraTypeDefinition::GetColorDef()) ||
+			(bDual && !Exposes(System, TEXT("User.Color_02"), FNiagaraTypeDefinition::GetColorDef()))) { return nullptr; }
+
+		UNiagaraComponent* Part = NewObject<UNiagaraComponent>(Owner, NAME_None, RF_Transient);
+		Part->SetupAttachment(Owner->GetRootComponent());
+		Part->SetAutoActivate(false);
+		Part->SetAutoDestroy(false);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetCanEverAffectNavigation(false);
+		Part->SetCastShadow(false);
+		Part->SetTranslucentSortPriority(4); // the white band is priority 3
+		Part->ComponentTags.Add(Slot);
+		Part->SetAsset(System, true);
+		Part->RegisterComponent();
+		return Part->IsRegistered() ? Part : nullptr;
+	}
+
+	static FLinearColor Light(const FLinearColor& Color, float Gain)
+	{
+		return FLinearColor(Color.R * Gain, Color.G * Gain, Color.B * Gain, Color.A);
+	}
+
+	static void SetHitGate(UNiagaraComponent* Part, bool bOpen)
+	{
+		for (const FName Key : { FName(TEXT("User.IsSpawn")), FName(TEXT("User.SpawnHitIsSpawn")) })
+		{
+			if (Exposes(Part->GetAsset(), Key, FNiagaraTypeDefinition::GetBoolDef())) { Part->SetVariableBool(Key, bOpen); }
+			else if (Exposes(Part->GetAsset(), Key, FNiagaraTypeDefinition::GetIntDef())) { Part->SetVariableInt(Key, bOpen ? 1 : 0); }
+			else if (Exposes(Part->GetAsset(), Key, FNiagaraTypeDefinition::GetFloatDef())) { Part->SetVariableFloat(Key, bOpen ? 1.f : 0.f); }
+		}
+	}
+
 	static UStaticMesh* Shape(const TCHAR* Name) { return Find<UStaticMesh>(FString::Printf(TEXT("/Game/PW/Energy/SM_%s.SM_%s"), Name, Name)); }
 	static UStaticMesh* Card() { return Find<UStaticMesh>(TEXT("/Engine/BasicShapes/Plane.Plane")); }
 	static UMaterialInterface* Glow() { return Find<UMaterialInterface>(TEXT("/Game/PW/Energy/M_PW_Energy.M_PW_Energy")); }
@@ -343,6 +413,100 @@ void APWEnergyFX::SetLamp(float Brightness, float Radius, const FVector& Place)
 	Lamp->SetIntensity(Brightness);
 }
 
+float APWEnergyFX::TrailReach() const
+{
+	return FMath::Clamp(static_cast<float>(FVector::Dist(StretchFrom, GetActorLocation())), 1.f, PWEnergyArt::MaxTrail);
+}
+
+void APWEnergyFX::AddLaserCore(int32 Style, float Length, float Seconds)
+{
+	if (Seconds <= 0.f || Length < 1.f) { return; }
+	UNiagaraComponent* Part = PWEnergyArt::Accent(this, TEXT("Core"), Style);
+	if (!Part) { return; }
+	LaserCore = Part;
+	CoreSeconds = Seconds;
+	bDualCore = Style == 3;
+	bWorldEnd = PWEnergyArt::CVarLaser.GetValueOnGameThread() == 2;
+	if (!bFollowing)
+	{
+		// Local +X points at the existing hit. Never perform another trace.
+		const FVector End = FVector(Length, 0, 0);
+		Part->SetVariableVec3(TEXT("User.LaserEnd"), bWorldEnd
+			? GetActorTransform().TransformPosition(End) : End);
+	}
+	UpdateLaser(1.f);
+	Part->Activate(true);
+}
+
+void APWEnergyFX::AddLaserBurst(int32 Style, bool bHit, float Scale)
+{
+	UNiagaraComponent* Part = PWEnergyArt::Accent(this, bHit ? TEXT("Hit") : TEXT("Flash"), Style);
+	if (!Part) { return; }
+	LaserBurst = Part;
+	bImpactBurst = bHit;
+	// Pulse the continuous demo emitters once. Existing sparks carry the tail.
+	BurstSeconds = bHit ? 0.075f : 0.055f;
+	Scale = FMath::Clamp(Scale, 0.35f, 1.6f);
+	if (PWEnergyArt::Exposes(Part->GetAsset(), TEXT("User.Scale"), FNiagaraTypeDefinition::GetFloatDef()))
+	{
+		Part->SetVariableFloat(TEXT("User.Scale"), Scale);
+	}
+	else if (PWEnergyArt::Exposes(Part->GetAsset(), TEXT("User.Scale"), FNiagaraTypeDefinition::GetVec3Def()))
+	{
+		Part->SetVariableVec3(TEXT("User.Scale"), FVector(Scale));
+	}
+	Part->SetVariableLinearColor(TEXT("User.Color"), PWEnergyArt::Light(Tint, bHit ? 0.85f : 0.65f));
+	const FLinearColor Hot = FMath::Lerp(Tint, FLinearColor::White, 0.32f);
+	if (Style == 1)
+	{
+		Part->SetVariableLinearColor(TEXT("User.ColorSmoke"), PWEnergyArt::Light(Tint, 0.12f));
+	}
+	else if (Style == 2)
+	{
+		Part->SetVariableLinearColor(TEXT("User.ColorRing"), PWEnergyArt::Light(Hot, 0.65f));
+	}
+	else
+	{
+		Part->SetVariableLinearColor(TEXT("User.ColorLight_01"), Hot);
+		Part->SetVariableLinearColor(TEXT("User.ColorLight_02"), PWEnergyArt::Light(Tint, 0.55f));
+	}
+	if (bHit) { PWEnergyArt::SetHitGate(Part, true); }
+	Part->Activate(true);
+}
+
+void APWEnergyFX::UpdateLaser(float Cut)
+{
+	if (UNiagaraComponent* Burst = LaserBurst.Get())
+	{
+		if (Age >= BurstSeconds)
+		{
+			if (bImpactBurst) { PWEnergyArt::SetHitGate(Burst, false); }
+			Burst->Deactivate();
+			LaserBurst.Reset();
+		}
+	}
+	UNiagaraComponent* Core = LaserCore.Get();
+	if (!Core) { return; }
+	const float Fade = Cut * (1.f - FMath::SmoothStep(0.65f, 1.f, Age / CoreSeconds));
+	if (Fade <= 0.f)
+	{
+		Core->DeactivateImmediate();
+		LaserCore.Reset();
+		return;
+	}
+	if (bFollowing)
+	{
+		// The actor rides on the bolt. Move the ribbon origin back exactly as far as its bands.
+		const float Reach = TrailReach();
+		Core->SetRelativeLocation(FVector(-Reach, 0, 0));
+		Core->SetVariableVec3(TEXT("User.LaserEnd"), bWorldEnd
+			? GetActorLocation() : FVector(Reach, 0, 0));
+	}
+	const FLinearColor Pale = FMath::Lerp(Tint, FLinearColor::White, 0.23f);
+	Core->SetVariableLinearColor(bDualCore ? TEXT("User.Color_01") : TEXT("User.Color"), PWEnergyArt::Light(Pale, Fade * 0.68f));
+	if (bDualCore) { Core->SetVariableLinearColor(TEXT("User.Color_02"), PWEnergyArt::Light(Tint, Fade * 0.52f)); }
+}
+
 void APWEnergyFX::EndSoon(float Seconds)
 {
 	if (CutAt < 0.f)
@@ -379,6 +543,7 @@ void APWEnergyFX::Tick(float DeltaSeconds)
 void APWEnergyFX::PlacePieces(float DeltaSeconds)
 {
 	const float Cut = CutAt < 0.f ? 1.f : FMath::Clamp(1.f - (Age - CutAt) / CutFor, 0.f, 1.f);
+	if (LaserCore.IsValid() || LaserBurst.IsValid()) { UpdateLaser(Cut); }
 	const APlayerCameraManager* Viewer = UGameplayStatics::GetPlayerCameraManager(this, 0);
 	const FVector Eye = Viewer ? Viewer->GetCameraLocation() : GetActorLocation() - GetActorForwardVector() * 100.f;
 	const FTransform Here = GetActorTransform();
@@ -501,6 +666,7 @@ APWEnergyFX* APWEnergyFX::Flash(const UObject* WorldContext, const FVector& Wher
 	FX->AddArcs(3, 60.f * Size, 140.f * Size, FVector::ForwardVector, 75.f, 0.f, 0.22f);
 	FX->AddSplinters(6, 28.f, 500.f, 1300.f, 0.1f, 0.22f, 0.3f * Size);
 	FX->SetLamp(5000.f * Size, 420.f * Size);
+	FX->AddLaserBurst(Size >= 1.5f ? 3 : 1, false, 0.65f * Size);
 	FX->PlacePieces(0.f);
 	return FX;
 }
@@ -514,7 +680,7 @@ APWEnergyFX* APWEnergyFX::Bolt(AActor* Projectile, float Size, const FLinearColo
 	FX->bFollowing = true;
 	// A thick beam of force in solid bands, reaching back to the hand, and a flare at its head.
 	FX->StretchFrom = Projectile->GetActorLocation();
-	FX->AddBands(100.f, 46.f * Size, 0.f, 6.f, 2200.f);
+	FX->AddBands(100.f, 46.f * Size, 0.f, 6.f, PWEnergyArt::MaxTrail);
 	for (int32 i = FX->Pieces.Num() - 3; i >= 0 && i < FX->Pieces.Num(); ++i) { FX->Pieces[i].Power = 60.f; FX->Pieces[i].SizeB = FX->Pieces[i].SizeA; }
 	FPiece& Head = FX->AddFlash(FVector(-6.f, 0.f, 0.f) * Size, 155.f * Size, 155.f * Size, 0.f, 6.f, 0.9f);
 	Head.Power = 60.f;
@@ -524,6 +690,8 @@ APWEnergyFX* APWEnergyFX::Bolt(AActor* Projectile, float Size, const FLinearColo
 	FX->AddArcs(4, 70.f * Size, 150.f * Size, -FVector::ForwardVector, 55.f, 0.f, 6.f);
 	FX->HoldLast(4, 0.005f);
 	FX->SetLamp(4500.f * Size, 450.f * Size);
+	// Cannon gets twin filaments, Starburst gets a pulsing ribbon, Bolt a single streak.
+	FX->AddLaserCore(Size >= 1.5f ? 3 : (Size >= 1.2f ? 2 : 1), 1.f, FX->Duration);
 	FX->PlacePieces(0.f);
 	return FX;
 }
@@ -573,6 +741,7 @@ APWEnergyFX* APWEnergyFX::Impact(const UObject* WorldContext, const FVector& Whe
 	}
 	FX->AddSplinters(FMath::RoundToInt(12.f * FMath::Clamp(Size, 0.7f, 2.f)), 75.f, 350.f, 1200.f, 0.18f, 0.5f, 0.34f * FMath::Sqrt(Size));
 	FX->SetLamp(9000.f * Size, 600.f * Size);
+	FX->AddLaserBurst(Size >= 1.5f ? 3 : 1, true, 0.7f * Size);
 	FX->PlacePieces(0.f);
 	return FX;
 }
@@ -622,6 +791,8 @@ APWEnergyFX* APWEnergyFX::Beam(const UObject* WorldContext, const FVector& Start
 	FX->AddPow(FVector(16.f, 0.f, 0.f), 5.f * Width, Seconds * 0.5f);
 	FX->AddFlash(FVector(10.f, 0.f, 0.f), 4.f * Width, 7.f * Width, 0.f, Seconds * 0.7f, 1.2f);
 	FX->SetLamp(9000.f, 900.f, FVector(FMath::Min(Length * 0.5f, 400.f), 0.f, 0.f));
+	FX->AddLaserCore(3, Length, Seconds);
+	FX->AddLaserBurst(3, false, Width / 75.f);
 	FX->PlacePieces(0.f);
 	return FX;
 }
@@ -667,6 +838,7 @@ APWEnergyFX* APWEnergyFX::Cone(const UObject* WorldContext, const FVector& Origi
 	Dots.Power = 3.f;
 	FX->AddSplinters(34, HalfAngleDegrees, Range * 1.6f, Range * 3.2f, 0.2f, 0.5f, 0.36f);
 	FX->SetLamp(12000.f, Range * 0.9f, FVector(Range * 0.3f, 0.f, 0.f));
+	FX->AddLaserBurst(2, false, 1.2f);
 	FX->PlacePieces(0.f);
 	return FX;
 }
@@ -774,6 +946,8 @@ APWEnergyFX* APWEnergyFX::Explosion(const UObject* WorldContext, const FVector& 
 	FX->AddRubble(12, 400.f, 950.f, 1.f);
 	FX->AddSplinters(38, 180.f, Radius * 1.2f, Radius * 4.f, 0.3f, 0.75f, 0.42f);
 	FX->SetLamp(25000.f, Radius * 3.f);
+	// Nova already comes through here. Give it one electric impact, never a second explosion.
+	FX->AddLaserBurst(Radius >= 700.f ? 3 : 2, true, Radius / 420.f);
 	FX->PlacePieces(0.f);
 	return FX;
 }
@@ -845,6 +1019,13 @@ void APWEnergyFX::Play(const UObject* WorldContext, FName Key, const FVector& Wh
 void APWEnergyFX::Preload()
 {
 	GetMissing();
+	if (!IsRunningDedicatedServer() && PWEnergyArt::CVarLaser.GetValueOnGameThread() > 0)
+	{
+		for (const auto& Entry : UPWAssetSettings::Get()->ArcLaserSystems)
+		{
+			PWEnergyArt::LaserAsset(Entry.Key);
+		}
+	}
 }
 
 int32 APWEnergyFX::GetNumPlayed() { return PWEnergyArt::NumPlayed; }

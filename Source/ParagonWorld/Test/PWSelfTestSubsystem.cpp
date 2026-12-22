@@ -7,6 +7,8 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraActor.h"
 #include "Actors/PWEnergyFX.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 #include "Actors/PWInterior.h"
 #include "Actors/PWMissionDoor.h"
 #include "Actors/PWPsychicFX.h"
@@ -1644,6 +1646,8 @@ void UPWSelfTestSubsystem::BuildSteps()
 			{ TEXT("sidebolt"), UPWAbility_ArcBolt::StaticClass(), 0.03f, 0.034f, 6, 1100.f, -4.f, 125.f },
 			{ TEXT("sidecannon"), UPWAbility_ArcCannon::StaticClass(), 0.05f, 0.05f, 10, 1100.f, -4.f, 125.f },
 			{ TEXT("sidelong"), UPWAbility_Longshot::StaticClass(), 1.3f, 0.07f, 12, 1600.f, -4.f, 125.f } };
+		// Sample the real effects while the gallery is running, including the short muzzle pulses.
+		const TSharedRef<TSet<FName>> SeenLasers = MakeShared<TSet<FName>>();
 		static FVector Home(2500.f, 2800.f, 120.f);
 		Add(TEXT("Energy probe: set up"), 20.f, [this]()
 		{
@@ -1694,10 +1698,55 @@ void UPWSelfTestSubsystem::BuildSteps()
 			});
 			for (int32 k = 0; k < Scenes[s].Frames; ++k)
 			{
-				Add(TEXT("Energy probe: picture"), k == 0 ? Scenes[s].First : Scenes[s].Step, [this, s, k]() { Shot(FString::Printf(TEXT("E_%s_%02d"), Scenes[s].Name, k + 1)); });
+				Add(TEXT("Energy probe: picture"), k == 0 ? Scenes[s].First : Scenes[s].Step, [this, s, k, SeenLasers]()
+				{
+					for (TActorIterator<APWEnergyFX> It(GetWorld()); It; ++It)
+					{
+						TInlineComponentArray<UNiagaraComponent*> Parts(*It);
+						for (UNiagaraComponent* Part : Parts)
+						{
+							if (!Part->IsRegistered() || !Part->GetAsset()) { continue; }
+							for (FName Slot : Part->ComponentTags)
+							{
+								const auto* Expected = UPWAssetSettings::Get()->ArcLaserSystems.Find(Slot);
+								if (!Expected || Expected->Get() != Part->GetAsset()) { continue; }
+								if (!SeenLasers->Contains(Slot))
+								{
+									Check(Part->GetCollisionEnabled() == ECollisionEnabled::NoCollision,
+										FString::Printf(TEXT("%s is visual only"), *Slot.ToString()));
+									SeenLasers->Add(Slot);
+								}
+							}
+						}
+					}
+					Shot(FString::Printf(TEXT("E_%s_%02d"), Scenes[s].Name, k + 1));
+				});
 			}
 		}
-		Add(TEXT("Energy probe: buttons"), 2.f, [this]() { APWHUD::bShowIconSheet = true; Shot(TEXT("E_icons")); });
+		Add(TEXT("Energy probe: buttons"), 2.f, [this, SeenLasers]()
+		{
+			const IConsoleVariable* Mode = IConsoleManager::Get().FindConsoleVariable(TEXT("pw.ArcLaser"));
+			const bool bDrawnOnly = (Mode && Mode->GetInt() <= 0) || APWEnergyFX::GetInk(this) >= 0.5f;
+			Check(APWEnergyFX::GetMissing().IsEmpty(), TEXT("Arclight base art remains available"));
+			Note(FString::Printf(TEXT("Arclight gallery observed %d of 9 optional systems"), SeenLasers->Num()));
+			if (bDrawnOnly)
+			{
+				Check(SeenLasers->IsEmpty(), TEXT("Drawn-only Arclight created no laser layers"));
+			}
+			else if (FParse::Param(FCommandLine::Get(), TEXT("PWRequireArcLasers")))
+			{
+				for (const TCHAR* Role : { TEXT("Core"), TEXT("Flash"), TEXT("Hit") })
+				{
+					for (int32 Style = 1; Style <= 3; ++Style)
+					{
+						const FString Slot = FString::Printf(TEXT("%s%d"), Role, Style);
+						Check(SeenLasers->Contains(FName(*Slot)), FString::Printf(TEXT("Arclight gallery saw %s"), *Slot));
+					}
+				}
+			}
+			APWHUD::bShowIconSheet = true;
+			Shot(TEXT("E_icons"));
+		});
 		Add(TEXT("Energy probe: hero screen"), 0.5f, [this]() { APWHUD::bShowIconSheet = false; if (APWPlayerCharacter* H = Hero()) { H->SetInfoScreenOpen(true); } Shot(TEXT("E_hero")); });
 		Add(TEXT("Done"), 1.5f, [this]() {});
 		return;

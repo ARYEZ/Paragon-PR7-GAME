@@ -22,6 +22,7 @@ public class ParagonWorld : ModuleRules
 			"DeveloperSettings",
 			"LevelSequence",
 			"AudioMixer",
+			"Niagara",
 			"MovieScene",
 			"SlateCore",
 			"ChaosClothAssetEngine",
