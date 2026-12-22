@@ -353,7 +353,7 @@ void APWEnemyCharacter::ApplyRankDefaults()
 	if (!bSummoned)
 	{
 		// Gangs are not all one body: the usual one, or one of the others set up for this kind of villain.
-		const TCHAR* Part = Rank == EPWEnemyRank::MeleeMinion ? TEXT("Melee") : Rank == EPWEnemyRank::RangedMinion ? TEXT("Ranged") : Rank == EPWEnemyRank::Lieutenant ? TEXT("Lieutenant") : Rank == EPWEnemyRank::Siege ? TEXT("Siege") : TEXT("-");
+		const TCHAR* Part = Rank == EPWEnemyRank::MeleeMinion ? TEXT("Melee") : Rank == EPWEnemyRank::RangedMinion ? TEXT("Ranged") : Rank == EPWEnemyRank::Lieutenant ? TEXT("Lieutenant") : Rank == EPWEnemyRank::Siege ? TEXT("Siege") : Rank == EPWEnemyRank::Boss ? TEXT("Boss") : TEXT("-");
 		const FName Kind(*FString::Printf(TEXT("%s%s"), bNation ? TEXT("FirstNation") : bHollow ? TEXT("Hollow") : bGilt ? TEXT("Gilt") : TEXT("Scrap"), Part));
 		TArray<int32> Choices;
 		for (int32 i = 0; i < Settings->VillainLooks.Num(); ++i)

@@ -90,7 +90,7 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 			{ TEXT("Aurelis"), TEXT("New Atlantis"), TEXT("/Game/Sci_Fi_city/Maps/L_showcase_map"), TEXT("/Game/Sci_Fi_city"), TEXT("PlatformSpire"), 20, 40,
 				{ TEXT("THE TRANSIT RING"), TEXT("THE CARGO TERRACE"), TEXT("THE GARDEN DECK"), TEXT("THE UNDERDECK") }, { TEXT("Gilt"), TEXT("Scrap"), TEXT("Hollow"), TEXT("Gilt") }, TEXT("Warden Sabine Okoro") },
 			// The First Nation's own country: red rock and sand, and every camp in it is theirs.
-			{ TEXT("Canyon"), TEXT("Thornwind Canyon"), TEXT("/Game/Canyon_Desert_biome/Level/L_desert_biome"), TEXT("/Game/Canyon_Desert_biome"), TEXT("PlatformCanyon"), 18, 38,
+			{ TEXT("Canyon"), TEXT("Mercy's Reach"), TEXT("/Game/Canyon_Desert_biome/Level/L_desert_biome"), TEXT("/Game/Canyon_Desert_biome"), TEXT("PlatformCanyon"), 18, 38,
 				{ TEXT("THE WATCH LEDGE"), TEXT("THE RED FORD"), TEXT("THE STONE ARCH"), TEXT("THE HIGH CAMP") }, { TEXT("FirstNation"), TEXT("FirstNation"), TEXT("FirstNation"), TEXT("FirstNation") }, TEXT("Ranger Odessa Pike") },
 		};
 		for (const FPackZone& P : PackZones)

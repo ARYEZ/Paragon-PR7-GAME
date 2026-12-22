@@ -80,6 +80,7 @@ private:
 	FString OutDir;
 
 	TWeakObjectPtr<AActor> AimTarget;
+	TWeakObjectPtr<class APWEnemyCharacter> TestBoss;
 	TWeakObjectPtr<APWEnemySpawnGroup> StreetGroup;
 	TWeakObjectPtr<APWEnemySpawnGroup> BossGroup;
 	TWeakObjectPtr<APWEnemyCharacter> Victim;

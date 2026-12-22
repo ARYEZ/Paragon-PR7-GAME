@@ -5611,7 +5611,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 			const FString Kind = Settings->VillainLooks[i].Kind.ToString();
 			if (Settings->VillainLooks[i].Visual.Mesh.IsNull() || !Settings->VillainLooks[i].Visual.Mesh.LoadSynchronous()) { continue; } // the pack is not installed
 			const EPWFaction Side = APWEnemyCharacter::FactionOfKind(Kind);
-			const EPWEnemyRank Rank = Kind.EndsWith(TEXT("Ranged")) ? EPWEnemyRank::RangedMinion : Kind.EndsWith(TEXT("Lieutenant")) ? EPWEnemyRank::Lieutenant : Kind.EndsWith(TEXT("Siege")) ? EPWEnemyRank::Siege : EPWEnemyRank::MeleeMinion;
+			const EPWEnemyRank Rank = Kind.EndsWith(TEXT("Ranged")) ? EPWEnemyRank::RangedMinion : Kind.EndsWith(TEXT("Lieutenant")) ? EPWEnemyRank::Lieutenant : Kind.EndsWith(TEXT("Siege")) ? EPWEnemyRank::Siege : Kind.EndsWith(TEXT("Boss")) ? EPWEnemyRank::Boss : EPWEnemyRank::MeleeMinion;
 			float Health[2] = { 0.f, 0.f };
 			for (int32 k = 0; k < 2; ++k)
 			{
@@ -8480,7 +8480,7 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 		Check(Mode->GetTransitStops().Num() >= 1, TEXT("and a stop on the line back"));
 		if (const APWZoneCanyon* Canyon = Cast<APWZoneCanyon>(Mode->GetZoneBuilder()))
 		{
-			// Thornwind Canyon's own country, laid out on the level's floor.
+			// Mercy's Reach's own country, laid out on the level's floor.
 			int32 Levelled = 0, Hoods = 0, Resting = 0, Awake = 0, HighEnough = 0;
 			for (const FPWZoneAnchor& Spot : Mode->GetZoneAnchors())
 			{
@@ -8499,10 +8499,12 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 				}
 			}
 			Check(Canyon->GetRockCount() >= 300 && Canyon->GetPlantCount() >= 300, FString::Printf(TEXT("the canyon's own country is laid out (%d rocks, %d plants)"), Canyon->GetRockCount(), Canyon->GetPlantCount()));
+			Check(Canyon->GetTrailStoneCount() >= 1000 && Canyon->GetCairnCount() >= 6, FString::Printf(TEXT("trails of stones run between its neighbourhoods (%d stones, %d cairns)"), Canyon->GetTrailStoneCount(), Canyon->GetCairnCount()));
 			Check(Levelled >= 10 && Hoods >= 6, FString::Printf(TEXT("with %d camps of a set level in %d neighbourhoods"), Levelled, Hoods));
 			Check(HighEnough >= 40, FString::Printf(TEXT("whose villains are of the neighbourhood's level (%d of level 20 or more)"), HighEnough));
 			Check(Resting >= 8, FString::Printf(TEXT("and the camps far from the hero stand at rest (%d at rest, %d near and awake)"), Resting, Awake));
-			Check(!Mode->GetCurrentHood().IsNone(), TEXT("the hero's neighbourhood is known on arrival"));
+			const FPWZoneAnchor* Hood = Mode->FindZoneAnchor(Mode->GetCurrentHood());
+			Check(Hood && Hood->Label == TEXT("Thornwind Canyon") && Mode->GetZoneName() == TEXT("Mercy's Reach"), FString::Printf(TEXT("the hero arrives in Thornwind Canyon, in Mercy's Reach (%s, %s)"), Hood ? *Hood->Label : TEXT("none"), *Mode->GetZoneName()));
 		}
 		Note(FString::Printf(TEXT("LOOK frame rate at arrival %.0f"), GAverageFPS));
 		for (const FPWZoneAnchor& Spot : Mode->GetZoneAnchors())
@@ -8569,7 +8571,7 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 		});
 	}
 	// A zone with country laid out by code marks places to look at it from.
-	for (int32 i = 0; i < 12; ++i)
+	for (int32 i = 0; i < 18; ++i)
 	{
 		Add(TEXT("Zone look: to a view"), 0.4f, [this, i]()
 		{
@@ -8588,6 +8590,36 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 			Shot(FString::Printf(TEXT("L_3_view%d"), i + 1));
 		});
 	}
+	// In the First Nation's country the one a hunt is after is one of theirs, at a boss's size.
+	Add(TEXT("Zone look: the war chief"), 0.5f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		if (!Mode || !Hero() || !Cast<APWZoneCanyon>(Mode->GetZoneBuilder())) { return; }
+		const FPWZoneAnchor* Gate = Mode->FindZoneAnchor(FName(TEXT("Arrive")));
+		if (!Gate) { return; }
+		TeleportHero(Gate->Location + FVector(0.f, -1500.f, 60.f));
+		const FVector Where = Gate->Location + FVector(0.f, -2100.f, 240.f);
+		if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(2.f, -90.f, 0.f)); }
+		const FTransform At(FRotator(0.f, 90.f, 0.f), Where);
+		APWEnemyCharacter* Chief = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		if (!Chief) { return; }
+		Chief->SetupEnemy(EPWEnemyRank::Boss, 20, nullptr, FText::FromString(TEXT("Warchief Hale Ironroot")), EPWFaction::FirstNation);
+		Chief->FinishSpawning(At);
+		Chief->SpawnDefaultController();
+		const UPWAssetSettings* Settings = GetDefault<UPWAssetSettings>();
+		const bool bOwn = Settings->VillainLooks.IsValidIndex(Chief->GetVillainLook()) && Settings->VillainLooks[Chief->GetVillainLook()].Kind == FName(TEXT("FirstNationBoss"));
+		Check(bOwn && Chief->GetFaction() == EPWFaction::FirstNation, FString::Printf(TEXT("a hunt's boss in the canyon is a First Nation war chief (%s, %.0f health)"), *Chief->GetCharacterName().ToString(), Chief->GetMaxHealth()));
+		TestBoss = Chief;
+	});
+	Add(TEXT("Zone look: the war chief, seen"), 2.5f, [this]()
+	{
+		if (!TestBoss.IsValid()) { return; }
+		Shot(TEXT("L_4_warchief"));
+	});
+	Add(TEXT("Zone look: the war chief, gone"), 0.3f, [this]()
+	{
+		if (TestBoss.IsValid()) { TestBoss->Destroy(); }
+	});
 	Add(TEXT("Zone look: to the contact"), 0.5f, [this]()
 	{
 		APWGameMode* Mode = GM();
@@ -9177,7 +9209,7 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			int32 NationCamps = 0;
 			for (int32 i = 0; Canyon && i < Canyon->GangTags.Num(); ++i) { NationCamps += Canyon->GangTags[i] == FName(TEXT("FirstNation")) ? 1 : 0; }
 			Check(Canyon && Canyon->RequiredPacks.Num() == 1 && Mode->FindZoneAnchor(FName(TEXT("PlatformCanyon"))) && Canyon->AutoGangs >= 4 && NationCamps == Canyon->AutoGangs,
-				FString::Printf(TEXT("Thornwind Canyon is on the line from its own platform, and its %d camps are the First Nation's"), NationCamps));
+				FString::Printf(TEXT("Mercy's Reach is on the line from its own platform, and its %d camps are the First Nation's"), NationCamps));
 			{
 				// A camp's leader is of the First Nation too, with the axe's blow, and they bring no artillery.
 				const FTransform At(FRotator::ZeroRotator, Hero()->GetActorLocation() + FVector(0.f, 0.f, 3000.f));

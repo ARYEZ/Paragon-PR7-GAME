@@ -161,10 +161,12 @@ protected:
 
 	FVector Arrival = FVector::ZeroVector;
 	float ArrivalYaw = 0.f;
+	/** Where the gang corners are looked for round, when that is not the arrival spot. */
+	FVector CampsRound = FVector::ZeroVector;
 };
 
 /**
- * Thornwind Canyon: the canyon pack's own level, which is a rock massif standing on a flat floor two kilometres
+ * Mercy's Reach (zone id Canyon; Thornwind Canyon is its neighbourhood at the gate): the canyon pack's own level, which is a rock massif standing on a flat floor two kilometres
  * square, with country of our own laid out on that floor from the pack's cliffs, stones and palms: a rim of cliffs
  * round the whole floor, a field of tall buttes, a winding box canyon, a palm oasis, and a camp or three in each.
  * Each part is a neighbourhood with a name and a level its camps start at.
@@ -179,11 +181,15 @@ public:
 	/** How many rocks and how many plants were stood, for the self-test. */
 	int32 GetRockCount() const { return Rocks; }
 	int32 GetPlantCount() const { return Plants; }
+	int32 GetTrailStoneCount() const { return TrailStones; }
+	int32 GetCairnCount() const { return Cairns; }
 
 private:
 	void Dress();
 	int32 Rocks = 0;
 	int32 Plants = 0;
+	int32 TrailStones = 0;
+	int32 Cairns = 0;
 };
 
 /** A stop on the line: stand at it and press E to travel to where it leads. */

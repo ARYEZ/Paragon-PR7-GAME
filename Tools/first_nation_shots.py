@@ -264,8 +264,16 @@ def warleader():
     return who
 
 
+def warchief():
+    """Who a hunt in the canyon is after: the axe fighter's build at a boss's size. The job gives the name."""
+    who = breaker()
+    who.update(Name='First Nation War Chief', Kind='FirstNationBoss', Tag='warchief', HalfHeight=122, Health=1.0, Speed=1.0,
+               Visual=who['Visual'].replace('Scale=1.06', 'Scale=1.35'))
+    return who
+
+
 def roster():
-    return [archer(), breaker(), huntress(), warleader()]
+    return [archer(), breaker(), huntress(), warleader(), warchief()]
 
 
 def proto():

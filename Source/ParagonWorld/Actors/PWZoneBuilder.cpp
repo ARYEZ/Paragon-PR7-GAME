@@ -1404,6 +1404,99 @@ bool APWZoneMapBuilder::Build(const FPWZoneDef& Def)
 				}
 				UE_LOG(LogParagonWorld, Display, TEXT("GROUNDMAP %s"), *Text);
 			}
+			// Where a hero can walk to from the arrival spot: 2.5 m squares, a step of 1.8 m or less between neighbours.
+			{
+				const int32 N = 520;
+				const float Cell = 250.f;
+				TArray<float> High;
+				High.SetNumUninitialized(N * N);
+				for (int32 Y = 0; Y < N; ++Y)
+				{
+					for (int32 X = 0; X < N; ++X)
+					{
+						const FVector At(Arrival.X + (X - N / 2) * Cell, Arrival.Y + (Y - N / 2) * Cell, 0.f);
+						FHitResult Hit;
+						High[Y * N + X] = GetWorld()->LineTraceSingleByObjectType(Hit, At + FVector(0.f, 0.f, 60000.f), At - FVector(0.f, 0.f, 20000.f), Solid) ? Hit.ImpactPoint.Z : -BIG_NUMBER;
+					}
+				}
+				TArray<int32> Came;
+				Came.Init(-2, N * N);
+				TArray<int32> Open;
+				const int32 Start = (N / 2) * N + N / 2;
+				Came[Start] = -1;
+				Open.Add(Start);
+				int32 Lowest = Start, Reached = 0;
+				for (int32 Head = 0; Head < Open.Num(); ++Head)
+				{
+					const int32 At = Open[Head];
+					++Reached;
+					if (High[At] < High[Lowest]) { Lowest = At; }
+					if (High[At] < Low + 60.f) { Lowest = At; break; }
+					const int32 X = At % N, Y = At / N;
+					const int32 Next[4] = { X > 0 ? At - 1 : -1, X < N - 1 ? At + 1 : -1, Y > 0 ? At - N : -1, Y < N - 1 ? At + N : -1 };
+					for (int32 To : Next)
+					{
+						if (To >= 0 && Came[To] == -2 && High[To] > -1e8f && FMath::Abs(High[To] - High[At]) <= 180.f)
+						{
+							Came[To] = At;
+							Open.Add(To);
+						}
+					}
+				}
+				UE_LOG(LogParagonWorld, Display, TEXT("GROUNDWALK from the arrival spot (height %.0f): %d squares looked at, lowest ground reached %.0f at X %.0f Y %.0f (the floor is %.0f)"),
+					High[Start], Reached, High[Lowest], Arrival.X + (Lowest % N - N / 2) * Cell, Arrival.Y + (Lowest / N - N / 2) * Cell, Low);
+				// The way down, a point every fifty metres.
+				TArray<int32> Way;
+				for (int32 At = Lowest; At >= 0; At = Came[At]) { Way.Add(At); }
+				for (int32 i = Way.Num() - 1; i >= 0; i -= 20)
+				{
+					UE_LOG(LogParagonWorld, Display, TEXT("GROUNDWALK way X %.0f Y %.0f Z %.0f"), Arrival.X + (Way[i] % N - N / 2) * Cell, Arrival.Y + (Way[i] / N - N / 2) * Cell, High[Way[i]]);
+				}
+				UE_LOG(LogParagonWorld, Display, TEXT("GROUNDWALK way is %.0f m long"), Way.Num() * Cell / 100.f);
+				// Floor joined on the flat to the open plain south of the rock, and the roomy spots of it nearest the arrival.
+				TArray<uint8> Joined;
+				Joined.Init(0, N * N);
+				TArray<int32> Flat;
+				for (int32 X = 0; X < N; ++X)
+				{
+					if (High[X] > -1e8f && High[X] < Low + 60.f) { Joined[X] = 1; Flat.Add(X); }
+				}
+				for (int32 Head = 0; Head < Flat.Num(); ++Head)
+				{
+					const int32 At = Flat[Head], X = At % N, Y = At / N;
+					const int32 Next[4] = { X > 0 ? At - 1 : -1, X < N - 1 ? At + 1 : -1, Y > 0 ? At - N : -1, Y < N - 1 ? At + N : -1 };
+					for (int32 To : Next)
+					{
+						if (To >= 0 && !Joined[To] && High[To] > -1e8f && High[To] < Low + 60.f) { Joined[To] = 1; Flat.Add(To); }
+					}
+				}
+				for (int32 Room = 3; Room <= 8; Room += 5)
+				{
+					int32 Best = -1;
+					float BestFar = BIG_NUMBER;
+					for (int32 At : Flat)
+					{
+						const int32 X = At % N, Y = At / N;
+						bool bRoomy = X >= Room && Y >= Room && X < N - Room && Y < N - Room;
+						for (int32 DY = -Room; bRoomy && DY <= Room; ++DY) { for (int32 DX = -Room; bRoomy && DX <= Room; ++DX) { bRoomy = Joined[(Y + DY) * N + X + DX] != 0; } }
+						const float Far = FVector2D((X - N / 2) * Cell, (Y - N / 2) * Cell).Size();
+						if (bRoomy && Far < BestFar) { BestFar = Far; Best = At; }
+					}
+					UE_LOG(LogParagonWorld, Display, TEXT("GROUNDWALK floor joined to the plain: %d squares; nearest with %.0f m clear every way is %.0f m from the arrival at X %.0f Y %.0f"),
+						Flat.Num(), Room * Cell / 100.f, BestFar / 100.f, Best >= 0 ? Arrival.X + (Best % N - N / 2) * Cell : 0.f, Best >= 0 ? Arrival.Y + (Best / N - N / 2) * Cell : 0.f);
+				}
+				// A map of it, 25 m a letter, north at the top: '.' floor joined to the plain, 'o' other floor, '#' rock, 'A' arrival.
+				for (int32 Y = N - 5; Y >= 0; Y -= 10)
+				{
+					FString Text;
+					for (int32 X = 5; X < N; X += 10)
+					{
+						const int32 At = Y * N + X;
+						Text += (FMath::Abs(X - N / 2) <= 5 && FMath::Abs(Y - N / 2) <= 5) ? TEXT("A") : Joined[At] ? TEXT(".") : High[At] < Low + 60.f ? TEXT("o") : TEXT("#");
+					}
+					UE_LOG(LogParagonWorld, Display, TEXT("GROUNDWALK %s"), *Text);
+				}
+			}
 		}
 	}
 	bBuilt = true;
@@ -1415,6 +1508,22 @@ bool APWZoneCanyon::Build(const FPWZoneDef& Def)
 	if (!Super::Build(Def))
 	{
 		return false;
+	}
+	// The level's own start is a ledge in the rock that nobody can walk off (measured: half a hectare, 21 m and more
+	// above everything round it). Heroes arrive at the foot of the rock, on the plain, in an alcove of its south face;
+	// the ledges above keep their camps.
+	const FVector Foot(19000.f, -21500.f, 100.f);
+	FVector Feet;
+	if (GroundUnder(Foot + FVector(0.f, 0.f, 300.f), Feet) && Feet.Z < 200.f)
+	{
+		CampsRound = Arrival;
+		Arrival = Feet;
+		ArrivalYaw = -90.f;
+		for (FPWZoneAnchor& Spot : Anchors)
+		{
+			if (Spot.AnchorId == FName(TEXT("Arrive"))) { Spot.Location = Arrival; Spot.Facing = FRotator(0.f, ArrivalYaw, 0.f); }
+		}
+		Walkable(Arrival + FVector(0.f, 0.f, 500.f), FVector(12000.f, 12000.f, 2500.f));
 	}
 	Dress();
 	return true;
@@ -1607,7 +1716,7 @@ void APWZoneCanyon::Dress()
 	for (int32 i = 0; i < 300; ++i)
 	{
 		const float X = Dice.FRandRange(-90000.f, 90000.f), Y = Dice.FRandRange(-99000.f, 89000.f);
-		if (NearCamp(X, Y, 5000.f) || !OnFloor(X, Y)) { continue; }
+		if (NearCamp(X, Y, 5000.f) || FVector::Dist2D(FVector(X, Y, 0.f), Arrival) < 7000.f || !OnFloor(X, Y)) { continue; }
 		const bool bBig = (i % 6) == 0;
 		Rock(bBig ? 4 : Dice.FRand() < 0.5f ? 1 : 3, X, Y, bBig ? Dice.FRandRange(1.2f, 2.f) : Dice.FRandRange(0.5f, 1.5f), Dice.FRandRange(0.f, 360.f), 0.3f);
 	}
@@ -1625,6 +1734,78 @@ void APWZoneCanyon::Dress()
 		}
 	}
 
+	// 7. Trails: a track seven metres wide between two lines of stones, from the gate to each neighbourhood, with a
+	// cairn where trails meet. (The floor cannot be cut or painted, so the stones are the road.)
+	{
+		static const FVector2D TrailA[] = { FVector2D(19000.f, -23500.f), FVector2D(9000.f, -29000.f), FVector2D(2000.f, -33000.f), FVector2D(2000.f, -52000.f) };
+		static const FVector2D TrailB[] = { FVector2D(2000.f, -52000.f), FVector2D(20000.f, -59000.f), FVector2D(40000.f, -65000.f), FVector2D(62000.f, -70000.f), FVector2D(74000.f, -86000.f) };
+		static const FVector2D TrailC[] = { FVector2D(2000.f, -52000.f), FVector2D(-14000.f, -46000.f), FVector2D(-30000.f, -40000.f) };
+		static const FVector2D TrailD[] = { FVector2D(2000.f, -33000.f), FVector2D(-20000.f, -29000.f), FVector2D(-42000.f, -24000.f), FVector2D(-56000.f, -15000.f), FVector2D(-60000.f, 8000.f), FVector2D(-64000.f, 28000.f) };
+		static const FVector2D TrailE[] = { FVector2D(-56000.f, -15000.f), FVector2D(-76000.f, -20000.f), FVector2D(-88000.f, -30000.f) };
+		struct FTrail { const FVector2D* Points; int32 Count; };
+		const FTrail Trails[] = { { TrailA, UE_ARRAY_COUNT(TrailA) }, { TrailB, UE_ARRAY_COUNT(TrailB) }, { TrailC, UE_ARRAY_COUNT(TrailC) }, { TrailD, UE_ARRAY_COUNT(TrailD) }, { TrailE, UE_ARRAY_COUNT(TrailE) } };
+		UHierarchicalInstancedStaticMeshComponent* Kerb[2] = {
+			Many(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Canyon_Desert_biome/Meshes/Stones/SM_stone_01.SM_stone_01")), false),
+			Many(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Canyon_Desert_biome/Meshes/Stones/SM_stone_02.SM_stone_02")), false) };
+		for (const FTrail& Trail : Trails)
+		{
+			for (int32 Leg = 0; Leg + 1 < Trail.Count; ++Leg)
+			{
+				const FVector2D Along = Trail.Points[Leg + 1] - Trail.Points[Leg];
+				const float Length = Along.Size();
+				const FVector2D Dir = Along / Length, Across(-Dir.Y, Dir.X);
+				for (float At = 0.f; At < Length; At += Dice.FRandRange(330.f, 520.f))
+				{
+					for (int32 Side = -1; Side <= 1; Side += 2)
+					{
+						const FVector2D Spot = Trail.Points[Leg] + Dir * (At + Dice.FRandRange(-90.f, 90.f)) + Across * (Side * Dice.FRandRange(340.f, 400.f));
+						UHierarchicalInstancedStaticMeshComponent* Stones = Kerb[Dice.FRand() < 0.5f ? 0 : 1];
+						if (Stones && OnFloor(Spot.X, Spot.Y))
+						{
+							Stones->AddInstance(FTransform(FRotator(0.f, Dice.FRandRange(0.f, 360.f), 0.f), FVector(Spot.X, Spot.Y, Floor - 3.f), FVector(Dice.FRandRange(1.6f, 3.2f))), true);
+							++TrailStones;
+						}
+					}
+				}
+			}
+			// A cairn at each end: three rocks, one on another.
+			for (int32 End = 0; End < 2; ++End)
+			{
+				const FVector2D Spot = Trail.Points[End ? Trail.Count - 1 : 0] + FVector2D(650.f, 250.f);
+				if (!RockKit[0] || !OnFloor(Spot.X, Spot.Y)) { continue; }
+				const FBox Box = RockMesh[0]->GetBoundingBox();
+				float Top = Floor;
+				for (int32 Stone = 0; Stone < 3; ++Stone)
+				{
+					const float Scale = 0.34f - 0.09f * Stone;
+					RockKit[0]->AddInstance(FTransform(FRotator(0.f, Dice.FRandRange(0.f, 360.f), 0.f), FVector(Spot.X, Spot.Y, Top - Scale * Box.Min.Z - 25.f), FVector(Scale, Scale * 1.6f, Scale)), true);
+					Top += Scale * (Box.Max.Z - Box.Min.Z) - 50.f;
+				}
+				++Cairns;
+			}
+		}
+	}
+
+	// 8. The ground north and east of the rock, which had nothing: buttes and broken rock wherever it is open floor.
+	for (int32 i = 0; i < 40; ++i)
+	{
+		const float X = Dice.FRandRange(-90000.f, 90000.f), Y = Dice.FRandRange(-10000.f, 89000.f);
+		bool bOpen = !NearCamp(X, Y, 9000.f) && FVector::Dist2D(FVector(X, Y, 0.f), FVector(-68000.f, 42000.f, 0.f)) > 19000.f && FVector::Dist2D(FVector(X, Y, 0.f), FVector(-62000.f, -12000.f, 0.f)) > 16000.f;
+		// (Open floor forty metres every way, so nothing is set against the pack's own rock or across a trail to the west.)
+		for (int32 Side = 0; bOpen && Side < 8; ++Side)
+		{
+			bOpen = OnFloor(X + FMath::Cos(Side * UE_PI / 4.f) * 4000.f, Y + FMath::Sin(Side * UE_PI / 4.f) * 4000.f);
+		}
+		if (!bOpen || (X < -50000.f && X > -70000.f)) { continue; }
+		const bool bTall = (i % 3) == 0;
+		Rock(bTall ? 7 : (i % 3) == 1 ? 6 : 4, X, Y, bTall ? Dice.FRandRange(1.8f, 3.2f) : Dice.FRandRange(1.5f, 2.6f), Dice.FRandRange(0.f, 360.f), bTall ? 0.08f : 0.2f);
+		for (int32 Scree = 0; Scree < 3; ++Scree)
+		{
+			const float Turn = Dice.FRandRange(0.f, 2.f * UE_PI), Out = Dice.FRandRange(3000.f, 5200.f);
+			if (OnFloor(X + FMath::Cos(Turn) * Out, Y + FMath::Sin(Turn) * Out)) { Rock(3, X + FMath::Cos(Turn) * Out, Y + FMath::Sin(Turn) * Out, Dice.FRandRange(0.8f, 1.6f), Dice.FRandRange(0.f, 360.f), 0.35f); }
+		}
+	}
+
 	// The camps, each on ground villains can find their way about.
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Camps); ++i)
 	{
@@ -1637,8 +1818,10 @@ void APWZoneCanyon::Dress()
 	// The neighbourhoods: a name on the map, and the ground it covers.
 	struct FHood { const TCHAR* Name; float X; float Y; float Radius; };
 	const FHood Hoods[] = {
-		{ TEXT("The Gate Ledges"), float(Arrival.X), float(Arrival.Y), 30000.f },
-		{ TEXT("The Stone Gate"), 2000.f, -45000.f, 13000.f },
+		{ TEXT("The Gate Ledges"), float(CampsRound.IsZero() ? Arrival.X : CampsRound.X), float(CampsRound.IsZero() ? Arrival.Y : CampsRound.Y), 36000.f },
+		// (Where heroes arrive, and where the town is to stand: the plain between the rock's south face and the Stone Gate.)
+		{ TEXT("Thornwind Canyon"), 10000.f, -27000.f, 16000.f },
+		{ TEXT("The Stone Gate"), 2000.f, -47000.f, 11000.f },
 		{ TEXT("The Standing Stones"), 50000.f, -70000.f, 40000.f },
 		{ TEXT("The Long Draw"), -58000.f, -72000.f, 34000.f },
 		{ TEXT("Red Ford"), -68000.f, 42000.f, 22000.f },
@@ -1650,14 +1833,15 @@ void APWZoneCanyon::Dress()
 		Anchors.Last().ClearRadius = Hoods[i].Radius;
 	}
 	// Places to look at it from (no name, so no pin on the map): where, and which way.
-	static const float Views[][3] = { { 2000.f, -30000.f, -90.f }, { 20000.f, -60000.f, -20.f }, { 60000.f, -60000.f, -110.f }, { 40000.f, -84000.f, 30.f }, { -33000.f, -44000.f, -135.f },
+	static const float Views[][3] = { { 15000.f, -25500.f, -150.f }, { 2000.f, -36000.f, -90.f }, { 6000.f, -53000.f, -20.f }, { -50000.f, -19000.f, 150.f }, { -30000.f, 86000.f, 0.f }, { 60000.f, 86000.f, 180.f },
+		{ 2000.f, -30000.f, -90.f }, { 20000.f, -60000.f, -20.f }, { 60000.f, -60000.f, -110.f }, { 40000.f, -84000.f, 30.f }, { -33000.f, -44000.f, -135.f },
 		{ -44000.f, -62000.f, -80.f }, { -70000.f, -79000.f, -150.f }, { -58000.f, 30000.f, 130.f }, { -68000.f, 42000.f, 20.f }, { -62000.f, -12000.f, -90.f }, { 0.f, -75000.f, 180.f }, { -20000.f, -95000.f, 90.f } };
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Views); ++i)
 	{
 		Mark(FName(*FString::Printf(TEXT("View%d"), i + 1)), EPWAnchorKind::Landmark, FVector(Views[i][0], Views[i][1], Floor), Views[i][2]);
 	}
 	Pieces += Rocks;
-	UE_LOG(LogParagonWorld, Display, TEXT("Zone Canyon: dressed with %d rocks and %d plants, %d camps of our own and %d neighbourhoods"), Rocks, Plants, int32(UE_ARRAY_COUNT(Camps)), int32(UE_ARRAY_COUNT(Hoods)));
+	UE_LOG(LogParagonWorld, Display, TEXT("Zone Canyon: dressed with %d rocks and %d plants, %d trail stones and %d cairns, %d camps of our own and %d neighbourhoods"), Rocks, Plants, TrailStones, Cairns, int32(UE_ARRAY_COUNT(Camps)), int32(UE_ARRAY_COUNT(Hoods)));
 }
 
 bool APWZoneMapBuilder::Settle(const FPWZoneDef& Def, float Waited)
@@ -1666,16 +1850,17 @@ bool APWZoneMapBuilder::Settle(const FPWZoneDef& Def, float Waited)
 	// Gang corners: ground a villain can walk to from the arrival spot, well away from it and from each other.
 	TArray<FVector> Corners;
 	const float Apart = Def.GangApart > 0.f ? Def.GangApart : FMath::Max(2200.f, Def.Reach * 0.22f);
+	const FVector Middle = CampsRound.IsZero() ? Arrival : CampsRound;
 	for (int32 Try = 0; Nav && Try < 400 && Corners.Num() < Def.AutoGangs; ++Try)
 	{
 		FNavLocation Spot;
 		// (Every other try anywhere, where the zone allows it: the rest still prefer ground joined to the arrival spot.)
 		const bool bAnywhere = Def.bCampsAnywhere && (Try % 2) == 1;
-		if (bAnywhere ? !Nav->GetRandomPointInNavigableRadius(Arrival, Def.Reach * 0.95f, Spot) : !Nav->GetRandomReachablePointInRadius(Arrival, Def.Reach * 0.95f, Spot))
+		if (bAnywhere ? !Nav->GetRandomPointInNavigableRadius(Middle, Def.Reach * 0.95f, Spot) : !Nav->GetRandomReachablePointInRadius(Middle, Def.Reach * 0.95f, Spot))
 		{
 			continue;
 		}
-		bool bGood = FVector::Dist2D(Spot.Location, Arrival) > Apart;
+		bool bGood = FVector::Dist2D(Spot.Location, Arrival) > Apart && FVector::Dist2D(Spot.Location, Middle) > (CampsRound.IsZero() ? 0.f : 1500.f);
 		for (const FVector& Other : Corners) { bGood &= FVector::Dist2D(Spot.Location, Other) > Apart; }
 		// Not on a ledge or in a crack: there has to be walkable ground a few metres every way.
 		for (int32 Side = 0; bGood && Side < 4; ++Side)

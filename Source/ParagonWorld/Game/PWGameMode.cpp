@@ -1905,10 +1905,15 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	};
 	// Hunts go round the three factions: Scrap Gang, Gilt Circle, the Hollow.
 	const int32 HuntIndex = bRift ? 2 + 3 * (RiftJobsDone / 2) : (Done + 1) / 3;
-	const EPWFaction HuntFaction = bRift ? EPWFaction::Hollow : ArcPart == 3 ? EPWFaction::Gilt : (HuntIndex % 3) == 1 ? EPWFaction::Gilt : (HuntIndex % 3) == 2 ? EPWFaction::Hollow : EPWFaction::Scrap;
+	// (In the First Nation's own country the one hunted is one of theirs.)
+	static const TCHAR* const NationBosses[] = {
+		TEXT("Warchief Hale Ironroot"), TEXT("Marshal Sable Ridgewatch"), TEXT("Old Thornwind"), TEXT("Captain Brannoch Dusk"),
+	};
+	const bool bNationHunt = !bRift && ArcPart == 0 && ZoneId == FName(TEXT("Canyon"));
+	const EPWFaction HuntFaction = bNationHunt ? EPWFaction::FirstNation : bRift ? EPWFaction::Hollow : ArcPart == 3 ? EPWFaction::Gilt : (HuntIndex % 3) == 1 ? EPWFaction::Gilt : (HuntIndex % 3) == 2 ? EPWFaction::Hollow : EPWFaction::Scrap;
 	MissionType = EPWMissionType::BossHunt;
 	MissionGroup = Chosen;
-	MissionBossName = HuntFaction == EPWFaction::Gilt ? GiltBosses[(HuntIndex / 3) % UE_ARRAY_COUNT(GiltBosses)]
+	MissionBossName = bNationHunt ? NationBosses[HuntIndex % UE_ARRAY_COUNT(NationBosses)] : HuntFaction == EPWFaction::Gilt ? GiltBosses[(HuntIndex / 3) % UE_ARRAY_COUNT(GiltBosses)]
 		: HuntFaction == EPWFaction::Hollow ? HollowBosses[(HuntIndex / 3) % UE_ARRAY_COUNT(HollowBosses)]
 		: ScrapBosses[(HuntIndex / 3) % UE_ARRAY_COUNT(ScrapBosses)];
 	if (ArcPart == 3)
@@ -1944,6 +1949,10 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	if (HuntFaction == EPWFaction::Gilt)
 	{
 		return FString::Printf(TEXT("The Gilt Circle is making a move. %s is leading it in person. I have marked the spot."), *MissionBossName);
+	}
+	if (bNationHunt)
+	{
+		return FString::Printf(TEXT("The First Nation holds this country camp by camp, and %s is the one giving the orders this week. My scouts have marked where the war band is resting. Break it."), *MissionBossName);
 	}
 	return FString::Printf(TEXT("%s has surfaced with a crew. I have marked the spot. Bring them down."), *MissionBossName);
 }
