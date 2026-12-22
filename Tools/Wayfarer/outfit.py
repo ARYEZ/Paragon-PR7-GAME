@@ -495,80 +495,88 @@ def round_head(a, z, scale=1.0):
 
 def part(t):
     """The parting: from her forehead, left of the middle, back to the crown."""
-    p = np.array([(3.0, -8.3, 172.5), (3.6, -6.4, 175.0), (3.4, -1.9, 177.4), (2.5, 2.2, 177.6), (1.4, 5.0, 176.8)])
+    p = np.array([(3.0, -8.1, 173.3), (3.6, -6.4, 175.0), (3.4, -1.9, 177.4), (2.5, 2.2, 177.6), (1.4, 5.0, 176.8)])
     return np.array([np.interp(t, np.linspace(0, 1, 5), p[:, k]) for k in range(3)])
 
 
-FRINGE = (-10, 46, 8, 18)       # how much nearer the middle of her face the front locks fall: end and start on her left, end and start on her right (degrees)
+FRINGE = (-10, 43, 11, 4)       # how much nearer the middle of her face the front locks fall: end and start on her left, end and start on her right (degrees)
+
+# The rows of locks, from under all the others to on top of them, the way tiles lie on a roof: (where along the way from the
+# parting to the ends a lock begins and stops, how many there are, half as wide, which painted locks they wear). The first row
+# only fills up what is under her fringe.
+ROWS = ((.00, .85, 30, 2.0, (2, 3)), (.00, .97, 48, 2.0, (0, 1)), (.34, 1.03, 46, 1.35, (1, 3)), (.20, .93, 46, 1.35, (2, 4)), (.06, .80, 44, 1.35, (3, 6)), (.00, .64, 40, 1.30, (4, 7)), (.00, .47, 26, 1.05, (5, 7)))
 
 
 def hair(head):
-    """Many thin layers of locks, each a bent strip that wears one of the painted locks (paint_hair)."""
+    """Rows of locks, each shaped like a leaf: narrow where it begins, widest before its middle, bending to a point."""
     piece = Piece()
-    rng = np.random.default_rng(23)
-    seg, across = 12, 4
+    rng = np.random.default_rng(29)
+    seg, across = 13, 5
+    t = np.linspace(0, 1, seg)
+    leaf = np.interp(t, (0, .12, .35, .55, .75, .9, 1), (.42, .70, 1, .97, .70, .36, .05))
 
-    def lock(root, a0, a1, z_end, scale, width, flick, over, shade, start, layer, side):
-        s = np.linspace(start, 1, seg)
-        path = []
-        for i in range(seg):
-            z = 178.0 + (z_end - 178.0) * s[i] ** over
-            q = round_head(a0 + (a1 - a0) * smooth(s[i], -.05, .95), z, scale * (1 + flick * smooth(s[i], .6, 1)))
-            path.append(root + (q - root) * smooth(s[i], -.10, .40))
-        path = np.array(path)
-        for _ in range(2):
-            path[1:-1] = path[1:-1] * .5 + (path[:-2] + path[2:]) * .25
-        need = .36 + layer * (.27 + .12 * smooth(s, 0, .5))
-        for _ in range(4):      # keep it off the head, each layer above the one before
-            path += head.slope(path) * np.maximum(need - head.at(path), 0)[:, None] * .8
-        for _ in range(4):
-            path[1:-1] = path[1:-1] * .5 + (path[:-2] + path[2:]) * .25
-        t = np.gradient(path, axis=0)
-        t /= np.linalg.norm(t, axis=1, keepdims=True)
-        up = path - np.array([0, 1.9, 165.0])
-        up -= t * (up * t).sum(1, keepdims=True)
-        up /= np.linalg.norm(up, axis=1, keepdims=True)
-        path += up * (rng.uniform(0, .04) + rng.uniform(.05, .30) * s ** 2 - .10 * (start > 0) * smooth(s - start, .16, 0))[:, None]      # (the tip stands off a little; one that begins further down comes out from under the others)
-        w = np.cross(t, up)
-        flip = rng.choice([-1, 1])
-        p, uv = [], []
-        for i in range(seg):
-            for u in np.linspace(-1, 1, across):
-                p.append(path[i] + w[i] * width * u * (1 if start < .02 else .12 + .88 * smooth(i, 0, 3)) - up[i] * (width ** 2 * u * u * .055 - side * width * u * .13))      # (they overlap like shingles, so that none cuts through the next)
-                uv.append(((shade + .5 + flip * u * .485) / 8, 1 - i / (seg - 1)))
-        p = np.array(p)
-        floor = .34 + .26 * layer + side * .13 * width * np.tile(np.linspace(-1, 1, across), seg)
-        for _ in range(3):      # (nor may its edges cut into her forehead, or lie level with the next strip)
-            p += head.slope(p) * np.maximum(np.maximum(floor, .16) - head.at(p), 0)[:, None] * .8
-            q = p.reshape(seg, across, 3)
-            q[1:-1] = q[1:-1] * .5 + (q[:-2] + q[2:]) * .25
-        for _ in range(2):
-            p += head.slope(p) * np.maximum(np.maximum(floor * .8, .16) - head.at(p), 0)[:, None]
-        f = sheet_faces(seg, across)
-        n = np.cross(np.subtract(p[across], p[0]), np.subtract(p[1], p[0]))
-        if n @ up[0] < 0:
-            f = [g[::-1] for g in f]
-        piece.add(list(p), f, uv)
+    def way(left, v, s, turn):
+        """A point on the way hair falls: from the parting over the head to the ends. turn: degrees off that way."""
+        near = smooth(v, .3, 0)
+        close = smooth(v, .26, 0)           # what falls around her face lies close to it
+        if left:
+            a1, a0 = 76 + 112 * v - FRINGE[0] * near, 32 + 158 * v - FRINGE[1] * near
+        else:
+            a1, a0 = -(66 + 115 * v - FRINGE[2] * near), 10 - 186 * v + FRINGE[3] * near
+        root = part(.02 + .98 * v) + np.array([-.25 if left else .25, 0, .1])
+        low = 158.0 - 1.2 * np.abs(np.sin(a1 * D)) + 1.6 * close
+        top = min(root[2] + 2.6, 178.4)       # (it rises a little from the parting before it falls)
+        z = top + (low - top) * s ** 1.45
+        q = round_head((a0 + (a1 - a0) * smooth(s, -.05, .95) + turn) * D, z, 1 - .15 * close * smooth(s, .3, .8))
+        return root + (q - root) * smooth(s, -.16, .34)
 
-    # (scale, how low it ends, how many, half as wide, which painted locks, how far down it may begin) from under all the
-    # others to on top of them
-    for layer, (scale, z_end, n, width, shades, late) in enumerate(((.80, 157.6, 40, 1.8, (0, 1), 0), (.88, 158.0, 50, 1.7, (0, 3), 0), (.94, 158.8, 56, 1.55, (1, 5), .15), (.99, 160.2, 60, 1.4, (3, 7), .28), (1.03, 162.6, 60, 1.25, (3, 7), .34), (1.06, 166.0, 44, 1.1, (5, 7), .25))):
+    for row, (s0, s1, n, width, shades) in enumerate(ROWS):
+        tier = max(row - 1, 0)
         for i in range(n):
-            u = (i + rng.uniform(.1, .9)) / n
+            u = (i + .5 + rng.uniform(-.2, .2)) / n
+            if row == 0:
+                u = .42 + .26 * (i + .5) / n
             left = u < .42
-            if left:            # her left: from the parting down and back past the ear
-                v = u / .42
-                a1, a0 = (76 + 106 * v - FRINGE[0] * smooth(v, .3, 0)) * D, (32 + 132 * v - FRINGE[1] * smooth(v, .3, 0)) * D
-                root = part(.02 + .98 * v) + np.array([-.30, 0, .10 * layer])
-            else:               # everything else sweeps over to her right
-                v = (u - .42) / .58
-                a1, a0 = -(66 + 115 * v - FRINGE[2] * smooth(v, .3, 0)) * D, (10 - 158 * v + FRINGE[3] * smooth(v, .3, 0)) * D
-                root = part(.01 + .99 * v) + np.array([.30, 0, .10 * layer])
-            close = smooth(v, .26, 0)       # the ones around her face lie close to it
-            a1 += rng.normal(0, 3.5) * D
-            low = z_end + rng.normal(0, 1.4) + 2.2 * close - .6 * np.abs(np.sin(a1))
-            lock(root + rng.normal(0, .06, 3), a0, a1, low, (scale * (1 - .17 * close)) * rng.uniform(.988, 1.012), width * rng.uniform(.8, 1.15) * (1 - .3 * close),
-                 rng.uniform(.0, .10), rng.uniform(1.3, 1.6), int(rng.integers(shades[0], shades[1] + 1)), rng.uniform(0, late) * (1 - close), layer, 1)
+            v = u / .42 if left else ((u - .42) / .58) ** 1.4        # (closer together where they sweep over her forehead)
+            front = smooth(v, .30, .08)
+            end = min(s1 + rng.normal(0, .05), 1.05)
+            begin = s0 + rng.normal(0, .03) if s0 > .1 or s0 and v > .2 else 0
+            bend, drift, phase = rng.normal(0, 4.2) * (1 - front), rng.normal(0, 9) * (1 - front), rng.uniform(0, 6.28)
+            path = np.array([way(left, v, begin + (end - begin) * k, bend * np.sin(k * 4.4 + phase) + drift * k ** 2) for k in t])
+            for _ in range(3):
+                path[1:-1] = path[1:-1] * .5 + (path[:-2] + path[2:]) * .25
+            # each row lies over the one before, and every other lock of a row over its neighbours; the tips stand off a little
+            lift = .30 * tier - .12 * (row == 0) + .15 * (i % 2) + rng.uniform(0, .10) * (1 - front) + (.15 + rng.uniform(0, .75)) * (1 - .22 * tier) * t ** 3 * (1 - .7 * front) - (.20 * smooth(t, .25, 0) if begin else 0)
+            for _ in range(5):
+                path += head.slope(path) * np.maximum(.42 + lift - head.at(path), 0)[:, None] * .8
+                path[1:-1] = path[1:-1] * .5 + (path[:-2] + path[2:]) * .25
+            along = np.gradient(path, axis=0)
+            along /= np.linalg.norm(along, axis=1, keepdims=True)
+            up = path - np.array([0, 1.9, 165.0])
+            up /= np.linalg.norm(up, axis=1, keepdims=True)
+            w = np.cross(along, up)
+            for _ in range(4):      # (a lock does not twist sharply)
+                w[1:-1] = w[1:-1] * .5 + (w[:-2] + w[2:]) * .25
+                w[0], w[-1] = w[1], w[-2]
+            w -= along * (w * along).sum(1, keepdims=True)
+            w /= np.linalg.norm(w, axis=1, keepdims=True)
+            up = np.cross(w, along)
+            path += up * ((lift - 1.0) * (1 - .6 * front) * (smooth(t, -.1, .25) if not begin else 1))[:, None]
+            half = width * rng.uniform(.62 + .3 * front, 1.18) * (1 - .25 * front) * leaf
+            if not begin:       # (at the parting they stand side by side and fill it)
+                half = half * np.interp(t, (0, .2), (1.35, 1))
+            c = np.linspace(-1, 1, across)
+            p = path[:, None] + w[:, None] * (half[:, None] * c)[..., None] - up[:, None] * (half[:, None] ** 2 * c ** 2 * .10 + .02)[..., None]
+            p = p.reshape(-1, 3)
+            for _ in range(3):      # (nor may its edges cut into her forehead)
+                p += head.slope(p) * np.maximum(.36 + .13 * tier - head.at(p), 0)[:, None] * .8
+            shade, flip = int(rng.integers(shades[0], shades[1] + 1)), rng.choice([-1, 1])
+            uv = [((shade + .5 + flip * e * .485) / 8, 1 - k) for k in t for e in c]
+            f = sheet_faces(seg, across)
+            m = seg // 2 * across
+            if np.cross(p[m + across] - p[m], p[m + 1] - p[m]) @ up[seg // 2] < 0:
+                f = [g[::-1] for g in f]
+            piece.add(list(p), f, uv)
     return piece.done()
 
 

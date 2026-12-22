@@ -314,7 +314,7 @@ def paint_skin(p, n, v, head):
         fk = noise(p, .42, 1)
         col = mix(col, rgb(150, 92, 64), smooth(fk, .72, .95) * .10 * smooth(np.abs(z - 163.8), 2.6, .8) * front)
         # under the hair
-        edge = np.maximum(z - (172.5 - .30 * np.maximum(ax - 2, 0)), np.minimum(y + 1.6 + .30 * (z - 164), z - 158.5 + .5 * np.maximum(3 - y, 0)))
+        edge = np.maximum(z - (173.9 - .75 * np.maximum(ax - 2, 0)), np.minimum(y + 1.6 + .30 * (z - 164), z - 158.5 + .5 * np.maximum(3 - y, 0)))
         ear = np.linalg.norm(np.stack([ax - 7.0, (y - 1.6) * .8, (z - 164.2) * .55], 1), axis=1) < 1.5
         scalp = smooth(edge + .5 * noise(p, .8, 2), -.3, .7) * ~ear
         col = mix(col, rgb(112, 101, 104) * (1 + .3 * noise(p, .5, 2, (1, 1, 4)))[:, None], scalp)
@@ -526,38 +526,40 @@ LOCKS = 8       # so many different locks of hair side by side in the picture, f
 
 
 def paint_hair(size=2048):
-    """Locks of hair, root at the top. Their strands run together towards the tip and end at different heights; where there is
-    no hair the blue of the ORM picture is black (it is the cut-out, since hair has no metal in it)."""
+    """Locks of hair, root at the top. The strip that wears one is cut like a leaf, so strands painted straight run together
+    towards its tip. Only the very edges are ragged and the end splits into a few points: where there is no hair the blue of
+    the ORM picture is black (it is the cut-out, since hair has no metal in it)."""
     rng = np.random.default_rng(3)
     w, high = size // LOCKS, size // 2
     t = np.linspace(0, 1, high)[:, None]
-    c = np.linspace(-1.04, 1.04, w)[None]
+    c = np.linspace(-1.03, 1.03, w)[None]
     look_up = lambda a, s: np.interp(s, np.linspace(-1.3, 1.3, len(a)), a)
 
-    def lanes(n):
-        a = nd.gaussian_filter1d(rng.standard_normal(n), 1.0)
+    def lanes(n, soft=1.0):
+        a = nd.gaussian_filter1d(rng.standard_normal(n), soft)
         return a / a.std()
     out = [np.zeros((high, size, 3)), np.zeros((high, size)), np.zeros((high, size))]
     for k in range(LOCKS):
-        bend = .10 * np.sin(t * 3 + rng.uniform(0, 6)) * t
-        s = (c - bend) / (1 - .72 * smooth(t, .42, 1.06) ** 1.2) / (.60 + .40 * smooth(t, 0, .22))
-        fine, mid, wide = (look_up(lanes(n), s) for n in (150, 46, 13))
-        ends = np.minimum(.90 - .24 * np.abs(s) ** 1.5 + .06 * mid + .06 * wide + .045 * fine, .975)
-        begin = .02 + .16 * np.abs(s) ** 1.5 + .03 * np.abs(fine) + .04 * np.abs(mid)
-        on = smooth(ends - t, -.012, .030) * smooth(np.abs(s) + .05 * fine, 1.0, .90) * smooth(t, begin - .01, begin + .01)
-        light = .56 + .08 * fine + .13 * mid + .12 * wide - .62 * smooth(np.abs(s), .42, .95) + .14 * smooth(t, .15, .5) - .28 * smooth(t, .20, .0)
-        col = mix(np.broadcast_to(rgb(84, 73, 76), (high, w, 3)), rgb(184, 175, 178), smooth(light, .12, .60))
-        col = mix(col, rgb(226, 220, 222), smooth(light, .58, .92))
+        s = c - .07 * np.sin(t * 3 + rng.uniform(0, 6)) * t
+        fine, mid, wide = look_up(lanes(170), s), look_up(lanes(44), s), look_up(lanes(11), s)
+        ends = .985 - .13 * np.abs(s) ** 1.5 + .045 * mid + .05 * wide + .03 * fine
+        side = .97 - .03 * np.abs(look_up(lanes(14), t * 2.6 - 1.3))
+        on = smooth(np.minimum(ends, .995) - t, -.004, .02) * smooth(np.abs(s) - side, .02, -.03)
+        ridge = np.exp(-((s - rng.uniform(-.45, .45)) / .38) ** 2)
+        light = .49 + .08 * fine + .11 * mid + .08 * wide + .26 * ridge - .60 * smooth(np.abs(s), .50, 1.0) + .10 * smooth(t, .35, .9) - .40 * smooth(t, .26, .0)
+        col = mix(np.broadcast_to(rgb(84, 70, 72), (high, w, 3)), rgb(190, 178, 180), smooth(light, .0, .55))
+        col = mix(col, rgb(236, 227, 228), smooth(light, .50, .90))
         at = slice(k * w, (k + 1) * w)
-        out[0][:, at] = col * np.interp(k, [0, 3, LOCKS - 1], [.74, 1.0, 1.16])
-        out[1][:, at] = .5 * fine + .8 * mid + .7 * wide
+        out[0][:, at] = col * np.interp(k, [0, 3, LOCKS - 1], [.58, .99, 1.07])
+        out[1][:, at] = .35 * fine + .6 * mid + .6 * wide - 9 * s ** 2
         out[2][:, at] = on
     col, h, on = out
     save('Hair_Color.jpg', col)
-    dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * .22
+    dx = np.clip((np.roll(h, -1, 1) - np.roll(h, 1, 1)) * .22, -.8, .8)
     n = np.stack([-dx, np.zeros_like(dx), np.ones_like(dx)], 2)
     save('Hair_Normal.png', n / np.linalg.norm(n, axis=2, keepdims=True) * .5 + .5)
-    save('Hair_ORM.jpg', np.stack([np.clip(.86 + .06 * h, .5, 1), np.clip(.52 + .04 * h, .35, .7), on], 2))
+    h = np.clip(h, -2, 2)
+    save('Hair_ORM.jpg', np.stack([np.clip(.86 + .06 * h, .5, 1), np.clip(.56 + .04 * h, .4, .7), on], 2))
 
 
 def paint_eye(size=512):

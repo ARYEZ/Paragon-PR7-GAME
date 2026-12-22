@@ -128,7 +128,7 @@ def targets(v):
     arch = np.sqrt(np.clip(1 - np.abs(e) ** 2.2, 0, 1))
     d = z - body.EYE[2] - slant * e
     eye = (np.abs(e) < 1) & (d < high * arch + .05) & (d > -low * arch - .05)
-    skin = nd.binary_erosion(v['face'][1][36:112, 230:302]) & ~eye & (z > 156.2) & (np.abs(x) < 5.6)
+    skin = nd.binary_erosion(v['face'][1][36:112, 230:302]) & ~eye & (z > 156.2) & (z < 171.2) & (np.abs(x) < 5.6)
 
     r, c = np.mgrid[0:76, 0:48]
     y, z = (c + .5) / 4 - 12, 173.5 - (r + .5) / 4
