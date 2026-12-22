@@ -189,7 +189,7 @@ def views():
     out['side'] = (a, nd.binary_erosion(good, iterations=2))
     done = {}
     for k, (img, good) in out.items():
-        flat = flatten(img, good, .45 if k in ('front', 'back') else .5)
+        flat = flatten(img, good, .45 if k in ('front', 'back') else .62)
         done[k] = spread(flat, good), good
     return done
 
@@ -199,7 +199,7 @@ def look(img, px, py):
     return np.stack([nd.map_coordinates(img[..., c], q, order=3, mode='nearest', prefilter=True) for c in range(3)], 1)
 
 
-SKIN = rgb(157, 107, 78)
+SKIN = rgb(200, 143, 109)
 
 
 def paint_skin(p, n, v, head):
@@ -230,62 +230,69 @@ def paint_skin(p, n, v, head):
             d = np.stack([ax, y, z], 1) - (tip + (prev - tip) * .12)
             along = d @ ((tip - prev) / np.linalg.norm(tip - prev))
             nail = smooth(np.abs(along), .56, .46) * smooth(np.abs(d[:, 1]), .47, .38) * smooth(d @ out, .22, .34)
-            col = mix(col, rgb(204, 150, 122), nail * .8)
+            col = mix(col, rgb(226, 178, 152), nail * .8)
             rough = rough - .2 * nail
             h = h + .03 * nail
-        col = mix(col, rgb(126, 78, 56), knuckle * .35)
+        col = mix(col, rgb(190, 120, 90), knuckle * .35)
     face = smooth(z, 153.2, 156.0)
     if head:
         # (hair covers part of one side of her face in the sheet: the other side stands in for it, mirrored)
-        good = nd.gaussian_filter(v['face'][1].astype(np.float32), 1.5)
+        good = nd.gaussian_filter(nd.binary_erosion(v['face'][1], iterations=2).astype(np.float32), 2.2)
         px, qx, py = HEAD_CX + x * 4, HEAD_CX - x * 4, 730 - z * 4
         a = nd.map_coordinates(good, np.stack([py, px]), order=1) ** 2 + 1e-3
-        b = (nd.map_coordinates(good, np.stack([py, qx]), order=1) ** 2) * np.where(a > .5, .02, 1) + 1e-3
+        b = (nd.map_coordinates(good, np.stack([py, qx]), order=1) ** 2) * (1 - .98 * smooth(a, .15, .85)) + 1e-3
         fc = (look(v['face'][0], px, py) * a[:, None] + look(v['face'][0], qx, py) * b[:, None]) / (a + b)[:, None] * tone('face')
         sc = look(v['side'][0], 757 + y * 4, py) * tone('side')
         ws = np.clip(np.abs(n[:, 0]) - .45, 0, 1) ** 1.5 * 2.2 * smooth(y, -8.2, -6.5)
         wf = np.clip(-n[:, 1], 0, 1) ** 1.5 + .02
         fc = (fc * wf[:, None] + sc * ws[:, None]) / (wf + ws)[:, None]
         behind = smooth(y, -3.0, 1.0) * (1 - smooth(-n[:, 1], .3, .7))
-        fc = mix(fc, SKIN, .30 + .60 * smooth(np.maximum(np.abs(x) - 4.6, z - 170.2), 0, 1.4))      # (the sheet's own shadows would fight the sculpted ones)
+        fc = mix(fc, SKIN, .95 * smooth(np.maximum(np.abs(x) - np.interp(z, [165, 168, 170.5], [5.0, 4.2, 2.9]), z - 170.8), 0, .9))      # (there the sheet shows the shadow of her hair)
         fc = mix(fc, SKIN * np.array([.97, .95, .94]), behind)
         col = mix(col, fc, face)
-        s = np.sign(x)
+        chin = np.linalg.norm(np.stack([x, (z - 157.9) * 1.2], 1), axis=1)
+        col = mix(col, SKIN, .6 * smooth(chin, 2.6, .8) * face)      # (the sheet's light on her chin)
         ax = np.abs(x)
         front = smooth(y, -5.0, -6.5)
         # warmth: cheeks, nose, ears
-        for c, r, amt in (((4.8, -7.4, 163.8), 2.4, .18), ((0, -10.6, 163.6), 1.4, .14), ((7.0, 1.6, 164), 2.4, .30)):
+        for c, r, amt in (((4.3, -7.4, 163.3), 2.4, .20), ((0, -10.6, 163.7), 1.3, .22), ((7.0, 1.6, 164), 2.4, .30)):
             d = np.linalg.norm(np.stack([ax, y, z], 1) - c, axis=1)
-            col = mix(col, rgb(164, 84, 58), amt * smooth(d, r, r * .2))
-        # brows, hair by hair
-        bz = np.interp(ax, [1.0, 2.6, 4.4, 5.6], [168.35, 168.62, 168.75, 168.2])
-        bw = np.interp(ax, [.9, 1.3, 3.6, 5.7], [.08, .29, .24, .05])
-        lean = np.sin((ax * 1.0 + (z - bz) * -1.3) * 21 + 2 * noise(p, .5, 2)) * .5 + .5
-        brow = smooth(np.abs(z - bz) / bw, 1.25, .55) * ((ax > .85) & (ax < 5.7)) * front
-        col = mix(col, rgb(34, 25, 23), brow * (.55 + .4 * lean))
-        # lids: a dark line of lashes above, a thin one below, and a soft shade in the fold
+            col = mix(col, rgb(198, 112, 84), amt * smooth(d, r, r * .2))
+        # brows, hair by hair: soft where they begin, thin where they end
+        bz = np.interp(ax, [1.1, 2.2, 3.3, 4.4, 5.4], [167.95, 168.25, 168.52, 168.62, 168.05])
+        bw = np.interp(ax, [1.0, 1.5, 3.3, 4.4, 5.5], [.20, .29, .25, .17, .04])
+        lean = np.sin((ax * 1.0 + (z - bz) * -1.3) * 17 + 3 * noise(p, .5, 2)) * .5 + .5
+        brow = smooth(np.abs(z - bz) / bw, 1.45, .35) * smooth(ax, .95, 1.75) * smooth(ax, 5.55, 5.2) * front
+        col = mix(col, rgb(60, 36, 25), brow * (.62 + .30 * lean))
+        # lids: a dark line of lashes above that runs out past the corner, a soft one below, and a shade in the fold
         wide, high, low, slant = body.EYE_SLOT
         e = (ax - body.EYE[0]) / wide
         arch = np.sqrt(np.maximum(1 - np.abs(e) ** 2.2, 0))
         up, lo = body.EYE[2] + slant * e + high * arch, body.EYE[2] + slant * e - low * arch
-        near = (np.abs(e) < 1.12) * front
-        col = mix(col, rgb(26, 18, 16), near * smooth(z - up, .20, .05) * (z > up - .35) * .92)
-        col = mix(col, rgb(54, 33, 27), near * smooth(lo - z, .15, .02) * (z < lo + .3) * .60)
-        col = mix(col, rgb(88, 53, 38), near * smooth(np.abs(z - up - .34), .26, .04) * .35)
+        near = smooth(e, -1.12, -1.0) * smooth(e, 1.30, 1.05) * front
+        col = mix(col, rgb(112, 68, 48), near * smooth(z - up, .75, .10) * (z > up - .2) * .55)
+        col = mix(col, rgb(44, 27, 21), near * smooth(z - up, .36 - .10 * (1 - np.clip(e, -1, 1)) - .15 * np.clip(e - .9, 0, .4) / .4, .05) * (z > up - .35) * smooth(z - up, -.16, -.08) ** (e > 1) * .92)
+        col = mix(col, rgb(110, 66, 48), near * smooth(lo - z, .22, .02) * (z < lo + .3) * .55)
         # lips
-        m = np.clip(1 - (ax / 2.55) ** 2, 0, 1)
-        lip = np.where(z > 160.42, smooth(z, 160.44 + .84 * m ** .6, 160.32 + .74 * m ** .6), smooth(z, 159.0 + 1.3 * (1 - m), 159.2 + 1.3 * (1 - m))) * (ax < 2.55) * front * (y < -8.4)
-        col = mix(col, rgb(142, 76, 62), lip * .70)
-        col = mix(col, rgb(66, 30, 26), smooth(np.abs(z - 160.42 + .03 * ax ** 2), .11, .03) * (ax < 2.45) * front * .75)
+        line = body.mouth_line(ax)
+        m = np.clip(1 - (ax / 2.5) ** 2, 0, 1)
+        top = line + .10 + .40 * m ** .8 - .10 * smooth(ax, .4, 0)
+        low_ = line - .06 - .86 * np.clip(1 - (ax / 1.95) ** 2, 0, 1) ** .9
+        upper = smooth(z, top + .10, top - .08) * (z >= line) * (ax < 2.5) * front * (y < -8.4)
+        lower = smooth(z, low_ - .16, low_ + .14) * (z < line) * (ax < 1.95) * front * (y < -8.4)
+        lip = np.maximum(upper, lower)
+        col = mix(col, rgb(152, 92, 70), upper * .60)
+        col = mix(col, rgb(190, 116, 94), lower * .72)
+        col = mix(col, rgb(92, 46, 36), smooth(np.abs(z - line), .12, .03) * smooth(ax, 2.5, 1.7) * front * .75)
         rough = rough - .06 * face - .12 * lip
-        col = mix(col, rgb(70, 36, 28), smooth(np.linalg.norm(np.stack([ax - .64, (y + 10.0) * .6, z - 162.8], 1), axis=1), .34, .12) * .85)
+        col = mix(col, rgb(70, 36, 28), smooth(np.linalg.norm(np.stack([ax - .52, (y + 10.0) * .6, z - 162.95], 1), axis=1), .34, .12) * .85)
         fk = noise(p, .42, 1)
-        col = mix(col, rgb(112, 68, 46), smooth(fk, .72, .95) * .14 * smooth(np.abs(z - 163.8), 2.6, .8) * front)
+        col = mix(col, rgb(150, 92, 64), smooth(fk, .72, .95) * .10 * smooth(np.abs(z - 163.8), 2.6, .8) * front)
         # under the hair
-        edge = np.maximum(z - (173.6 - .55 * np.maximum(ax - 2, 0)), np.minimum(y + 1.6 + .30 * (z - 164), z - 158.5 + .5 * np.maximum(3 - y, 0)))
+        edge = np.maximum(z - (174.5 - .55 * np.maximum(ax - 2, 0)), np.minimum(y + 1.6 + .30 * (z - 164), z - 158.5 + .5 * np.maximum(3 - y, 0)))
         ear = np.linalg.norm(np.stack([ax - 7.0, (y - 1.6) * .8, (z - 164.2) * .55], 1), axis=1) < 1.5
         scalp = smooth(edge + .5 * noise(p, .8, 2), -.3, .7) * ~ear
-        col = mix(col, rgb(88, 80, 84) * (1 + .3 * noise(p, .5, 2, (1, 1, 4)))[:, None], scalp)
+        col = mix(col, rgb(112, 101, 104) * (1 + .3 * noise(p, .5, 2, (1, 1, 4)))[:, None], scalp)
         rough = mix(rough, .75, scalp)
     fine = 1 + .035 * noise(p, .5, 3) + .03 * noise(p, 5, 2)
     return np.clip(col * fine[:, None], 0, 1), h, np.clip(rough, .2, 1), np.zeros(len(p))
@@ -425,7 +432,7 @@ def paint_part(kind, p, n, cm, fields, v):
         return rgb(232, 186, 122) * (1 + .13 * twist + .08 * noise(p, 1.5, 3))[:, None], .02 * twist, np.full(len(p), .72), metal
     if kind == 'cord':
         return leather(p, rgb(84, 56, 42)) + (metal,)
-    if kind == 'brass':
+    if kind in ('brass', 'earring'):
         return rgb(196, 146, 74) * (1 + .10 * noise(p, .4, 2))[:, None], .01 * noise(p, .3, 2), np.full(len(p), .36), metal + 1
     raise KeyError(kind)
 
@@ -486,23 +493,42 @@ def paint_set(name, parts, fields, size, v):
     save(name + '_Normal.png', gutter(ts * .5 + .5, on))
 
 
-def paint_hair(size=1024):
-    v, u = np.mgrid[0:size, 0:size] / size
-    fall = nd.gaussian_filter1d
+LOCKS = 8       # so many different locks of hair side by side in the picture, from the darkest to the lightest
+
+
+def paint_hair(size=2048):
+    """Locks of hair, root at the top. Their strands run together towards the tip and end at different heights; where there is
+    no hair the blue of the ORM picture is black (it is the cut-out, since hair has no metal in it)."""
     rng = np.random.default_rng(3)
-    lane = lambda s, rough: fall(nd.gaussian_filter(rng.standard_normal((size, size)), (rough, 0), mode='wrap'), s, axis=1, mode='wrap')
-    norm = lambda a: a / a.std()
-    fine, mid, wide = norm(lane(.8, 160)), norm(lane(3, 200)), norm(lane(12, 120))
-    h = .5 * fine + .6 * mid + .4 * wide
-    base = rgb(150, 143, 149)
-    col = base * (1 + .11 * fine + .10 * mid + .06 * wide)[..., None]
-    col = mix(col, rgb(208, 203, 208), .55 * smooth(mid + .5 * fine, .9, 2.4))
-    col = mix(col, rgb(82, 74, 80), .65 * smooth(-mid - .4 * fine, .9, 2.4))
+    w, high = size // LOCKS, size // 2
+    t = np.linspace(0, 1, high)[:, None]
+    c = np.linspace(-1.04, 1.04, w)[None]
+    look_up = lambda a, s: np.interp(s, np.linspace(-1.3, 1.3, len(a)), a)
+
+    def lanes(n):
+        a = nd.gaussian_filter1d(rng.standard_normal(n), 1.0)
+        return a / a.std()
+    out = [np.zeros((high, size, 3)), np.zeros((high, size)), np.zeros((high, size))]
+    for k in range(LOCKS):
+        bend = .10 * np.sin(t * 3 + rng.uniform(0, 6)) * t
+        s = (c - bend) / (1 - .72 * smooth(t, .42, 1.06) ** 1.2) / (.60 + .40 * smooth(t, 0, .22))
+        fine, mid, wide = (look_up(lanes(n), s) for n in (150, 46, 13))
+        ends = np.minimum(.90 - .24 * np.abs(s) ** 1.5 + .06 * mid + .06 * wide + .045 * fine, .975)
+        begin = .02 + .16 * np.abs(s) ** 1.5 + .03 * np.abs(fine) + .04 * np.abs(mid)
+        on = smooth(ends - t, -.012, .030) * smooth(np.abs(s) + .05 * fine, 1.0, .90) * smooth(t, begin - .01, begin + .01)
+        light = .56 + .08 * fine + .13 * mid + .12 * wide - .62 * smooth(np.abs(s), .42, .95) + .14 * smooth(t, .15, .5) - .28 * smooth(t, .20, .0)
+        col = mix(np.broadcast_to(rgb(84, 73, 76), (high, w, 3)), rgb(184, 175, 178), smooth(light, .12, .60))
+        col = mix(col, rgb(226, 220, 222), smooth(light, .58, .92))
+        at = slice(k * w, (k + 1) * w)
+        out[0][:, at] = col * np.interp(k, [0, 3, LOCKS - 1], [.74, 1.0, 1.16])
+        out[1][:, at] = .5 * fine + .8 * mid + .7 * wide
+        out[2][:, at] = on
+    col, h, on = out
     save('Hair_Color.jpg', col)
-    dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * .16
+    dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * .22
     n = np.stack([-dx, np.zeros_like(dx), np.ones_like(dx)], 2)
     save('Hair_Normal.png', n / np.linalg.norm(n, axis=2, keepdims=True) * .5 + .5)
-    save('Hair_ORM.jpg', np.stack([np.clip(.88 + .1 * mid, .5, 1), np.clip(.46 + .05 * fine, .3, .7), np.zeros_like(h)], 2))
+    save('Hair_ORM.jpg', np.stack([np.clip(.86 + .06 * h, .5, 1), np.clip(.52 + .04 * h, .35, .7), on], 2))
 
 
 def paint_eye(size=512):
@@ -513,11 +539,11 @@ def paint_eye(size=512):
     p = np.stack([np.cos(a).ravel() * 3, np.sin(a).ravel() * 3, r.ravel() * .6], 1)
     ray = noise(p, .35, 3).reshape(size, size)
     col = mix(np.broadcast_to(rgb(196, 184, 176), (size, size, 3)), rgb(196, 150, 138), .5 * smooth(np.abs(x), .7, 1.25))
-    iris = mix(rgb(66, 41, 26) * (1 + .3 * ray)[..., None], rgb(32, 20, 15), smooth(r, .36, .60))
+    iris = mix(rgb(86, 62, 46) * (1 + .3 * ray)[..., None], rgb(42, 28, 22), smooth(r, .36, .60))
     col = mix(col, iris, smooth(r, .64, .59))
     col = mix(col, rgb(10, 8, 8), smooth(r, .25, .21))
-    col = mix(col, rgb(255, 255, 255), .8 * smooth(np.hypot(x - .17, y - .19), .10, .05))
-    col = col * (1 - .6 * smooth(y, .12, .48))[..., None]
+    col = mix(col, rgb(255, 255, 255), .55 * smooth(np.hypot(x - .17, y - .16), .09, .04))
+    col = col * (1 - .7 * smooth(y, -.02, .42))[..., None]
     save('Eye_Color.jpg', col)
     save('Eye_Normal.png', np.broadcast_to(np.array([.5, .5, 1.0]), (size, size, 3)))
     save('Eye_ORM.jpg', np.broadcast_to(np.array([1.0, .12, 0]), (size, size, 3)))

@@ -495,68 +495,85 @@ def round_head(a, z, scale=1.0):
 
 def part(t):
     """The parting: from her forehead, left of the middle, back to the crown."""
-    p = np.array([(4.1, -7.6, 173.6), (4.0, -5.0, 175.7), (3.5, -1.5, 176.9), (2.6, 2.2, 177.0), (1.5, 5.0, 176.2)])
+    p = np.array([(4.1, -7.5, 174.1), (3.9, -5.0, 176.3), (3.4, -1.5, 177.5), (2.5, 2.2, 177.6), (1.4, 5.0, 176.8)])
     return np.array([np.interp(t, np.linspace(0, 1, 5), p[:, k]) for k in range(3)])
 
 
 def hair(head):
+    """Many thin layers of locks, each a bent strip that wears one of the painted locks (paint_hair)."""
     piece = Piece()
     rng = np.random.default_rng(23)
-    seg = 11
+    seg, across = 12, 4
 
-    def lock(root, a0, a1, z_end, scale, width, flick, over):
+    def lock(root, a0, a1, z_end, scale, width, flick, over, shade, start, layer, side):
+        s = np.linspace(start, 1, seg)
         path = []
         for i in range(seg):
-            s = i / (seg - 1)
-            z = 177.0 + (z_end - 177.0) * s ** over
-            a = a0 + (a1 - a0) * smooth(s, 0, .62)
-            q = round_head(a, z, scale * (1 + flick * smooth(s, .72, 1)))
-            path.append(root + (q - root) * smooth(s, -.12, .42))
+            z = 178.0 + (z_end - 178.0) * s[i] ** over
+            q = round_head(a0 + (a1 - a0) * smooth(s[i], -.05, .95), z, scale * (1 + flick * smooth(s[i], .6, 1)))
+            path.append(root + (q - root) * smooth(s[i], -.10, .40))
         path = np.array(path)
         for _ in range(2):
             path[1:-1] = path[1:-1] * .5 + (path[:-2] + path[2:]) * .25
-        for _ in range(3):      # keep it off the head
-            d = head.at(path)
-            need = .35 + .9 * scale * np.linspace(.3, 1, seg) * .6
-            path += head.slope(path) * np.maximum(need - d, 0)[:, None] * .8
-        path[0] += np.array([0, 1.3, -.7])       # (the roots go in under the locks of the other side)
-        path[1] += np.array([0, .2, -.1])
+        need = .36 + layer * (.27 + .12 * smooth(s, 0, .5))
+        for _ in range(4):      # keep it off the head, each layer above the one before
+            path += head.slope(path) * np.maximum(need - head.at(path), 0)[:, None] * .8
+        for _ in range(4):
+            path[1:-1] = path[1:-1] * .5 + (path[:-2] + path[2:]) * .25
         t = np.gradient(path, axis=0)
         t /= np.linalg.norm(t, axis=1, keepdims=True)
-        up = path - np.array([0, 1.9, 166.5])
+        up = path - np.array([0, 1.9, 165.0])
         up -= t * (up * t).sum(1, keepdims=True)
         up /= np.linalg.norm(up, axis=1, keepdims=True)
+        path += up * (rng.uniform(0, .04) + rng.uniform(.05, .30) * s ** 2 - .10 * (start > 0) * smooth(s - start, .16, 0))[:, None]      # (the tip stands off a little; one that begins further down comes out from under the others)
         w = np.cross(t, up)
-        s = np.linspace(0, 1, seg)
-        wide = width * np.clip(.55 + 1.3 * s, 0, 1) * np.clip((1 - s) / .42, .03, 1) ** .75
+        flip = rng.choice([-1, 1])
         p, uv = [], []
-        lane = rng.uniform(0, 1)
-        run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
-        across = [(-1, -.30), (-.5, .02), (0, .16), (.5, .02), (1, -.30)]
         for i in range(seg):
-            for u, h in across:
-                p.append(path[i] + w[i] * wide[i] * u + up[i] * wide[i] * h * 1.25)
-                uv.append(((u * width + lane * 40) / 40, (scale - .8) * .8 - run[i] / 48))
-        f = sheet_faces(seg, 5)
-        n = np.cross(np.subtract(p[5], p[0]), np.subtract(p[1], p[0]))
+            for u in np.linspace(-1, 1, across):
+                p.append(path[i] + w[i] * width * u - up[i] * (width ** 2 * u * u * .055 - side * width * u * .13))      # (they overlap like shingles, so that none cuts through the next)
+                uv.append(((shade + .5 + flip * u * .485) / 8, 1 - i / (seg - 1)))
+        p = np.array(p)
+        floor = .34 + .26 * layer + side * .13 * width * np.tile(np.linspace(-1, 1, across), seg)
+        for _ in range(3):      # (nor may its edges cut into her forehead, or lie level with the next strip)
+            p += head.slope(p) * np.maximum(np.maximum(floor, .16) - head.at(p), 0)[:, None] * .8
+        f = sheet_faces(seg, across)
+        n = np.cross(np.subtract(p[across], p[0]), np.subtract(p[1], p[0]))
         if n @ up[0] < 0:
             f = [g[::-1] for g in f]
-        piece.add(p, f, uv)
+        piece.add(list(p), f, uv)
 
-    # (scale, how low it ends, how many) from the locks under all the others to the ones that lie on top
-    for scale, z_end, n, width in ((.84, 154.6, 26, 1.75), (.92, 155.6, 30, 1.6), (.985, 158.0, 32, 1.45), (1.02, 162.0, 24, 1.15)):
+    # (scale, how low it ends, how many, half as wide, which painted locks, how far down it may begin) from under all the
+    # others to on top of them
+    for layer, (scale, z_end, n, width, shades, late) in enumerate(((.80, 157.6, 40, 1.8, (0, 1), 0), (.88, 158.0, 50, 1.7, (0, 3), 0), (.94, 158.8, 56, 1.55, (1, 5), .15), (.99, 160.2, 60, 1.4, (3, 7), .28), (1.03, 162.6, 60, 1.25, (3, 7), .34), (1.06, 166.0, 44, 1.1, (5, 7), .25))):
         for i in range(n):
-            u = (i + rng.uniform(.2, .8)) / n
-            if u < .42:         # her left: from the parting straight down past the ear
+            u = (i + rng.uniform(.1, .9)) / n
+            left = u < .42
+            if left:            # her left: from the parting down and back past the ear
                 v = u / .42
-                a1 = (62 + 116 * v) * D
-                root = part(.05 + .95 * v) + np.array([-.7, 0, 0])
-                a0 = (40 + 120 * v) * D
+                a1, a0 = (76 + 106 * v) * D, (32 + 132 * v) * D
+                root = part(.02 + .98 * v) + np.array([-.30, 0, .10 * layer])
             else:               # everything else sweeps over to her right
                 v = (u - .42) / .58
-                a1 = -(56 + 126 * v) * D
-                root = part(.02 + .98 * v) + np.array([.6, 0, 0])
-                a0 = (22 - 170 * v) * D
-            low = z_end + rng.normal(0, .9) - (0 if scale > 1 else .8) + 1.0 * np.cos(a1) - 1.0 * (np.abs(a1) > 2.4)
-            lock(root + rng.normal(0, .25, 3), a0, a1, low, scale * rng.uniform(.985, 1.015), width * rng.uniform(.8, 1.2), rng.uniform(-.05, .07), rng.uniform(1.35, 1.75))
+                a1, a0 = -(66 + 115 * v) * D, (10 - 158 * v) * D
+                root = part(.01 + .99 * v) + np.array([.30, 0, .10 * layer])
+            close = smooth(v, .26, 0)       # the ones around her face lie close to it
+            a1 += rng.normal(0, 3.5) * D
+            low = z_end + rng.normal(0, 1.4) + 2.2 * close - .6 * np.abs(np.sin(a1))
+            lock(root + rng.normal(0, .06, 3), a0, a1, low, (scale * (1 - .17 * close)) * rng.uniform(.988, 1.012), width * rng.uniform(.8, 1.15) * (1 - .3 * close),
+                 rng.uniform(.0, .10), rng.uniform(1.3, 1.6), int(rng.integers(shades[0], shades[1] + 1)), rng.uniform(0, late) * (1 - close), layer, 1)
+    return piece.done()
+
+
+def hair_normals(p):
+    """Hair takes the light as one round shape: single strips would flicker between bright and black."""
+    n = (p - np.array([0, 1.5, 164.5])) / np.array([1.0, 1.1, 1.25])
+    return n / np.linalg.norm(n, axis=1, keepdims=True)
+
+
+def earring():
+    """A thin gold hoop in her left ear."""
+    piece = Piece()
+    a = np.linspace(0, 2 * np.pi, 19)
+    tube(piece, np.stack([7.55 + .12 * np.cos(a), 1.75 + .78 * np.sin(a), 161.7 + .78 * np.cos(a)], 1), .075, 5, caps=False)
     return piece.done()

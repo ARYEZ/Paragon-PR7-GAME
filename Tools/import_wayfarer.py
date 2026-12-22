@@ -102,39 +102,53 @@ for s in SETS:
         pictures[s, what] = t
 say('%d of 15 pictures' % len(pictures))
 
-# ---- one paint, worn in five versions; Tint lets a costume recolour a part ----
-path = DST + '/M_PW_Wayfarer'
-mat = u.load_asset(path) if eal.does_asset_exist(path) else None
-if mat:
-    mel.delete_all_material_expressions(mat)
-else:
-    mat = tools.create_asset('M_PW_Wayfarer', DST, u.Material, u.MaterialFactoryNew())
-mat.set_editor_property('two_sided', True)          # (hair and the hem of the skirt are seen from behind)
-node = {}
-for i, (what, kind) in enumerate((('Color', u.MaterialSamplerType.SAMPLERTYPE_COLOR), ('Normal', u.MaterialSamplerType.SAMPLERTYPE_NORMAL), ('ORM', u.MaterialSamplerType.SAMPLERTYPE_MASKS))):
-    n = mel.create_material_expression(mat, u.MaterialExpressionTextureSampleParameter2D, -700, i * 300)
-    n.set_editor_property('parameter_name', what)
-    n.set_editor_property('texture', pictures.get(('Outfit', what)))
-    n.set_editor_property('sampler_type', kind)
-    node[what] = n
-tint = mel.create_material_expression(mat, u.MaterialExpressionVectorParameter, -700, -250)
-tint.set_editor_property('parameter_name', 'Tint')
-tint.set_editor_property('default_value', u.LinearColor(1, 1, 1, 1))
-times = mel.create_material_expression(mat, u.MaterialExpressionMultiply, -300, -100)
-P = u.MaterialProperty
-ok = [mel.connect_material_expressions(node['Color'], 'RGB', times, 'A'), mel.connect_material_expressions(tint, '', times, 'B'),
-      mel.connect_material_property(times, '', P.MP_BASE_COLOR), mel.connect_material_property(node['Normal'], 'RGB', P.MP_NORMAL),
-      mel.connect_material_property(node['ORM'], 'R', P.MP_AMBIENT_OCCLUSION), mel.connect_material_property(node['ORM'], 'G', P.MP_ROUGHNESS),
-      mel.connect_material_property(node['ORM'], 'B', P.MP_METALLIC)]
-mel.set_material_usage(mat, u.MaterialUsage.MATUSAGE_SKELETAL_MESH)
-mel.recompile_material(mat)
-eal.save_loaded_asset(mat, False)
-say('paint: %d of %d wires' % (sum(map(bool, ok)), len(ok)), not all(ok))
+# ---- two paints, worn in five versions; Tint lets a costume recolour a part ----
+def paint(name, sample, hair):
+    """The hair's strips are cut to strands by the blue of its ORM picture and let some light through; the rest is solid."""
+    path = DST + '/' + name
+    mat = u.load_asset(path) if eal.does_asset_exist(path) else None
+    if mat:
+        mel.delete_all_material_expressions(mat)
+    else:
+        mat = tools.create_asset(name, DST, u.Material, u.MaterialFactoryNew())
+    mat.set_editor_property('two_sided', True)          # (hair and the hem of the skirt are seen from behind)
+    if hair:
+        mat.set_editor_property('blend_mode', u.BlendMode.BLEND_MASKED)
+        mat.set_editor_property('opacity_mask_clip_value', 0.35)
+        mat.set_editor_property('shading_model', u.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    node = {}
+    for i, (what, kind) in enumerate((('Color', u.MaterialSamplerType.SAMPLERTYPE_COLOR), ('Normal', u.MaterialSamplerType.SAMPLERTYPE_NORMAL), ('ORM', u.MaterialSamplerType.SAMPLERTYPE_MASKS))):
+        n = mel.create_material_expression(mat, u.MaterialExpressionTextureSampleParameter2D, -700, i * 300)
+        n.set_editor_property('parameter_name', what)
+        n.set_editor_property('texture', pictures.get((sample, what)))
+        n.set_editor_property('sampler_type', kind)
+        node[what] = n
+    tint = mel.create_material_expression(mat, u.MaterialExpressionVectorParameter, -700, -250)
+    tint.set_editor_property('parameter_name', 'Tint')
+    tint.set_editor_property('default_value', u.LinearColor(1, 1, 1, 1))
+    times = mel.create_material_expression(mat, u.MaterialExpressionMultiply, -300, -100)
+    P = u.MaterialProperty
+    ok = [mel.connect_material_expressions(node['Color'], 'RGB', times, 'A'), mel.connect_material_expressions(tint, '', times, 'B'),
+          mel.connect_material_property(times, '', P.MP_BASE_COLOR), mel.connect_material_property(node['Normal'], 'RGB', P.MP_NORMAL),
+          mel.connect_material_property(node['ORM'], 'R', P.MP_AMBIENT_OCCLUSION), mel.connect_material_property(node['ORM'], 'G', P.MP_ROUGHNESS),
+          mel.connect_material_property(node['ORM'], 'B', P.MP_OPACITY_MASK if hair else P.MP_METALLIC)]
+    if hair:
+        through = mel.create_material_expression(mat, u.MaterialExpressionMultiply, -100, 100)
+        through.set_editor_property('const_b', 0.5)
+        ok += [mel.connect_material_expressions(times, '', through, 'A'), mel.connect_material_property(through, '', P.MP_SUBSURFACE_COLOR)]
+    mel.set_material_usage(mat, u.MaterialUsage.MATUSAGE_SKELETAL_MESH)
+    mel.recompile_material(mat)
+    eal.save_loaded_asset(mat, False)
+    say('%s: %d of %d wires' % (name, sum(map(bool, ok)), len(ok)), not all(ok))
+    return mat
+
+
+solid, strands = paint('M_PW_Wayfarer', 'Outfit', False), paint('M_PW_WayfarerHair', 'Hair', True)
 worn = {}
 for s in SETS:
     name = 'MI_Wayfarer_' + s
     m = u.load_asset(DST + '/' + name) if eal.does_asset_exist(DST + '/' + name) else tools.create_asset(name, DST, u.MaterialInstanceConstant, u.MaterialInstanceConstantFactoryNew())
-    mel.set_material_instance_parent(m, mat)
+    mel.set_material_instance_parent(m, strands if s == 'Hair' else solid)
     for what in ('Color', 'Normal', 'ORM'):
         if (s, what) in pictures:
             mel.set_material_instance_texture_parameter_value(m, what, pictures[s, what])

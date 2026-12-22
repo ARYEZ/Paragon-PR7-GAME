@@ -1,5 +1,6 @@
-# Makes the Wayfarer, a hero look of our own, from nothing but these scripts and the owner's design sheet: sculpt (body.py, outfit.py), game mesh (lowpoly.py), pictures (paint.py), skeleton and
-# movements (rig.py). Writes the .fbx files and the pictures into that folder; Tools/import_wayfarer.py then brings them
+# Makes the Wayfarer, a hero look of our own, from nothing but these scripts and the owner's design
+# sheet: sculpt (body.py, outfit.py), game mesh (lowpoly.py), pictures (paint.py), skeleton and movements (rig.py). Writes
+# the .fbx files and the pictures into Art/Characters/Wayfarer; Tools/import_wayfarer.py then brings them
 # into the game. Takes about three minutes. It needs Blender's Python with two extra packages:
 #   pip install bpy scipy scikit-image pillow
 #   python Tools/Wayfarer/build.py              (all of it; first put the sheet, which is not in this public repository,
@@ -12,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import numpy as np
 
+import outfit
 import rig
 from paint import ART
 
@@ -44,6 +46,8 @@ def one_mesh(parts, arm):
         m.materials.append(bpy.data.materials.new('Wayfarer_' + s))
     m.polygons.foreach_set('material_index', np.concatenate([np.full(len(q['t']), SETS.index(q['set'])) for q in parts]))
     m.shade_smooth()
+    n = np.concatenate([outfit.hair_normals(q['p'])[q['t']].reshape(-1, 3) if q['kind'] == 'hair' else np.zeros((q['t'].size, 3)) for q in parts])
+    m.normals_split_custom_set(n.tolist())      # (0 0 0: the smooth one it has already)
     o = bpy.data.objects.new(MESH, m)
     bpy.context.scene.collection.objects.link(o)
     w = np.concatenate([q['w'] for q in parts])
