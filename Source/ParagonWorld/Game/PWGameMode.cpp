@@ -160,6 +160,11 @@ void APWGameMode::BeginPlay()
 	const bool bTrip = Zones && Zones->bTravelling && Zones->PendingZone == ZoneId;
 
 	PinCharacterAssets();
+	// (Before the zones part ways: the test fight comes to the hero in whichever zone the save opens.)
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWNationFight")) && !FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest")))
+	{
+		GetWorldTimerManager().SetTimer(NationTimer, this, &APWGameMode::TickNationFight, 1.f, true, 6.f);
+	}
 	if (!IsCityZone())
 	{
 		BeginZone(WantedAnchor);
@@ -196,10 +201,6 @@ void APWGameMode::BeginPlay()
 	PWSound::SetStreet(GetWorld());
 	GetWorld()->SpawnActor<APWCityLook>(APWCityLook::StaticClass(), FTransform::Identity);
 	if (!FParse::Param(FCommandLine::Get(), TEXT("PWNoCityLife"))) { GetWorld()->SpawnActor<APWCityLife>(APWCityLife::StaticClass(), FTransform::Identity); }
-	if (FParse::Param(FCommandLine::Get(), TEXT("PWNationFight")) && !FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest")))
-	{
-		GetWorldTimerManager().SetTimer(NationTimer, this, &APWGameMode::TickNationFight, 1.f, true, 6.f);
-	}
 	// (A moment later: the saved hero has to be loaded first, to know which places are already found.)
 	FTimerHandle PlacesHandle;
 	GetWorldTimerManager().SetTimer(PlacesHandle, this, &APWGameMode::SpawnExplorationMarkers, 1.f, false);
@@ -2378,6 +2379,8 @@ void APWGameMode::TickNationFight()
 	{
 		NationFighters.Add(Warrior);
 	}
+	// (Written to the log so that a launcher's run can be checked without watching it.)
+	UE_LOG(LogTemp, Log, TEXT("First Nation test fight: %d warriors sent at the hero"), NationFighters.Num());
 }
 
 void APWGameMode::CancelEvents()
