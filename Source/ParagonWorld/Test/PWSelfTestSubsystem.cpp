@@ -8105,6 +8105,12 @@ void UPWSelfTestSubsystem::AddZoneChecks()
 		const FPWZoneDef* City = UPWZoneSubsystem::Find(UPWZoneSubsystem::CityId);
 		const FPWZoneDef* Junction = UPWZoneSubsystem::Find(FName(TEXT("Junction")));
 		Check(City && Junction && Junction->Builder && Mode->IsCityZone(), TEXT("Zones: the city and Kestrel Junction are on the list, and this is the city"));
+		// A pack's level is left as it came unless its zone asks; Lumen Row asks for a darker, paler night.
+		if (const FPWZoneDef* Neon = UPWZoneSubsystem::Find(FName(TEXT("LumenRow"))))
+		{
+			Check(Neon->Exposure < 0.f && Neon->Colour < 1.f && Neon->HazeDim < 1.f && City->Exposure == 0.f && City->Colour == 1.f,
+				FString::Printf(TEXT("Zones: Lumen Row is toned down (%.1f stops, colour %.2f, haze %.2f) and the city is left alone"), Neon->Exposure, Neon->Colour, Neon->HazeDim));
+		}
 		// Every way out of every zone leads to a spot its far end promises.
 		int32 Ways = 0, Sound = 0;
 		TSet<FName> Ids;

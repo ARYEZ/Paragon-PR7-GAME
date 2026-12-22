@@ -452,4 +452,6 @@ private:
 	void ResumeSavedZone();
 	void KeepInZone();
 	bool FindSolidGround(const FVector& Near, FVector& OutFeet) const;
+	/** Tones a pack level's own sky, haze and colour down by what its zone asks. */
+	void ToneZoneLook(const struct FPWZoneDef& Def);
 };

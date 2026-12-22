@@ -80,6 +80,15 @@ struct FPWZoneDef
 	bool bSafe = false;
 	/** How strongly the gate to the junction glows here: under 1 in a dark place, where its full light is a white glare. */
 	float GateGlow = 1.f;
+	/** A pack's level toned down for our game, each 1 to leave it alone: how bright its sky stays, how bright its haze,
+	    and how strong its colours. */
+	float SkyDim = 1.f;
+	float HazeDim = 1.f;
+	/** And how bright its sun or moon stays, which is what lights the haze. */
+	float SunDim = 1.f;
+	float Colour = 1.f;
+	/** Stops added to the brightness the picture settles at (less than nothing is darker). */
+	float Exposure = 0.f;
 	TArray<FString> GangLabels;
 	TArray<FName> GangTags;
 	FString ContactName;

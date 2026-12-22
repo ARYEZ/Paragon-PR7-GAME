@@ -39,6 +39,12 @@
 #include "UI/PWHUD.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/LocalLightComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Engine/PostProcessVolume.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
@@ -3120,6 +3126,7 @@ void APWGameMode::BeginZone(FName WantedAnchor)
 	if (bBuilt)
 	{
 		ZoneAnchors = ZoneBuilder->GetAnchors();
+		ToneZoneLook(*Def);
 		// One look for the whole game: the grade, the light on people and the F7 and F8 looks follow the hero here,
 		// and the rooms behind a mission door are lit against it as they are in the city.
 		GetWorld()->SpawnActor<APWCityLook>(APWCityLook::StaticClass(), FTransform::Identity);
@@ -3137,6 +3144,85 @@ void APWGameMode::BeginZone(FName WantedAnchor)
 	}
 	UE_LOG(LogParagonWorld, Display, TEXT("Zone %s built=%d anchors=%d stops=%d"), *ZoneId.ToString(), bBuilt ? 1 : 0, ZoneAnchors.Num(), TransitStops.Num());
 	BeginArrival(WantedAnchor.IsNone() && Def ? Def->SafeArrival : WantedAnchor);
+}
+
+void APWGameMode::ToneZoneLook(const FPWZoneDef& Asked)
+{
+	// (Each can be tried from the command line: -PWSky= -PWHaze= -PWSun= -PWColour= -PWExpo=.)
+	FPWZoneDef Def = Asked;
+	FParse::Value(FCommandLine::Get(), TEXT("PWSky="), Def.SkyDim);
+	FParse::Value(FCommandLine::Get(), TEXT("PWHaze="), Def.HazeDim);
+	FParse::Value(FCommandLine::Get(), TEXT("PWSun="), Def.SunDim);
+	FParse::Value(FCommandLine::Get(), TEXT("PWColour="), Def.Colour);
+	FParse::Value(FCommandLine::Get(), TEXT("PWExpo="), Def.Exposure);
+	if (Def.SkyDim >= 1.f && Def.HazeDim >= 1.f && Def.SunDim >= 1.f && Def.Colour >= 1.f && Def.Exposure == 0.f) { return; }
+	// Towards grey by as much as the colours are turned down.
+	auto Pale = [&Def](const FLinearColor& In)
+	{
+		const float Grey = In.GetLuminance();
+		return FLinearColor(FMath::Lerp(Grey, In.R, Def.Colour), FMath::Lerp(Grey, In.G, Def.Colour), FMath::Lerp(Grey, In.B, Def.Colour), In.A);
+	};
+	int32 Hazes = 0, Skies = 0, Fills = 0, Grades = 0, Floods = 0;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (UExponentialHeightFogComponent* Haze = It->FindComponentByClass<UExponentialHeightFogComponent>())
+		{
+			// As thick as the level was made with (thinner, and every lit window behind it glares): only darker and
+			// paler, so it is the signs and lamps that colour it.
+			Haze->SetFogInscatteringColor(Pale(Haze->FogInscatteringLuminance) * Def.HazeDim);
+			Haze->SetVolumetricFogAlbedo((Pale(FLinearColor(Haze->VolumetricFogAlbedo)) * Def.HazeDim).ToFColor(true));
+			++Hazes;
+		}
+		if (UDirectionalLightComponent* Sun = It->FindComponentByClass<UDirectionalLightComponent>())
+		{
+			Sun->SetIntensity(Sun->Intensity * Def.SunDim);
+			Sun->SetLightColor(Pale(Sun->GetLightColor()));
+		}
+		{
+			// The lamps: what they throw into the haze goes down with the haze, and the wide floods that wash whole
+			// streets in one colour go down with the sun, and paler. Signs and street lamps keep their own strength.
+			TArray<ULocalLightComponent*> Local;
+			It->GetComponents(Local);
+			for (ULocalLightComponent* Lamp : Local)
+			{
+				Lamp->SetVolumetricScatteringIntensity(Lamp->VolumetricScatteringIntensity * Def.HazeDim);
+				if (Lamp->AttenuationRadius > 6000.f)
+				{
+					Lamp->SetIntensity(Lamp->Intensity * Def.SunDim);
+					Lamp->SetLightColor(Pale(Lamp->GetLightColor()));
+					++Floods;
+				}
+			}
+		}
+		if (USkyAtmosphereComponent* Air = It->FindComponentByClass<USkyAtmosphereComponent>())
+		{
+			Air->SetSkyLuminanceFactor(Air->SkyLuminanceFactor * Def.SkyDim);
+			++Skies;
+		}
+		if (USkyLightComponent* Fill = It->FindComponentByClass<USkyLightComponent>())
+		{
+			// (The fill from the sky is what paints every wall its colour: down with the sky, and paler.)
+			// (One that pictures the sky as it goes has dimmed with the sky already.)
+			if (!Fill->bRealTimeCapture) { Fill->SetIntensity(Fill->Intensity * Def.SkyDim); }
+			Fill->SetLightColor(Pale(Fill->GetLightColor()));
+			Fill->RecaptureSky();
+			++Fills;
+		}
+		// The picture as a whole: on the zone's own volume, which outranks the level's and our city look's. (Its
+		// brightness settles by itself here, so dimming a light only makes the rest glare: the stops come off the whole.)
+		APostProcessVolume* Grade = Cast<APostProcessVolume>(*It);
+		if (Grade && Grade->Priority >= 1000.f)
+		{
+			FPostProcessSettings& S = Grade->Settings;
+			S.AutoExposureBias += Def.Exposure;
+			const FVector4 Strength(1.f, 1.f, 1.f, Def.Colour);
+			S.bOverride_ColorSaturationShadows = S.bOverride_ColorSaturationMidtones = S.bOverride_ColorSaturationHighlights = true;
+			S.ColorSaturationShadows = S.ColorSaturationMidtones = S.ColorSaturationHighlights = Strength;
+			++Grades;
+		}
+	}
+	UE_LOG(LogParagonWorld, Display, TEXT("Zone %s toned down: sky %.2f, haze %.2f, sun and floods %.2f, colour %.2f, %.1f stops (%d hazes, %d skies, %d sky lights, %d grades, %d floods)"),
+		*ZoneId.ToString(), Def.SkyDim, Def.HazeDim, Def.SunDim, Def.Colour, Def.Exposure, Hazes, Skies, Fills, Grades, Floods);
 }
 
 void APWGameMode::SpawnZoneStops()

@@ -108,7 +108,8 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 			}
 			Z.ContactName = P.Contact;
 			// A city of night: the gate's daylight strength would wash the street out.
-			if (Z.ZoneId == FName(TEXT("LumenRow"))) { Z.GateGlow = 0.3f; }
+			// (A city of night: black sky with the signs' colours in it, not a wash of blue and purple over everything.)
+			if (Z.ZoneId == FName(TEXT("LumenRow"))) { Z.GateGlow = 0.3f; Z.SkyDim = 0.5f; Z.HazeDim = 0.5f; Z.Colour = 0.7f; Z.Exposure = -1.2f; }
 		}
 
 		FPWZoneDef& Halcyon = Zones.AddDefaulted_GetRef();
