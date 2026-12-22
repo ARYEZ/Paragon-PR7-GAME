@@ -499,7 +499,7 @@ def part(t):
     return np.array([np.interp(t, np.linspace(0, 1, 5), p[:, k]) for k in range(3)])
 
 
-FRINGE = (12, 48, 8, 18)       # how much nearer the middle of her face the front locks fall: end and start on her left, end and start on her right (degrees)
+FRINGE = (2, 46, 8, 18)       # how much nearer the middle of her face the front locks fall: end and start on her left, end and start on her right (degrees)
 
 
 def hair(head):

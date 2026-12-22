@@ -187,7 +187,7 @@ def views():
     out['face'] = (a, np.where(py > 86, trim, nd.binary_erosion(good, iterations=1)))
     s = [(731, 38), (738, 44), (744, 55), (750, 68), (752, 80), (752, 92), (757, 104), (772, 110), (778, 118), (780, 128), (745, 132), (742, 118), (737, 106), (724, 105), (718, 100), (716, 90), (714, 78), (720, 66), (721, 52), (726, 42)]
     good = poly_mask((H, W), s) & ink
-    out['side'] = (a, nd.binary_erosion(good, iterations=2))
+    out['side'] = (a, np.where(py > 94, nd.binary_erosion(good, iterations=4), nd.binary_erosion(good, iterations=2)))
     done = {}
     for k, (img, good) in out.items():
         flat = flatten(img, good, .45 if k in ('front', 'back') else .92)
@@ -243,9 +243,9 @@ def paint_skin(p, n, v, head):
         a = nd.map_coordinates(good, np.stack([py, px]), order=1) ** 2 + 1e-3
         b = (nd.map_coordinates(good, np.stack([py, qx]), order=1) ** 2) * (1 - .98 * smooth(a, .15, .85)) + 1e-3
         fc = (look(v['face'][0], px, py) * a[:, None] + look(v['face'][0], qx, py) * b[:, None]) / (a + b)[:, None] * tone('face')
-        sc = look(v['side'][0], 757 + y * 4, py) * tone('side')
-        ws = np.clip(np.abs(n[:, 0]) - .45, 0, 1) ** 1.5 * 2.2 * smooth(y, -8.2, -6.5)
-        wf = np.clip(-n[:, 1], 0, 1) ** 1.5 + .02
+        sc = look(v['side'][0], 757 + 4 * (-9.03 + (y + 9.1) / .925), 730 - 4 * (166.89 + (z - 166.56) / .925)) * tone('side')      # (drawn a little larger than the front: see body.PROFILE)
+        ws = smooth(np.degrees(np.arctan2(np.abs(x), -1.0 - y)), 28, 72) * smooth(np.abs(x), 1.6, 3.2) + 1e-3        # (from one picture to the other gradually, going round her head)
+        wf = 1.002 - ws
         fc = (fc * wf[:, None] + sc * ws[:, None]) / (wf + ws)[:, None]
         behind = smooth(y, -3.0, 1.0) * (1 - smooth(-n[:, 1], .3, .7))
         fc = mix(fc, SKIN, .95 * smooth(np.maximum(np.abs(x) - np.interp(z, [165, 168, 170.5], [5.0, 4.2, 2.9]), z - 170.8), 0, .9))      # (there the sheet shows the shadow of her hair)
@@ -253,7 +253,7 @@ def paint_skin(p, n, v, head):
         col = mix(col, fc, face)
         chin = np.linalg.norm(np.stack([x, (z - 157.9) * 1.2], 1), axis=1)
         col = mix(col, SKIN, .25 * smooth(chin, 2.6, .8) * face)      # (the sheet's light on her chin)
-        col = mix(col, SKIN * .95, .65 * smooth(-n[:, 2], .15, .6) * smooth(z, 160.5, 159) * (y < 3))      # (and the shadow under her jaw)
+        col = mix(col, SKIN * .90, .35 * smooth(-n[:, 2], .15, .6) * smooth(z, 160.5, 159) * (y < 3))      # (and the shadow under her jaw)
         ax = np.abs(x)
         front = smooth(y, -5.0, -6.5)
         # warmth: cheeks, nose, ears
@@ -288,7 +288,7 @@ def paint_skin(p, n, v, head):
         col = mix(col, rgb(212, 136, 118), lower * .75)
         col = mix(col, rgb(92, 46, 36), smooth(np.abs(z - line), .12, .03) * smooth(ax, 2.5, 1.7) * front * .75)
         rough = rough - .06 * face - .12 * lip
-        col = mix(col, rgb(70, 36, 28), smooth(np.linalg.norm(np.stack([(ax - .68) * .85, (y + 10.3) * .5, z - 163.0], 1), axis=1), .42, .10) * .60)
+        col = mix(col, rgb(70, 36, 28), smooth(np.linalg.norm(np.stack([(ax - .68) * .85, (y + 10.3) * .5, z - 163.0], 1), axis=1), .42, .10) * .42)
         fk = noise(p, .42, 1)
         col = mix(col, rgb(150, 92, 64), smooth(fk, .72, .95) * .10 * smooth(np.abs(z - 163.8), 2.6, .8) * front)
         # under the hair
@@ -542,11 +542,11 @@ def paint_eye(size=512):
     p = np.stack([np.cos(a).ravel() * 3, np.sin(a).ravel() * 3, r.ravel() * .6], 1)
     ray = noise(p, .35, 3).reshape(size, size)
     col = mix(np.broadcast_to(rgb(196, 184, 176), (size, size, 3)), rgb(196, 150, 138), .5 * smooth(np.abs(x), .7, 1.25))
-    iris = mix(rgb(66, 44, 32) * (1 + .3 * ray)[..., None], rgb(32, 21, 16), smooth(r, .36, .60))
+    iris = mix(rgb(96, 58, 34) * (1 + .3 * ray)[..., None], rgb(44, 25, 15), smooth(r, .36, .60))
     col = mix(col, iris, smooth(r, .64, .59))
     col = mix(col, rgb(10, 8, 8), smooth(r, .25, .21))
     col = mix(col, rgb(255, 255, 255), .55 * smooth(np.hypot(x - .17, y - .16), .09, .04))
-    col = col * (1 - .7 * smooth(y, -.02, .42))[..., None]
+    col = col * ((1 - .75 * smooth(y, -.06, .40)) * (1 - .65 * smooth(x, .70, 1.15)))[..., None]       # (in the shade of the lid, and at the outer corner)
     save('Eye_Color.jpg', col)
     save('Eye_Normal.png', np.broadcast_to(np.array([.5, .5, 1.0]), (size, size, 3)))
     save('Eye_ORM.jpg', np.broadcast_to(np.array([1.0, .12, 0]), (size, size, 3)))
