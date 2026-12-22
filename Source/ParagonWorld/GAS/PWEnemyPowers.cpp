@@ -111,6 +111,28 @@ UPWAbility_EnemyBolt::UPWAbility_EnemyBolt()
 	WorldHitEffect = NAME_None;
 }
 
+UPWAbility_NationArrow::UPWAbility_NationArrow()
+{
+	PowerName = LOCTEXT("NationArrowName", "Arrow");
+	ShortName = TEXT("Arrow");
+	Damage = 9.f;
+	ProjectileSpeed = 3200.f;
+	CooldownDuration = 2.8f;
+	PowerColor = FLinearColor(0.95f, 0.85f, 0.6f);
+	CastEffect = NAME_None; // (a bow has no muzzle flash)
+}
+
+UPWAbility_NationAxe::UPWAbility_NationAxe()
+{
+	PowerName = LOCTEXT("NationAxeName", "Axe Blow");
+	ShortName = TEXT("Axe");
+	Damage = 11.f;
+	HitDelay = 0.45f;
+	CooldownDuration = 1.9f;
+	Knockback = 260.f;
+	PowerColor = FLinearColor(0.95f, 0.8f, 0.55f);
+}
+
 UPWAbility_GiltMelee::UPWAbility_GiltMelee()
 {
 	PowerName = LOCTEXT("GiltMeleeName", "Quick Cut");

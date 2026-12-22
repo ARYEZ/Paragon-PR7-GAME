@@ -183,6 +183,8 @@ public:
 	void SetAccuracyBonus(float Bonus) { AccuracyBonus = FMath::Clamp(Bonus, 0.f, 1.f); }
 	virtual float GetPowerRechargeScale(const UClass* AbilityClass) const { return 1.f; }
 	FVector GetMuzzleLocation() const;
+	/** The model this character's shots fly as (an arrow), or null for the usual ball of light. */
+	USkeletalMesh* GetShotMesh() const { return ShotMesh.LoadSynchronous(); }
 	void FaceTowards(const FVector& Point);
 	virtual void PlayMontageByKey(FName Key);
 
@@ -222,6 +224,8 @@ protected:
 	bool bDead = false;
 
 	FName MuzzleSocket;
+	/** What this character's shots look like in flight (see FPWCharacterVisual::ShotMesh). */
+	TSoftObjectPtr<USkeletalMesh> ShotMesh;
 
 	double StunnedUntil = 0.0;
 	bool bAsleep = false;

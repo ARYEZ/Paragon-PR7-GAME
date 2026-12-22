@@ -15,6 +15,7 @@
 #include "Engine/PostProcessVolume.h"
 #include "Animation/PWSimpleAnimInstance.h"
 #include "Particles/ParticleSystemComponent.h"
+#include "Actors/PWProjectile.h"
 #include "Core/PWAssetSettings.h"
 #include "Core/PWFeel.h"
 #include "Actors/PWHostage.h"
@@ -530,6 +531,11 @@ void UPWSelfTestSubsystem::BuildSteps()
 		AddCardLookSteps();
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWNationProbe")))
+	{
+		AddNationFightSteps();
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWGateLook")))
 	{
 		AddGateLookSteps();
@@ -787,7 +793,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 				if (AController* C = H->GetController()) { C->SetControlRotation(FRotator(-6.f, Yaw, 0.f)); }
 				H->SetActorHiddenInGame(true);
 				const FString Kind = UPWAssetSettings::Get()->VillainLooks[i].Kind.ToString();
-				const EPWFaction Side = Kind.StartsWith(TEXT("Gilt")) ? EPWFaction::Gilt : Kind.StartsWith(TEXT("Hollow")) ? EPWFaction::Hollow : EPWFaction::Scrap;
+				const EPWFaction Side = APWEnemyCharacter::FactionOfKind(Kind);
 				const EPWEnemyRank Rank = Kind.EndsWith(TEXT("Ranged")) ? EPWEnemyRank::RangedMinion : Kind.EndsWith(TEXT("Lieutenant")) ? EPWEnemyRank::Lieutenant : EPWEnemyRank::MeleeMinion;
 				Pair.Reset();
 				for (int32 k = 0; k < 2; ++k)
@@ -5600,7 +5606,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 		{
 			const FString Kind = Settings->VillainLooks[i].Kind.ToString();
 			if (Settings->VillainLooks[i].Visual.Mesh.IsNull() || !Settings->VillainLooks[i].Visual.Mesh.LoadSynchronous()) { continue; } // the pack is not installed
-			const EPWFaction Side = Kind.StartsWith(TEXT("Gilt")) ? EPWFaction::Gilt : Kind.StartsWith(TEXT("Hollow")) ? EPWFaction::Hollow : EPWFaction::Scrap;
+			const EPWFaction Side = APWEnemyCharacter::FactionOfKind(Kind);
 			const EPWEnemyRank Rank = Kind.EndsWith(TEXT("Ranged")) ? EPWEnemyRank::RangedMinion : Kind.EndsWith(TEXT("Lieutenant")) ? EPWEnemyRank::Lieutenant : Kind.EndsWith(TEXT("Siege")) ? EPWEnemyRank::Siege : EPWEnemyRank::MeleeMinion;
 			float Health[2] = { 0.f, 0.f };
 			for (int32 k = 0; k < 2; ++k)
@@ -5615,10 +5621,33 @@ void UPWSelfTestSubsystem::BuildSteps()
 				if (k && (V->GetVillainLook() != i || V->GetMesh()->GetSkeletalMeshAsset() != Settings->VillainLooks[i].Visual.Mesh.Get() || V->GetNumSimpleAttacks() == 0 || V->GetNumSimpleHits() < 4 || V->GetNumSimpleDeaths() < 2)) { Wrong += Settings->VillainLooks[i].Name + TEXT(" "); }
 				V->Destroy();
 			}
-			if (Health[0] != Health[1]) { Wrong += Settings->VillainLooks[i].Name + TEXT("(health) "); }
+			// (A body may be written down as tougher or frailer than the usual one: then it is exactly that much.)
+			if (!FMath::IsNearlyEqual(Health[0] * Settings->VillainLooks[i].Health, Health[1], 0.5f)) { Wrong += Settings->VillainLooks[i].Name + TEXT("(health) "); }
 		}
 		APWEnemyCharacter::VillainLookOverride = -2;
 		Check(Wrong.IsEmpty(), FString::Printf(TEXT("the %d extra villain bodies have their model, attacks, flinches and falls, and fight like the usual ones (wrong: %s)"), Settings->VillainLooks.Num(), Wrong.IsEmpty() ? TEXT("none") : *Wrong));
+		// The First Nation: a faction of bodies built from separate pieces. With or without its character pack, an archer and an axe come.
+		{
+			const TArray<APWEnemyCharacter*> Two = GM() ? GM()->SpawnNationPair(H->GetActorLocation() + FVector(600.f, 0.f, 3000.f), 3) : TArray<APWEnemyCharacter*>();
+			bool bRight = Two.Num() == 2;
+			FString Seen;
+			for (APWEnemyCharacter* V : Two)
+			{
+				bRight &= V->GetFaction() == EPWFaction::FirstNation && V->GetTeamId() != H->GetTeamId() && V->GetMaxHealth() > 0.f;
+				Seen += FString::Printf(TEXT("%s (reach %.0f) "), *V->GetCharacterName().ToString(), V->GetAttackRange());
+			}
+			bRight &= Two.Num() == 2 && Two[0]->GetRank() == EPWEnemyRank::RangedMinion && Two[1]->GetRank() == EPWEnemyRank::MeleeMinion && Two[0]->GetAttackRange() > Two[1]->GetAttackRange() * 3.f;
+			for (APWEnemyCharacter* V : Two) { V->Destroy(); }
+			Check(bRight, FString::Printf(TEXT("the First Nation sends an archer who keeps her distance and an axe who closes in: %s"), *Seen));
+			int32 Bodies = 0, Built = 0;
+			for (const FPWVillainLook& Look : Settings->VillainLooks)
+			{
+				if (!Look.Kind.ToString().StartsWith(TEXT("FirstNation"))) { continue; }
+				++Bodies;
+				Built += (Look.Visual.Parts.Num() >= 4 && Look.Visual.Attachments.Num() >= 1 && Look.Visual.Colors.Num() >= 3 && Look.HalfHeight > 0.f) ? 1 : 0;
+			}
+			Check(Bodies >= 2 && Built == Bodies, FString::Printf(TEXT("the First Nation has %d bodies written down, each of separate pieces with a weapon in hand and colours of its own (%d are)"), Bodies, Built));
+		}
 		TSet<FString> Names;
 		for (const FPWCostume& Look : Settings->CityLife.People) { Names.Add(Look.Name); }
 		Check(Names.Num() == Settings->CityLife.People.Num() && Names.Num() >= 12, FString::Printf(TEXT("the people on the sidewalks have %d different outfits"), Names.Num()));
@@ -8192,6 +8221,113 @@ void UPWSelfTestSubsystem::AddCardLookSteps()
 		});
 	}
 	Add(TEXT("Card look: down"), 1.f, [this]() { if (GM()) { GM()->HoldTravelCardForTest(NAME_None); } });
+}
+
+void UPWSelfTestSubsystem::AddNationFightSteps()
+{
+	Add(TEXT("Nation fight: arrive"), 14.f, [this]()
+	{
+		Check(GM() && !GM()->IsArriving() && Hero(), TEXT("the hero has arrived"));
+	});
+	Add(TEXT("Nation fight: the pair comes"), 3.f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || !GM()) { return; }
+		// Nobody else joins in: this is about these two.
+		for (TActorIterator<APWEnemyCharacter> It(GetWorld()); It; ++It) { if (It->GetTeamId() != H->GetTeamId()) { It->Destroy(); } }
+		RefillHero();
+		NationHealthBefore = H->GetHealth();
+		NationArrowsBefore = APWProjectile::ModelsFlown;
+		const FVector Ahead = H->GetActorLocation() + FRotator(0.f, H->GetControlRotation().Yaw, 0.f).Vector() * 1100.f;
+		NationPair.Reset();
+		for (APWEnemyCharacter* Warrior : GM()->SpawnNationPair(Ahead, 1)) { NationPair.Add(Warrior); }
+		Check(NationPair.Num() == 2, FString::Printf(TEXT("an archer and an axe of the First Nation stand before the hero (%d came)"), NationPair.Num()));
+		const UPWAssetSettings* Settings = UPWAssetSettings::Get();
+		for (int32 i = 0; i < NationPair.Num(); ++i)
+		{
+			APWEnemyCharacter* V = NationPair[i].Get();
+			if (!V) { continue; }
+			int32 Pieces = 0, Cloth = 0;
+			TArray<USceneComponent*> Kids;
+			V->GetMesh()->GetChildrenComponents(true, Kids);
+			for (const USceneComponent* Kid : Kids) { if (Kid->ComponentHasTag(TEXT("PWLookPiece"))) { ++Pieces; Cloth += Kid->GetClass()->GetName().Contains(TEXT("Cloth")) ? 1 : 0; } }
+			const bool bHasLook = Settings->VillainLooks.IsValidIndex(V->GetVillainLook());
+			Note(FString::Printf(TEXT("NATION %s: rank %s, look %d, model %s, %d pieces (%d cloth), %d attacks, %d flinches, %d falls, health %.0f, reach %.0f, capsule %.0f"),
+				*V->GetCharacterName().ToString(), *V->GetRankName(), V->GetVillainLook(), *GetNameSafe(V->GetMesh()->GetSkeletalMeshAsset()), Pieces, Cloth,
+				V->GetNumSimpleAttacks(), V->GetNumSimpleHits(), V->GetNumSimpleDeaths(), V->GetMaxHealth(), V->GetAttackRange(), V->GetSimpleCollisionHalfHeight()));
+			Check(V->GetFaction() == EPWFaction::FirstNation && V->GetTeamId() != H->GetTeamId(), FString::Printf(TEXT("%s is of the First Nation and against the hero"), *V->GetCharacterName().ToString()));
+			if (bHasLook)
+			{
+				const FPWVillainLook& Look = Settings->VillainLooks[V->GetVillainLook()];
+				Check(Look.Kind.ToString().StartsWith(TEXT("FirstNation")) && Pieces == Look.Visual.Parts.Num() + Look.Visual.Attachments.Num() && Pieces > 0 && V->GetNumSimpleAttacks() > 0 && V->GetNumSimpleDeaths() > 0,
+					FString::Printf(TEXT("%s wears a First Nation body of %d pieces with its own attacks and falls"), *V->GetCharacterName().ToString(), Pieces));
+			}
+			else
+			{
+				Note(TEXT("NATION (the character pack is not installed: the usual body stands in)"));
+			}
+		}
+		if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(-4.f, (Ahead - H->GetActorLocation()).Rotation().Yaw, 0.f)); }
+	});
+	// Seen from the hero's own camera, then from a camera beside each warrior in turn (0 the archer, 1 the axe).
+	const auto Beside = [this](int32 Who, float Back, float Aside)
+	{
+		APlayerController* PC = GetWorld()->GetFirstPlayerController();
+		if (!PC || !Hero() || !NationPair.IsValidIndex(Who) || !NationPair[Who].IsValid()) { return; }
+		const FVector At = NationPair[Who]->GetActorLocation();
+		const FVector ToHero = (Hero()->GetActorLocation() - At).GetSafeNormal2D();
+		const FVector Eye = At + ToHero * Back + FVector(-ToHero.Y, ToHero.X, 0.f) * Aside + FVector(0.f, 0.f, 30.f);
+		const FVector Aim = At + ToHero * 60.f + FVector(0.f, 0.f, 10.f);
+		if (ACameraActor* Cam = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform((Aim - Eye).Rotation(), Eye)))
+		{
+			if (UCameraComponent* Lens = Cam->GetCameraComponent()) { Lens->SetConstraintAspectRatio(false); Lens->SetFieldOfView(55.f); }
+			PC->SetViewTarget(Cam);
+		}
+	};
+	Add(TEXT("Nation fight: picture"), 1.2f, [this]() { Shot(TEXT("N_1_come")); });
+	Add(TEXT("Nation fight: camera"), 0.1f, [Beside]() { Beside(0, 330.f, 260.f); });
+	Add(TEXT("Nation fight: picture"), 1.2f, [this]() { Shot(TEXT("N_2_archer")); });
+	Add(TEXT("Nation fight: picture"), 0.9f, [this]() { Shot(TEXT("N_2_archer_b")); });
+	Add(TEXT("Nation fight: picture"), 0.9f, [this]() { Shot(TEXT("N_2_archer_c")); });
+	Add(TEXT("Nation fight: camera"), 0.1f, [Beside]() { Beside(1, 120.f, 420.f); });
+	Add(TEXT("Nation fight: picture"), 1.0f, [this]() { Shot(TEXT("N_3_axe")); });
+	Add(TEXT("Nation fight: picture"), 0.7f, [this]() { Shot(TEXT("N_3_axe_b")); });
+	Add(TEXT("Nation fight: picture"), 0.7f, [this]() { Shot(TEXT("N_3_axe_c")); });
+	Add(TEXT("Nation fight: picture"), 2.f, [this]() { Shot(TEXT("N_4_fight")); });
+	Add(TEXT("Nation fight: they have fought"), 4.f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!H || NationPair.Num() < 2 || !NationPair[0].IsValid() || !NationPair[1].IsValid()) { return; }
+		const float Lost = NationHealthBefore - H->GetHealth();
+		const int32 Arrows = APWProjectile::ModelsFlown - NationArrowsBefore;
+		const float AxeAway = FVector::Dist2D(NationPair[1]->GetActorLocation(), H->GetActorLocation());
+		const float BowAway = FVector::Dist2D(NationPair[0]->GetActorLocation(), H->GetActorLocation());
+		Note(FString::Printf(TEXT("NATION after 13 s: hero lost %.0f health, %d arrows flew, the axe is %.0f away and the archer %.0f"), Lost, Arrows, AxeAway, BowAway));
+		Check(Lost > 0.f, FString::Printf(TEXT("the First Nation pair hurt the hero (%.0f health)"), Lost));
+		Check(AxeAway < 420.f, FString::Printf(TEXT("the axe walked up to the hero (%.0f away)"), AxeAway));
+		Check(BowAway > 300.f, FString::Printf(TEXT("the archer kept her distance (%.0f away)"), BowAway));
+		if (UPWAssetSettings::Get()->VillainLooks.IsValidIndex(NationPair[0]->GetVillainLook()))
+		{
+			Check(Arrows > 0, FString::Printf(TEXT("the archer's shots fly as arrows (%d)"), Arrows));
+		}
+		// A flinch each, then the hero wins.
+		for (const TWeakObjectPtr<APWEnemyCharacter>& V : NationPair) { UPWCombatLibrary::ApplyDamage(H, V.Get(), 5.f); }
+	});
+	Add(TEXT("Nation fight: flinch picture"), 0.35f, [this]() { Shot(TEXT("N_6_flinch")); });
+	Add(TEXT("Nation fight: camera"), 0.1f, [Beside]() { Beside(0, 330.f, 260.f); });
+	Add(TEXT("Nation fight: the hero wins"), 1.f, [this]()
+	{
+		for (const TWeakObjectPtr<APWEnemyCharacter>& V : NationPair) { if (V.IsValid() && Hero()) { UPWCombatLibrary::ApplyDamage(Hero(), V.Get(), 100000.f); } }
+	});
+	Add(TEXT("Nation fight: picture"), 0.8f, [this]() { Shot(TEXT("N_7_falling")); });
+	Add(TEXT("Nation fight: camera"), 0.1f, [Beside]() { Beside(1, 150.f, 420.f); });
+	Add(TEXT("Nation fight: down"), 2.5f, [this]()
+	{
+		int32 Down = 0;
+		for (const TWeakObjectPtr<APWEnemyCharacter>& V : NationPair) { Down += (!V.IsValid() || V->IsDead()) ? 1 : 0; }
+		Check(Down == 2, FString::Printf(TEXT("both First Nation warriors can be defeated (%d of 2 down)"), Down));
+		Shot(TEXT("N_8_down"));
+	});
 }
 
 void UPWSelfTestSubsystem::AddGateLookSteps()

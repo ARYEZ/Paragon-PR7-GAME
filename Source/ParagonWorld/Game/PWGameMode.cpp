@@ -196,6 +196,10 @@ void APWGameMode::BeginPlay()
 	PWSound::SetStreet(GetWorld());
 	GetWorld()->SpawnActor<APWCityLook>(APWCityLook::StaticClass(), FTransform::Identity);
 	if (!FParse::Param(FCommandLine::Get(), TEXT("PWNoCityLife"))) { GetWorld()->SpawnActor<APWCityLife>(APWCityLife::StaticClass(), FTransform::Identity); }
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWNationFight")) && !FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest")))
+	{
+		GetWorldTimerManager().SetTimer(NationTimer, this, &APWGameMode::TickNationFight, 1.f, true, 6.f);
+	}
 	// (A moment later: the saved hero has to be loaded first, to know which places are already found.)
 	FTimerHandle PlacesHandle;
 	GetWorldTimerManager().SetTimer(PlacesHandle, this, &APWGameMode::SpawnExplorationMarkers, 1.f, false);
@@ -2303,6 +2307,77 @@ void APWGameMode::SpawnRiftWave()
 		}
 	}
 	APWPowerVisual::SpawnPulse(this, RiftLocation, 520.f, FLinearColor(0.5f, 1.f, 0.3f), 1.0f);
+}
+
+TArray<APWEnemyCharacter*> APWGameMode::SpawnNationPair(const FVector& Near, int32 Level, float Apart)
+{
+	TArray<APWEnemyCharacter*> Pair;
+	APWPlayerCharacter* Hero = Cast<APWPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	if (!Hero)
+	{
+		return Pair;
+	}
+	UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	const FVector Away = (Near - Hero->GetActorLocation()).GetSafeNormal2D();
+	const FVector Side(-Away.Y, Away.X, 0.f);
+	// The archer stands back and to one side, the axe in front.
+	static const EPWEnemyRank Ranks[2] = { EPWEnemyRank::RangedMinion, EPWEnemyRank::MeleeMinion };
+	for (int32 i = 0; i < 2; ++i)
+	{
+		FVector Where = Near + (i == 0 ? Away * Apart + Side * 180.f : Side * -120.f);
+		FNavLocation OnNav;
+		if (Nav && Nav->ProjectPointToNavigation(Where, OnNav, FVector(300.f, 300.f, 500.f)))
+		{
+			Where = OnNav.Location;
+		}
+		Where.Z += 110.f;
+		const FTransform Transform(FRotator(0.f, (Hero->GetActorLocation() - Where).Rotation().Yaw, 0.f), Where);
+		APWEnemyCharacter* Warrior = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(
+			APWEnemyCharacter::StaticClass(), Transform, this, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		if (Warrior)
+		{
+			Warrior->SetupEnemy(Ranks[i], FMath::Max(1, Level), nullptr, FText::GetEmpty(), EPWFaction::FirstNation);
+			Warrior->FinishSpawning(Transform);
+			Pair.Add(Warrior);
+		}
+	}
+	return Pair;
+}
+
+void APWGameMode::TickNationFight()
+{
+	APWPlayerCharacter* Hero = Cast<APWPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
+	const APWPlayerState* PS = Hero ? Hero->GetPlayerState<APWPlayerState>() : nullptr;
+	if (!Hero || !PS || IsArriving() || IsHeroInside() || Hero->IsDead())
+	{
+		return;
+	}
+	int32 Standing = 0;
+	for (const TWeakObjectPtr<APWEnemyCharacter>& Fighter : NationFighters)
+	{
+		Standing += (Fighter.IsValid() && !Fighter->IsDead()) ? 1 : 0;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Standing > 0)
+	{
+		NationNextAt = Now + 8.0;
+		return;
+	}
+	if (NationFighters.Num() > 0)
+	{
+		++NationFightsWon;
+		NationFighters.Reset();
+		APWHUD::AddCombatLog(this, FString::Printf(TEXT("First Nation test: pair %d defeated. Another comes in a moment."), NationFightsWon), FLinearColor(1.f, 0.95f, 0.75f));
+	}
+	if (Now < NationNextAt)
+	{
+		return;
+	}
+	const FVector Ahead = Hero->GetActorLocation() + FRotator(0.f, Hero->GetControlRotation().Yaw, 0.f).Vector() * 1300.f;
+	for (APWEnemyCharacter* Warrior : SpawnNationPair(Ahead, PS->GetHeroLevel()))
+	{
+		NationFighters.Add(Warrior);
+	}
 }
 
 void APWGameMode::CancelEvents()

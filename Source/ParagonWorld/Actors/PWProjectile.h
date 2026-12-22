@@ -20,6 +20,10 @@ public:
 	/** With a HomingTarget the bolt steers to that character and only affects it (City of Heroes style: attacks go to the target). */
 	/** Optional particle effects (see APWPowerVisual::SpawnEffect): a trail that follows the bolt and bursts where it lands. */
 	void SetEffects(FName Trail, FName Impact, FName WorldHit, float Scale = 1.f);
+	/** Flies as this model (an arrow), pointing the way it goes, instead of a ball of light. Null leaves the ball. */
+	void SetModel(class USkeletalMesh* Model);
+	/** How many shots have flown as a model (an arrow) since the game started: the self-test reads it. */
+	static int32 ModelsFlown;
 	bool bPsychicTrail = false;
 	FName ImpactEffect;
 	FName WorldHitEffect;

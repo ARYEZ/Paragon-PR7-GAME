@@ -29,7 +29,9 @@ enum class EPWFaction : uint8
 	/** The Gilt Circle: quicker, lighter blows, and Templars whose strikes stun. */
 	Gilt,
 	/** The Hollow: creatures from the rifts. Venomous bites, wisps that drain endurance, brutes that burst. */
-	Hollow
+	Hollow,
+	/** The First Nation: warriors built from parts, each one its own person. Archers at range, axes up close. */
+	FirstNation
 };
 
 /** Villain. Rank decides stats, powers, look and XP reward. */
@@ -87,6 +89,8 @@ public:
 	bool Bark(bool bForce = false, bool bWary = false);
 	EPWFaction GetFaction() const { return Faction; }
 	static FString GetFactionName(EPWFaction InFaction);
+	/** Whose a Villain Look is, from its Kind ("GiltRanged" is the Gilt Circle's). */
+	static EPWFaction FactionOfKind(const FString& Kind);
 	APWEnemySpawnGroup* GetSpawnGroup() const { return SpawnGroup.Get(); }
 	int32 GetXPReward() const { return XPReward; }
 	float GetAttackRange() const { return AttackRange; }

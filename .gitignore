@@ -111,3 +111,8 @@ Content/Sicka_EnvPack2/
 # Zone travel pictures (kept on the owner's PC)
 /Content/PW/UI/LoadingScreens/PNG/
 /Content/PW/UI/LoadingScreens/Zones/
+
+# N5 character packs (Quang Phan), purchased
+Content/QuangPhan/
+# Our assets made from purchased characters (kept on the owner's PC)
+Content/ParagonWorld/Factions/

@@ -80,6 +80,7 @@ bool UPWAbility_MindBolt::ExecutePower(APWCharacterBase* Character)
 		Projectile->KnockbackUp = KnockbackUp;
 		Projectile->BlastRadius = BlastRadius;
 		Projectile->SetEffects(TrailEffect, ImpactEffect, WorldHitEffect, EffectScale);
+		Projectile->SetModel(Character->GetShotMesh());
 		APWPowerVisual::SpawnEffect(Character, CastEffect, Start, Dir.Rotation());
 		if (GetClass() == UPWAbility_MindBolt::StaticClass() || GetClass() == UPWAbility_EchoBolt::StaticClass())
 		{

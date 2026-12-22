@@ -43,6 +43,11 @@ private:
 	void AddZoneProbeSteps();
 	void AddZoneLookSteps();
 	void AddGateLookSteps();
+	/** The First Nation's test fight (-PWNationProbe): an archer and an axe sent at the hero, watched, then defeated. */
+	void AddNationFightSteps();
+	TArray<TWeakObjectPtr<class APWEnemyCharacter>> NationPair;
+	float NationHealthBefore = 0.f;
+	int32 NationArrowsBefore = 0;
 	void AddCardLookSteps();
 	/** The checks on the zones that need no travelling. */
 	void AddZoneChecks();

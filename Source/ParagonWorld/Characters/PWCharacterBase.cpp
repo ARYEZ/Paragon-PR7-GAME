@@ -978,7 +978,8 @@ void APWCharacterBase::ApplyVisual(const FPWCharacterVisual& Visual, const FLine
 	if (USkeletalMesh* SkelMesh = Visual.Mesh.LoadSynchronous())
 	{
 		GetMesh()->SetSkeletalMeshAsset(SkelMesh);
-		PWLook::Paint(GetMesh(), Visual.Colors);
+		PWLook::Assemble(GetMesh(), Visual);
+		ShotMesh = Visual.ShotMesh;
 		if (UClass* AnimClass = Visual.AnimClass.LoadSynchronous())
 		{
 			bUseSimpleAnim = false;

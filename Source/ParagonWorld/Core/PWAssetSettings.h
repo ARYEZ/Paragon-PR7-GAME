@@ -8,6 +8,7 @@ class USkeletalMesh;
 class UAnimInstance;
 class UAnimMontage;
 class UAnimSequenceBase;
+class UMaterialInterface;
 
 /**
  * One look for the city: where the sun is, how strong the sky and fog are, and the picture grade on top.
@@ -227,6 +228,95 @@ struct FPWColorChange
 	FString Part;
 };
 
+/** One number of a character's materials set to something else (how strong a dye is, how much dirt). */
+USTRUCT(BlueprintType)
+struct FPWScalarChange
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Colour")
+	FName Parameter;
+
+	UPROPERTY(EditAnywhere, Category = "Colour")
+	float Value = 0.f;
+
+	/** Only parts of the model whose name contains this; empty for every part that has the number. */
+	UPROPERTY(EditAnywhere, Category = "Colour")
+	FString Part;
+};
+
+/** One of a model's materials swapped for another (dyed hair, a painted skin, an outfit in other colours). */
+USTRUCT(BlueprintType)
+struct FPWMaterialChange
+{
+	GENERATED_BODY()
+
+	/** The exact name of the part of the model (its material slot) to change. */
+	UPROPERTY(EditAnywhere, Category = "Colour")
+	FString Part;
+
+	UPROPERTY(EditAnywhere, Category = "Colour")
+	TSoftObjectPtr<UMaterialInterface> Material;
+};
+
+/** A piece of a character built from parts (a torso, boots, hair, a necklace): on the body's skeleton, it follows the body's pose. */
+USTRUCT(BlueprintType)
+struct FPWBodyPart
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Part")
+	TSoftObjectPtr<USkeletalMesh> Mesh;
+
+	/** The same piece as moving cloth (a Chaos Cloth asset), worn instead while cloth is switched on. Empty for a stiff piece. */
+	UPROPERTY(EditAnywhere, Category = "Part")
+	TSoftObjectPtr<UObject> Cloth;
+
+	/** Not drawn from further than this, for small things nobody sees across a street. 0 = always drawn. */
+	UPROPERTY(EditAnywhere, Category = "Part")
+	float DrawDistance = 0.f;
+};
+
+/** A loose thing held or carried at one bone: a bow in the hand, a quiver on the back, an axe. */
+USTRUCT(BlueprintType)
+struct FPWAttachment
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Held")
+	TSoftObjectPtr<USkeletalMesh> Mesh;
+
+	/** The bone or socket of the body it is fixed to (e.g. "hand_r"). */
+	UPROPERTY(EditAnywhere, Category = "Held")
+	FName Bone;
+
+	UPROPERTY(EditAnywhere, Category = "Held")
+	FVector Offset = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, Category = "Held")
+	FRotator Turn = FRotator::ZeroRotator;
+
+	UPROPERTY(EditAnywhere, Category = "Held")
+	float Scale = 1.f;
+
+	/** Looped on the thing itself (a bow at rest), if it has a skeleton of its own. */
+	UPROPERTY(EditAnywhere, Category = "Held")
+	TSoftObjectPtr<UAnimSequenceBase> Anim;
+};
+
+/** One of the face's shapes held at a strength, so the same head does not always wear the same expression. */
+USTRUCT(BlueprintType)
+struct FPWMorph
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, Category = "Face")
+	FName Name;
+
+	UPROPERTY(EditAnywhere, Category = "Face")
+	float Value = 0.f;
+};
+
 USTRUCT(BlueprintType)
 struct FPWCharacterVisual
 {
@@ -309,6 +399,31 @@ struct FPWCharacterVisual
 	/** Played when the character is knocked back or into the air. */
 	UPROPERTY(EditAnywhere, Category = "Simple Animation")
 	TSoftObjectPtr<UAnimSequenceBase> KnockAnim;
+
+	// --- A character built from parts: Mesh is the head (or any piece with the whole skeleton), these are the rest ---
+	/** Body pieces, clothes, armour and hair on the same skeleton as Mesh. */
+	UPROPERTY(EditAnywhere, Category = "Parts")
+	TArray<FPWBodyPart> Parts;
+
+	/** Things held or carried: weapons, a quiver. */
+	UPROPERTY(EditAnywhere, Category = "Parts")
+	TArray<FPWAttachment> Attachments;
+
+	/** Materials swapped on every piece that has the named part. Done before Colors and Scalars. */
+	UPROPERTY(EditAnywhere, Category = "Parts")
+	TArray<FPWMaterialChange> Materials;
+
+	/** Numbers of the materials set to something else, as Colors does for colours. */
+	UPROPERTY(EditAnywhere, Category = "Parts")
+	TArray<FPWScalarChange> Scalars;
+
+	/** Shapes of the face held on (Mesh must have them). */
+	UPROPERTY(EditAnywhere, Category = "Parts")
+	TArray<FPWMorph> Morphs;
+
+	/** What this character's shots look like in flight (an arrow) instead of a ball of light. */
+	UPROPERTY(EditAnywhere, Category = "Parts")
+	TSoftObjectPtr<USkeletalMesh> ShotMesh;
 };
 
 /** Another body for an ordinary villain, so a gang is not all one model. Only looks: the fight is the same. */
@@ -327,6 +442,17 @@ struct FPWVillainLook
 
 	UPROPERTY(EditAnywhere, Category = "Villain")
 	FPWCharacterVisual Visual;
+
+	/** This one's health and speed against the usual for its kind (1 = the same). */
+	UPROPERTY(EditAnywhere, Category = "Villain")
+	float Health = 1.f;
+
+	UPROPERTY(EditAnywhere, Category = "Villain")
+	float Speed = 1.f;
+
+	/** How far up its capsule reaches, for a taller or shorter body than the kind's usual. 0 = the usual. */
+	UPROPERTY(EditAnywhere, Category = "Villain")
+	float HalfHeight = 0.f;
 };
 
 /** One more look for the hero: the same skeleton as the Player mesh, so it keeps the Player's animation. */

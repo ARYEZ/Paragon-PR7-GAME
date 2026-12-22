@@ -23,7 +23,10 @@ public class ParagonWorld : ModuleRules
 			"LevelSequence",
 			"AudioMixer",
 			"MovieScene",
-			"SlateCore"
+			"SlateCore",
+			"ChaosClothAssetEngine",
+			"RenderCore",
+			"RHI"
 		});
 
 		PublicIncludePaths.Add(ModuleDirectory);

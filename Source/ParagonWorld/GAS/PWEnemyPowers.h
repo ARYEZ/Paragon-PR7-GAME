@@ -81,6 +81,26 @@ public:
 	UPWAbility_EnemyBolt();
 };
 
+/** First Nation archer: an arrow, faster and harder than a spark shot, and slower to loose. */
+UCLASS()
+class UPWAbility_NationArrow : public UPWAbility_EnemyBolt
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_NationArrow();
+};
+
+/** First Nation axe: a heavy blow that shoves the hero back a step. */
+UCLASS()
+class UPWAbility_NationAxe : public UPWAbility_EnemyMelee
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_NationAxe();
+};
+
 /** Gilt Seer: slower, harder-hitting bolt. */
 UCLASS()
 class UPWAbility_GiltBolt : public UPWAbility_EnemyBolt

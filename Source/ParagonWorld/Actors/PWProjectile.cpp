@@ -10,6 +10,8 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/ProjectileMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -82,6 +84,27 @@ void APWProjectile::Tick(float DeltaSeconds)
 	{
 		Movement->Velocity = ToTarget.GetSafeNormal() * HomingSpeed;
 	}
+}
+
+int32 APWProjectile::ModelsFlown = 0;
+
+void APWProjectile::SetModel(USkeletalMesh* Model)
+{
+	if (!Model)
+	{
+		return;
+	}
+	USkeletalMeshComponent* Shaft = NewObject<USkeletalMeshComponent>(this);
+	Shaft->SetupAttachment(Collision);
+	Shaft->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Shaft->RegisterComponent();
+	Shaft->SetSkeletalMeshAsset(Model);
+	// The longest side of the model lies along the flight.
+	const FVector Size = Model->GetBounds().BoxExtent;
+	Shaft->SetRelativeRotation(Size.X >= Size.Y && Size.X >= Size.Z ? FRotator::ZeroRotator : Size.Y >= Size.Z ? FRotator(0.f, 90.f, 0.f) : FRotator(90.f, 0.f, 0.f));
+	Visual->SetVisibility(false);
+	Glow->SetVisibility(false);
+	++ModelsFlown;
 }
 
 void APWProjectile::InitProjectile(AActor* InSource, float InDamage, float Speed, const FVector& Direction, const FLinearColor& Color, AActor* InHomingTarget)
