@@ -92,7 +92,7 @@ has a hand close-up view (`at-hand_r`).
 | Colours | dusk blue cloth, ochre sash, ochre markings | dark red tunic, charcoal trousers, bone trim, charcoal markings |
 | Role | stands off at 15 m and shoots (9 damage, every 2.8 s) | closes in and chops (11 damage, knocks back) |
 | Health at level 1 | 55 | 98 |
-| Animations | pack idle and run; bow shot is the maker's own drawn-bow pose on standing legs; older packs' flinches and falls | older pack's two-axe idle, run, three attacks, flinches and falls |
+| Animations | pack idle and run; bow shot is the arms and hands of the maker's drawn-bow pose on an upright standing body; older packs' flinches and falls | older pack's two-axe idle, run, three attacks, flinches and falls |
 
 "Heavier armor" for the male is the heaviest thing the pack has (a layered tunic with a bone chest piece and
 gauntlets): the packs contain no plate or hide armour for him.
@@ -129,8 +129,9 @@ Look studio, 1920x1080 window, every warrior on screen and running, RTX 5060 Ti 
 
 - Cloth is **off in the game** (the settings are written without it). It works in the studio; it has not been
   watched in a fight.
-- The bow shot is the maker's drawn-bow pose held still on standing legs (hips turned 270 degrees to bring the bow
-  arm forward): there is no moving draw or release, the string does not move, and she aims slightly down.
+- The bow shot keeps only the shoulders, arms, head and hands of the maker's drawn-bow pose (he made it mid-leap,
+  bent far over) on the upright back, hips and legs of the pack's idle, hips turned 225 degrees so the bow arm points
+  forward. It is held still: there is no moving draw or release and the string does not move.
 - Below the wrists, her run-flinch-fall and all his axe moves still come from the older packs.
 - The pack's own animation blueprints, IK rigs and control rigs are not used (the game plays single animations).
   Nothing from the vendor's demo input setup was imported.

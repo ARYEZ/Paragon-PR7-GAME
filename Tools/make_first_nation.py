@@ -141,13 +141,14 @@ def fit_animations():
     return made_all
 
 
-# The bow shot is the pack maker's own drawn-bow pose (he made it in a leap): his back, arms, head and hands as they
-# are, on the legs and hips of the pack's own standing idle. He holds the bow in the RIGHT hand and draws with the left.
-LEGS = ('pelvis', 'thigh', 'calf', 'foot', 'ball', 'ik_foot', 'knee', 'toe')
+# The bow shot is the pack maker's own drawn-bow pose. He made it in a leap, bent far over, so only his shoulders,
+# arms, head and hands are kept: they sit on the legs, hips and upright back of the pack's own standing idle.
+# He holds the bow in the RIGHT hand and draws with the left.
+LEGS = ('pelvis', 'thigh', 'calf', 'foot', 'ball', 'ik_foot', 'knee', 'toe', 'spine')
 STANDING = [('Anim_FWV_Pose_02', 'Anim_FN_BowShot'), ('Anim_FWV_Pose_02', 'Anim_FN_BowAim')]
 IDLES = {'F': 'Anim_MFIdle', 'M': 'Anim_MM_Idle'}
 # (name suffix, degrees the hips are turned). -FNTurns=try makes the four quarter turns side by side, to choose from.
-TURNS = [('', 270.0)]
+TURNS = [('', 225.0)]
 
 
 def make_standing():
@@ -176,7 +177,7 @@ def make_standing():
             for bone in legs:
                 pose = u.AnimationLibrary.get_bone_pose_for_frame(idle, bone, 0, False)
                 if bone == 'pelvis':
-                    # (His pose aims to its own right: three quarter turns of the hips bring the bow arm to the front. Tried at 0, 90, 180 and 270.)
+                    # (On an upright back his bow arm points between her right and her back: 225 degrees of the hips bring it to the front. Seen from above at 0, 90, 180 and 270.)
                     pose.rotation = u.Rotator(0.0, 0.0, turn).quaternion() * pose.rotation
                 ok = ctrl.set_bone_track_keys(bone, [pose.translation] * keys, [pose.rotation] * keys, [pose.scale3d] * keys, False)
                 if not ok:
