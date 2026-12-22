@@ -154,13 +154,36 @@ public:
 	virtual bool Build(const FPWZoneDef& Def) override;
 	virtual bool Settle(const FPWZoneDef& Def, float Waited) override;
 
-private:
+protected:
 	bool GroundUnder(const FVector& Near, FVector& OutFeet) const;
 	/** For a level with no start point whose middle is empty air: a street where the small things stand thickest. */
 	bool StartAmongDetail();
 
 	FVector Arrival = FVector::ZeroVector;
 	float ArrivalYaw = 0.f;
+};
+
+/**
+ * Thornwind Canyon: the canyon pack's own level, which is a rock massif standing on a flat floor two kilometres
+ * square, with country of our own laid out on that floor from the pack's cliffs, stones and palms: a rim of cliffs
+ * round the whole floor, a field of tall buttes, a winding box canyon, a palm oasis, and a camp or three in each.
+ * Each part is a neighbourhood with a name and a level its camps start at.
+ */
+UCLASS()
+class APWZoneCanyon : public APWZoneMapBuilder
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool Build(const FPWZoneDef& Def) override;
+	/** How many rocks and how many plants were stood, for the self-test. */
+	int32 GetRockCount() const { return Rocks; }
+	int32 GetPlantCount() const { return Plants; }
+
+private:
+	void Dress();
+	int32 Rocks = 0;
+	int32 Plants = 0;
 };
 
 /** A stop on the line: stand at it and press E to travel to where it leads. */

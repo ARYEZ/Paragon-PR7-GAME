@@ -3555,6 +3555,9 @@ void APWGameMode::SpawnZoneGangs()
 			if (APWEnemySpawnGroup* Group = GetWorld()->SpawnActorDeferred<APWEnemySpawnGroup>(APWEnemySpawnGroup::StaticClass(), At, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
 			{
 				Group->SetupStreet(FText::FromString(Spot.Label.IsEmpty() ? GetZoneName().ToUpper() : Spot.Label), Gang, 320.f);
+				if (Spot.Level > 0) { Group->SetGroupLevel(Spot.Level); }
+				// (A zone big enough for its camps to have levels of their own has too many to keep them all moving.)
+				if (Def && Def->Bounds.IsValid && Def->Bounds.GetSize().X > 100000.f) { Group->SetRestsFarOff(); }
 				Group->FinishSpawning(At);
 				Group->SpawnGroup();
 				ZoneGangs.Add(Group);
@@ -3952,6 +3955,27 @@ void APWGameMode::KeepInZone()
 	if (ZoneBuilder.IsValid())
 	{
 		ZoneBuilder->SetOutdoors(!IsHeroInside());
+	}
+	if (Def && Hero && !bArriving && !bDeparting && !IsHeroInside())
+	{
+		// Which neighbourhood the hero is in: the one they are deepest inside. Its name is shown on crossing into it.
+		const FPWZoneAnchor* In = nullptr;
+		float Depth = 1.f;
+		int32 Lowest = 0;
+		for (const FPWZoneAnchor& Spot : ZoneAnchors)
+		{
+			const float Far = Spot.Kind == EPWAnchorKind::Landmark && Spot.Tag == FName(TEXT("Hood")) ? FVector::Dist2D(Spot.Location, Hero->GetActorLocation()) / FMath::Max(Spot.ClearRadius, 1.f) : 2.f;
+			if (Far < Depth) { Depth = Far; In = &Spot; }
+		}
+		if (In && In->AnchorId != CurrentHood)
+		{
+			for (const FPWZoneAnchor& Spot : ZoneAnchors)
+			{
+				if (Spot.Kind == EPWAnchorKind::GangSpot && Spot.Level > 0 && FVector::Dist2D(Spot.Location, In->Location) < In->ClearRadius) { Lowest = Lowest == 0 ? Spot.Level : FMath::Min(Lowest, Spot.Level); }
+			}
+			ShowMessage(Lowest > 0 ? FString::Printf(TEXT("%s  -  villains of level %d and up"), *In->Label.ToUpper(), Lowest) : In->Label.ToUpper(), FLinearColor(1.f, 0.62f, 0.3f), 5.f);
+		}
+		if (In) { CurrentHood = In->AnchorId; }
 	}
 	// (Behind a mission door the hero is far outside the zone on purpose.)
 	if (!Def || !Hero || bArriving || bDeparting || !Def->Bounds.IsValid || IsHeroInside())

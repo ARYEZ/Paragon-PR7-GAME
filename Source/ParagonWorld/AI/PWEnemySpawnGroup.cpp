@@ -1,5 +1,9 @@
 #include "AI/PWEnemySpawnGroup.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/Controller.h"
+#include "Characters/PWEnemyCharacter.h"
 #include "Game/PWGameMode.h"
 #include "AI/PWEnemyAIController.h"
 #include "ParagonWorld.h"
@@ -87,6 +91,42 @@ void APWEnemySpawnGroup::BeginPlay()
 	{
 		GetWorldTimerManager().SetTimer(CatchUpTimer, this, &APWEnemySpawnGroup::CatchUpTick, 5.f, true, FMath::FRandRange(3.f, 8.f));
 	}
+}
+
+void APWEnemySpawnGroup::SetRestsFarOff()
+{
+	bRestsFarOff = true;
+	GetWorldTimerManager().SetTimer(RestTimer, this, &APWEnemySpawnGroup::RestTick, 0.5f, true, FMath::FRandRange(1.f, 1.5f));
+}
+
+void APWEnemySpawnGroup::RestTick()
+{
+	const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!Hero)
+	{
+		return;
+	}
+	// (Awake a little further out than asleep, so a hero at the edge does not flick a camp on and off.)
+	float Nearest = FVector::Dist(GetActorLocation(), Hero->GetActorLocation());
+	for (const TWeakObjectPtr<APWEnemyCharacter>& Member : Members)
+	{
+		if (Member.IsValid()) { Nearest = FMath::Min(Nearest, FVector::Dist(Member->GetActorLocation(), Hero->GetActorLocation())); }
+	}
+	const bool bRest = Nearest > (bResting ? 20000.f : 23000.f);
+	for (const TWeakObjectPtr<APWEnemyCharacter>& Member : Members)
+	{
+		APWEnemyCharacter* E = Member.Get();
+		if (!E || E->IsDead() || E->IsActorTickEnabled() == !bRest)
+		{
+			continue;
+		}
+		E->SetActorTickEnabled(!bRest);
+		if (UCharacterMovementComponent* Move = E->GetCharacterMovement()) { Move->SetComponentTickEnabled(!bRest); }
+		if (AController* Mind = E->GetController()) { Mind->SetActorTickEnabled(!bRest); }
+		TInlineComponentArray<USkeletalMeshComponent*> Bodies(E);
+		for (USkeletalMeshComponent* Body : Bodies) { Body->SetComponentTickEnabled(!bRest); }
+	}
+	bResting = bRest;
 }
 
 void APWEnemySpawnGroup::CatchUpTick()

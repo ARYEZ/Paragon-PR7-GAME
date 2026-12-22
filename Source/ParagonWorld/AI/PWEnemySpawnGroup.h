@@ -65,6 +65,14 @@ public:
 	void SetupIndoor(const APWEnemySpawnGroup* Template, const FText& InLocationName, EPWFaction InFaction, float InRadius);
 	/** A street corner in a zone built by code: one gang, who come back after a while, sent out when the ground is ready. */
 	void SetupStreet(const FText& InLocationName, EPWFaction InFaction, float InRadius);
+	/** The lowest level this group comes at: a harder part of a zone sets it higher. */
+	void SetGroupLevel(int32 Level) { GroupLevel = FMath::Max(1, Level); }
+	/**
+	 * For a zone of many camps: a gang the hero is far from stands still and costs nothing to move or pose until the hero
+	 * comes within two hundred metres. It is still there to be seen.
+	 */
+	void SetRestsFarOff();
+	bool IsResting() const { return bResting; }
 	/** Inside a mission door: not part of the city's streets (no street events, no map pin, no hangout missions). */
 	bool IsIndoor() const { return bIndoor; }
 	/** How many of this gang were stood facing in towards its middle when they were put down. */
@@ -157,4 +165,8 @@ protected:
 	FTimerHandle RespawnTimer;
 	FTimerHandle CatchUpTimer;
 	void CatchUpTick();
+	FTimerHandle RestTimer;
+	void RestTick();
+	bool bRestsFarOff = false;
+	bool bResting = false;
 };

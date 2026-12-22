@@ -38,6 +38,8 @@ struct FPWZoneAnchor
 	FName Tag;
 	/** The name people see: the corner a gang holds, a contact's name, a landmark. */
 	FString Label;
+	/** The lowest level of the gang at a gang spot (heroes above it meet their own level); 0 = the zone's usual. */
+	int32 Level = 0;
 };
 
 /** A way out of a zone: this stop here leads to that spot there. */

@@ -8475,9 +8475,35 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 		extern ENGINE_API float GAverageFPS;
 		const FPWZoneDef* Def = UPWZoneSubsystem::Find(Mode->GetZoneId());
 		Check(Mode->IsZoneSettled(), TEXT("the zone's gangs and contacts are out"));
-		Check(Def && Mode->GetZoneGangs().Num() == Def->AutoGangs, FString::Printf(TEXT("every gang corner asked for was found (%d of %d, %d villains)"), Mode->GetZoneGangs().Num(), Def ? Def->AutoGangs : 0, Mode->CountZoneVillains()));
+		Check(Def && Mode->GetZoneGangs().Num() >= Def->AutoGangs, FString::Printf(TEXT("every gang corner asked for was found (%d of %d, %d villains)"), Mode->GetZoneGangs().Num(), Def ? Def->AutoGangs : 0, Mode->CountZoneVillains()));
 		Check(Mode->GetZoneContact() != nullptr, TEXT("the zone has its contact"));
 		Check(Mode->GetTransitStops().Num() >= 1, TEXT("and a stop on the line back"));
+		if (const APWZoneCanyon* Canyon = Cast<APWZoneCanyon>(Mode->GetZoneBuilder()))
+		{
+			// Thornwind Canyon's own country, laid out on the level's floor.
+			int32 Levelled = 0, Hoods = 0, Resting = 0, Awake = 0, HighEnough = 0;
+			for (const FPWZoneAnchor& Spot : Mode->GetZoneAnchors())
+			{
+				Levelled += Spot.Kind == EPWAnchorKind::GangSpot && Spot.Level > 0 ? 1 : 0;
+				Hoods += Spot.Kind == EPWAnchorKind::Landmark && Spot.Tag == FName(TEXT("Hood")) ? 1 : 0;
+			}
+			for (const TWeakObjectPtr<APWEnemySpawnGroup>& Gang : Mode->GetZoneGangs())
+			{
+				if (!Gang.IsValid()) { continue; }
+				const bool bFar = !Hero() || FVector::Dist(Gang->GetActorLocation(), Hero()->GetActorLocation()) > 40000.f;
+				Resting += Gang->IsResting() ? 1 : 0;
+				Awake += !bFar && !Gang->IsResting() ? 1 : 0;
+				for (const TWeakObjectPtr<APWEnemyCharacter>& E : Gang->GetMembers())
+				{
+					HighEnough += E.IsValid() && E->GetCharacterLevel() >= 20 ? 1 : 0;
+				}
+			}
+			Check(Canyon->GetRockCount() >= 300 && Canyon->GetPlantCount() >= 300, FString::Printf(TEXT("the canyon's own country is laid out (%d rocks, %d plants)"), Canyon->GetRockCount(), Canyon->GetPlantCount()));
+			Check(Levelled >= 10 && Hoods >= 6, FString::Printf(TEXT("with %d camps of a set level in %d neighbourhoods"), Levelled, Hoods));
+			Check(HighEnough >= 40, FString::Printf(TEXT("whose villains are of the neighbourhood's level (%d of level 20 or more)"), HighEnough));
+			Check(Resting >= 8, FString::Printf(TEXT("and the camps far from the hero stand at rest (%d at rest, %d near and awake)"), Resting, Awake));
+			Check(!Mode->GetCurrentHood().IsNone(), TEXT("the hero's neighbourhood is known on arrival"));
+		}
 		Note(FString::Printf(TEXT("LOOK frame rate at arrival %.0f"), GAverageFPS));
 		for (const FPWZoneAnchor& Spot : Mode->GetZoneAnchors())
 		{
@@ -8540,6 +8566,26 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 			const bool bFloor = GetWorld()->LineTraceSingleByChannel(Floor, Feet + FVector(0.f, 0.f, 50.f), Feet - FVector(0.f, 0.f, 250.f), ECC_Visibility, FCollisionQueryParams(NAME_None, false, Hero()));
 			Check(!Hero()->IsDead() && bFloor, FString::Printf(TEXT("corner %d has ground to stand on"), i + 1));
 			Shot(FString::Printf(TEXT("L_2_corner%d"), i + 1));
+		});
+	}
+	// A zone with country laid out by code marks places to look at it from.
+	for (int32 i = 0; i < 12; ++i)
+	{
+		Add(TEXT("Zone look: to a view"), 0.4f, [this, i]()
+		{
+			APWGameMode* Mode = GM();
+			const FPWZoneAnchor* Spot = Mode ? Mode->FindZoneAnchor(FName(*FString::Printf(TEXT("View%d"), i + 1))) : nullptr;
+			if (!Spot || !Hero()) { return; }
+			TeleportHero(Spot->Location + FVector(0.f, 0.f, 60.f));
+			if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(4.f, Spot->Facing.Yaw, 0.f)); }
+		});
+		Add(TEXT("Zone look: the view"), 2.5f, [this, i]()
+		{
+			APWGameMode* Mode = GM();
+			if (!Mode || !Hero() || !Mode->FindZoneAnchor(FName(*FString::Printf(TEXT("View%d"), i + 1)))) { return; }
+			extern ENGINE_API float GAverageFPS;
+			Note(FString::Printf(TEXT("LOOK view %d frame rate %.0f, neighbourhood %s"), i + 1, GAverageFPS, *Mode->GetCurrentHood().ToString()));
+			Shot(FString::Printf(TEXT("L_3_view%d"), i + 1));
 		});
 	}
 	Add(TEXT("Zone look: to the contact"), 0.5f, [this]()

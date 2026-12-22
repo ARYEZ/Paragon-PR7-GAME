@@ -4,6 +4,8 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Math/RandomStream.h"
 #include "Components/MaterialBillboardComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -1368,9 +1370,294 @@ bool APWZoneMapBuilder::Build(const FPWZoneDef& Def)
 		}
 		UE_LOG(LogParagonWorld, Display, TEXT("Zone %s: the level's ground spans %.0f by %.0f m, the arrival spot %.0f and %.0f m from its west and south edges"), *Def.ZoneId.ToString(),
 			Ground.GetSize().X / 100.f, Ground.GetSize().Y / 100.f, (Arrival.X - Ground.Min.X) / 100.f, (Arrival.Y - Ground.Min.Y) / 100.f);
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWGroundMap")))
+		{
+			// A map of the level's ground in letters, north at the top, 50 m a letter: '.' flat floor, 1-9 height in
+			// steps of five metres above the lowest ground, '#' higher, ' ' nothing, 'A' the arrival spot.
+			FCollisionObjectQueryParams Solid;
+			Solid.AddObjectTypesToQuery(ECC_WorldStatic);
+			const FVector Mid = Ground.GetCenter();
+			float Low = BIG_NUMBER;
+			TArray<TArray<float>> Rows;
+			for (int32 Row = 0; Row < 49; ++Row)
+			{
+				TArray<float>& Line = Rows.AddDefaulted_GetRef();
+				for (int32 Col = 0; Col < 49; ++Col)
+				{
+					const FVector At(Mid.X + (Col - 24) * 5000.f, Mid.Y + (24 - Row) * 5000.f, 0.f);
+					FHitResult Hit;
+					const bool bHit = GetWorld()->LineTraceSingleByObjectType(Hit, At + FVector(0.f, 0.f, 60000.f), At - FVector(0.f, 0.f, 20000.f), Solid);
+					Line.Add(bHit ? Hit.ImpactPoint.Z : -BIG_NUMBER);
+					if (bHit) { Low = FMath::Min(Low, Hit.ImpactPoint.Z); }
+				}
+			}
+			UE_LOG(LogParagonWorld, Display, TEXT("GROUNDMAP middle %s lowest %.0f"), *Mid.ToCompactString(), Low);
+			for (int32 Row = 0; Row < 49; ++Row)
+			{
+				FString Text;
+				for (int32 Col = 0; Col < 49; ++Col)
+				{
+					const float Z = Rows[Row][Col];
+					const bool bHere = FMath::Abs(Mid.X + (Col - 24) * 5000.f - Arrival.X) < 2500.f && FMath::Abs(Mid.Y + (24 - Row) * 5000.f - Arrival.Y) < 2500.f;
+					const int32 Step = FMath::FloorToInt32((Z - Low) / 500.f);
+					Text += bHere ? TEXT("A") : Z < -1e8f ? TEXT(" ") : Step <= 0 ? TEXT(".") : Step > 9 ? TEXT("#") : *FString::FromInt(Step);
+				}
+				UE_LOG(LogParagonWorld, Display, TEXT("GROUNDMAP %s"), *Text);
+			}
+		}
 	}
 	bBuilt = true;
 	return true;
+}
+
+bool APWZoneCanyon::Build(const FPWZoneDef& Def)
+{
+	if (!Super::Build(Def))
+	{
+		return false;
+	}
+	Dress();
+	return true;
+}
+
+void APWZoneCanyon::Dress()
+{
+	// The pack's level is a massif on a flat floor (the floor's top is at 100): everything here stands on that floor.
+	const float Floor = 100.f;
+	static const TCHAR* const RockNames[] = { TEXT("SM_rock_01"), TEXT("SM_rock_02"), TEXT("SM_rock_03"), TEXT("SM_rock_04"), TEXT("SM_rock_05"), TEXT("SM_rock_06"), TEXT("SM_rock_07") };
+	TArray<UStaticMesh*> RockMesh;
+	TArray<UHierarchicalInstancedStaticMeshComponent*> RockKit;
+	auto Many = [this](UStaticMesh* Shape, bool bSolid) -> UHierarchicalInstancedStaticMeshComponent*
+	{
+		UHierarchicalInstancedStaticMeshComponent* Kit = Shape ? NewObject<UHierarchicalInstancedStaticMeshComponent>(this) : nullptr;
+		if (Kit)
+		{
+			Kit->SetStaticMesh(Shape);
+			Kit->SetMobility(EComponentMobility::Movable);
+			Kit->SetupAttachment(RootComponent);
+			Kit->SetCollisionProfileName(bSolid ? TEXT("BlockAll") : TEXT("NoCollision"));
+			Kit->SetCanEverAffectNavigation(bSolid);
+			Kit->RegisterComponent();
+		}
+		return Kit;
+	};
+	for (const TCHAR* Name : RockNames)
+	{
+		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Canyon_Desert_biome/Meshes/Cliff/%s.%s"), Name, Name));
+		RockMesh.Add(Mesh);
+		RockKit.Add(Many(Mesh, true));
+	}
+	if (!RockMesh[6] || !RockMesh[4])
+	{
+		return;
+	}
+	FRandomStream Dice(4127);
+	FCollisionObjectQueryParams Solid;
+	Solid.AddObjectTypesToQuery(ECC_WorldStatic);
+	// What stands at a place before anything of ours: the floor, or the pack's own massif.
+	auto OnFloor = [this, &Solid, Floor](float X, float Y)
+	{
+		FHitResult Hit;
+		return GetWorld()->LineTraceSingleByObjectType(Hit, FVector(X, Y, 60000.f), FVector(X, Y, -2000.f), Solid, FCollisionQueryParams(NAME_None, false, this)) && Hit.ImpactPoint.Z < Floor + 60.f;
+	};
+	// Sort 1 to 7 as the pack numbers them. Sink is how much of the rock's height is under the floor.
+	auto Rock = [this, &RockMesh, &RockKit, Floor](int32 Sort, float X, float Y, float Scale, float Yaw, float Sink)
+	{
+		UStaticMesh* Mesh = RockMesh.IsValidIndex(Sort - 1) ? RockMesh[Sort - 1] : nullptr;
+		if (!Mesh || !RockKit[Sort - 1])
+		{
+			return;
+		}
+		const FBox Box = Mesh->GetBoundingBox();
+		const float Z = Floor - Scale * Box.Min.Z - Sink * Scale * (Box.Max.Z - Box.Min.Z);
+		RockKit[Sort - 1]->AddInstance(FTransform(FRotator(0.f, Yaw, 0.f), FVector(X, Y, Z), FVector(Scale)), true);
+		++Rocks;
+	};
+
+	// The camps and the open ground kept clear of rocks: X, Y, clear radius.
+	struct FCamp { float X; float Y; const TCHAR* Label; int32 Level; float Yaw; };
+	static const FCamp Camps[] = {
+		{ 2000.f, -47000.f, TEXT("THE STONE GATE"), 20, 90.f },
+		{ 41000.f, -60000.f, TEXT("THE NEEDLES"), 24, 120.f }, { 68000.f, -67000.f, TEXT("THE ANVIL"), 24, 160.f }, { 30000.f, -80000.f, TEXT("THE SUNKEN ROAD"), 25, 60.f },
+		{ -42000.f, -60000.f, TEXT("THE NARROWS"), 28, 60.f }, { -66000.f, -79000.f, TEXT("THE ECHO BEND"), 28, 0.f }, { -81000.f, -87000.f, TEXT("THE DRAW'S END"), 30, 45.f },
+		{ -62000.f, 36000.f, TEXT("THE PALM WELLS"), 22, -30.f }, { -76000.f, 48000.f, TEXT("THE FORD"), 22, -60.f },
+		{ -62000.f, -12000.f, TEXT("THE FLATS"), 26, 0.f },
+	};
+	auto NearCamp = [](float X, float Y, float Within)
+	{
+		for (const FCamp& Camp : Camps)
+		{
+			if (FMath::Square(Camp.X - X) + FMath::Square(Camp.Y - Y) < FMath::Square(Within)) { return true; }
+		}
+		return false;
+	};
+
+	// 1. The rim: cliffs shoulder to shoulder round the edge of the floor, so the country ends in rock and not in a horizon.
+	{
+		const FVector2D Lo(-94500.f, -103500.f), Hi(94500.f, 93500.f);
+		const FVector2D Turns[] = { FVector2D(Lo.X, Lo.Y), FVector2D(Hi.X, Lo.Y), FVector2D(Hi.X, Hi.Y), FVector2D(Lo.X, Hi.Y), FVector2D(Lo.X, Lo.Y) };
+		for (int32 Side = 0; Side < 4; ++Side)
+		{
+			const FVector2D Along = (Turns[Side + 1] - Turns[Side]);
+			const float Length = Along.Size();
+			const FVector2D Dir = Along / Length;
+			const float WallYaw = FMath::RadiansToDegrees(FMath::Atan2(Dir.Y, Dir.X));
+			for (float At = 0.f; At < Length; At += Dice.FRandRange(4600.f, 5800.f))
+			{
+				const FVector2D Spot = Turns[Side] + Dir * At + FVector2D(-Dir.Y, Dir.X) * Dice.FRandRange(-1200.f, 1200.f);
+				const int32 Sort = Dice.FRand() < 0.2f ? 7 : Dice.FRand() < 0.5f ? 6 : 5;
+				Rock(Sort, Spot.X, Spot.Y, Sort == 7 ? Dice.FRandRange(1.5f, 2.1f) : Dice.FRandRange(2.6f, 3.6f), WallYaw + Dice.FRandRange(-25.f, 25.f) + (Dice.FRand() < 0.5f ? 180.f : 0.f), 0.12f);
+			}
+		}
+	}
+
+	// 2. The Standing Stones: tall buttes alone on the flat, each with broken rock at its foot.
+	{
+		static const FVector2D Buttes[] = { FVector2D(27000.f, -52000.f), FVector2D(53000.f, -46000.f), FVector2D(77000.f, -54000.f), FVector2D(55000.f, -72000.f), FVector2D(80000.f, -80000.f),
+			FVector2D(16000.f, -68000.f), FVector2D(44000.f, -90000.f), FVector2D(14000.f, -93000.f), FVector2D(68000.f, -93000.f) };
+		for (const FVector2D& Butte : Buttes)
+		{
+			Rock(7, Butte.X, Butte.Y, Dice.FRandRange(2.6f, 3.8f), Dice.FRandRange(0.f, 360.f), 0.08f);
+			if (Dice.FRand() < 0.6f)
+			{
+				const float Turn = Dice.FRandRange(0.f, 360.f);
+				Rock(7, Butte.X + FMath::Cos(FMath::DegreesToRadians(Turn)) * 4200.f, Butte.Y + FMath::Sin(FMath::DegreesToRadians(Turn)) * 4200.f, Dice.FRandRange(1.6f, 2.3f), Dice.FRandRange(0.f, 360.f), 0.1f);
+			}
+			for (int32 i = 0; i < 5; ++i)
+			{
+				const float Turn = Dice.FRandRange(0.f, 360.f), Out = Dice.FRandRange(4200.f, 6800.f);
+				const float X = Butte.X + FMath::Cos(FMath::DegreesToRadians(Turn)) * Out, Y = Butte.Y + FMath::Sin(FMath::DegreesToRadians(Turn)) * Out;
+				if (!NearCamp(X, Y, 3500.f)) { Rock(Dice.FRand() < 0.5f ? 4 : 3, X, Y, Dice.FRandRange(1.3f, 2.3f), Dice.FRandRange(0.f, 360.f), 0.35f); }
+			}
+		}
+	}
+
+	// 3. The Stone Gate: two great pillars either side of the way south from the massif.
+	Rock(7, -6500.f, -41000.f, 2.4f, 20.f, 0.08f);
+	Rock(7, 10500.f, -41500.f, 2.7f, 200.f, 0.08f);
+	Rock(4, -11500.f, -43000.f, 2.2f, 70.f, 0.3f);
+	Rock(4, 15500.f, -44000.f, 2.4f, 140.f, 0.3f);
+
+	// 4. The Long Draw: a winding canyon with a wall each side, shut at its far end.
+	{
+		static const FVector2D Path[] = { FVector2D(-30000.f, -40000.f), FVector2D(-45000.f, -52000.f), FVector2D(-40000.f, -68000.f), FVector2D(-56000.f, -80000.f), FVector2D(-74000.f, -78000.f), FVector2D(-84000.f, -91000.f) };
+		for (int32 Leg = 0; Leg + 1 < UE_ARRAY_COUNT(Path); ++Leg)
+		{
+			const FVector2D Along = Path[Leg + 1] - Path[Leg];
+			const float Length = Along.Size();
+			const FVector2D Dir = Along / Length, Across(-Dir.Y, Dir.X);
+			const float WallYaw = FMath::RadiansToDegrees(FMath::Atan2(Dir.Y, Dir.X));
+			for (float At = 0.f; At < Length; At += 4300.f)
+			{
+				for (int32 Side = -1; Side <= 1; Side += 2)
+				{
+					const FVector2D Spot = Path[Leg] + Dir * At + Across * (Side * Dice.FRandRange(6200.f, 7600.f));
+					bool bInWay = false;
+					for (int32 Other = 0; Other + 1 < UE_ARRAY_COUNT(Path); ++Other)
+					{
+						bInWay |= FMath::PointDistToSegment(FVector(Spot.X, Spot.Y, 0.f), FVector(Path[Other].X, Path[Other].Y, 0.f), FVector(Path[Other + 1].X, Path[Other + 1].Y, 0.f)) < 5600.f;
+					}
+					if (bInWay || !OnFloor(Spot.X, Spot.Y)) { continue; }
+					const int32 Sort = Dice.FRand() < 0.45f ? 6 : Dice.FRand() < 0.6f ? 5 : 4;
+					Rock(Sort, Spot.X, Spot.Y, Sort == 4 ? Dice.FRandRange(2.6f, 3.2f) : Dice.FRandRange(2.1f, 2.9f), WallYaw + Dice.FRandRange(-20.f, 20.f) + (Dice.FRand() < 0.5f ? 180.f : 0.f), 0.12f);
+				}
+			}
+		}
+		Rock(6, -90500.f, -95000.f, 3.f, 120.f, 0.12f);
+		Rock(5, -88000.f, -99000.f, 3.f, 30.f, 0.12f);
+	}
+
+	// 5. Red Ford: palms about a hollow, with low rock round its north side.
+	{
+		const FVector2D Ford(-68000.f, 42000.f);
+		static const TCHAR* const PalmNames[] = { TEXT("SM_palm_tree_01"), TEXT("SM_palm_tree_02"), TEXT("SM_palm_tree_03"), TEXT("SM_palm_tree_04"), TEXT("SM_palm_tree_05"), TEXT("SM_palm_tree_06") };
+		for (const TCHAR* Name : PalmNames)
+		{
+			UHierarchicalInstancedStaticMeshComponent* Palms = Many(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Canyon_Desert_biome/Meshes/Tree/%s.%s"), Name, Name)), false);
+			for (int32 i = 0; Palms && i < 13; ++i)
+			{
+				const float Turn = Dice.FRandRange(0.f, 360.f), Out = FMath::Sqrt(Dice.FRand()) * 11000.f;
+				const float X = Ford.X + FMath::Cos(FMath::DegreesToRadians(Turn)) * Out, Y = Ford.Y + FMath::Sin(FMath::DegreesToRadians(Turn)) * Out;
+				if (NearCamp(X, Y, 1500.f)) { continue; }
+				Palms->AddInstance(FTransform(FRotator(0.f, Dice.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, Floor - 10.f), FVector(Dice.FRandRange(0.9f, 1.5f))), true);
+				++Plants;
+			}
+		}
+		static const TCHAR* const GrassNames[] = { TEXT("Grass/SM_grass_Clamp"), TEXT("Grass/SM_plant_01_Group"), TEXT("Flowers/SM_flower_clamp"), TEXT("Flowers/SM_flower_clamp_02") };
+		for (const TCHAR* Name : GrassNames)
+		{
+			const FString Short = FPaths::GetCleanFilename(Name);
+			UHierarchicalInstancedStaticMeshComponent* Grass = Many(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Canyon_Desert_biome/Meshes/%s.%s"), Name, *Short)), false);
+			if (Grass) { Grass->SetCastShadow(false); }
+			for (int32 i = 0; Grass && i < 160; ++i)
+			{
+				const float Turn = Dice.FRandRange(0.f, 360.f), Out = FMath::Sqrt(Dice.FRand()) * 12500.f;
+				Grass->AddInstance(FTransform(FRotator(0.f, Dice.FRandRange(0.f, 360.f), 0.f), FVector(Ford.X + FMath::Cos(FMath::DegreesToRadians(Turn)) * Out, Ford.Y + FMath::Sin(FMath::DegreesToRadians(Turn)) * Out, Floor), FVector(Dice.FRandRange(1.2f, 2.4f))), true);
+				++Plants;
+			}
+		}
+		for (int32 i = 0; i < 9; ++i)
+		{
+			const float Turn = 20.f + i * 19.f;
+			Rock(i % 3 == 0 ? 5 : i % 3 == 1 ? 3 : 4, Ford.X + FMath::Cos(FMath::DegreesToRadians(Turn)) * 15500.f, Ford.Y + FMath::Sin(FMath::DegreesToRadians(Turn)) * 15500.f, Dice.FRandRange(1.4f, 2.2f), Turn + 90.f + Dice.FRandRange(-20.f, 20.f), 0.25f);
+		}
+	}
+
+	// 6. Loose rock about the open flat, so no stretch of it is bare. Clear of the camps and of the pack's own massif.
+	for (int32 i = 0; i < 300; ++i)
+	{
+		const float X = Dice.FRandRange(-90000.f, 90000.f), Y = Dice.FRandRange(-99000.f, 89000.f);
+		if (NearCamp(X, Y, 5000.f) || !OnFloor(X, Y)) { continue; }
+		const bool bBig = (i % 6) == 0;
+		Rock(bBig ? 4 : Dice.FRand() < 0.5f ? 1 : 3, X, Y, bBig ? Dice.FRandRange(1.2f, 2.f) : Dice.FRandRange(0.5f, 1.5f), Dice.FRandRange(0.f, 360.f), 0.3f);
+	}
+	{
+		static const TCHAR* const StoneNames[] = { TEXT("SM_stone_01"), TEXT("SM_stone_02"), TEXT("SM_stone_03") };
+		for (const TCHAR* Name : StoneNames)
+		{
+			UHierarchicalInstancedStaticMeshComponent* Stones = Many(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Canyon_Desert_biome/Meshes/Stones/%s.%s"), Name, Name)), false);
+			if (Stones) { Stones->SetCastShadow(false); }
+			for (int32 i = 0; Stones && i < 500; ++i)
+			{
+				const float X = Dice.FRandRange(-92000.f, 92000.f), Y = Dice.FRandRange(-101000.f, 91000.f);
+				Stones->AddInstance(FTransform(FRotator(0.f, Dice.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, Floor - 4.f), FVector(Dice.FRandRange(1.5f, 4.f))), true);
+			}
+		}
+	}
+
+	// The camps, each on ground villains can find their way about.
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Camps); ++i)
+	{
+		const FCamp& Camp = Camps[i];
+		Mark(FName(*FString::Printf(TEXT("Camp%d"), i + 1)), EPWAnchorKind::GangSpot, FVector(Camp.X, Camp.Y, Floor), Camp.Yaw, FName(TEXT("FirstNation")), Camp.Label);
+		Anchors.Last().Level = Camp.Level;
+		Walkable(FVector(Camp.X, Camp.Y, Floor + 500.f), FVector(9000.f, 9000.f, 2500.f));
+	}
+
+	// The neighbourhoods: a name on the map, and the ground it covers.
+	struct FHood { const TCHAR* Name; float X; float Y; float Radius; };
+	const FHood Hoods[] = {
+		{ TEXT("The Gate Ledges"), float(Arrival.X), float(Arrival.Y), 30000.f },
+		{ TEXT("The Stone Gate"), 2000.f, -45000.f, 13000.f },
+		{ TEXT("The Standing Stones"), 50000.f, -70000.f, 40000.f },
+		{ TEXT("The Long Draw"), -58000.f, -72000.f, 34000.f },
+		{ TEXT("Red Ford"), -68000.f, 42000.f, 22000.f },
+		{ TEXT("Windmill Flats"), -62000.f, -12000.f, 18000.f },
+	};
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Hoods); ++i)
+	{
+		Mark(FName(*FString::Printf(TEXT("Hood%d"), i + 1)), EPWAnchorKind::Landmark, FVector(Hoods[i].X, Hoods[i].Y, i == 0 ? float(Arrival.Z) : Floor), 0.f, FName(TEXT("Hood")), Hoods[i].Name);
+		Anchors.Last().ClearRadius = Hoods[i].Radius;
+	}
+	// Places to look at it from (no name, so no pin on the map): where, and which way.
+	static const float Views[][3] = { { 2000.f, -30000.f, -90.f }, { 20000.f, -60000.f, -20.f }, { 60000.f, -60000.f, -110.f }, { 40000.f, -84000.f, 30.f }, { -33000.f, -44000.f, -135.f },
+		{ -44000.f, -62000.f, -80.f }, { -70000.f, -79000.f, -150.f }, { -58000.f, 30000.f, 130.f }, { -68000.f, 42000.f, 20.f }, { -62000.f, -12000.f, -90.f }, { 0.f, -75000.f, 180.f }, { -20000.f, -95000.f, 90.f } };
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Views); ++i)
+	{
+		Mark(FName(*FString::Printf(TEXT("View%d"), i + 1)), EPWAnchorKind::Landmark, FVector(Views[i][0], Views[i][1], Floor), Views[i][2]);
+	}
+	Pieces += Rocks;
+	UE_LOG(LogParagonWorld, Display, TEXT("Zone Canyon: dressed with %d rocks and %d plants, %d camps of our own and %d neighbourhoods"), Rocks, Plants, int32(UE_ARRAY_COUNT(Camps)), int32(UE_ARRAY_COUNT(Hoods)));
 }
 
 bool APWZoneMapBuilder::Settle(const FPWZoneDef& Def, float Waited)

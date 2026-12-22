@@ -419,6 +419,11 @@ public:
 private:
 	FName ZoneId;
 	TArray<FPWZoneAnchor> ZoneAnchors;
+	/** The neighbourhood of the zone the hero was last in, so its name is shown once on crossing into it. */
+	FName CurrentHood;
+public:
+	FName GetCurrentHood() const { return CurrentHood; }
+private:
 	TWeakObjectPtr<APWZoneBuilder> ZoneBuilder;
 	TArray<TWeakObjectPtr<APWTransitStop>> TransitStops;
 	TArray<TWeakObjectPtr<APWEnemySpawnGroup>> ZoneGangs;
