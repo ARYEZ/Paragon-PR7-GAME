@@ -3,8 +3,9 @@ import numpy as np
 from field import Field, ball, limb, loft, muscle
 
 STEP = 0.2
-EYE = np.array([3.25, -6.62, 166.7])    # middle of her left eyeball
+EYE = np.array([3.3, -6.95, 166.6])     # middle of her left eyeball
 EYE_R = 1.25
+EYE_SLOT = (1.40, .37, .32, .15)         # the opening between the lids: half its width, how far up, how far down, its slant
 
 # Joints of her left arm and hand, in the pose of the sheet.
 SHOULDER = np.array([16.8, 3.2, 141.5])
@@ -100,22 +101,23 @@ def neck(f):
 
 def head(f):
     f.put(ball((0, 1.9, 168.0), (7.1, 9.3, 8.2)), 2.5)
-    f.put(loft([(154.6, 0, 1.2, -7.0, -3.5), (155.7, 0, 2.7, -8.5, -1.5), (156.8, 0, 3.9, -9.15, .5), (158.4, 0, 4.95, -9.3, 2.0), (160.4, 0, 5.75, -9.3, 3.0),
-                (162.5, 0, 6.2, -9.1, 3.5), (165, 0, 6.45, -8.75, 4), (167, 0, 6.45, -8.6, 4), (169.5, 0, 6.5, -8.95, 4), (172, 0, 6.0, -8.5, 4),
+    f.put(loft([(154.6, 0, 1.2, -7.0, -3.5), (155.7, 0, 2.5, -8.4, -1.5), (156.8, 0, 3.45, -9.0, .5), (158.4, 0, 4.5, -9.2, 2.0), (160.4, 0, 5.55, -9.3, 3.0),
+                (162.5, 0, 6.45, -9.15, 3.5), (165, 0, 6.85, -8.95, 4), (167, 0, 6.75, -8.8, 4), (169.5, 0, 6.5, -8.9, 4), (172, 0, 6.0, -8.5, 4),
                 (174, 0, 4.4, -6.6, 4), (175, 0, 2.2, -3.5, 3)], 2.12), 1.2)
-    f.put(limb((4.9, .4, 160.1), (1.9, -6.6, 156.6), .7, 1.1), 2.2)                     # jaw
-    f.put(ball((0, -8.75, 157.2), (1.7, 1.25, 1.2)), 1.4)                                # chin
-    f.put(ball((4.4, -5.7, 163.9), (1.9, 1.75, 1.5)), 2.6)                               # cheek bones
-    f.put(muscle((1.2, -8.55, 168.5), (5.2, -6.5, 169.2), .75, .62, (0, 1, 0)), 1.6)     # brow
+    f.put(limb((4.9, .4, 160.1), (1.7, -6.5, 156.9), .6, .9), 2.2)                     # jaw
+    f.put(ball((0, -8.65, 157.2), (1.5, 1.05, 1.05)), 1.8)                                # chin
+    f.put(ball((4.35, -5.75, 164.3), (2.1, 1.9, 1.5)), 3.2)                               # cheek bones
+    f.put(muscle((1.3, -8.35, 168.6), (5.2, -6.6, 169.2), .62, .55, (0, 1, 0)), 1.9)     # brow
     # the hollows the eyes sit in
-    f.put(ball(EYE + (-.1, -2.15, .15), (2.15, 1.35, 1.05)), 1.5, cut=True)
-    f.put(ball((1.55, -9.75, 166.7), (.6, .8, 1.1)), 1.1, cut=True)
+    f.put(ball(EYE + (-.1, -2.2, .15), (2.2, 1.05, 1.0)), 1.6, cut=True)
+    f.put(ball((1.75, -9.8, 166.6), (.6, .6, 1.0)), 1.1, cut=True)
     # nose
-    f.put(limb((0, -8.55, 167.8), (0, -10.15, 164.0), .5, .6), 1.5)
-    f.put(ball((0, -10.4, 163.75), (.68, .72, .6)), .7)
-    f.put(ball((.95, -9.45, 163.3), (.55, .8, .5)), .6)
+    f.put(limb((0, -8.6, 167.9), (0, -9.75, 165.6), .56, .68), 1.5)
+    f.put(limb((0, -9.75, 165.6), (0, -10.2, 163.9), .68, .72), .8)
+    f.put(ball((0, -10.35, 163.6), (.84, .74, .66)), .8)
+    f.put(ball((1.22, -9.4, 163.25), (.64, .82, .56)), .6)
     # mouth
-    f.put(ball((0, -8.65, 160.4), (2.9, 1.2, 1.9)), 1.4)
+    f.put(ball((0, -8.7, 160.4), (3.1, 1.25, 1.9)), 1.4)
     f.put(ball((0, -10.65, 161.9), (.3, .45, .6)), .7, cut=True)
     f.put(ball((0, -10.35, 158.55), (1.5, .6, .35)), 1.0, cut=True)
     # ear
@@ -126,25 +128,27 @@ def head(f):
 def lids(f):
     """What has to stay sharp after the softening: the eyelids and the slot between them, the nostrils, the line of the mouth."""
     c = EYE
-    f.put(muscle((.35, -9.85, 161.0), (2.15, -8.95, 160.45), .42, .5, (0, 1, 0), 1.25), .4)
-    f.put(muscle((0, -9.72, 159.72), (1.75, -9.05, 160.12), .6, .62, (0, 1, 0), 1.25), .45)
+    f.put(muscle((.4, -9.95, 161.05), (2.35, -8.95, 160.45), .5, .56, (0, 1, 0), 1.25), .4)
+    f.put(muscle((0, -9.82, 159.66), (1.95, -9.05, 160.1), .69, .68, (0, 1, 0), 1.25), .45)
     f.put(ball((0, -10.55, 161.45), (.28, .3, .35)), .4, cut=True)
     f.put(ball(c, EYE_R + .17), .45)
 
+    wide, high, low, slant = EYE_SLOT
+
     def fn(x, y, z):
-        u = (x - c[0]) / 1.42
+        u = (x - c[0]) / wide
         arch = np.sqrt(np.maximum(1 - np.abs(u) ** 2.2, 0))
-        w = z - c[2] - .09 * u
-        side = np.maximum(w - .41 * arch, -.38 * arch - w)
-        return np.maximum(np.maximum(side, (np.abs(u) - 1) * 1.42), EYE_R - .06 - np.sqrt((x - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2))
+        w = z - c[2] - slant * u
+        side = np.maximum(w - high * arch, -low * arch - w)
+        return np.maximum(np.maximum(side, (np.abs(u) - 1) * wide), EYE_R - .06 - np.sqrt((x - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2))
     f.put((fn, (c[0] - 1.6, c[1] - 2.2, c[2] - .8), (c[0] + 1.6, c[1] + .1, c[2] + .8)), .1, cut=True)
 
     for i in range(8):      # the fold over the lid
         u, v = i / 4 - 1, (i + 1) / 4 - 1
-        q = [np.array((t * 1.5, -np.sqrt(max((EYE_R + .22) ** 2 - (t * .95) ** 2 - .55, .1)), .72 - .42 * abs(t) ** 2.2 + .06 * t)) for t in (u, v)]
+        q = [np.array((t * 1.5, -np.sqrt(max((EYE_R + .22) ** 2 - (t * .95) ** 2 - .55, .1)), .60 - .42 * abs(t) ** 2.2 + (slant + .02) * t)) for t in (u, v)]
         f.put(limb(c + q[0], c + q[1], .07, .07), .3, cut=True)
-    f.put(ball((.5, -10.05, 162.95), (.24, .48, .25)), .25, cut=True)
-    f.put(limb((0, -10.62, 160.42), (2.25, -9.35, 160.25), .1, .07), .25, cut=True)
+    f.put(ball((.62, -10.0, 162.8), (.27, .48, .25)), .25, cut=True)
+    f.put(limb((0, -10.62, 160.42), (2.2, -9.42, 160.25), .1, .05), .25, cut=True)
 
 
 def soften(f):
