@@ -13,6 +13,8 @@ DST = '/Game/Mixamo'
 TARGETS = [
     ('Linhi', '/Game/Linhi/Meshes/LinhiCharacters/Combines/SK_LinhiA'),
     ('Ariana', '/Game/ArianaCharacter/Meshes/Characters/Combines/SK_Ariana_A'),
+    # (The First Nation's women: Tools/make_first_nation.py gives these copies the pack maker's hands.)
+    ('N5F', '/Game/QuangPhan/N5_FemaleWildlandVanguard/Meshes/Combines/SK_Linhi_A'),
 ]
 eal = u.EditorAssetLibrary
 tools = u.AssetToolsHelpers.get_asset_tools()
@@ -98,7 +100,8 @@ for file in sorted(os.listdir(SRC)):
 def make_rig(name, mesh):
     path = DST + '/Rigs/IK_' + name
     if eal.does_asset_exist(path):
-        eal.delete_asset(path)
+        # (A rig that others already point at cannot be thrown away and made again: it is used as it is.)
+        return u.load_asset(path)
     rig = tools.create_asset('IK_' + name, DST + '/Rigs', u.IKRigDefinition, u.IKRigDefinitionFactory())
     ctrl = u.IKRigController.get_controller(rig)
     ctrl.set_skeletal_mesh(mesh)
@@ -118,21 +121,21 @@ for who, mesh_path in TARGETS:
         continue
     rig = make_rig(who, mesh)
     path = DST + '/Rigs/RTG_YBot_' + who
-    if eal.does_asset_exist(path):
-        eal.delete_asset(path)
-    retargeter = tools.create_asset('RTG_YBot_' + who, DST + '/Rigs', u.IKRetargeter, u.IKRetargetFactory())
+    fresh = not eal.does_asset_exist(path)
+    retargeter = tools.create_asset('RTG_YBot_' + who, DST + '/Rigs', u.IKRetargeter, u.IKRetargetFactory()) if fresh else u.load_asset(path)
     ctrl = u.IKRetargeterController.get_controller(retargeter)
-    ctrl.set_ik_rig(u.RetargetSourceOrTarget.SOURCE, source_rig)
-    ctrl.set_ik_rig(u.RetargetSourceOrTarget.TARGET, rig)
-    ctrl.set_preview_mesh(u.RetargetSourceOrTarget.SOURCE, body)
-    ctrl.set_preview_mesh(u.RetargetSourceOrTarget.TARGET, mesh)
-    ctrl.add_default_ops()
-    ctrl.assign_ik_rig_to_all_ops(u.RetargetSourceOrTarget.SOURCE, source_rig)
-    ctrl.assign_ik_rig_to_all_ops(u.RetargetSourceOrTarget.TARGET, rig)
-    ctrl.auto_map_chains(u.AutoMapChainType.FUZZY, True)
-    # (The two bodies stand differently at rest: line the limbs up before copying the movement over.)
-    ctrl.auto_align_all_bones(u.RetargetSourceOrTarget.TARGET, u.RetargetAutoAlignMethod.CHAIN_TO_CHAIN)
-    eal.save_loaded_asset(retargeter)
+    if fresh:
+        ctrl.set_ik_rig(u.RetargetSourceOrTarget.SOURCE, source_rig)
+        ctrl.set_ik_rig(u.RetargetSourceOrTarget.TARGET, rig)
+        ctrl.set_preview_mesh(u.RetargetSourceOrTarget.SOURCE, body)
+        ctrl.set_preview_mesh(u.RetargetSourceOrTarget.TARGET, mesh)
+        ctrl.add_default_ops()
+        ctrl.assign_ik_rig_to_all_ops(u.RetargetSourceOrTarget.SOURCE, source_rig)
+        ctrl.assign_ik_rig_to_all_ops(u.RetargetSourceOrTarget.TARGET, rig)
+        ctrl.auto_map_chains(u.AutoMapChainType.FUZZY, True)
+        # (The two bodies stand differently at rest: line the limbs up before copying the movement over.)
+        ctrl.auto_align_all_bones(u.RetargetSourceOrTarget.TARGET, u.RetargetAutoAlignMethod.CHAIN_TO_CHAIN)
+        eal.save_loaded_asset(retargeter)
 
     inputs = u.IKRetargetBatchOperationInputs()
     inputs.set_editor_property('assets_to_retarget', [u.AssetRegistryHelpers.create_asset_data(a) for a in anims])

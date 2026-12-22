@@ -141,56 +141,8 @@ def fit_animations():
     return made_all
 
 
-# The bow shot is the pack maker's own drawn-bow pose. He made it in a leap, bent far over, so only his shoulders,
-# arms, head and hands are kept: they sit on the legs, hips and upright back of the pack's own standing idle.
-# He holds the bow in the RIGHT hand and draws with the left.
-LEGS = ('pelvis', 'thigh', 'calf', 'foot', 'ball', 'ik_foot', 'knee', 'toe', 'spine')
-STANDING = [('Anim_FWV_Pose_02', 'Anim_FN_BowShot'), ('Anim_FWV_Pose_02', 'Anim_FN_BowAim')]
 IDLES = {'F': 'Anim_MFIdle', 'M': 'Anim_MM_Idle'}
-# (name suffix, degrees the hips are turned). -FNTurns=try makes the four quarter turns side by side, to choose from.
-TURNS = [('', 225.0)]
-
-
-def make_standing():
-    for letter, target_name in TARGETS:
-        idle = find(N5, IDLES[letter], 'AnimSequence')
-        target = find(N5, target_name, 'SkeletalMesh')
-        if not idle or not target:
-            continue
-        skeleton = target.get_editor_property('skeleton')
-        bones = [str(b) for b in skeleton.get_reference_pose().get_bone_names()]
-        legs = [b for b in bones if any(part in b.lower() for part in LEGS)]
-        for source_name, out_name, turn in [(a, b + t[0], t[1]) for a, b in STANDING for t in TURNS]:
-            source = find(N5, source_name, 'AnimSequence')
-            out_path = '%s/Animations/%s/%s_%s' % (ROOT, letter, out_name, letter)
-            if not source:
-                say('no %s: no standing version' % source_name)
-                continue
-            source_path = source.get_path_name().split('.')[0]
-            if eal.does_asset_exist(out_path):
-                eal.delete_asset(out_path)
-            out = eal.duplicate_asset(source_path, out_path)
-            keys = u.AnimationLibrary.get_num_keys(out) if hasattr(u.AnimationLibrary, 'get_num_keys') else u.AnimationLibrary.get_num_frames(out) + 1
-            ctrl = out.controller
-            ctrl.open_bracket(u.Text('standing legs'), False)
-            done = 0
-            for bone in legs:
-                pose = u.AnimationLibrary.get_bone_pose_for_frame(idle, bone, 0, False)
-                if bone == 'pelvis':
-                    # (On an upright back his bow arm points between her right and her back: 225 degrees of the hips bring it to the front. Seen from above at 0, 90, 180 and 270.)
-                    pose.rotation = u.Rotator(0.0, 0.0, turn).quaternion() * pose.rotation
-                ok = ctrl.set_bone_track_keys(bone, [pose.translation] * keys, [pose.rotation] * keys, [pose.scale3d] * keys, False)
-                if not ok:
-                    try:
-                        ctrl.add_bone_curve(bone, False)
-                        ok = ctrl.set_bone_track_keys(bone, [pose.translation] * keys, [pose.rotation] * keys, [pose.scale3d] * keys, False)
-                    except Exception as error:  # noqa
-                        say('  %s: %s' % (bone, error))
-                done += 1 if ok else 0
-            ctrl.close_bracket(False)
-            in_place(out)
-            say('%s_%s: %d keys, %d of %d leg bones stood up, %.2fs' % (out_name, letter, keys, done, len(legs), out.get_play_length()))
-    eal.save_directory(ROOT)
+FINGER_WORDS = ('index', 'middle', 'ring', 'pinky', 'thumb')
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -233,33 +185,37 @@ def make_materials():
 
 if ONLY in ('', 'anims'):
     fit_animations()
-if '-FNTurns=try' in u.SystemLibrary.get_command_line():
-    TURNS = [('_T0', 0.0), ('_T90', 90.0), ('_T180', 180.0), ('_T270', 270.0)]
-if ONLY in ('', 'anims', 'bow'):
-    make_standing()
 # ---------------------------------------------------------------------------------------------------------------
-# Grips. The pack's maker posed the hands round the weapons in two poses of his own (the spear stood in the right
-# hand, the bow drawn with both) and hangs the weapon on the bone ik_hand_gun, which those poses carry to the hand.
-# We use exactly that: the finger shapes of those poses, and the weapon where they put it in the hand. Nothing here is
-# shaped by us. (The animations fitted from the older pack arrive with broken fingers, so every animation a warrior
-# uses gets a copy whose hands are the maker's.)
+# Hands. The pack's maker posed the hands round the weapons in two poses of his own (the spear stood in the right
+# hand; the bow held in the right and drawn with the left) and hangs the weapon on the bone ik_hand_gun, which those
+# poses carry to the hand. We use exactly that: the finger shapes of those poses, and the weapon where they put it in
+# the hand. Animations fitted from other packs arrive with broken fingers, so every animation a warrior uses gets a
+# copy whose hands are the maker's.
+#
+# The archer moves by the Mixamo longbow set (Tools/import_mixamo.py fits it to her body), which holds the bow in the
+# LEFT hand and draws with the right: for her the maker's two hands are swapped over, each onto the other side.
 # ---------------------------------------------------------------------------------------------------------------
+MIXAMO = '/Game/Mixamo/N5F/A_%s_N5F'
 SHAPES = {  # name: (the maker's pose, seconds into it, which hand of it)
     'bow': ('Anim_FWV_Pose_02', 0.6, 'r'),
     'string': ('Anim_FWV_Pose_02', 0.6, 'l'),
     'haft': ('Anim_FWV_Pose_01', 0.2, 'r'),
 }
-# animation (ours, or one of the pack's to be copied first), and the shape of each hand ('rest' = the pack's idle)
+# The archer: (our name, the Mixamo animations it is made of one after another, stays on the spot)
+ARCHER = [
+    ('Anim_FN_Idle', ['BowIdle'], False), ('Anim_FN_Run', ['BowRun'], True),
+    ('Anim_FN_BowShot', ['BowDraw', 'BowRecoil'], False),
+    ('Anim_FN_BowHit1', ['BowHitFront'], False), ('Anim_FN_BowHit2', ['BowHitHead'], False),
+    ('Anim_FN_BowFall1', ['BowDeathBack'], False), ('Anim_FN_BowFall2', ['BowDeathFront'], False),
+]
+# The axe fighter: animations fitted from the older pack, right hand on the haft
 GRIPS = {
-    'F': [('Anim_MFIdle', 'Anim_FN_Idle', {'r': 'bow', 'l': 'rest'}), ('Anim_MF_RunFwd', 'Anim_FN_Run', {'r': 'bow', 'l': 'rest'}),
-          ('Anim_FN_BowShot', None, {'r': 'bow', 'l': 'string'}), ('Anim_FN_BowAim', None, {'r': 'bow', 'l': 'string'})]
-         + [(name, None, {'r': 'bow', 'l': 'rest'}) for name in (
-             'Anim_DAxe_Dame1', 'Anim_DAxe_Dame2', 'Anim_SpearDame_01', 'Anim_SpearDame_02', 'Anim_SpearDeath', 'Anim_DP_Death')],
-    'M': [(name, None, {'r': 'haft', 'l': 'rest'}) for name in (
+    # (The longbow set has only two flinches, and a villain has four: the other two are the older pack's, bow in the left hand.)
+    'F': [(name, {'l': 'bow', 'r': 'rest'}) for name in ('Anim_DAxe_Dame1', 'Anim_DAxe_Dame2')],
+    'M': [(name, {'r': 'haft', 'l': 'rest'}) for name in (
         'Anim_DAxe_Idle', 'Anim_DAxe_Run', 'Anim_DAxe_Attack1', 'Anim_DAxe_Attack3', 'Anim_DAxe_ShortAttack2',
         'Anim_DAxe_Dame1', 'Anim_DAxe_Dame2', 'Anim_SpearDame_01', 'Anim_SpearDame_02', 'Anim_SpearDeath', 'Anim_DP_Death')],
 }
-FINGER_WORDS = ('index', 'middle', 'ring', 'pinky', 'thumb')
 
 
 def frame_at(anim, seconds):
@@ -282,16 +238,25 @@ def in_body(anim, bone, frame):
 
 
 def hand_shape(shape, side, rest):
-    """Each finger bone of a hand and where the maker put it. A shape taken from the other hand is not offered."""
+    """Each finger bone of a hand and where the maker put it. A shape of his other hand is swapped over: the bones of
+    the two hands are made as mirror images, so the same turns on the other side give the mirrored hand."""
+    resting = {b: u.AnimationLibrary.get_bone_pose_for_frame(rest, b, 0, False) for b in finger_bones(rest, side)}
     if shape == 'rest':
-        return {b: u.AnimationLibrary.get_bone_pose_for_frame(rest, b, 0, False) for b in finger_bones(rest, side)}
+        return resting
     pose_name, seconds, pose_side = SHAPES[shape]
     pose = find(N5, pose_name, 'AnimSequence')
-    if not pose or pose_side != side:
-        say('no shape %s for the %s hand' % (shape, side))
-        return {}
+    if not pose:
+        say('no pose %s: the %s hand stays at rest' % (pose_name, side))
+        return resting
     frame = frame_at(pose, seconds)
-    return {b: u.AnimationLibrary.get_bone_pose_for_frame(pose, b, frame, False) for b in finger_bones(pose, side)}
+    out = {}
+    for bone in finger_bones(pose, pose_side):
+        made = u.AnimationLibrary.get_bone_pose_for_frame(pose, bone, frame, False)
+        mine = bone[:-1] + side
+        if mine != bone and mine in resting:
+            made = u.Transform(resting[mine].translation, made.rotation.rotator(), resting[mine].scale3d)
+        out[mine] = made
+    return out
 
 
 def report_holds():
@@ -309,51 +274,134 @@ def report_holds():
         r = held.rotation.rotator()
         say('HOLD %s on %s: offset (%.2f, %.2f, %.2f) turn pitch %.2f yaw %.2f roll %.2f  [%s frame %d]' % (
             shape, hand, held.translation.x, held.translation.y, held.translation.z, r.pitch, r.yaw, r.roll, pose_name, frame))
+        if shape != 'bow':
+            continue
+        # The same hold for the other hand. The bow is the same either way up and either way round, so its mirror
+        # image is one of these turns of it: the studio's close-ups choose (-FNOnly=grip prints them all).
+        o = held.translation
+        for name, flip in (('same', u.Rotator(0, 0, 0)), ('roll', u.Rotator(roll=180.0, pitch=0.0, yaw=0.0)),
+                           ('pitch', u.Rotator(roll=0.0, pitch=180.0, yaw=0.0)), ('yaw', u.Rotator(roll=0.0, pitch=0.0, yaw=180.0))):
+            for order in ('before', 'after'):
+                if name == 'same' and order == 'after':
+                    continue
+                q = (flip.quaternion() * held.rotation) if order == 'before' else (held.rotation * flip.quaternion())
+                r = q.rotator()
+                say('HOLDL %s-%s on hand_l: offset (%.2f, %.2f, %.2f) turn pitch %.2f yaw %.2f roll %.2f' % (name, order, -o.x, -o.y, -o.z, r.pitch, r.yaw, r.roll))
 
 
-def set_hands(anim, shapes):
-    keys = u.AnimationLibrary.get_num_frames(anim) + 1
+def set_hands(anim, shapes, keys=None):
+    """Sets finger bones for the whole animation. shapes: bone -> one pose, or a list of poses, one per key."""
+    keys = keys or (u.AnimationLibrary.get_num_frames(anim) + 1)
     ctrl = anim.controller
     ctrl.open_bracket(u.Text('hands'), False)
     done = 0
     for bone, pose in shapes.items():
-        if ctrl.set_bone_track_keys(bone, [pose.translation] * keys, [pose.rotation] * keys, [pose.scale3d] * keys, False):
+        poses = pose if isinstance(pose, list) else [pose] * keys
+        if ctrl.set_bone_track_keys(bone, [x.translation for x in poses], [x.rotation for x in poses], [x.scale3d for x in poses], False):
             done += 1
     ctrl.close_bracket(False)
     return done
 
 
+def fresh_copy(source_path, out_path):
+    if eal.does_asset_exist(out_path):
+        eal.delete_asset(out_path)
+    return eal.duplicate_asset(source_path, out_path)
+
+
+def join(out, parts):
+    """Makes out the given animations played one after another (out is a copy of the first, and keeps its pace).
+    Returns the second at which each one starts."""
+    rate = u.AnimationLibrary.get_num_frames(parts[0]) / max(parts[0].get_play_length(), 0.001)
+    counts = [max(1, int(round(a.get_play_length() * rate))) for a in parts]
+    ctrl = out.controller
+    ctrl.open_bracket(u.Text('join'), False)
+    ctrl.set_number_of_frames(u.FrameNumber(sum(counts)), False)
+    for bone in [str(n) for n in u.AnimationLibrary.get_animation_track_names(out)]:
+        poses = []
+        for index, (anim, count) in enumerate(zip(parts, counts)):
+            last = index == len(parts) - 1
+            length = anim.get_play_length()
+            poses += [u.AnimationLibrary.get_bone_pose_for_time(anim, bone, min(length, k / rate), False) for k in range(count + (1 if last else 0))]
+        ctrl.set_bone_track_keys(bone, [x.translation for x in poses], [x.rotation for x in poses], [x.scale3d for x in poses], False)
+    ctrl.close_bracket(False)
+    say('  joined %s at %.1f frames a second: %s frames' % ('+'.join(a.get_name() for a in parts), rate, counts))
+    return [sum(counts[:i]) / rate for i in range(len(parts))]
+
+
+def on_the_spot(anim):
+    """A run that travels is held where it starts: the game moves her, the animation only steps."""
+    keys = u.AnimationLibrary.get_num_frames(anim) + 1
+    poses = [u.AnimationLibrary.get_bone_pose_for_frame(anim, 'pelvis', k, False) for k in range(keys)]
+    first = poses[0].translation
+    drift = (poses[-1].translation - first).length()
+    ctrl = anim.controller
+    ctrl.open_bracket(u.Text('on the spot'), False)
+    ctrl.set_bone_track_keys('pelvis', [u.Vector(first.x, first.y, x.translation.z) for x in poses], [x.rotation for x in poses], [x.scale3d for x in poses], False)
+    ctrl.close_bracket(False)
+    return drift
+
+
+def make_archer():
+    rest = find(N5, IDLES['F'], 'AnimSequence')
+    if not rest:
+        return
+    bow_hand = hand_shape('bow', 'l', rest)
+    string_hand = hand_shape('string', 'r', rest)
+    open_hand = hand_shape('rest', 'r', rest)
+    for name, sources, still in ARCHER:
+        parts = [u.load_asset(MIXAMO % source) for source in sources]
+        if not all(parts):
+            say('no Mixamo %s on this PC (Tools/import_mixamo.py): %s not made' % ('+'.join(sources), name))
+            continue
+        out = fresh_copy(parts[0].get_path_name().split('.')[0], '%s/Animations/F/%s_Grip_F' % (ROOT, name))
+        note = ''
+        starts = [0.0]
+        if len(parts) > 1:
+            starts = join(out, parts)
+        if still:
+            note += ', held on the spot (it travelled %.0f cm)' % on_the_spot(out)
+        keys = u.AnimationLibrary.get_num_frames(out) + 1
+        shapes = dict(bow_hand)
+        if len(parts) > 1:
+            # The string hand is closed on the string until the second animation (the release) begins, then opens.
+            loose = int(round(starts[1] / out.get_play_length() * (keys - 1)))
+            for bone, closed in string_hand.items():
+                opened = open_hand.get(bone, closed)
+                shapes[bone] = [closed if k <= loose else u.MathLibrary.t_lerp(closed, opened, min(1.0, (k - loose) / 3.0)) for k in range(keys)]
+            note += ', arrow leaves at %.2fs' % starts[1]
+        else:
+            shapes.update(open_hand)
+        done = set_hands(out, shapes, keys)
+        eal.save_loaded_asset(out)
+        say('%s_Grip_F: %.2fs from Mixamo %s, %d of %d finger bones set%s' % (name, out.get_play_length(), '+'.join(sources), done, len(shapes), note))
+    eal.save_directory(ROOT)
+
+
 def make_grips():
     report_holds()
+    make_archer()
     for letter, target_name in TARGETS:
         rest = find(N5, IDLES[letter], 'AnimSequence')
         if not rest:
             continue
-        for source_name, copy_name, hands in GRIPS[letter]:
+        for source_name, hands in GRIPS.get(letter, []):
             own = '%s/Animations/%s/%s_%s' % (ROOT, letter, source_name, letter)
-            if copy_name:
-                source = find(N5, source_name, 'AnimSequence')
-                source_path = source.get_path_name().split('.')[0] if source else None
-            else:
-                source_path = own if eal.does_asset_exist(own) else None
-            if not source_path:
+            if not eal.does_asset_exist(own):
                 say('no %s: no grip made' % source_name)
                 continue
-            out_path = '%s/Animations/%s/%s_Grip_%s' % (ROOT, letter, copy_name or source_name, letter)
-            if eal.does_asset_exist(out_path):
-                eal.delete_asset(out_path)
-            out = eal.duplicate_asset(source_path, out_path)
+            out = fresh_copy(own, '%s/Animations/%s/%s_Grip_%s' % (ROOT, letter, source_name, letter))
             shapes = {}
             for side, shape in hands.items():
                 shapes.update(hand_shape(shape, side, rest))
             done = set_hands(out, shapes)
             eal.save_loaded_asset(out)
-            say('%s: %d of %d finger bones set (%s)' % (out_path.split('/')[-1], done, len(shapes), hands))
+            say('%s_Grip_%s: %d of %d finger bones set (%s)' % (source_name, letter, done, len(shapes), hands))
     eal.save_directory(ROOT)
 
 
 if ONLY in ('', 'materials'):
     make_materials()
-if ONLY in ('', 'anims', 'bow', 'grip'):
+if ONLY in ('', 'anims', 'grip'):
     make_grips()
 say('done')

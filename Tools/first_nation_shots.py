@@ -182,9 +182,11 @@ def outfit(slot, main, second, third, dirt=0.0):
 
 # Where the pack's maker holds a weapon, measured from his own poses by Tools/make_first_nation.py (the HOLD lines of
 # its report): his blueprints hang the weapon on ik_hand_gun turned a quarter, and this is that, seen from the hand.
-# He holds the bow in the right hand. The axe has no pose of his: it sits in the palm where he puts the spear's shaft,
-# turned as he turns it, and only slid along its handle so that the hand is on the wrap.
-BOW_GRIP = ('hand_r', (1.52, 5.20, 0.38), (2.14, 96.25, 0.22), 1)
+# He holds the bow in the right hand; the archer moves by the Mixamo longbow set, which holds it in the left, so hers
+# is his hold swapped to the other hand (the HOLDL line "yaw-before", chosen from close-ups of all seven).
+# The axe has no pose of his: it sits in the palm where he puts the spear's shaft, turned as he turns it, and only
+# slid along its handle so that the hand is on the wrap.
+BOW_GRIP = ('hand_l', (-1.52, -5.20, -0.38), (2.14, -83.75, 0.22), 1)
 AXE_GRIP = ('hand_r', (-9.42, 3.26, -6), (0, 0, -90), 1)
 QUIVER_BACK = ('spine_05', (-24, -15, 8), (-90, 0, 0), 0.8)
 
@@ -200,9 +202,9 @@ def archer():
     extra = ','.join([
         'IdleAnim="%s"' % anim('F', 'Anim_FN_Idle'), 'MoveAnim="%s"' % anim('F', 'Anim_FN_Run'),
         'AttackAnim="%s"' % anim('F', 'Anim_FN_BowShot'),
-        anims('HitAnims', 'F', ['Anim_DAxe_Dame1', 'Anim_DAxe_Dame2', 'Anim_SpearDame_01', 'Anim_SpearDame_02']),
-        anims('DeathAnims', 'F', ['Anim_SpearDeath', 'Anim_DP_Death']),
-        'DeathAnim="%s"' % anim('F', 'Anim_SpearDeath'),
+        anims('HitAnims', 'F', ['Anim_FN_BowHit1', 'Anim_FN_BowHit2', 'Anim_DAxe_Dame1', 'Anim_DAxe_Dame2']),
+        anims('DeathAnims', 'F', ['Anim_FN_BowFall1', 'Anim_FN_BowFall2']),
+        'DeathAnim="%s"' % anim('F', 'Anim_FN_BowFall1'),
         'ShotMesh="%s"' % P('SK_FWVArrow')])
     return dict(Name='Ridgewatch Archer', Kind='FirstNationRanged', HalfHeight=90, Health=1.0, Speed=1.0, Visual=look[:-1] + ',' + extra + ')')
 
@@ -241,7 +243,7 @@ def proto():
         shot('proto_' + tag, '%s_upper' % tag, 'upper', 'upper:25', who['Visual'])
         shot('proto_' + tag, '%s_upper_back' % tag, 'upper back', 'upper:205', who['Visual'])
         shot('proto_' + tag, '%s_legs' % tag, 'legs', 'legs:25', who['Visual'])
-        hand = 'hand_r'
+        hand = 'hand_l' if tag == 'ranged' else 'hand_r'
         for yaw in (20, 110, 200):
             shot('proto_' + tag, '%s_hand_%d' % (tag, yaw), 'weapon hand, from %d' % yaw, 'at-%s:%d:10' % (hand, yaw), who['Visual'])
         shot('proto_' + tag, '%s_hand_attack' % tag, 'weapon hand in the attack', 'at-%s:60:10' % hand, who['Visual'], 'attack@0.7')

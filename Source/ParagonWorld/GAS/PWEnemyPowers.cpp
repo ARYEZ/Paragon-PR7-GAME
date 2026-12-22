@@ -122,6 +122,23 @@ UPWAbility_NationArrow::UPWAbility_NationArrow()
 	CastEffect = NAME_None; // (a bow has no muzzle flash)
 }
 
+bool UPWAbility_NationArrow::ExecutePower(APWCharacterBase* Character)
+{
+	// The draw has begun (the attack animation is already playing): the arrow itself waits for the string hand to open.
+	Character->FaceTowards(Character->GetAimPoint());
+	TWeakObjectPtr<UPWAbility_NationArrow> Self(this);
+	TWeakObjectPtr<APWCharacterBase> Archer(Character);
+	FTimerHandle Handle;
+	Character->GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(Character, [Self, Archer]()
+	{
+		if (Self.IsValid() && Archer.IsValid() && !Archer->IsDead())
+		{
+			Self->UPWAbility_MindBolt::ExecutePower(Archer.Get());
+		}
+	}), LooseDelay, false);
+	return false;
+}
+
 UPWAbility_NationAxe::UPWAbility_NationAxe()
 {
 	PowerName = LOCTEXT("NationAxeName", "Axe Blow");

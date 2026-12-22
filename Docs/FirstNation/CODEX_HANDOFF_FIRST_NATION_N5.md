@@ -75,8 +75,10 @@ to write it into the settings. No C++ is needed for a new warrior of an existing
 hand, left hand on the string) and `Anim_FWV_Pose_01` (spear stood in the right hand). No pose holds Kasqir's axe; his
 blueprint only slings the rifle on `spine_03`. `Tools/make_first_nation.py` measures where those poses put the weapon
 in the hand (the `HOLD` lines of its report) and copies their finger bones into a `_Grip` copy of every animation a
-warrior uses; resting hands take the pack's idle. Result: bow on `hand_r` at (1.52, 5.20, 0.38) turned
-(pitch 2.14, yaw 96.25, roll 0.22); axe on `hand_r` at (-9.42, 3.26, -6) turned (0,0,-90): the spear's place in the
+warrior uses; resting hands take the pack's idle. His bow hold is `hand_r` at (1.52, 5.20, 0.38) turned
+(pitch 2.14, yaw 96.25, roll 0.22). The archer moves by the Mixamo longbow set, which holds the bow in the **left**
+hand, so she uses his hold and his two hands swapped over: bow on `hand_l` at (-1.52, -5.20, -0.38) turned
+(pitch 2.14, yaw -83.75, roll 0.22), chosen from close-ups of the seven possible mirror turns (`HOLDL` lines). Axe on `hand_r` at (-9.42, 3.26, -6) turned (0,0,-90): the spear's place in the
 palm, slid along the handle onto its wrap, which is our choice. Quiver (ours, by eye) on `spine_05` at (-24,-15,8)
 turned (-90,0,0), scale 0.8. Animations fitted from the older packs arrive with broken fingers: never use them
 without the `_Grip` copy. The studio can stand up a pack blueprint untouched (give its class path as the visual) and
@@ -92,7 +94,7 @@ has a hand close-up view (`at-hand_r`).
 | Colours | dusk blue cloth, ochre sash, ochre markings | dark red tunic, charcoal trousers, bone trim, charcoal markings |
 | Role | stands off at 15 m and shoots (9 damage, every 2.8 s) | closes in and chops (11 damage, knocks back) |
 | Health at level 1 | 55 | 98 |
-| Animations | pack idle and run; bow shot is the arms and hands of the maker's drawn-bow pose on an upright standing body; older packs' flinches and falls | older pack's two-axe idle, run, three attacks, flinches and falls |
+| Animations | Mixamo "Pro Longbow Pack" fitted to her body (`Tools/import_mixamo.py`, target `N5F`): bow idle, run, draw then release as one 1.73 s attack, two flinches, two falls; fingers are the maker's | older pack's two-axe idle, run, three attacks, flinches and falls |
 
 "Heavier armor" for the male is the heaviest thing the pack has (a layered tunic with a bone chest piece and
 gauntlets): the packs contain no plate or hide armour for him.
@@ -129,10 +131,11 @@ Look studio, 1920x1080 window, every warrior on screen and running, RTX 5060 Ti 
 
 - Cloth is **off in the game** (the settings are written without it). It works in the studio; it has not been
   watched in a fight.
-- The bow shot keeps only the shoulders, arms, head and hands of the maker's drawn-bow pose (he made it mid-leap,
-  bent far over) on the upright back, hips and legs of the pack's idle, hips turned 225 degrees so the bow arm points
-  forward. It is held still: there is no moving draw or release and the string does not move.
-- Below the wrists, her run-flinch-fall and all his axe moves still come from the older packs.
+- The archer's draw and release are real motion now (Mixamo), and the arrow leaves when the draw ends
+  (`LooseDelay` 1.03 s in `UPWAbility_NationArrow`). Still missing: the bowstring does not move and there is no
+  arrow in her hand or on the string. The Mixamo files are licensed downloads kept in `MixamoDownloads/` and
+  `Content/Mixamo/`, both off GitHub; without them her animations are simply not made.
+- All his axe moves still come from the older packs.
 - The pack's own animation blueprints, IK rigs and control rigs are not used (the game plays single animations).
   Nothing from the vendor's demo input setup was imported.
 - Lower-detail versions were not made.
@@ -155,8 +158,6 @@ Look studio, 1920x1080 window, every warrior on screen and running, RTX 5060 Ti 
 
 ## Worth buying or finding (nothing was bought)
 
-- **A standing bow animation set** (draw, hold, loose, hit, fall) on the mannequin skeleton: the one clear weak spot.
-  Free Mixamo downloads by the owner would do.
 - **More hairstyles** on the N5 head: one per gender is thin for 24 people.
 - **More heads or a face-shape add-on** from the same maker, if 12 people sharing a face is not acceptable.
 - Reserved, not used here: the NIGHTSTALKER V2 compound bow, kept for Hunter of BLACK WARRANT.

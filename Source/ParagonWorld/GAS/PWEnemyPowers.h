@@ -89,6 +89,13 @@ class UPWAbility_NationArrow : public UPWAbility_EnemyBolt
 
 public:
 	UPWAbility_NationArrow();
+
+protected:
+	virtual bool ExecutePower(APWCharacterBase* Character) override;
+
+	/** The arrow leaves when the string hand opens, not when the draw begins: the length of the draw in her attack
+	 *  animation (Tools/make_first_nation.py reports it as "arrow leaves at"). */
+	UPROPERTY(EditDefaultsOnly, Category = "Power") float LooseDelay = 1.03f;
 };
 
 /** First Nation axe: a heavy blow that shoves the hero back a step. */
