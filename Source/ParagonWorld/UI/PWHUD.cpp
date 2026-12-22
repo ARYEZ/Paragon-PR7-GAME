@@ -1601,7 +1601,8 @@ void APWHUD::DrawHelp()
 	static const TCHAR* const Lines[][2] = {
 		{ TEXT("W A S D"), TEXT("Move") },
 		{ TEXT("Mouse"), TEXT("Look around") },
-		{ TEXT("Tab"), TEXT("Target the next enemy") },
+		{ TEXT("Tab"), TEXT("Target the nearest enemy you can see, and turn to face it") },
+		{ TEXT("`"), TEXT("Target the next enemy you can see (the key left of 1)") },
 		{ TEXT("Left click"), TEXT("Target the enemy under the crosshair") },
 		{ TEXT("Space"), TEXT("Jump   (fly up while flying)") },
 		{ TEXT("C / Ctrl"), TEXT("Fly down") },

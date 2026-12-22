@@ -254,47 +254,84 @@ APWCharacterBase* APWPlayerCharacter::GetPowerTarget() const
 	return GetAimedEnemy();
 }
 
+TArray<APWCharacterBase*> APWPlayerCharacter::GetSightedEnemies() const
+{
+	TArray<APWCharacterBase*> Seen;
+	const FVector Eyes = GetActorLocation() + FVector(0.f, 0.f, 60.f);
+	// Only the world hides an enemy: other people standing in the way do not.
+	FCollisionObjectQueryParams Solid;
+	Solid.AddObjectTypesToQuery(ECC_WorldStatic);
+	Solid.AddObjectTypesToQuery(ECC_WorldDynamic);
+	for (TActorIterator<APWCharacterBase> It(GetWorld()); It; ++It)
+	{
+		APWCharacterBase* Other = *It;
+		if (Other == this || Other->IsDead() || Other->GetTeamId() == GetTeamId() || Other->IsHidden())
+		{
+			continue;
+		}
+		if (FVector::DistSquared(Other->GetActorLocation(), GetActorLocation()) > FMath::Square(5000.f))
+		{
+			continue;
+		}
+		FCollisionQueryParams Params(NAME_None, false, this);
+		Params.AddIgnoredActor(Other);
+		FHitResult Wall;
+		// Chest first, then the head: an enemy behind a low wall or a car is still in sight.
+		const FVector Chest = Other->GetActorLocation();
+		const FVector Head = Chest + FVector(0.f, 0.f, Other->GetSimpleCollisionHalfHeight() * 0.8f);
+		if (GetWorld()->LineTraceSingleByObjectType(Wall, Eyes, Chest, Solid, Params)
+			&& GetWorld()->LineTraceSingleByObjectType(Wall, Eyes, Head, Solid, Params))
+		{
+			continue;
+		}
+		Seen.Add(Other);
+	}
+	const FVector Here = GetActorLocation();
+	Seen.Sort([Here](const APWCharacterBase& A, const APWCharacterBase& B)
+	{
+		return FVector::DistSquared(A.GetActorLocation(), Here) < FVector::DistSquared(B.GetActorLocation(), Here);
+	});
+	return Seen;
+}
+
+void APWPlayerCharacter::TargetNearest()
+{
+	const TArray<APWCharacterBase*> Seen = GetSightedEnemies();
+	if (Seen.Num() > 0)
+	{
+		SetCurrentTarget(Seen[0]);
+		FaceNewTarget();
+	}
+}
+
 void APWPlayerCharacter::CycleTarget()
 {
+	const TArray<APWCharacterBase*> Seen = GetSightedEnemies();
+	if (Seen.Num() == 0)
+	{
+		return;
+	}
+	const int32 Index = Seen.IndexOfByKey(GetCurrentTarget());
+	SetCurrentTarget(Seen[(Index + 1) % Seen.Num()]);
+	FaceNewTarget();
+}
+
+void APWPlayerCharacter::FaceNewTarget()
+{
+	const APWCharacterBase* Target = GetCurrentTarget();
+	if (!Target)
+	{
+		return;
+	}
+	FaceTargetUntil = GetWorld()->GetTimeSeconds() + 0.45;
+	// The view only follows when the target would otherwise be out of the picture.
 	FVector ViewLoc = GetActorLocation();
 	FRotator ViewRot = GetActorRotation();
 	if (const APlayerController* PC = Cast<APlayerController>(GetController()))
 	{
 		PC->GetPlayerViewPoint(ViewLoc, ViewRot);
 	}
-	const FVector ViewDir = ViewRot.Vector();
-
-	TArray<APWCharacterBase*> Candidates;
-	for (TActorIterator<APWCharacterBase> It(GetWorld()); It; ++It)
-	{
-		APWCharacterBase* Other = *It;
-		if (Other->IsDead() || Other->GetTeamId() == GetTeamId())
-		{
-			continue;
-		}
-		const FVector To = Other->GetActorLocation() - GetActorLocation();
-		if (To.SizeSquared() > FMath::Square(5000.f))
-		{
-			continue;
-		}
-		// Roughly on screen.
-		if (FVector::DotProduct((Other->GetActorLocation() - ViewLoc).GetSafeNormal(), ViewDir) < 0.5f)
-		{
-			continue;
-		}
-		Candidates.Add(Other);
-	}
-	if (Candidates.Num() == 0)
-	{
-		return;
-	}
-	const FVector Here = GetActorLocation();
-	Candidates.Sort([Here](const APWCharacterBase& A, const APWCharacterBase& B)
-	{
-		return FVector::DistSquared(A.GetActorLocation(), Here) < FVector::DistSquared(B.GetActorLocation(), Here);
-	});
-	const int32 Index = Candidates.IndexOfByKey(GetCurrentTarget());
-	SetCurrentTarget(Candidates[(Index + 1) % Candidates.Num()]);
+	bFaceWithView = FVector::DotProduct((Target->GetActorLocation() - ViewLoc).GetSafeNormal(), ViewRot.Vector()) < 0.6f;
 }
 
 bool APWPlayerCharacter::bTipsEnabled = true;
@@ -354,6 +391,28 @@ void APWPlayerCharacter::Tick(float DeltaSeconds)
 		}
 	}
 	UpdateTips();
+	if (GetWorld()->GetTimeSeconds() < FaceTargetUntil)
+	{
+		const APWCharacterBase* Target = GetCurrentTarget();
+		if (Target && !bDead)
+		{
+			const float Yaw = (Target->GetActorLocation() - GetActorLocation()).Rotation().Yaw;
+			// (While running the body follows the legs, as always: the turn is for a hero standing or hovering.)
+			if (GetVelocity().SizeSquared2D() < FMath::Square(30.f))
+			{
+				SetActorRotation(FMath::RInterpTo(GetActorRotation(), FRotator(0.f, Yaw, 0.f), DeltaSeconds, 14.f));
+			}
+			if (bFaceWithView && GetController())
+			{
+				const FRotator View = GetController()->GetControlRotation();
+				GetController()->SetControlRotation(FMath::RInterpTo(View, FRotator(View.Pitch, Yaw, 0.f), DeltaSeconds, 9.f));
+			}
+		}
+		else
+		{
+			FaceTargetUntil = 0.0;
+		}
+	}
 	SafeGroundTimer -= DeltaSeconds;
 	if (SafeGroundTimer <= 0.f)
 	{
@@ -1619,6 +1678,15 @@ void APWPlayerCharacter::OnNextTarget()
 	if (!bDead)
 	{
 		PWSound::Play2D(this, TEXT("Click"), 0.7f, 1.3f);
+		TargetNearest();
+	}
+}
+
+void APWPlayerCharacter::OnCycleTarget()
+{
+	if (!bDead)
+	{
+		PWSound::Play2D(this, TEXT("Click"), 0.7f, 1.3f);
 		CycleTarget();
 	}
 }
@@ -1684,6 +1752,7 @@ void APWPlayerCharacter::BuildInput()
 	InteractAction = MakeAction(this, TEXT("IA_Interact"), EInputActionValueType::Boolean);
 	HelpAction = MakeAction(this, TEXT("IA_Help"), EInputActionValueType::Boolean);
 	NextTargetAction = MakeAction(this, TEXT("IA_NextTarget"), EInputActionValueType::Boolean);
+	CycleTargetAction = MakeAction(this, TEXT("IA_CycleTarget"), EInputActionValueType::Boolean);
 	SelectTargetAction = MakeAction(this, TEXT("IA_SelectTarget"), EInputActionValueType::Boolean);
 	NewHeroAction = MakeAction(this, TEXT("IA_NewHero"), EInputActionValueType::Boolean);
 
@@ -1767,6 +1836,8 @@ void APWPlayerCharacter::BuildInput()
 		InspirationActions.Add(Action);
 	}
 	InputContext->MapKey(NextTargetAction, EKeys::Tab);
+	// (The key left of 1. Unreal's own console is moved off it in DefaultInput.ini.)
+	InputContext->MapKey(CycleTargetAction, EKeys::Tilde);
 	InputContext->MapKey(SelectTargetAction, EKeys::LeftMouseButton);
 	InputContext->MapKey(NewHeroAction, EKeys::F10);
 
@@ -1845,6 +1916,7 @@ void APWPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 		Input->BindAction(InspirationActions[i], ETriggerEvent::Started, this, &APWPlayerCharacter::OnUseInspiration, i);
 	}
 	Input->BindAction(NextTargetAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnNextTarget);
+	Input->BindAction(CycleTargetAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnCycleTarget);
 	Input->BindAction(SelectTargetAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnSelectTarget);
 	Input->BindAction(NewHeroAction, ETriggerEvent::Started, this, &APWPlayerCharacter::OnNewHero);
 

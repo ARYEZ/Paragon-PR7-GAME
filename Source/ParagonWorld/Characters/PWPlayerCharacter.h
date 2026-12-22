@@ -36,7 +36,7 @@ public:
 	/** Living enemy under (or very near) the crosshair, if any. */
 	APWCharacterBase* GetAimedEnemy() const;
 
-	// --- Target selection (Tab cycles, left click picks the enemy under the crosshair) ---
+	// --- Target selection (Tab takes the nearest enemy in sight, ` goes through them all, left click picks the one under the crosshair) ---
 	virtual APWCharacterBase* GetPowerTarget() const override;
 	virtual bool IsPlayerHero() const override { return true; }
 	virtual float GetPowerDamageScale(const UClass* AbilityClass) const override;
@@ -138,8 +138,12 @@ public:
 	void OnShopKeyForTest(int32 Item) { if (Item == 4) { OnToggleAutoAttack(); } else if (Item == 5) { OnEmote(); } }
 	APWCharacterBase* GetCurrentTarget() const;
 	void SetCurrentTarget(APWCharacterBase* NewTarget);
-	/** Selects the next enemy in front of the camera, nearest first. */
+	/** Selects the enemy nearest the hero that the hero can see, and turns the hero to it. */
+	void TargetNearest();
+	/** Selects the next enemy the hero can see, nearest first, going round again after the farthest. */
 	void CycleTarget();
+	/** Every living enemy within targeting range with nothing solid between it and the hero, nearest first. */
+	TArray<APWCharacterBase*> GetSightedEnemies() const;
 
 	virtual void Tick(float DeltaSeconds) override;
 
@@ -296,6 +300,7 @@ protected:
 	void OnToggleAutoAttack();
 	void OnCycleNotoriety();
 	void OnNextTarget();
+	void OnCycleTarget();
 	void OnToggleSprint();
 	void OnToggleRest();
 	void OnCycleTravel();
@@ -338,6 +343,7 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UInputAction> InteractAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> HelpAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> NextTargetAction;
+	UPROPERTY(Transient) TObjectPtr<UInputAction> CycleTargetAction;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SelectTargetAction;
 
 	UPROPERTY(Transient) TObjectPtr<UInputAction> SprintAction;
@@ -364,6 +370,10 @@ protected:
 	UPROPERTY(Transient) TArray<TObjectPtr<UInputAction>> InspirationActions;
 
 	TWeakObjectPtr<APWCharacterBase> CurrentTarget;
+	/** A target picked by key: the hero turns to it for a moment, and the view too when it was off screen. */
+	void FaceNewTarget();
+	double FaceTargetUntil = 0.0;
+	bool bFaceWithView = false;
 
 	/** Sprint is a toggle (Shift): faster on foot, slows endurance recovery while moving. */
 	bool bSprinting = false;
