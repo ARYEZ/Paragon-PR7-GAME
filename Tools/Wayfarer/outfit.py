@@ -1,0 +1,562 @@
+# What the Wayfarer wears. Close-fitting pieces (top, shorts, boots, bracers) are sculpted as the body is; hanging and
+# strung ones (skirt, fringe, belt, beads, pouch, laces, hair) are laid out point by point. Centimetres, facing -Y.
+import numpy as np
+from scipy.interpolate import PchipInterpolator
+from skimage.measure import marching_cubes
+import body
+from field import Field, ball, limb, loft, muscle
+
+RNG = np.random.default_rng(7)
+
+
+def smooth(t, a, b):
+    t = np.clip((t - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+# ---- the top ----
+def top_edges(x, y):
+    """Where the cloth of the top ends above and below, for a point round the chest."""
+    back = smooth(y, -6, 7)
+    up_f = 136 + (x + 11.9) * .465 + np.maximum(x - 7.0, 0) * 2.6
+    up_b = 128.6 + (x + 14) * .77 + np.maximum(x - 8.6, 0) * 3
+    lo_f = np.interp(x, [-14, -11.2, -6, 2.5, 8, 13.5], [117.3, 118.0, 121.6, 127.4, 128.6, 126.6])
+    lo_b = np.interp(x, [-14, -11.5, 12, 14], [117.5, 117.8, 124, 124.6])
+    return up_f + (up_b - up_f) * back, lo_f + (lo_b - lo_f) * back
+
+
+def slot(d_arm):
+    return 1.7 - d_arm
+
+
+def top():
+    f = Field((-3, -17, 108), (24, 16, 154), .2)
+    body.torso(f, plain=True)
+    body.soften(f)
+    a = Field((-3, -17, 108), (24, 16, 154), .2)
+    a.put(limb(body.SHOULDER, body.ELBOW, 4.3, 3.5), 2.4)
+    a.put(ball((17.8, 3.2, 139.6), (5.3, 5.7, 6.6), body.along_arm()), 2.6)
+    m = int(round(-f.lo[0] / f.step))
+    both = lambda v: np.concatenate([v[:m:-1], v[m:]], 0)
+    d, da = both(f.v), both(a.v)
+    n = f.v.shape[0] - 1 - m
+    x = (np.arange(-n, n + 1) * f.step)[:, None, None]
+    _, y, z = f.points()
+    up, lo = top_edges(x, y)
+    rim = np.maximum(np.maximum((z - up) * .85, (lo - z) * .95), slot(da) * 1.0)
+    g = np.gradient(rim, f.step)
+    rim = rim / np.clip(np.sqrt(sum(q * q for q in g)), .6, 3)      # (so an edge is as far away as it says)
+    from scipy.ndimage import gaussian_filter
+    rim = gaussian_filter(rim, 1.4)
+    # (a few soft folds pull from the shoulder strap down to her right side)
+    fold = .13 * np.sin((x * .42 + z * .75) * 1.15 + .5 * np.sin(x * .5)) * smooth(-d * 0 + rim, 0, -4)
+    cloth = np.maximum(np.maximum(d - .72 - fold, .28 - d), rim)
+    p, t, _, _ = marching_cubes(cloth, 0.0)
+    p = p * f.step + np.array([-n * f.step, f.lo[1], f.lo[2]])
+    lo3 = np.array([-n * f.step, f.lo[1], f.lo[2]])
+    cloth_b, rim_b, d_b = (Block(v, lo3, f.step) for v in (cloth, rim, d))
+    c = p[t].mean(1)
+    lining = (d_b.at(c) < .4) & (rim_b.at(c) < -1.0)
+    return p, t[~lining], cloth_b, rim_b
+
+
+class Block:
+    """A block of space that is not the same on both sides of her."""
+    def __init__(self, v, lo, step):
+        self.v, self.lo, self.step = v.astype(np.float32), lo, step
+
+    def at(self, p, order=1):
+        from scipy.ndimage import map_coordinates
+        return map_coordinates(self.v, ((np.asarray(p, float) - self.lo) / self.step).T, order=order, mode='nearest')
+
+    slope = Field.slope
+
+
+# ---- shorts, boots, bracers (her left ones; the right ones are mirrored) ----
+def shorts():
+    f = Field((-3, -15, 68), (24, 15, 112), .25)
+    body.torso(f, plain=True)
+    body.legs(f)
+    body.soften(f)
+    x, y, z = f.points()     # (cuts are kept off the grid's own levels: there they would leave triangles of no size)
+    crease = .07 * np.sin(z * 1.9 + x * .5) * smooth(z, 82, 74)
+    hem = .14 * smooth(np.abs(z - 74.1), 1.15, .95)
+    f.v = np.maximum(np.maximum(f.v - .62 - crease - hem, np.maximum(73.07 - z, z - 101.07)), -9).astype(np.float32)
+    return f
+
+
+BOOT_ROWS = [(5, 16.2, 4.7, -4.0, 7.3), (8, 16.1, 4.6, -5.2, 7.1), (12, 15.9, 4.6, -5.2, 7.0), (16.5, 16.0, 4.5, -4.9, 6.7), (19.5, 15.9, 4.4, -4.3, 6.7), (25.5, 15.6, 5.1, -4.1, 7.6),
+             (31.5, 15.2, 6.0, -4.3, 8.7), (37.5, 14.75, 6.85, -4.9, 9.6), (43.5, 14.4, 7.0, -5.7, 9.7), (44.6, 14.4, 7.0, -5.7, 9.7)]
+
+
+def foot_print(x, y):
+    d = np.full(np.broadcast(x, y).shape, 99.0)
+    for (ax, ay, ar), (bx, by, br) in (((16.3, 2.9, 4.35), (17.5, -8.6, 4.95)), ((17.5, -8.6, 4.95), (17.6, -13.9, 4.45))):
+        vx, vy = bx - ax, by - ay
+        h = np.clip(((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy), 0, 1)
+        d = np.minimum(d, np.sqrt((x - ax - h * vx) ** 2 + (y - ay - h * vy) ** 2) - (ar + (br - ar) * h))
+    return d
+
+
+def boots():
+    f = Field((5, -23, -1), (27, 13, 47), .2)
+    f.put(loft(BOOT_ROWS, 2.1), 1.0)
+    f.put(limb((16.3, 2.6, 5.0), (17.2, -5.5, 4.6), 4.5, 4.7), 2.0)
+    f.put(limb((16.1, -.5, 12.5), (17.4, -9.5, 5.0), 4.3, 3.7), 2.4)
+    f.put(ball((17.6, -11.4, 3.2), (5.2, 7.3, 4.0)), 2.2)
+    x, y, z = f.points()
+    # leather that has been walked in: rolls round the ankle, softer ones higher up
+    a = np.arctan2(y - 1.5, x - 16)
+    roll = .24 * np.sin(z * 1.25 + 1.6 * np.sin(a + .6) + .8 * np.sin(2 * a)) * smooth(z, 7, 9.5) * smooth(z, 21, 14)
+    roll += .13 * np.sin(z * .8 + 2 * np.sin(a * 2 + 1)) * smooth(z, 17, 21) * smooth(z, 39, 36)
+    cuff = .32 * smooth(np.abs(z - 42), 2.45, 2.15)
+    step = .22 * smooth(z, 9.0, 9.5) * smooth(z, 14, 10)
+    f.v = f.v - (roll + cuff + step).astype(np.float32)
+    leg = Field((5, -23, -1), (27, 13, 47), .2)
+    body.legs(leg)
+    f.v = np.maximum(np.maximum(f.v, z - 44.07), .93 - z)
+    f.v = np.maximum(f.v, np.where(z > 42.2, .35 - leg.v, -9))
+    sole = np.maximum(foot_print(x, y) - .12, np.abs(z - .68) - .65)
+    f.v = np.minimum(f.v, sole).astype(np.float32)
+    return f
+
+
+ARM = (body.WRIST - body.ELBOW) / np.linalg.norm(body.WRIST - body.ELBOW)
+ARM_L = np.linalg.norm(body.WRIST - body.ELBOW)
+CUFF = (3.6, ARM_L - 1.6)     # how far down the forearm the bracer begins and ends
+
+
+def bracers():
+    lo, hi = (18, -9, 86), (42, 14, 124)
+    f = Field(lo, hi, .2)
+    body.arm(f)
+    x, y, z = f.points()
+    t = (x - body.ELBOW[0]) * ARM[0] + (y - body.ELBOW[1]) * ARM[1] + (z - body.ELBOW[2]) * ARM[2]
+    a = np.arctan2(y - 3, x - 28)
+    u = (t - CUFF[0]) / (CUFF[1] - CUFF[0])
+    thick = .62 + .28 * smooth(np.abs(u - .075), .085, .07) + .24 * smooth(np.abs(u - .955), .055, .042) + .3 * smooth(u, .12, 0)
+    thick = thick + .1 * np.sin(t * 1.3 + 2 * np.sin(a)) * smooth(np.abs(u - .5), .4, .3)
+    skin = f.v.copy()
+    f.v = np.maximum(f.v - thick, np.maximum(CUFF[0] - t, t - CUFF[1]))
+    f.v = np.maximum(f.v, np.where((t < CUFF[0] + 1.6) | (t > CUFF[1] - .9), .22 - skin, -9)).astype(np.float32)
+    return f
+
+
+# ---- pieces laid out point by point: each returns (points, polygons, picture coordinates in cm) ----
+class Piece:
+    def __init__(self):
+        self.p, self.f, self.uv = [], [], []
+
+    def add(self, p, faces, uv):
+        n = sum(len(q) for q in self.p)
+        self.p.append(np.asarray(p, float))
+        self.f += [tuple(int(i) + n for i in q) for q in faces]
+        self.uv.append(np.asarray(uv, float))
+
+    def done(self):
+        return np.concatenate(self.p), self.f, np.concatenate(self.uv)
+
+
+def sheet_faces(nu, nv, flip=False, ring=False):
+    out = []
+    for i in range(nu - (0 if ring else 1)):
+        for j in range(nv - 1):
+            a, b = i * nv + j, ((i + 1) % nu) * nv + j
+            q = (a, b, b + 1, a + 1)
+            out.append(q[::-1] if flip else q)
+    return out
+
+
+def tube(piece, path, radius, sides=6, uv0=(0, 0), caps=True):
+    """A cord along a path."""
+    path = np.asarray(path, float)
+    n = len(path)
+    r = np.broadcast_to(radius, n)
+    d = np.gradient(path, axis=0)
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    w = np.cross(d[0], (0, 0, 1) if abs(d[0][2]) < .9 else (0, 1, 0))
+    w /= np.linalg.norm(w)
+    run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
+    p, uv = [], []
+    for i in range(n):
+        w = w - d[i] * (w @ d[i])
+        w /= np.linalg.norm(w)
+        q = np.cross(d[i], w)
+        for k in range(sides + 1):
+            a = 2 * np.pi * k / sides
+            p.append(path[i] + r[i] * (np.cos(a) * w + np.sin(a) * q))
+            uv.append((uv0[0] + run[i], uv0[1] + a * r.max()))
+    m = sides + 1
+    f = [(i * m + k, i * m + k + 1, (i + 1) * m + k + 1, (i + 1) * m + k) for i in range(n - 1) for k in range(sides)]
+    f = [q[::-1] for q in f]
+    if caps:
+        f += [tuple(range(sides)), tuple(range((n - 1) * m, (n - 1) * m + sides))[::-1]]
+        f[-2] = f[-2][::1]
+    piece.add(p, f, uv)
+
+
+def bead(piece, c, r, axis=(0, 0, 1), long=1.0, nu=9, nv=6):
+    axis = np.array(axis, float) / np.linalg.norm(axis)
+    w = np.cross(axis, (0, 1, 0) if abs(axis[1]) < .9 else (1, 0, 0))
+    w /= np.linalg.norm(w)
+    q = np.cross(axis, w)
+    p, uv = [], []
+    for i in range(nu + 1):
+        a = 2 * np.pi * i / nu
+        for j in range(nv + 1):
+            e = np.pi * (j / nv - .5)
+            p.append(np.array(c) + r * (np.cos(e) * (np.cos(a) * w + np.sin(a) * q) + np.sin(e) * long * axis))
+            uv.append((a * r, e * r))
+    piece.add(p, sheet_faces(nu + 1, nv + 1), uv)
+
+
+# the shape the skirt hangs in: half width, front and back at each height
+SKIRT = PchipInterpolator([60, 74, 84, 92, 100, 106, 109, 112.8], [(22.0, -16.6, 13.4), (21.6, -16.4, 13.0), (20.9, -16.2, 13.0), (19.6, -16.0, 12.7), (17.4, -15.5, 11.0), (15.1, -14.9, 8.9),
+                                                                      (14.3, -14.5, 8.2), (13.6, -13.9, 7.6)])
+
+
+def round_hips(phi, z, out=0.0):
+    """A point on the skirt: phi is 0 in front and grows towards her left."""
+    phi, z = np.broadcast_arrays(np.asarray(phi, float), np.asarray(z, float))
+    s = SKIRT(z)
+    hw, yf, yb = s[..., 0], s[..., 1], s[..., 2]
+    cy, hb = (yf + yb) / 2, (yb - yf) / 2
+    c, n = np.cos(phi), np.sin(phi)
+    k = (np.abs(c) ** 2.25 + np.abs(n) ** 2.25) ** (-1 / 2.25)
+    ripple = .35 * np.sin(phi * 7 + .4) * smooth(z, 100, 78)
+    return np.stack([(hw * k + ripple + out) * n, cy - (hb * k + ripple + out) * c, z], -1)
+
+
+D = np.pi / 180
+
+
+def hem(phi):
+    x = 21.6 * np.sin(phi)
+    front = 71.0 + (x + 8.0) * .565
+    back = 71.4 + (x + 16.8) * .40
+    return front + (back - front) * smooth(phi, 80 * D, 100 * D)
+
+
+def cloth_panel(start, end, low, out, nu, nv, top=110.5, thick=.32):
+    """One wrapped piece of the skirt with a front, a lining and an edge."""
+    piece = Piece()
+    v = np.linspace(0, 1, nv)
+    sides = []
+    for t in (0.0, -thick):
+        p, uv = [], []
+        for i in range(nu):
+            u = i / (nu - 1)
+            phi = np.array([start(w) + (end(w) - start(w)) * u for w in v])
+            z = top + (low(phi, u) - top) * v
+            q = round_hips(phi, z, out + t)
+            p.append(q)
+            uv.append(np.stack([phi * 18.5, z], -1))
+        sides.append((np.concatenate(p), np.concatenate(uv)))
+    piece.add(sides[0][0], sheet_faces(nu, nv, flip=True), sides[0][1])
+    piece.add(sides[1][0], sheet_faces(nu, nv), sides[1][1] + (0, -70))
+    n = nu * nv
+    ring = [i * nv for i in range(nu)] + [(nu - 1) * nv + j for j in range(1, nv)] + [i * nv + nv - 1 for i in range(nu - 2, -1, -1)] + [j for j in range(nv - 2, 0, -1)]
+    a = sides[0][0][ring]
+    b = sides[1][0][ring]
+    m = len(ring)
+    run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(a[list(range(m)) + [0]], axis=0), axis=1))]
+    a, b = np.concatenate([a, a[:1]]), np.concatenate([b, b[:1]])
+    for k, i in enumerate(range(0, m, 20)):     # (in short lengths, which fit the picture better than one long one)
+        j = min(i + 20, m) + 1
+        l = j - i
+        uv = [np.stack([run[i:j] - run[i], np.full(l, 150.0 + k * 2 + h)], 1) for h in (0, thick)]
+        piece.add(np.concatenate([a[i:j], b[i:j]]), [(q, q + 1, l + 1 + q, l + q)[::-1] for q in range(l - 1)], np.concatenate(uv))
+    return piece.done()
+
+
+START = lambda v: (-58 + 36 * v) * D
+END = lambda v: (252 - 20 * v) * D
+
+
+def outer_skirt():
+    return cloth_panel(START, END, lambda phi, u: hem(phi), .55, 73, 13)
+
+
+def under_skirt():
+    ragged = np.random.default_rng(3).uniform(-.7, .6, 400)
+    return cloth_panel(lambda v: -142 * D, lambda v: -12 * D, lambda phi, u: 82.0 + 1.2 * np.sin(phi * 3) + ragged[int(round(u * 60))], 0.0, 61, 9)
+
+
+def fringe():
+    piece = Piece()
+    rng = np.random.default_rng(5)
+    s = np.linspace(START(1) + .012, END(1) - .012, 900)
+    p = round_hips(s, hem(s), .4)
+    run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+    n = int(run[-1] / 1.12)
+    for i in range(n):
+        phi = np.interp((i + .5) / n * run[-1], run, s)
+        at = round_hips(phi, hem(phi) + .5, .38)
+        side = round_hips(phi + .01, hem(phi) + .5, .38) - at
+        side[2] = 0
+        side /= np.linalg.norm(side)
+        out = np.array([side[1], -side[0], 0])
+        out *= np.sign(out @ (at * (1, 1, 0) - (0, -1.5, 0)))
+        long, sway = rng.uniform(5.2, 6.4), rng.normal(0, .16)
+        q, uv = [], []
+        for j, w in ((0, .34), (.5, .3), (1, .23)):
+            c = at + side * sway * j * j * 2 + out * (.12 * j) - np.array([0, 0, long * j])
+            for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1)):
+                q.append(c + side * w * a + out * .11 * b)
+            uv += [(k, -long * j) for k in (0, .68, .9, 1.58, 1.8)]
+        f = [(j * 5 + k, j * 5 + k + 1, j * 5 + 6 + k, j * 5 + 5 + k) for j in range(2) for k in range(4)]
+        f.append((13, 12, 11, 10))
+        n_ = np.cross(q[1] - q[0], q[5] - q[0])
+        if n_ @ -out < 0:
+            f = [g[::-1] for g in f]
+        piece.add(q, f, np.array(uv) + (i * 2.2, 0))
+    return piece.done()
+
+
+def band(profile, nu=56, tilt=0.0):
+    """A closed strap round the waist: profile is a list of (height, how far out)."""
+    piece = Piece()
+    p, uv = [], []
+    long = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.array(profile, float), axis=0), axis=1))]
+    for i in range(nu + 1):
+        phi = 2 * np.pi * i / nu
+        for (z, o), l in zip(profile, long):
+            q = round_hips(phi, z, o)
+            q[2] += tilt * np.sin(phi * 2 + .4)
+            p.append(q)
+            uv.append((phi * 14, l))
+    m = len(profile)
+    for k in range(4):                          # (four lengths, so its flat picture is not one long strip)
+        i, j = k * nu // 4, (k + 1) * nu // 4 + 1
+        piece.add(p[i * m:j * m], sheet_faces(j - i, m, flip=True), np.array(uv[i * m:j * m]) + (0, k * 12))
+    return piece.done()
+
+
+def waist_fold():
+    return band([(106.0, .55), (108.0, .75), (110.2, 1.05), (112.0, 1.0), (112.9, .45), (112.6, -.3), (110.5, -.6)], tilt=.35)
+
+
+def belt():
+    return band([(108.6, .7), (108.7, 1.35), (107.4, 1.5), (104.6, 1.5), (104.3, 1.3), (104.4, .4)])
+
+
+def belt_string():
+    """Beads of shell on a cord round the belt, with turned wood between, and three strings that hang in front."""
+    shell, wood, cord = Piece(), Piece(), Piece()
+    phi = np.linspace(0, 2 * np.pi, 61)
+    line = lambda a: round_hips(a, 106.1, 1.95) + np.array([0, 0, .25 * np.sin(a * 2 + .4)])
+    tube(cord, [line(a) for a in phi], .3, 5, caps=False)
+    rng = np.random.default_rng(11)
+    n = 21
+    for i in range(n):
+        a = 2 * np.pi * (i + .15) / n
+        ax = line(a + .01) - line(a - .01)
+        bead(shell, line(a), rng.uniform(.78, .92), ax, .9)
+        if i % 5 == 2:
+            bead(shell, line(a + .115), .74, ax, .9)
+        b0, b1 = a + (.17 if i % 5 == 2 else .075), a + 2 * np.pi / n - .07
+        tube(wood, [line(b0 + (b1 - b0) * t) for t in (0, .5, 1)], .52, 6)
+    for x, stops in ((.6, (99.7, 96.0, 93.3)), (4.3, (99.7, 96.0, 93.3)), (2.45, (98.3, 90.6))):
+        def at(z, x=x):
+            s = np.arcsin(np.clip(x / float(SKIRT(z)[0]), -1, 1))
+            return round_hips(s, z, 1.35)
+        zs = np.linspace(105.0, stops[-1], 6)
+        tube(cord, [at(z) for z in zs], .24, 5)
+        for z in stops:
+            bead(shell, at(z), .88)
+    tube(cord, [at(90.0), at(88.7), at(88.0)], [.55, .4, .1], 6)
+    return shell.done(), wood.done(), cord.done()
+
+
+def rounded_box(piece, size, r, turn, at, seg=4, bend=None, uv0=(0, 0)):
+    """A soft-edged box, as six little sheets that meet at the edges."""
+    size = np.array(size, float) / 2
+    g = np.linspace(-1, 1, seg + 3)
+    for ax in range(3):
+        for sgn in (1, -1):
+            b, c = (ax + 1) % 3, (ax + 2) % 3
+            p, uv = [], []
+            for s in g:
+                for t in g:
+                    q = np.zeros(3)
+                    q[ax], q[b], q[c] = sgn, s, t
+                    q = q * size
+                    core = np.clip(q, -(size - r), size - r)
+                    n = q - core
+                    l = np.linalg.norm(n)
+                    q = core + (n / l * r if l > 0 else 0)
+                    if bend:
+                        q = bend(q)
+                    p.append(turn @ q + at)
+                    uv.append((s * size[b] + uv0[0] + ax * 30, t * size[c] + uv0[1] + sgn * 30))
+            piece.add(p, sheet_faces(len(g), len(g), flip=sgn < 0), uv)
+
+
+POUCH_PHI = 47 * D
+
+
+def pouch():
+    piece, brass = Piece(), Piece()
+    out = np.array([np.sin(POUCH_PHI), -np.cos(POUCH_PHI), 0])
+    side = np.array([np.cos(POUCH_PHI), np.sin(POUCH_PHI), 0])
+    R = np.stack([side, -out, (0, 0, 1)], 1)       # local x along her, local y towards her, local z up
+    c = round_hips(POUCH_PHI, 97.5, 0) + out * 3.3
+
+    def bag(q):
+        w = 1 + .07 * smooth(q[2], 4, -6)
+        return np.array([q[0] * w, q[1] * (1 + .12 * smooth(q[2], 5, -5)), q[2]])
+    rounded_box(piece, (9.6, 3.9, 13.6), 1.25, R, c, 5, bag)
+
+    def flap(q):
+        low = 1 - .30 * smooth(q[2], -.6, -3.1) * (abs(q[0]) / 5.2) ** 2
+        z = q[2] * low if q[2] < 0 else q[2]
+        return np.array([q[0], q[1] + .35 * smooth(q[2], 1.6, 3.2), z + .0])
+    rounded_box(piece, (10.2, .75, 6.4), .36, R, c + out * 2.2 + np.array([0, 0, 3.9]), 6, flap, (0, 80))
+    rounded_box(piece, (10.0, 4.5, .8), .38, R, c + out * .1 + np.array([0, 0, 6.8]), 5, None, (0, 160))
+    rounded_box(piece, (1.3, .5, 2.6), .24, R, c + out * 2.62 + np.array([0, 0, .2]), 2, None, (90, 0))
+    for s in (-3.2, 3.2):
+        rounded_box(piece, (1.35, .5, 5.2), .24, R, c + side * s - out * .3 + np.array([0, 0, 8.6]), 2, None, (90 + s * 4, 60))
+    bead(brass, c + out * 2.95 + np.array([0, 0, 1.0]), .42, out, .6)
+    return piece.done(), brass.done()
+
+
+def lace(field, axis, low, high, turns, start, hand, radius=.2, steps=22, lift=.12):
+    """A cord wound round a leg or an arm; it lies on whatever it finds there."""
+    out = []
+    n = int(steps * turns)
+    for i in range(n + 1):
+        t = i / n
+        c, w, q = axis(low + (high - low) * t)
+        a = start + hand * 2 * np.pi * turns * t
+        d = np.cos(a) * w + np.sin(a) * q
+        r = np.linspace(1, 13, 121)
+        v = field.at(c + r[:, None] * d)
+        k = np.argmax(v > 0) or 60
+        out.append(c + d * (r[k] - .05 + lift))
+    out = np.array(out)
+    # (a cord is taut: it bridges the dips)
+    for _ in range(2):
+        out[1:-1] = out[1:-1] * .5 + (out[:-2] + out[2:]) * .25
+    for _ in range(2):
+        out += field.slope(out) * np.maximum(lift - field.at(out), 0)[:, None]
+    return out
+
+
+def laces(boot, bracer):
+    piece = Piece()
+    rows = PchipInterpolator([r[0] for r in BOOT_ROWS], [(r[1], (r[3] + r[4]) / 2) for r in BOOT_ROWS])
+
+    def shin(z):
+        x, y = rows(z)
+        return np.array([x, y, z]), np.array([1.0, 0, 0]), np.array([0, 1.0, 0])
+
+    def fore(t):
+        w = np.cross(ARM, (0, 1, 0))
+        w /= np.linalg.norm(w)
+        return body.ELBOW + ARM * t, -w, np.cross(ARM, -w) * -1
+    front = -np.pi / 2
+    for hand in (1, -1):
+        tube(piece, lace(boot, shin, 39.0, 11.8, 1.9, front + hand * 2.1, hand, .21), .21, 5)
+        tube(piece, lace(bracer, fore, CUFF[0] + 4.0, CUFF[1] - 2.0, 1.55, front + hand * 2.2, hand, .17), .17, 5)
+    tube(piece, lace(boot, shin, 39.2, 39.3, 1.0, front, 1), .2, 5)
+    tube(piece, lace(bracer, fore, CUFF[0] + 3.9, CUFF[0] + 4.0, 1.0, front, 1), .16, 5)
+
+    def instep(y0, y1, up):
+        """Across the top of the foot, from the outside of the sole to the inside."""
+        pts = []
+        for a in np.linspace(-1.15, 1.15, 21):
+            c = np.array([17.1, y0 + (y1 - y0) * (a / 2.5 + .5), 3.0])
+            d = np.array([np.sin(a), -up * np.cos(a) * .2, np.cos(a)])
+            d /= np.linalg.norm(d)
+            r = np.linspace(1, 14, 131)
+            v = boot.at(c + r[:, None] * d)
+            pts.append(c + d * (r[np.argmax(v > 0)] + .12))
+        pts = np.array(pts)
+        for _ in range(3):
+            pts += boot.slope(pts) * np.maximum(.1 - boot.at(pts), 0)[:, None]
+        return pts
+    for y0, y1 in ((-5.0, -9.6), (-9.6, -5.0), (-3.4, -4.4)):
+        tube(piece, instep(y0, y1, 1), .2, 5)
+    return piece.done()
+
+
+# ---- hair ----
+HAIR = PchipInterpolator([152, 154.5, 157.5, 160.5, 163.5, 166.5, 169.5, 172.5, 175.5, 177.2, 178.3],
+                         [(0, 6.6, -5, 7.4), (0, 7.8, -7, 8.7), (0, 9.2, -8.4, 10.4), (-.2, 10.4, -9.4, 12.5), (0, 10.8, -9.9, 13.5), (-.2, 10.5, -10.1, 13.4), (-.4, 9.7, -10.3, 12.7),
+                          (-.4, 8.7, -10.1, 11.3), (-.2, 6.6, -8.6, 8.9), (0, 4.3, -5.6, 6.1), (0, 1.2, -1.8, 2.4)])
+
+
+def round_head(a, z, scale=1.0):
+    """A point on the outline of the hair: a is 0 in front and grows towards her left."""
+    cx, hw, yf, yb = HAIR(z)
+    cy, hb = (yf + yb) / 2, (yb - yf) / 2
+    return np.array([cx + hw * scale * np.sin(a), cy - hb * scale * np.cos(a), z])
+
+
+def part(t):
+    """The parting: from her forehead, left of the middle, back to the crown."""
+    p = np.array([(4.1, -7.6, 173.6), (4.0, -5.0, 175.7), (3.5, -1.5, 176.9), (2.6, 2.2, 177.0), (1.5, 5.0, 176.2)])
+    return np.array([np.interp(t, np.linspace(0, 1, 5), p[:, k]) for k in range(3)])
+
+
+def hair(head):
+    piece = Piece()
+    rng = np.random.default_rng(23)
+    seg = 11
+
+    def lock(root, a0, a1, z_end, scale, width, flick, over):
+        path = []
+        for i in range(seg):
+            s = i / (seg - 1)
+            z = 177.0 + (z_end - 177.0) * s ** over
+            a = a0 + (a1 - a0) * smooth(s, 0, .62)
+            q = round_head(a, z, scale * (1 + flick * smooth(s, .72, 1)))
+            path.append(root + (q - root) * smooth(s, -.12, .42))
+        path = np.array(path)
+        for _ in range(2):
+            path[1:-1] = path[1:-1] * .5 + (path[:-2] + path[2:]) * .25
+        for _ in range(3):      # keep it off the head
+            d = head.at(path)
+            need = .35 + .9 * scale * np.linspace(.3, 1, seg) * .6
+            path += head.slope(path) * np.maximum(need - d, 0)[:, None] * .8
+        path[0] += np.array([0, 1.3, -.7])       # (the roots go in under the locks of the other side)
+        path[1] += np.array([0, .2, -.1])
+        t = np.gradient(path, axis=0)
+        t /= np.linalg.norm(t, axis=1, keepdims=True)
+        up = path - np.array([0, 1.9, 166.5])
+        up -= t * (up * t).sum(1, keepdims=True)
+        up /= np.linalg.norm(up, axis=1, keepdims=True)
+        w = np.cross(t, up)
+        s = np.linspace(0, 1, seg)
+        wide = width * np.clip(.55 + 1.3 * s, 0, 1) * np.clip((1 - s) / .42, .03, 1) ** .75
+        p, uv = [], []
+        lane = rng.uniform(0, 1)
+        run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
+        across = [(-1, -.30), (-.5, .02), (0, .16), (.5, .02), (1, -.30)]
+        for i in range(seg):
+            for u, h in across:
+                p.append(path[i] + w[i] * wide[i] * u + up[i] * wide[i] * h * 1.25)
+                uv.append(((u * width + lane * 40) / 40, (scale - .8) * .8 - run[i] / 48))
+        f = sheet_faces(seg, 5)
+        n = np.cross(np.subtract(p[5], p[0]), np.subtract(p[1], p[0]))
+        if n @ up[0] < 0:
+            f = [g[::-1] for g in f]
+        piece.add(p, f, uv)
+
+    # (scale, how low it ends, how many) from the locks under all the others to the ones that lie on top
+    for scale, z_end, n, width in ((.84, 154.6, 26, 1.75), (.92, 155.6, 30, 1.6), (.985, 158.0, 32, 1.45), (1.02, 162.0, 24, 1.15)):
+        for i in range(n):
+            u = (i + rng.uniform(.2, .8)) / n
+            if u < .42:         # her left: from the parting straight down past the ear
+                v = u / .42
+                a1 = (62 + 116 * v) * D
+                root = part(.05 + .95 * v) + np.array([-.7, 0, 0])
+                a0 = (40 + 120 * v) * D
+            else:               # everything else sweeps over to her right
+                v = (u - .42) / .58
+                a1 = -(56 + 126 * v) * D
+                root = part(.02 + .98 * v) + np.array([.6, 0, 0])
+                a0 = (22 - 170 * v) * D
+            low = z_end + rng.normal(0, .9) - (0 if scale > 1 else .8) + 1.0 * np.cos(a1) - 1.0 * (np.abs(a1) > 2.4)
+            lock(root + rng.normal(0, .25, 3), a0, a1, low, scale * rng.uniform(.985, 1.015), width * rng.uniform(.8, 1.2), rng.uniform(-.05, .07), rng.uniform(1.35, 1.75))
+    return piece.done()
