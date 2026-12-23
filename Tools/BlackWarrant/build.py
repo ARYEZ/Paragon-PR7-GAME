@@ -158,7 +158,8 @@ for i, share in enumerate(getattr(mod, 'LIGHTER', (.45, .20, .08)), 1):
         bm.free()
         thin = o.vertex_groups.new(name='thin')
         spare = {g.index for g in o.vertex_groups if g.name in mod.SPARE}
-        thin.add([v.index for v in o.data.vertices if v.groups[0].group in spare], 1.0, 'REPLACE')
+        whole = getattr(mod, 'whole', lambda p: False)      # (places that are not thinned at all)
+        thin.add([v.index for v in o.data.vertices if v.groups[0].group in spare and not whole(v.co * 100)], 1.0, 'REPLACE')
         m.vertex_group = 'thin'
     m.ratio = share
     m.use_collapse_triangulate = True
