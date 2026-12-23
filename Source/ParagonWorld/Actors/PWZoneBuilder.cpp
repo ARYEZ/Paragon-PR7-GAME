@@ -2100,26 +2100,33 @@ void APWZoneXenolith::Dress()
 	// The camps: where, what it is called, its villains' level, who they are.
 	struct FCamp { float X; float Y; const TCHAR* Label; int32 Level; float Yaw; const TCHAR* Tag; };
 	static const FCamp Camps[] = {
-		{ 19500.f, 500.f, TEXT("THE TIDE LAMPS"), 29, -100.f, TEXT("Hollow") }, { 22000.f, 4500.f, TEXT("THE SHALLOWS"), 30, -120.f, TEXT("Hollow") },
-		{ 13500.f, 11500.f, TEXT("THE BROKEN GATE"), 31, -80.f, TEXT("Scrap") }, { 19500.f, 16500.f, TEXT("THE SALVAGE ROWS"), 32, -110.f, TEXT("Scrap") },
-		{ 5500.f, 19500.f, TEXT("THE ARCH WARD"), 33, 0.f, TEXT("Hollow") }, { -6000.f, 19500.f, TEXT("THE LONG SHADOW"), 34, 0.f, TEXT("Hollow") },
-		{ -12500.f, 9500.f, TEXT("THE OUTER RING"), 36, -45.f, TEXT("Hollow") }, { -17000.f, 4000.f, TEXT("THE HENGE HEART"), 37, 0.f, TEXT("Hollow") },
-		{ -14000.f, -9500.f, TEXT("THE COIL YARD"), 39, 30.f, TEXT("Scrap") }, { -19500.f, -13500.f, TEXT("THE STATIC BEDS"), 40, 45.f, TEXT("Hollow") },
-		{ -14500.f, -20500.f, TEXT("THE VAULT DOOR"), 43, 60.f, TEXT("Hollow") }, { -19000.f, -21500.f, TEXT("THE DEEP VAULT"), 45, 20.f, TEXT("Hollow") },
+		{ 19500.f, 500.f, TEXT("THE SPINE CUTTERS' ROW"), 13, -100.f, TEXT("Hollow") }, { 22000.f, 4500.f, TEXT("THE SINGING SPINES"), 13, -120.f, TEXT("Hollow") },
+		{ 13500.f, 11500.f, TEXT("THE HATCH WATCH"), 15, -80.f, TEXT("Hollow") }, { 19500.f, 16500.f, TEXT("THE ROCKING SUITS"), 15, -110.f, TEXT("Hollow") },
+		{ 5500.f, 19500.f, TEXT("THE TUNERS' SHELF"), 15, 0.f, TEXT("Hollow") }, { -6000.f, 19500.f, TEXT("THE LAST NOTE"), 16, 0.f, TEXT("Hollow") },
+		{ -12500.f, 9500.f, TEXT("THE LISTENING RIM"), 16, -45.f, TEXT("Hollow") }, { -17000.f, 4000.f, TEXT("THE FOURTH TRAIL"), 17, 0.f, TEXT("Hollow") },
+		{ -14000.f, -9500.f, TEXT("THE DRILL CASING"), 14, 30.f, TEXT("Hollow") }, { -19500.f, -13500.f, TEXT("THE SAMPLE YARD"), 14, 45.f, TEXT("Hollow") },
+		{ -14500.f, -20500.f, TEXT("THE DRY RIM"), 16, 60.f, TEXT("Hollow") }, { -19000.f, -21500.f, TEXT("THE CRUSHED SKID"), 17, 20.f, TEXT("Hollow") },
+		{ -9200.f, -13200.f, TEXT("THE CANAL LOCK"), 14, 90.f, TEXT("Hollow") }, { -19500.f, 15000.f, TEXT("THE OUTER TERRACE"), 17, -60.f, TEXT("Hollow") },
 	};
 	// The neighbourhoods: a name on the map, and the ground it covers. The megastructure is one of them.
 	struct FHood { const TCHAR* Name; float X; float Y; float Radius; };
+	// (Codex's twelve places of Namar, N01 to N12, set on the ground that suits each.)
 	const FHood Hoods[] = {
-		{ TEXT("The Landing"), float(Arrival.X), float(Arrival.Y), 6500.f },
-		{ TEXT("The Black Stair"), 0.f, -15000.f, 9500.f },
-		{ TEXT("The Glass Shore"), 20500.f, 2500.f, 5500.f },
-		{ TEXT("The Red Quarter"), 16500.f, 14000.f, 7000.f },
-		{ TEXT("The Pillar Walk"), -500.f, 19500.f, 8500.f },
-		{ TEXT("The Silent Columns"), -16500.f, 5000.f, 8000.f },
-		{ TEXT("The Humming Field"), -16500.f, -11500.f, 6500.f },
-		{ TEXT("The Sunken Vault"), -17000.f, -21000.f, 5000.f },
-		{ TEXT("The White Orchard"), 12200.f, -17700.f, 4800.f },
+		{ TEXT("Lander Gate"), float(Arrival.X), float(Arrival.Y), 3000.f },
+		{ TEXT("Six Prints"), float(Arrival.X) + 2400.f, float(Arrival.Y) + 800.f, 2000.f },
+		{ TEXT("Needle Field"), 20500.f, 2500.f, 5500.f },
+		{ TEXT("Last Apron"), 17500.f, -3300.f, 2800.f },
+		{ TEXT("Bore Nine"), -16500.f, -11500.f, 6000.f },
+		{ TEXT("The White Orchard"), -9400.f, -16500.f, 3600.f },
+		{ TEXT("Singing Rib"), -500.f, 19500.f, 8500.f },
+		{ TEXT("The Red Nursery"), 16500.f, 14000.f, 7000.f },
+		{ TEXT("Spore Well"), -17000.f, -21000.f, 5000.f },
+		{ TEXT("The Long Stair"), 0.f, -15000.f, 7000.f },
+		{ TEXT("Blue Hollow"), -16500.f, 5000.f, 8000.f },
+		{ TEXT("Bed Street"), -19500.f, 15000.f, 4500.f },
 	};
+	// The story's six anchors, A01 to A06: where its chapters are staged.
+	static const float Story[][2] = { { 0.f, 0.f }, { 20500.f, 2500.f }, { -16500.f, -11500.f }, { 8000.f, 17000.f }, { -17000.f, -21000.f }, { -16500.f, 5000.f } };
 	auto NearCamp = [this](float X, float Y, float Within)
 	{
 		if (FMath::Square(Arrival.X - X) + FMath::Square(Arrival.Y - Y) < FMath::Square(Within + 1200.f)) { return true; }
@@ -2350,7 +2357,7 @@ void APWZoneXenolith::Dress()
 		}
 		for (const FCamp& Camp : Camps)
 		{
-			if (FCString::Strcmp(Camp.Tag, TEXT("Scrap")) != 0) { continue; }
+			if (Camp.Level != 14) { continue; } // the Earth crew's gear, left where they were drilling
 			Set(Container, Camp.X + 1300.f, Camp.Y + 300.f, FRotator(0.f, 35.f, 0.f), FVector(1.f), 4.f, true, 0.f);
 			Set(Container, Camp.X - 900.f, Camp.Y + 1200.f, FRotator(0.f, -50.f, 6.f), FVector(1.f), 30.f, true, 0.f);
 			Set(Crate[2], Camp.X + 1000.f, Camp.Y - 900.f, FRotator(0.f, 10.f, 0.f), FVector(1.f), 4.f, true, 0.f);
@@ -2486,10 +2493,10 @@ void APWZoneXenolith::Dress()
 				for (int32 i = 0; i < 9; ++i)
 				{
 					if (Dice.FRand() < 0.12f) { continue; }
-					Orchard += Grow(Fruit[(Row + i) % 2], 8600.f + i * 900.f + Dice.FRandRange(-60.f, 60.f), -15600.f - Row * 850.f + Dice.FRandRange(-60.f, 60.f), Dice.FRandRange(0.8f, 1.15f), Dice.FRandRange(0.f, 360.f));
+					Orchard += Grow(Fruit[(Row + i) % 2], -12600.f + i * 800.f + Dice.FRandRange(-60.f, 60.f), -14400.f - Row * 800.f + Dice.FRandRange(-60.f, 60.f), Dice.FRandRange(0.8f, 1.15f), Dice.FRandRange(0.f, 360.f));
 				}
 			}
-			if (Orchard > 0) { Drift(12200.f, -17700.f, 4200.f, 260); }
+			if (Orchard > 0) { Drift(-9400.f, -16500.f, 3400.f, 260); }
 		}
 		for (int32 i = 0; i < 60 && Lily[0] && Lily[1] && Pools > 0; ++i)
 		{
@@ -2533,9 +2540,17 @@ void APWZoneXenolith::Dress()
 		Anchors.Last().ClearRadius = Hoods[i].Radius;
 	}
 	// Places to look at it from (no name, so no pin on the map): where, and which way.
+	// (No name, so no pin on the map.)
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Story); ++i)
+	{
+		float Z = float(Arrival.Z);
+		const float X = i == 0 ? float(Arrival.X) : Story[i][0], Y = i == 0 ? float(Arrival.Y) : Story[i][1];
+		Dune(X, Y, Z);
+		Mark(FName(*FString::Printf(TEXT("A%02d"), i + 1)), EPWAnchorKind::Landmark, FVector(X, Y, Z), 0.f, FName(TEXT("Story")));
+	}
 	static const float Views[][3] = { { 16500.f, -4000.f, 60.f }, { 17500.f, 2500.f, 30.f }, { 11500.f, 14000.f, 0.f }, { 17000.f, 12000.f, 90.f }, { 11000.f, 19600.f, 180.f }, { 0.f, 19600.f, 180.f },
 		{ -9500.f, 12500.f, -140.f }, { -16500.f, 5000.f, 45.f }, { -10500.f, -8000.f, -150.f }, { -16500.f, -8500.f, -90.f }, { -12000.f, -18500.f, -150.f }, { -17500.f, -20500.f, -140.f },
-		{ 21000.f, -12000.f, 170.f }, { -22000.f, 16000.f, -50.f }, { 14900.f, -8900.f, 20.f }, { 20600.f, -3600.f, 40.f }, { 21500.f, 4300.f, -110.f }, { 7200.f, -14600.f, -30.f }, { 17000.f, -5200.f, 200.f } };
+		{ 21000.f, -12000.f, 170.f }, { -22000.f, 16000.f, -50.f }, { 14900.f, -8900.f, 20.f }, { 20600.f, -3600.f, 40.f }, { 21500.f, 4300.f, -110.f }, { -13400.f, -13600.f, -40.f }, { 17000.f, -5200.f, 200.f } };
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Views); ++i)
 	{
 		float Z = 0.f;

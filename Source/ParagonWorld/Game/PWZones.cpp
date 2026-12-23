@@ -93,9 +93,9 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 			// The First Nation's own country: red rock and sand, and every camp in it is theirs.
 			{ TEXT("Canyon"), TEXT("Mercy's Reach"), TEXT("/Game/Canyon_Desert_biome/Level/L_desert_biome"), TEXT("/Game/Canyon_Desert_biome"), TEXT("PlatformCanyon"), 18, 38,
 				{ TEXT("THE WATCH LEDGE"), TEXT("THE RED FORD"), TEXT("THE STONE ARCH"), TEXT("THE HIGH CAMP") }, { TEXT("FirstNation"), TEXT("FirstNation"), TEXT("FirstNation"), TEXT("FirstNation") }, TEXT("Ranger Odessa Pike") },
-			// A world that is not ours: black monoliths on a plain under another sky, the hardest country on the line.
-			{ TEXT("Xenolith"), TEXT("Xenolith"), TEXT("/Game/Monolith_megastructure/Level/L_showcase_level"), TEXT("/Game/Monolith_megastructure"), TEXT("PlatformStar"), 28, 45,
-				{ TEXT("THE STAIR FOOT"), TEXT("THE GATE DUNES"), TEXT("THE SURVEY POSTS"), TEXT("THE WRECK LINE") }, { TEXT("Hollow"), TEXT("Hollow"), TEXT("Hollow"), TEXT("Scrap") }, TEXT("Surveyor Imre Calloway") },
+			// A world that is not ours (Codex's Zone 05: Namar, on the living ridge, where an Earth drilling crew has gone missing).
+			{ TEXT("Xenolith"), TEXT("Xenolith"), TEXT("/Game/Monolith_megastructure/Level/L_showcase_level"), TEXT("/Game/Monolith_megastructure"), TEXT("PlatformStar"), 13, 17,
+				{ TEXT("THE WHITE RAIL"), TEXT("THE RELIEF DESK"), TEXT("THE PAYROLL AWNING"), TEXT("THE BLUE CURB") }, { TEXT("Hollow"), TEXT("Hollow"), TEXT("Hollow"), TEXT("Hollow") }, TEXT("Dr. Juno Pell") },
 		};
 		for (const FPackZone& P : PackZones)
 		{

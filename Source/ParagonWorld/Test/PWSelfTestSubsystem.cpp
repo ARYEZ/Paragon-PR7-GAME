@@ -8735,7 +8735,7 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 			}
 			Check(Star->GetMonolithCount() >= 60 && Star->GetRuinCount() >= 200 && Star->GetBoulderCount() >= 500, FString::Printf(TEXT("the alien country is laid out (%d monoliths, %d ruins, %d boulders, %d machines, %d beams)"),
 				Star->GetMonolithCount(), Star->GetRuinCount(), Star->GetBoulderCount(), Star->GetMachineCount(), Star->GetBeamCount()));
-			Check(Levelled >= 10 && Hoods >= 7 && Def && Lowest >= Def->MinLevel && Highest <= Def->MaxLevel && Highest - Lowest >= 12,
+			Check(Levelled >= 12 && Hoods == 12 && Def && Lowest == Def->MinLevel && Highest == Def->MaxLevel && Mode->FindZoneAnchor(FName(TEXT("A01"))) && Mode->FindZoneAnchor(FName(TEXT("A06"))),
 				FString::Printf(TEXT("with %d camps of a set level (%d to %d) in %d neighbourhoods"), Levelled, Lowest, Highest, Hoods));
 			// (From three more packs, and none of it there without them: the country then stands as bare stone.)
 			const bool bLifePack = FPackageName::DoesPackageExist(TEXT("/Game/Alien_Biomass/Meshes/Alien_organism/SM_alien_organism_07"));
@@ -8747,7 +8747,7 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 			Check(!bPlantPack || (Star->GetPlantCount() >= 2000 && Star->GetOrchardCount() >= 30), FString::Printf(TEXT("blue lichen, violet fans and a white orchard grow there (%d plants, %d trees, plant packs %s)"),
 				Star->GetPlantCount(), Star->GetOrchardCount(), bPlantPack ? TEXT("in") : TEXT("missing")));
 			const FPWZoneAnchor* Hood = Mode->FindZoneAnchor(Mode->GetCurrentHood());
-			Check(Hood && Hood->Label == TEXT("The Landing"), FString::Printf(TEXT("the hero arrives in The Landing, on Xenolith (%s)"), Hood ? *Hood->Label : TEXT("none")));
+			Check(Hood && (Hood->Label == TEXT("Lander Gate") || Hood->Label == TEXT("Six Prints")), FString::Printf(TEXT("the hero arrives at Lander Gate, on Xenolith (%s)"), Hood ? *Hood->Label : TEXT("none")));
 		}
 		Note(FString::Printf(TEXT("LOOK frame rate at arrival %.0f"), GAverageFPS));
 		for (const FPWZoneAnchor& Spot : Mode->GetZoneAnchors())
@@ -9449,7 +9449,7 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			Check(Spire && Spire->RequiredPacks.Num() == 1 && Mode->FindZoneAnchor(FName(TEXT("PlatformSpire"))), TEXT("Aurelis Spire is on the line from its own platform"));
 			// The world beyond: its own platform and picture, and the hardest levels on the line.
 			const FPWZoneDef* Star = UPWZoneSubsystem::Find(FName(TEXT("Xenolith")));
-			Check(Star && Star->RequiredPacks.Num() == 1 && Mode->FindZoneAnchor(FName(TEXT("PlatformStar"))) && Star->MinLevel >= 28 && UPWZoneSubsystem::ArtFileFor(Star->ZoneId),
+			Check(Star && Star->RequiredPacks.Num() == 1 && Mode->FindZoneAnchor(FName(TEXT("PlatformStar"))) && Star->MinLevel == 13 && Star->MaxLevel == 17 && UPWZoneSubsystem::ArtFileFor(Star->ZoneId),
 				TEXT("Xenolith, the alien world, is on the line from its own platform with its own picture"));
 			// The First Nation's canyon: its own platform, and every camp in it theirs.
 			const FPWZoneDef* Canyon = UPWZoneSubsystem::Find(FName(TEXT("Canyon")));
