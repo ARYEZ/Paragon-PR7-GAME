@@ -85,9 +85,11 @@ bool APWEnemyCharacter::Bark(bool bForce, bool bWary)
 	default:
 		{
 			static const TCHAR* const HollowLines[] = { TEXT("Hsssss!"), TEXT("*a wet, rattling screech*"), TEXT("*chittering*"), TEXT("Skreeee!") };
+			static const TCHAR* const GhostLines[] = { TEXT("Contact. Engaging."), TEXT("Target is the hero. Weapons free."), TEXT("Hold your sectors."), TEXT("Legion, on me."), TEXT("Nothing personal. It is the contract.") };
 			static const TCHAR* const NationLines[] = { TEXT("Hold the line!"), TEXT("You go no further."), TEXT("Stand and answer!"), TEXT("With me!"), TEXT("Take the hero down!") };
 			Line = Faction == EPWFaction::Hollow ? HollowLines[FMath::RandRange(0, UE_ARRAY_COUNT(HollowLines) - 1)]
 				: Faction == EPWFaction::FirstNation ? NationLines[FMath::RandRange(0, UE_ARRAY_COUNT(NationLines) - 1)]
+				: Faction == EPWFaction::GhostLegion ? GhostLines[FMath::RandRange(0, UE_ARRAY_COUNT(GhostLines) - 1)]
 				: Faction == EPWFaction::Gilt ? GiltLines[FMath::RandRange(0, UE_ARRAY_COUNT(GiltLines) - 1)]
 				: ScrapLines[FMath::RandRange(0, UE_ARRAY_COUNT(ScrapLines) - 1)];
 		}
@@ -101,12 +103,12 @@ bool APWEnemyCharacter::Bark(bool bForce, bool bWary)
 
 FString APWEnemyCharacter::GetFactionName(EPWFaction InFaction)
 {
-	return InFaction == EPWFaction::FirstNation ? TEXT("First Nation") : InFaction == EPWFaction::Hollow ? TEXT("Hollow") : InFaction == EPWFaction::Gilt ? TEXT("Gilt Circle") : TEXT("Scrap Gang");
+	return InFaction == EPWFaction::GhostLegion ? TEXT("Ghost Legion") : InFaction == EPWFaction::FirstNation ? TEXT("First Nation") : InFaction == EPWFaction::Hollow ? TEXT("Hollow") : InFaction == EPWFaction::Gilt ? TEXT("Gilt Circle") : TEXT("Scrap Gang");
 }
 
 EPWFaction APWEnemyCharacter::FactionOfKind(const FString& Kind)
 {
-	return Kind.StartsWith(TEXT("FirstNation")) ? EPWFaction::FirstNation : Kind.StartsWith(TEXT("Gilt")) ? EPWFaction::Gilt : Kind.StartsWith(TEXT("Hollow")) ? EPWFaction::Hollow : EPWFaction::Scrap;
+	return Kind.StartsWith(TEXT("GhostLegion")) ? EPWFaction::GhostLegion : Kind.StartsWith(TEXT("FirstNation")) ? EPWFaction::FirstNation : Kind.StartsWith(TEXT("Gilt")) ? EPWFaction::Gilt : Kind.StartsWith(TEXT("Hollow")) ? EPWFaction::Hollow : EPWFaction::Scrap;
 }
 
 void APWEnemyCharacter::BeginPlay()
@@ -126,6 +128,7 @@ void APWEnemyCharacter::ApplyRankDefaults()
 	const bool bGilt = Faction == EPWFaction::Gilt;
 	const bool bHollow = Faction == EPWFaction::Hollow;
 	const bool bNation = Faction == EPWFaction::FirstNation;
+	const bool bGhost = Faction == EPWFaction::GhostLegion;
 	const FLinearColor HollowTint(0.45f, 0.9f, 0.4f);
 
 	switch (Rank)
@@ -164,6 +167,16 @@ void APWEnemyCharacter::ApplyRankDefaults()
 			AttackRange = 180.f;
 			Move->MaxWalkSpeed = 470.f;
 		}
+		if (bGhost)
+		{
+			// (Bodies from the Villain Looks, as for the First Nation: a staff fighter or a blade, both quick and light.)
+			CharacterName = LOCTEXT("GhostMelee", "Ghost Legion Striker");
+			BaseMaxHealth = 65.f;
+			XPReward = 24;
+			PrimaryAttack = UPWAbility_GiltMelee::StaticClass();
+			AttackRange = 190.f;
+			Move->MaxWalkSpeed = 540.f;
+		}
 		ApplyVisual(bGilt && !Settings->GiltMelee.Mesh.IsNull() ? Settings->GiltMelee : Settings->MeleeMinion, bGilt ? FLinearColor(0.9f, 0.75f, 0.2f) : FLinearColor(0.8f, 0.2f, 0.2f));
 		break;
 
@@ -188,6 +201,14 @@ void APWEnemyCharacter::ApplyRankDefaults()
 			BaseMaxHealth = 55.f;
 			XPReward = 27;
 			PrimaryAttack = UPWAbility_NationArrow::StaticClass();
+			AttackRange = 1500.f;
+			Move->MaxWalkSpeed = 400.f;
+		}
+		if (bGhost)
+		{
+			CharacterName = LOCTEXT("GhostRanged", "Ghost Legion Trooper");
+			BaseMaxHealth = 60.f;
+			XPReward = 27;
 			AttackRange = 1500.f;
 			Move->MaxWalkSpeed = 400.f;
 		}
@@ -245,6 +266,16 @@ void APWEnemyCharacter::ApplyRankDefaults()
 			PrimaryAttack = UPWAbility_NationAxe::StaticClass();
 			AttackRange = 190.f;
 			Move->MaxWalkSpeed = 450.f;
+		}
+		if (bGhost)
+		{
+			// (The officer carries pistols: she stands off and shoots, where other lieutenants close in.)
+			CharacterName = LOCTEXT("GhostLieutenant", "Ghost Legion Officer");
+			BaseMaxHealth = 210.f;
+			XPReward = 75;
+			PrimaryAttack = UPWAbility_EnemyBolt::StaticClass();
+			AttackRange = 1300.f;
+			Move->MaxWalkSpeed = 420.f;
 		}
 		if (bHollow && !Settings->HollowLieutenant.Mesh.IsNull())
 		{
@@ -354,14 +385,14 @@ void APWEnemyCharacter::ApplyRankDefaults()
 	{
 		// Gangs are not all one body: the usual one, or one of the others set up for this kind of villain.
 		const TCHAR* Part = Rank == EPWEnemyRank::MeleeMinion ? TEXT("Melee") : Rank == EPWEnemyRank::RangedMinion ? TEXT("Ranged") : Rank == EPWEnemyRank::Lieutenant ? TEXT("Lieutenant") : Rank == EPWEnemyRank::Siege ? TEXT("Siege") : Rank == EPWEnemyRank::Boss ? TEXT("Boss") : TEXT("-");
-		const FName Kind(*FString::Printf(TEXT("%s%s"), bNation ? TEXT("FirstNation") : bHollow ? TEXT("Hollow") : bGilt ? TEXT("Gilt") : TEXT("Scrap"), Part));
+		const FName Kind(*FString::Printf(TEXT("%s%s"), bGhost ? TEXT("GhostLegion") : bNation ? TEXT("FirstNation") : bHollow ? TEXT("Hollow") : bGilt ? TEXT("Gilt") : TEXT("Scrap"), Part));
 		TArray<int32> Choices;
 		for (int32 i = 0; i < Settings->VillainLooks.Num(); ++i)
 		{
 			if (Settings->VillainLooks[i].Kind == Kind) { Choices.Add(i); }
 		}
 		// 0 = the usual body. (The First Nation has none of its own: always one of its warriors, when there are any.)
-		const int32 Roll = FMath::RandRange(bNation && Choices.Num() > 0 ? 1 : 0, Choices.Num());
+		const int32 Roll = FMath::RandRange((bNation || bGhost) && Choices.Num() > 0 ? 1 : 0, Choices.Num());
 		VillainLook = VillainLookOverride == -2 ? (Roll > 0 ? Choices[Roll - 1] : -1) : Choices.Contains(VillainLookOverride) ? VillainLookOverride : -1;
 		if (VillainLook >= 0 && Settings->VillainLooks[VillainLook].Visual.Mesh.LoadSynchronous())
 		{

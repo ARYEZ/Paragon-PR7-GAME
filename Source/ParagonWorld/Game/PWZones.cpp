@@ -85,8 +85,9 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 				{ TEXT("THE DYERS' STEPS"), TEXT("THE GRAIN COURT"), TEXT("THE WELL OF KITES"), TEXT("THE POTTERS' ROW") }, { TEXT("Scrap"), TEXT("Gilt"), TEXT("Hollow"), TEXT("Scrap") }, TEXT("Scribe Neferu Kal") },
 			{ TEXT("Ushemra"), TEXT("The Temples of Kemet"), TEXT("/Game/Egyptian_Temple_kit/Levels/L_Egyptian_temple"), TEXT("/Game/Egyptian_Temple_kit"), TEXT("PlatformTemple"), 12, 32,
 				{ TEXT("THE HALL OF PILLARS"), TEXT("THE JACKAL GATE"), TEXT("THE LAMP COURT"), TEXT("THE SEALED STAIR") }, { TEXT("Gilt"), TEXT("Hollow"), TEXT("Gilt"), TEXT("Hollow") }, TEXT("Keeper Amunet Sor") },
+			// (The Ghost Legion's district: every corner here is held by the company.)
 			{ TEXT("LumenRow"), TEXT("Neo Meridian"), TEXT("/Game/Cyberpunk_City/Level/L_Cyberpunk_city"), TEXT("/Game/Cyberpunk_City"), TEXT("PlatformNeon"), 15, 35,
-				{ TEXT("THE NOODLE ARCADE"), TEXT("THE SIGNAL MARKET"), TEXT("THE UNDERPASS"), TEXT("THE PAWN STACKS") }, { TEXT("Scrap"), TEXT("Gilt"), TEXT("Scrap"), TEXT("Hollow") }, TEXT("Fixer Juno Okabe") },
+				{ TEXT("THE NOODLE ARCADE"), TEXT("THE SIGNAL MARKET"), TEXT("THE UNDERPASS"), TEXT("THE PAWN STACKS") }, { TEXT("GhostLegion"), TEXT("GhostLegion"), TEXT("GhostLegion"), TEXT("GhostLegion") }, TEXT("Fixer Juno Okabe") },
 			{ TEXT("Aurelis"), TEXT("New Atlantis"), TEXT("/Game/Sci_Fi_city/Maps/L_showcase_map"), TEXT("/Game/Sci_Fi_city"), TEXT("PlatformSpire"), 20, 40,
 				{ TEXT("THE TRANSIT RING"), TEXT("THE CARGO TERRACE"), TEXT("THE GARDEN DECK"), TEXT("THE UNDERDECK") }, { TEXT("Gilt"), TEXT("Scrap"), TEXT("Hollow"), TEXT("Gilt") }, TEXT("Warden Sabine Okoro") },
 			// The First Nation's own country: red rock and sand, and every camp in it is theirs.
