@@ -358,6 +358,16 @@ void APWGameMode::ArchiveEnter(APWPlayerCharacter* Player)
 	APWHUD::ShowPlaceCard(this, TEXT("The Infinite Archive"), TEXT("Customs, aboard the Survey lander"));
 }
 
+void APWGameMode::ArchiveMove(APWPlayerCharacter* Player, const FVector& Feet, float Yaw, const FString& Title, const FString& Under)
+{
+	if (!Player || !GetArchive())
+	{
+		return;
+	}
+	MoveHero(Player, Feet, FRotator(0.f, Yaw, 0.f));
+	APWHUD::ShowPlaceCard(this, Title, Under);
+}
+
 void APWGameMode::ArchiveLeave(APWPlayerCharacter* Player)
 {
 	APWArchive* Story = GetArchive();

@@ -8650,7 +8650,7 @@ void UPWSelfTestSubsystem::AddArchiveSteps()
 		const APWArchive* Story = GM()->GetArchive();
 		const APWPlayerState* PS = Hero() ? Hero()->GetPlayerState<APWPlayerState>() : nullptr;
 		const FString* Saved = PS ? PS->GetStoryFacts().Find(TEXT("XEN.IA.node")) : nullptr;
-		Check((At() == TEXT("IA205") || At() == TEXT("IAEND")) && Story && Story->GetCommits() == 3 && Saved && *Saved == TEXT("IA205"), FString::Printf(TEXT("Peli answers, and the proof is saved as checkpoint CP2A (%s)"), *At()));
+		Check(At() == TEXT("IA205") && Story && Story->GetCommits() == 3 && Saved && *Saved == TEXT("IA205"), FString::Printf(TEXT("Peli answers, and the proof is saved as checkpoint CP2A (%s)"), *At()));
 		Shot(TEXT("A_7_reply"));
 	});
 	Add(TEXT("Archive: lift out"), 1.f, [this, Use]()
@@ -8693,6 +8693,126 @@ void UPWSelfTestSubsystem::AddArchiveSteps()
 		Story->GoTo(TEXT("IA202"));
 		Story->Fire(TEXT("use:Compare"));
 		Check(At() == TEXT("IA204") && Story->GetFact(TEXT("XEN.IA.response")) == TEXT("Guided") && Story->GetCovered() >= 0, FString::Printf(TEXT("Iri can show the two patterns instead (%s)"), *At()));
+	});
+	Add(TEXT("Archive: the dates"), 1.f, [this, Use, At, Look]()
+	{
+		// (The earlier steps threw the rooms away and came back; the story is put where a player would be.)
+		APWArchive* Story = GM() ? GM()->GetArchive() : nullptr;
+		if (!Story) { return; }
+		Story->GoTo(TEXT("IA102"));
+		Story->Fire(TEXT("use:Rail"));
+		Story->Fire(TEXT("use:Strap"));
+		Story->Fire(TEXT("use:Case"));
+		Story->Fire(TEXT("use:Bench"));
+		Story->GoTo(TEXT("IA205"));
+		const bool bOffered = Use(TEXT("Dates"));
+		Check(bOffered && At() == TEXT("IA206") && !Story->IsGateOpen(), FString::Printf(TEXT("the roof tiles can be read, and the gate ahead is shut (%s)"), *At()));
+		Look(FVector(17500.f, 600.f, 100.f), 0.f);
+	});
+	Add(TEXT("Archive: gallery picture"), 1.5f, [this]() { Shot(TEXT("A_8_gallery")); });
+	Add(TEXT("Archive: to the gate"), 1.f, [this]()
+	{
+		const APWArchive* Story = GM() ? GM()->GetArchive() : nullptr;
+		if (Story) { TeleportHero(Story->GetRoomPoint(FVector(20300.f, 0.f, 110.f))); }
+	});
+	Add(TEXT("Archive: surrender"), 8.f, [this, At]()
+	{
+		const APWArchive* Story = GM() ? GM()->GetArchive() : nullptr;
+		Check(At() == TEXT("IA208") && Story && Story->IsGateOpen() && !Story->GetCrew(), FString::Printf(TEXT("a hero who came by the bench finds the patrol's staffs down and the gate propped (%s)"), *At()));
+		Shot(TEXT("A_9_gate"));
+		if (Story) { TeleportHero(Story->GetRoomPoint(FVector(25060.f, 0.f, 110.f))); }
+	});
+	Add(TEXT("Archive: on the table"), 1.5f, [this, At]()
+	{
+		const APWArchive* Story = GM() ? GM()->GetArchive() : nullptr;
+		const APWPlayerState* PS = Hero() ? Hero()->GetPlayerState<APWPlayerState>() : nullptr;
+		const FString* Saved = PS ? PS->GetStoryFacts().Find(TEXT("XEN.IA.node")) : nullptr;
+		Check(At() == TEXT("IA210") && Saved && *Saved == TEXT("IA210"), FString::Printf(TEXT("stepping onto the Fold Table saves checkpoint CP2B before the crossing (%s)"), *At()));
+		Shot(TEXT("A_10_table"));
+	});
+	Add(TEXT("Archive: Lume"), 16.f, [this, At, Look]()
+	{
+		const APWArchive* Story = GM() ? GM()->GetArchive() : nullptr;
+		const FVector Corner = APWArchive::GetLumeCorner();
+		const FVector Local = Story && Hero() ? Story->GetActorTransform().InverseTransformPosition(Hero()->GetActorLocation()) - Corner : FVector::ZeroVector;
+		Check(At() == TEXT("IA301") && Story && Story->IsHeroInside() && Local.X > 0.f && Local.X < 1400.f && FMath::Abs(Local.Y) < 1100.f, FString::Printf(TEXT("the table carries the hero into the blue cup at Lume, the same size as ever (%s, %s)"), *At(), *Local.ToCompactString()));
+		Check(Story && Story->GetNumLumeWindows() == Story->GetNumLamps(), FString::Printf(TEXT("the rain case's %d windows are a house front here"), Story ? Story->GetNumLumeWindows() : 0));
+		Shot(TEXT("A_11_lume_cup"));
+		Look(Corner + FVector(6000.f, 900.f, 100.f), -90.f);
+	});
+	Add(TEXT("Archive: the street"), 13.f, [this, At]()
+	{
+		Check(At() == TEXT("IA304"), FString::Printf(TEXT("stepping onto the dry gutter brings Tavi and Peli's plan for the water (%s)"), *At()));
+		Shot(TEXT("A_12_lume_street"));
+	});
+	Add(TEXT("Archive: gates"), 1.5f, [this, Use, At]()
+	{
+		const bool bSteps = Use(TEXT("GateSteps"));
+		Check(bSteps && At() == TEXT("IA304"), TEXT("one gutter gate is not enough"));
+	});
+	Add(TEXT("Archive: roof gate"), 1.f, [this, Use, At]()
+	{
+		const bool bRoof = Use(TEXT("GateRoof"));
+		const APWArchive* Story = GM()->GetArchive();
+		const APWPlayerState* PS = Hero() ? Hero()->GetPlayerState<APWPlayerState>() : nullptr;
+		const FString* Saved = PS ? PS->GetStoryFacts().Find(TEXT("XEN.IA.node")) : nullptr;
+		Check(bRoof && At() == TEXT("IA305") && Saved && *Saved == TEXT("IA305"), FString::Printf(TEXT("both gates route the water, and CP3A is saved (%s)"), *At()));
+	});
+	Add(TEXT("Archive: petitions"), 1.f, [this, Use, At]()
+	{
+		const bool bRead = Use(TEXT("Petitions"));
+		Check(bRead && At() == TEXT("IA306"), FString::Printf(TEXT("reading the petitions leads to the meeting (%s)"), *At()));
+	});
+	Add(TEXT("Archive: the vote"), 1.5f, [this, Use, At]()
+	{
+		Shot(TEXT("A_13_plaza"));
+		const bool bKept = Use(TEXT("School"));
+		const APWArchive* Story = GM()->GetArchive();
+		Check(bKept && At() == TEXT("IA308") && Story && Story->GetFact(TEXT("XEN.IA.record")) == TEXT("School"), FString::Printf(TEXT("the roll can be kept with the teacher (%s)"), *At()));
+		if (Story) { TeleportHero(Story->GetRoomPoint(APWArchive::GetLumeCorner() + FVector(14600.f, 0.f, 110.f))); }
+	});
+	Add(TEXT("Archive: the lever"), 3.f, [this, At]()
+	{
+		const APWArchive* Story = GM()->GetArchive();
+		Check(At() == TEXT("IA309") && Story && Story->GetCrew() && Story->GetCrew()->GetMembers().Num() > 0, FString::Printf(TEXT("a crew comes for the lever monument (%s, %d strong)"), *At(), Story && Story->GetCrew() ? Story->GetCrew()->GetMembers().Num() : 0));
+		Shot(TEXT("A_14_lever"));
+	});
+	Add(TEXT("Archive: anchors"), 1.5f, [this, Use, At]()
+	{
+		const bool bOne = Use(TEXT("AnchorOne"));
+		const bool bStill = At() == TEXT("IA309");
+		const bool bTwo = Use(TEXT("AnchorTwo"));
+		const APWPlayerState* PS = Hero() ? Hero()->GetPlayerState<APWPlayerState>() : nullptr;
+		const FString* Saved = PS ? PS->GetStoryFacts().Find(TEXT("XEN.IA.node")) : nullptr;
+		const FString* Record = PS ? PS->GetStoryFacts().Find(TEXT("XEN.IA.record")) : nullptr;
+		Check(bOne && bStill && bTwo && At() == TEXT("IA310") && Saved && *Saved == TEXT("IA310") && Record && *Record == TEXT("School"),
+			FString::Printf(TEXT("both anchors pulled frees the lever with nobody beaten, and CP3B saves the vote (%s)"), *At()));
+	});
+	Add(TEXT("Archive: back through the cup"), 2.f, [this, Use, At]()
+	{
+		const bool bCup = Use(TEXT("Cup"));
+		const APWArchive* Story = GM()->GetArchive();
+		const FVector Local = Story && Hero() ? Story->GetActorTransform().InverseTransformPosition(Hero()->GetActorLocation()) : FVector::ZeroVector;
+		Check(bCup && At() == TEXT("IAEND") && FMath::Abs(Local.X - 24760.f) < 400.f && FMath::Abs(Local.Y) < 400.f, FString::Printf(TEXT("the cup puts the hero back on the Fold Table in the gallery (%s, %s)"), *At(), *Local.ToCompactString()));
+	});
+	Add(TEXT("Archive: the register way at the gate"), 1.f, [this, At]()
+	{
+		APWArchive* Story = GM() ? GM()->GetArchive() : nullptr;
+		if (!Story) { return; }
+		Story->GoTo(TEXT("IA102"));
+		Story->Fire(TEXT("use:Rail"));
+		Story->Fire(TEXT("use:Strap"));
+		Story->Fire(TEXT("use:Case"));
+		Story->Fire(TEXT("use:Register"));
+		Story->GoTo(TEXT("IA207"));
+		Story->Fire(TEXT("auto"));
+		Check(At() == TEXT("IA209") && !Story->IsGateOpen() && Story->GetCrew(), FString::Printf(TEXT("a hero who came by the register finds the lane shut and a patrol at it (%s)"), *At()));
+		Story->Fire(TEXT("use:PostOne"));
+		Story->Fire(TEXT("use:PostTwo"));
+		Check(At() == TEXT("IA209") && Story->IsGateOpen(), TEXT("pulling both corner posts opens it without a fight"));
+		Story->GoTo(TEXT("IA306"));
+		Story->Fire(TEXT("use:Totals"));
+		Check(At() == TEXT("IA307") && Story->GetFact(TEXT("XEN.IA.record")) == TEXT("Totals"), FString::Printf(TEXT("or the totals can be posted at the gallery (%s)"), *At()));
 	});
 }
 

@@ -73,6 +73,10 @@ public:
 	/** Which windows of the rain case are dark at this moment of its sweep, as a row of 0s and 1s. */
 	FString GetReply(float AtTime) const;
 	int32 GetCommits() const { return Commits; }
+	bool IsGateOpen() const { return bGateOpen; }
+	int32 GetNumLumeWindows() const { return LumeWindows.Num(); }
+	/** Where Lume's corner is, in the Archive's own measure: the town is a second room beside the gallery. */
+	static FVector GetLumeCorner();
 	int32 GetNumOutdoorsHidden() const { return bOutdoorsHidden ? Outdoors.Num() : 0; }
 	const APWEnemySpawnGroup* GetCrew() const { return Crew.Get(); }
 	FVector GetRoomPoint(const FVector& Local) const { return GetActorTransform().TransformPosition(Local); }
@@ -82,6 +86,12 @@ protected:
 
 	void BuildCustoms();
 	void BuildGalleryBend();
+	void BuildGalleryDeep();
+	void BuildLume();
+	void ApplyGate();
+	/** Moves the hero within the Archive, with a card that says where they now are. */
+	void Carry(const FVector& Local, float Yaw, const TCHAR* Title, const TCHAR* Under);
+	void PlaceForNode();
 	UStaticMeshComponent* AddPiece(const TCHAR* Path, const FVector& Where, float Yaw, float Scale);
 	UStaticMeshComponent* Glow(const FVector& Centre, const FVector& Size, const FLinearColor& Colour);
 	void AddLamp(const FVector& Where, const FLinearColor& Colour, float Strength, float Reach, bool bShadows);
@@ -131,6 +141,11 @@ protected:
 	float CradleX = 0.f;
 	bool bCradleRuns = false;
 	bool bHingeLeft = false, bHingeRight = false, bPanOne = false, bPanTwo = false;
+	/** The dispatch gate of the gallery, and the things with two halves further in. */
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Gate;
+	bool bGateOpen = false, bPostOne = false, bPostTwo = false, bGateSteps = false, bGateRoof = false, bAnchorOne = false, bAnchorTwo = false;
+	/** The same windows as the rain case's, at full size in Lume. They go dark together. */
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> LumeWindows;
 
 	/** The rain case's windows, three rows of eight, and which one the hero has covered (-1: none). */
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Windows;

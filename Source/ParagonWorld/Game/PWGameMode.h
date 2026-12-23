@@ -163,6 +163,8 @@ public:
 	bool IsAtArchiveQuay(const AActor* Who) const;
 	void ArchiveEnter(APWPlayerCharacter* Player);
 	void ArchiveLeave(APWPlayerCharacter* Player);
+	/** From one room of the Archive to another (the Fold Table). */
+	void ArchiveMove(APWPlayerCharacter* Player, const FVector& Feet, float Yaw, const FString& Title, const FString& Under);
 	const TArray<TWeakObjectPtr<APWEnemySpawnGroup>>& GetInteriorGroups() const { return InteriorGroups; }
 	APWContactNPC* GetBreachContact() const { return BreachContact.Get(); }
 	int32 GetDoorJobsDone() const { return DoorJobsDone; }

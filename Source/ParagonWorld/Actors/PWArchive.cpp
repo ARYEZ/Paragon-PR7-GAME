@@ -82,10 +82,53 @@ namespace
 				{ { TEXT("Iri"), TEXT("The second row lost a kitchen. Here. They put it back in the row above.") }, { TEXT("You"), TEXT("Somebody's keeping count.") } },
 				{ { TEXT("auto"), TEXT("IA205"), nullptr, nullptr } } },
 			{ TEXT("IA205"), TEXT("Answer the household behind the glass"),
-				{ { TEXT("Peli"), TEXT("Whoever you are, could you move your elbow?") }, { TEXT("You"), TEXT("Sorry.") }, { TEXT("Peli"), TEXT("That's better. That's the first bit of sky we've had since lunch.") },
-				  { TEXT("Iri"), TEXT("Peli? It's Iri. I brought a witness.") } },
-				{ { TEXT("auto"), TEXT("IAEND"), nullptr, nullptr } } },
-			{ TEXT("IAEND"), TEXT("The gallery beyond is still being built. Take a lift back to the quay"), { }, { { TEXT("use:Shutter"), nullptr, nullptr, nullptr } } },
+				{ { TEXT("Peli"), TEXT("Whoever you are, could you move your elbow?") }, { TEXT("You"), TEXT("Sorry.") }, { TEXT("Peli"), TEXT("That's better. That's the first bit of sky we've had since lunch.") }, { TEXT("Iri"), TEXT("Peli? It's Iri. I brought a witness.") } },
+				{ { TEXT("use:Dates"), TEXT("IA206"), nullptr, nullptr }, { TEXT("at:Gate"), TEXT("IA207"), nullptr, nullptr } } },
+			{ TEXT("IA206"), TEXT("Follow the blue cuff along the floor to the dispatch gate"),
+				{ { TEXT("You"), TEXT("You've been doing this for eight hundred years?") }, { TEXT("Peli"), TEXT("I've been doing it for nine. Before that it was my wife.") }, { TEXT("Peli"), TEXT("She kept telling me I was coming in early on the piano.") } },
+				{ { TEXT("at:Gate"), TEXT("IA207"), nullptr, nullptr } } },
+			{ TEXT("IA207"), TEXT("Reach the dispatch gate"),
+				{ { TEXT("Iri"), TEXT("They've come for the letters. Leave the cases where they are.") } },
+				{ { TEXT("auto"), nullptr, nullptr, nullptr } } },
+			{ TEXT("IA208"), TEXT("The patrol has put its staffs down. Walk under the propped gate to the Fold Table"),
+				{ { TEXT("Iri"), TEXT("Read the lining. All the way to the hem.") }, { TEXT("Bo"), TEXT("[Radio] That's two more people asking for a pen.") } },
+				{ { TEXT("at:Table"), TEXT("IA210"), nullptr, nullptr } } },
+			{ TEXT("IA209"), TEXT("Reopen the public lane: pull both corner posts, or beat the patrol"),
+				{ { TEXT("You"), TEXT("My pass says I can go through.") }, { TEXT("Iri"), TEXT("It does. Put it where the door can read it.") } },
+				{ { TEXT("use:PostOne"), nullptr, nullptr, nullptr }, { TEXT("use:PostTwo"), nullptr, nullptr, nullptr }, { TEXT("clear:Gate"), nullptr, nullptr, nullptr }, { TEXT("at:Table"), TEXT("IA210"), nullptr, nullptr } } },
+			{ TEXT("IA210"), TEXT("Hold still on the Fold Table"),
+				{ { TEXT("Evi"), TEXT("That line just went underneath you.") }, { TEXT("Kett An"), TEXT("[Intercom] Hold still. Your street has been listed as occupied.") }, { TEXT("You"), TEXT("That's my foot you've listed.") } },
+				{ { TEXT("auto"), nullptr, nullptr, nullptr } } },
+			{ TEXT("IA301"), TEXT("Leave the blue cup and step onto the dry gutter"),
+				{ { TEXT("Tavi"), TEXT("Stop there. You've brought a wave with you.") }, { TEXT("You"), TEXT("Where?") }, { TEXT("Tavi"), TEXT("Look at your shoes.") } },
+				{ { TEXT("at:Gutter"), TEXT("IA302"), nullptr, nullptr } } },
+			{ TEXT("IA302"), TEXT("Divert the wash"),
+				{ { TEXT("Peli"), TEXT("A drop comes off that rim every half minute. Big one today.") }, { TEXT("Tavi"), TEXT("Get it into the cistern. We can use that.") } },
+				{ { TEXT("auto"), TEXT("IA304"), nullptr, nullptr } } },
+			{ TEXT("IA304"), TEXT("Open the two gutters: one gate at the steps, one on the roof landing"),
+				{ { TEXT("Peli"), TEXT("I've got this side. You can let go.") }, { TEXT("You"), TEXT("You sure?") }, { TEXT("Peli"), TEXT("Yes. It's my good foot.") } },
+				{ { TEXT("use:GateSteps"), nullptr, nullptr, nullptr }, { TEXT("use:GateRoof"), nullptr, nullptr, nullptr }, { TEXT("water"), TEXT("IA305"), nullptr, nullptr } } },
+			{ TEXT("IA305"), TEXT("Read the petitions on the plaza boards"),
+				{ { TEXT("You"), TEXT("I thought you wanted to get out.") }, { TEXT("Tavi"), TEXT("My father did. He built the signal. See that chair across the window?") }, { TEXT("Tavi"), TEXT("I know which window is ours. My father always left one chair in the way.") }, { TEXT("You"), TEXT("What do you want?") }, { TEXT("Tavi"), TEXT("A door I can open. I've got a class at four.") } },
+				{ { TEXT("use:Petitions"), TEXT("IA306"), nullptr, nullptr } } },
+			{ TEXT("IA306"), TEXT("The meeting has voted. Choose how its record is kept"),
+				{ { TEXT("Tavi"), TEXT("Twenty-eight households staying. One passenger ready to go. Anybody need me to count it again?") }, { TEXT("Peli"), TEXT("I'd like my address left out of the bright bit.") }, { TEXT("You"), TEXT("Who gets to read the list?") } },
+				{ { TEXT("use:Totals"), TEXT("IA307"), TEXT("record"), TEXT("Totals") }, { TEXT("use:School"), TEXT("IA308"), TEXT("record"), TEXT("School") } } },
+			{ TEXT("IA307"), TEXT("The count hangs outside. Go on to the lever monument"),
+				{ { TEXT("Peli"), TEXT("There. My kitchen's a kitchen again.") }, { TEXT("Tavi"), TEXT("Could you put the hours underneath? People come during arithmetic.") } },
+				{ { TEXT("at:Lever"), TEXT("IA309"), nullptr, nullptr } } },
+			{ TEXT("IA308"), TEXT("The roll stays with the teacher. Go on to the lever monument"),
+				{ { TEXT("Tavi"), TEXT("I haven't got a safe.") }, { TEXT("You"), TEXT("Where do you keep the answers to the exams?") }, { TEXT("Tavi"), TEXT("That'll do.") } },
+				{ { TEXT("at:Lever"), TEXT("IA309"), nullptr, nullptr } } },
+			{ TEXT("IA309"), TEXT("Free the resident lever: pull both anchors with Peli, or see the crew off"),
+				{ { TEXT("Peli"), TEXT("You can't pull it from your side and mine.") }, { TEXT("You"), TEXT("Then you take the inside.") }, { TEXT("Peli"), TEXT("Been waiting for you to get there.") } },
+				{ { TEXT("use:AnchorOne"), nullptr, nullptr, nullptr }, { TEXT("use:AnchorTwo"), nullptr, nullptr, nullptr }, { TEXT("anchors"), TEXT("IA310"), nullptr, nullptr }, { TEXT("clear:Sled"), TEXT("IA310"), nullptr, nullptr } } },
+			{ TEXT("IA310"), TEXT("Take the drawing back through the blue cup"),
+				{ { TEXT("Tavi"), TEXT("Bring the drawing back with all the mistakes marked.") }, { TEXT("You"), TEXT("Who made it?") }, { TEXT("Tavi"), TEXT("Last year's class. They'll want a grade.") } },
+				{ { TEXT("use:Cup"), nullptr, nullptr, nullptr } } },
+			{ TEXT("IAEND"), TEXT("The garden door beyond is still being built. Take a lift back to the quay"),
+				{ },
+				{ { TEXT("use:Shutter"), nullptr, nullptr, nullptr } } },
 		};
 		return All;
 	}
@@ -102,12 +145,17 @@ namespace
 	const int32 NumWindows = 24, ChairWindow = 13;
 	const float WindowStep = 0.3f, SweepLength = NumWindows * WindowStep + 2.4f;
 	const int32 ShutterWindow[] = { 9, 11, 18 };
+	// The gallery's dispatch gate and Fold Table, and the corner of the town of Lume (a second room, beside the gallery).
+	const float GateX = 20960.f, TableX = 25060.f;
+	const FVector LumeAt(0.f, 14000.f, 0.f);
 
 	const FLinearColor ArkChalk(0.62f, 0.6f, 0.55f), ArkRubber(0.03f, 0.03f, 0.035f), ArkWhite(0.9f, 0.9f, 0.86f), ArkViolet(0.25f, 0.1f, 0.4f);
 	const FLinearColor ArkSulfur(1.f, 0.85f, 0.45f), ArkStone(0.015f, 0.015f, 0.02f), ArkBrass(0.55f, 0.4f, 0.12f), ArkOrange(1.f, 0.48f, 0.1f);
 }
 
 int32 APWArchive::GetNumNodes() { return Script().Num(); }
+
+FVector APWArchive::GetLumeCorner() { return LumeAt; }
 
 int32 APWArchive::GetNumLines()
 {
@@ -208,12 +256,14 @@ void APWArchive::BuildBare()
 	Windows.Reset();
 	BuildCustoms();
 	BuildGalleryBend();
+	BuildGalleryDeep();
+	BuildLume();
 	const FTransform Here = GetActorTransform();
-	Bounds = FBox::BuildAABB(Here.TransformPosition(FVector(8050.f, 0.f, 2500.f)), FVector(8150.f, 3100.f, 2620.f));
+	Bounds = FBox::BuildAABB(Here.TransformPosition(FVector(13450.f, 8050.f, 3350.f)), FVector(13550.f, 12350.f, 3520.f));
 	Def.Entry = FVector(520.f, 0.f, 10.f);
 	Def.EntryYaw = 0.f;
 	Def.AreaSize = FVector::ZeroVector;
-	UE_LOG(LogParagonWorld, Display, TEXT("Archive: customs and the gallery bend built, %d things to use, %d people, %d windows"), Props.Num(), People.Num(), Windows.Num());
+	UE_LOG(LogParagonWorld, Display, TEXT("Archive: customs, the gallery and Lume built, %d things to use, %d people, %d windows"), Props.Num(), People.Num(), Windows.Num());
 }
 
 void APWArchive::BuildCustoms()
@@ -332,21 +382,21 @@ void APWArchive::BuildGalleryBend()
 {
 	// The first 65 m of R2: black stone, thin brass, a pool of light at each case. Beyond the collar a wall hides the
 	// gallery for the first 14 m (the blind elbow); the way round it is on the right.
-	const float From = 9660.f, Long = 6500.f, Half = 3000.f, High = 5000.f, Mid = From + Long * 0.5f;
+	const float From = 9660.f, Long = 17200.f, Half = 4200.f, High = 6800.f, Mid = From + Long * 0.5f;
 	AddBlock(FVector(Mid, 0.f, -30.f), FVector(Long, Half * 2.f + 60.f, 60.f), ArkStone);
 	AddBlock(FVector(Mid, 0.f, High + 30.f), FVector(Long, Half * 2.f + 60.f, 60.f), ArkStone);
 	for (const float Side : { -1.f, 1.f })
 	{
 		AddBlock(FVector(Mid, Side * (Half + 30.f), High * 0.5f), FVector(Long, 60.f, High), ArkStone);
-		AddBlock(FVector(From + 60.f, Side * 2730.f, 1600.f), FVector(60.f, 620.f, 3200.f), ArkStone);
+		AddBlock(FVector(From + 60.f, Side * 3325.f, 1600.f), FVector(60.f, 1810.f, 3200.f), ArkStone);
 	}
-	AddBlock(FVector(From + 60.f, 0.f, 4130.f), FVector(60.f, Half * 2.f + 60.f, 1860.f), ArkStone);
+	AddBlock(FVector(From + 60.f, 0.f, (3200.f + High) * 0.5f), FVector(60.f, Half * 2.f + 60.f, High - 3200.f), ArkStone);
 	AddBlock(FVector(From + Long, 0.f, High * 0.5f), FVector(60.f, Half * 2.f + 60.f, High), ArkStone);
-	AddBlock(FVector(From + 1300.f, -650.f, High * 0.5f), FVector(60.f, 4700.f, High), ArkStone);
-	Glow(FVector(From + 1266.f, -650.f, 6.f), FVector(6.f, 4500.f, 6.f), ArkBrass * 0.5f);
+	AddBlock(FVector(From + 1300.f, -1250.f, High * 0.5f), FVector(60.f, 5900.f, High), ArkStone);
+	Glow(FVector(From + 1266.f, -1250.f, 6.f), FVector(6.f, 5700.f, 6.f), ArkBrass * 0.5f);
 	AddLamp(FVector(From + 650.f, 1900.f, 500.f), FLinearColor(1.f, 0.8f, 0.6f), 9000.f, 1800.f, false);
 	// The hall itself is dim so the cases glow, but not so dim the floor is lost.
-	for (int32 i = 0; i < 3; ++i) { AddLamp(FVector(From + 2300.f + i * 1500.f, 600.f, 2600.f), FLinearColor(0.75f, 0.8f, 1.f), 30000.f, 4200.f, false); }
+	for (int32 i = 0; i < 10; ++i) { AddLamp(FVector(From + 2300.f + i * 1500.f, 600.f, 2600.f), FLinearColor(0.75f, 0.8f, 1.f), 30000.f, 4200.f, false); }
 	// The same chipped clamp, seen from this side.
 	Glow(FVector(From + 96.f, 460.f, 300.f), FVector(6.f, 40.f, 40.f), ArkViolet);
 	AddBlock(FVector(11400.f, 2600.f, 6.f), FVector(360.f, 360.f, 12.f), ArkWhite * 0.5f);
@@ -395,16 +445,205 @@ void APWArchive::BuildGalleryBend()
 	static const FLinearColor Dusk[] = { FLinearColor(1.f, 0.42f, 0.12f), FLinearColor(1.f, 0.2f, 0.3f), FLinearColor(0.9f, 0.6f, 0.2f), FLinearColor(0.6f, 0.25f, 0.7f), FLinearColor(1.f, 0.75f, 0.4f) };
 	for (int32 Tier = 0; Tier < 7; ++Tier)
 	{
-		for (int32 i = 0; i < 11; ++i)
+		for (int32 i = 0; i < 15; ++i)
 		{
-			Glow(FVector(From + Long - 36.f, -2650.f + i * 530.f, 420.f + Tier * 600.f), FVector(6.f, 300.f - Tier * 22.f, 190.f - Tier * 14.f), Dusk[(Tier * 3 + i) % 5] * (0.55f - Tier * 0.05f));
+			Glow(FVector(From + Long - 36.f, -3710.f + i * 530.f, 420.f + Tier * 600.f), FVector(6.f, 300.f - Tier * 22.f, 190.f - Tier * 14.f), Dusk[(Tier * 3 + i) % 5] * (0.55f - Tier * 0.05f));
 		}
-		for (int32 i = 0; i < 8; ++i)
+		for (int32 i = 0; i < 26; ++i)
 		{
 			Glow(FVector(11500.f + i * 560.f, -Half + 6.f, 900.f + Tier * 560.f), FVector(300.f - Tier * 22.f, 6.f, 190.f - Tier * 14.f), Dusk[(Tier + i * 2) % 5] * (0.5f - Tier * 0.05f));
 		}
 	}
 	AddPerson(TEXT("Iri "), FVector(CaseX - 620.f, RailY + 160.f, 0.f), -90.f, 7);
+}
+
+void APWArchive::BuildGalleryDeep()
+{
+	// The rest of R2: more cases along the rail, the dispatch gate at 113 m and the Fold Table beyond it.
+	const float From = 9660.f, Half = 4200.f, High = 6800.f, RailY = -1300.f, CaseY = -1900.f;
+	static const FLinearColor Worlds[] = { FLinearColor(0.2f, 0.9f, 0.5f), FLinearColor(0.9f, 0.8f, 0.3f), FLinearColor(0.5f, 0.3f, 1.f), FLinearColor(1.f, 0.5f, 0.6f) };
+	AddBlock(FVector(18650.f, RailY, 106.f), FVector(4400.f, 10.f, 10.f), ArkBrass);
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const float X = 16700.f + i * 1150.f;
+		AddBlock(FVector(X, CaseY, 45.f), FVector(270.f, 270.f, 90.f), ArkStone * 3.f);
+		Glow(FVector(X, CaseY, 150.f), FVector(240.f, 240.f, 110.f), Worlds[i] * 0.45f);
+		AddLamp(FVector(X, RailY + 100.f, 400.f), Worlds[i], 5000.f, 1100.f, false);
+		// And a row of taller cases across the aisle, so the hall is not one-sided.
+		AddBlock(FVector(X - 500.f, 2600.f, 60.f), FVector(420.f, 420.f, 120.f), ArkStone * 3.f);
+		Glow(FVector(X - 500.f, 2600.f, 330.f), FVector(380.f, 380.f, 400.f), Worlds[3 - i] * 0.3f);
+	}
+	// The blue cuff: a line in the floor from the rain case to the gate.
+	Glow(FVector((12800.f + GateX) * 0.5f, RailY + 420.f, 4.f), FVector(GateX - 12800.f, 10.f, 4.f), FLinearColor(0.15f, 0.4f, 1.f));
+	AddProp(TEXT("Dates"), TEXT("use:Dates"), TEXT("[E] Read the dates on the brass roof tiles"), FVector(12800.f, RailY + 60.f, 0.f));
+
+	// The dispatch gate.
+	for (const float Side : { -1.f, 1.f })
+	{
+		AddBlock(FVector(GateX, Side * (400.f + (Half - 400.f) * 0.5f), High * 0.5f), FVector(60.f, Half - 400.f, High), ArkStone);
+		AddBlock(FVector(GateX - 60.f, Side * 430.f, 310.f), FVector(60.f, 60.f, 620.f), ArkBrass);
+	}
+	AddBlock(FVector(GateX, 0.f, (620.f + High) * 0.5f), FVector(60.f, 800.f, High - 620.f), ArkStone);
+	Gate = AddBlock(FVector(GateX, 0.f, 310.f), FVector(40.f, 800.f, 620.f), ArkBrass * 0.4f);
+	AddLamp(FVector(GateX - 500.f, 0.f, 700.f), FLinearColor(1.f, 0.85f, 0.6f), 12000.f, 1800.f, false);
+	AddProp(TEXT("PostOne"), TEXT("use:PostOne"), TEXT("[E] Pull the left corner post"), FVector(GateX - 300.f, -700.f, 0.f));
+	AddProp(TEXT("PostTwo"), TEXT("use:PostTwo"), TEXT("[E] Pull the right corner post"), FVector(GateX - 300.f, 700.f, 0.f));
+
+	// The Fold Table: a brass floor with a blue enamel cup closing round it. The chip in the rim is the one to remember.
+	const FLinearColor Enamel(0.05f, 0.18f, 0.6f);
+	AddBlock(FVector(TableX, 0.f, 8.f), FVector(1400.f, 1400.f, 16.f), ArkBrass * 0.7f);
+	Glow(FVector(TableX, 0.f, 18.f), FVector(1000.f, 6.f, 4.f), ArkSulfur);
+	AddBlock(FVector(TableX + 730.f, 0.f, 200.f), FVector(60.f, 1500.f, 400.f), Enamel);
+	for (const float Side : { -1.f, 1.f }) { AddBlock(FVector(TableX + 200.f, Side * 730.f, 200.f), FVector(1100.f, 60.f, 400.f), Enamel); }
+	AddBlock(FVector(TableX - 320.f, -730.f, 380.f), FVector(70.f, 64.f, 70.f), ArkWhite);
+	AddLamp(FVector(TableX, 0.f, 900.f), FLinearColor(0.6f, 0.75f, 1.f), 16000.f, 2400.f, false);
+	AddPerson(TEXT("Evi "), FVector(TableX - 1100.f, 500.f, 0.f), 0.f, 1);
+	AddBlock(FVector(TableX - 1100.f, 300.f, 45.f), FVector(200.f, 90.f, 60.f), ArkWhite);
+	AddProp(TEXT("LiftTable"), TEXT("use:Lift"), TEXT("[E] Take the freight lift back down to the quay"), FVector(TableX - 1500.f, -1500.f, 0.f), true);
+	AddBlock(FVector(TableX - 1500.f, -1500.f, 6.f), FVector(360.f, 360.f, 12.f), ArkWhite * 0.5f);
+}
+
+void APWArchive::BuildLume()
+{
+	// R3: the town from the rain case, at the hero's own size. Nothing is shrunk: this is a second, larger room, and
+	// what was a 2.4 m exhibit is three streets here. The same window wall, the same chair, the same chipped cup.
+	const FVector O = LumeAt;
+	const float Long = 18800.f, Half = 6300.f, High = 5400.f;
+	const FLinearColor Canvas(0.09f, 0.08f, 0.07f), Rust(0.25f, 0.08f, 0.03f), Enamel(0.05f, 0.18f, 0.6f), Glass(0.02f, 0.025f, 0.035f);
+	AddBlock(O + FVector(Long * 0.5f, 0.f, -30.f), FVector(Long, Half * 2.f + 60.f, 60.f), Canvas);
+	AddBlock(O + FVector(Long * 0.5f, 0.f, High + 30.f), FVector(Long, Half * 2.f + 60.f, 60.f), Glass);
+	for (const float Side : { -1.f, 1.f }) { AddBlock(O + FVector(Long * 0.5f, Side * (Half + 30.f), High * 0.5f), FVector(Long, 60.f, High), Glass); }
+	AddBlock(O + FVector(-30.f, 0.f, High * 0.5f), FVector(60.f, Half * 2.f + 60.f, High), Glass);
+	AddBlock(O + FVector(Long + 30.f, 0.f, High * 0.5f), FVector(60.f, Half * 2.f + 60.f, High), Glass);
+	// Overhead, what the gallery is from down here: the cold light on the glass, the brass rail as wide as a street,
+	// and the shadow of a hand.
+	Glow(O + FVector(Long * 0.5f, 0.f, High - 30.f), FVector(Long * 0.9f, Half * 1.6f, 6.f), FLinearColor(0.25f, 0.4f, 0.7f) * 0.12f);
+	AddBlock(O + FVector(Long * 0.5f, Half - 900.f, High - 520.f), FVector(Long, 300.f, 300.f), ArkBrass)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	AddBlock(O + FVector(6000.f, 2600.f, High - 760.f), FVector(2600.f, 1700.f, 260.f), FLinearColor(0.01f, 0.01f, 0.012f))->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	for (int32 i = 0; i < 9; ++i) { AddLamp(O + FVector(1400.f + i * 2050.f, (i % 2 ? 1500.f : -1200.f), 2600.f), FLinearColor(1.f, 0.88f, 0.7f), 150000.f, 6000.f, i % 3 == 1); }
+
+	// Arrival: the blue cup, open towards the town, with its chip; the pad; a teaspoon across the skyline; a thread for a handrail.
+	AddBlock(O + FVector(60.f, 0.f, 1500.f), FVector(120.f, 2400.f, 3000.f), Enamel);
+	for (const float Side : { -1.f, 1.f }) { AddBlock(O + FVector(700.f, Side * 1200.f, 1500.f), FVector(1400.f, 120.f, 3000.f), Enamel); }
+	AddBlock(O + FVector(1380.f, -1200.f, 2880.f), FVector(180.f, 130.f, 260.f), ArkWhite);
+	AddBlock(O + FVector(600.f, 0.f, 6.f), FVector(800.f, 800.f, 12.f), ArkWhite * 0.5f);
+	AddLamp(O + FVector(700.f, 0.f, 900.f), FLinearColor(0.6f, 0.75f, 1.f), 14000.f, 2400.f, false);
+	if (UStaticMeshComponent* Spoon = AddBlock(O + FVector(3400.f, -4200.f, 1500.f), FVector(5200.f, 700.f, 120.f), FLinearColor(0.5f, 0.5f, 0.52f)))
+	{
+		Spoon->SetRelativeRotation(FRotator(16.f, 24.f, 0.f));
+		Spoon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	AddBlock(O + FVector(2700.f, 1500.f, 110.f), FVector(3000.f, 14.f, 14.f), ArkWhite)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	AddProp(TEXT("Cup"), TEXT("use:Cup"), TEXT("[E] Step back into the blue cup"), O + FVector(600.f, 0.f, 0.f));
+	AddProp(TEXT("LiftLume"), TEXT("use:Lift"), TEXT("[E] Call the lift back to the quay"), O + FVector(600.f, 800.f, 0.f), true);
+
+	// The gutter and its two gates. The second is up a pair of steps, on the roof landing.
+	AddBlock(O + FVector(1800.f, 0.f, 2.f), FVector(300.f, Half * 2.f - 400.f, 4.f), ArkRubber);
+	AddBlock(O + FVector(1500.f, 2900.f, 40.f), FVector(60.f, 1600.f, 80.f), ArkStone * 3.f);
+	AddBlock(O + FVector(2600.f, -1500.f, 60.f), FVector(30.f, 400.f, 120.f), Rust);
+	AddProp(TEXT("GateSteps"), TEXT("use:GateSteps"), TEXT("[E] Turn the gate at the steps"), O + FVector(2600.f, -1200.f, 0.f));
+	AddBlock(O + FVector(2940.f, -2600.f, 22.f), FVector(160.f, 900.f, 44.f), ArkChalk * 0.5f);
+	AddBlock(O + FVector(3100.f, -2600.f, 44.f), FVector(160.f, 900.f, 88.f), ArkChalk * 0.5f);
+	AddBlock(O + FVector(3630.f, -2600.f, 66.f), FVector(900.f, 900.f, 132.f), ArkChalk * 0.5f);
+	AddBlock(O + FVector(3900.f, -2600.f, 190.f), FVector(30.f, 400.f, 120.f), Rust);
+	AddProp(TEXT("GateRoof"), TEXT("use:GateRoof"), TEXT("[E] Turn the gate on the roof landing"), O + FVector(3630.f, -2600.f, 132.f));
+	AddPerson(TEXT("Tavi"), O + FVector(1500.f, -500.f, 0.f), 180.f, 5);
+	AddPerson(TEXT("Peli"), O + FVector(2600.f, -900.f, 0.f), 180.f, 2);
+
+	// Laundry street: the window wall of the rain case, as tall as a house front, under the same three rooflines.
+	const float WallX = 6000.f, WallY = -3200.f;
+	AddBlock(O + FVector(WallX, WallY, 1750.f), FVector(5900.f, 250.f, 3500.f), FLinearColor(0.1f, 0.07f, 0.05f));
+	AddBlock(O + FVector(WallX - 1900.f, WallY - 900.f, 3500.f + 550.f), FVector(1750.f, 2000.f, 1100.f), FLinearColor(0.16f, 0.07f, 0.04f));
+	AddBlock(O + FVector(WallX, WallY - 900.f, 3500.f + 900.f), FVector(1750.f, 2000.f, 1800.f), FLinearColor(0.12f, 0.08f, 0.06f));
+	AddBlock(O + FVector(WallX + 1900.f, WallY - 900.f, 3500.f + 400.f), FVector(1750.f, 2000.f, 800.f), FLinearColor(0.16f, 0.07f, 0.04f));
+	for (int32 Row = 0; Row < 3; ++Row)
+	{
+		for (int32 Column = 0; Column < 8; ++Column)
+		{
+			LumeWindows.Add(Glow(O + FVector(WallX - 2450.f + Column * 700.f, WallY + 130.f, 2900.f - Row * 1000.f), FVector(400.f, 20.f, 600.f), FLinearColor(1.f, 0.72f, 0.36f) * 1.2f));
+		}
+	}
+	AddBlock(O + FVector(WallX - 2450.f + (ChairWindow % 8) * 700.f, WallY + 150.f, 2900.f - (ChairWindow / 8) * 1000.f - 120.f), FVector(200.f, 30.f, 300.f), FLinearColor(0.02f, 0.02f, 0.02f))->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	static const FLinearColor Cloth[] = { FLinearColor(0.7f, 0.2f, 0.15f), FLinearColor(0.8f, 0.7f, 0.5f), FLinearColor(0.2f, 0.35f, 0.6f), FLinearColor(0.75f, 0.75f, 0.7f), FLinearColor(0.6f, 0.45f, 0.1f) };
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const float X = 4300.f + i * 900.f;
+		AddBlock(O + FVector(X, -700.f, 620.f), FVector(12.f, 4800.f, 12.f), ArkWhite)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		for (int32 j = 0; j < 5; ++j)
+		{
+			AddBlock(O + FVector(X, -2600.f + j * 900.f, 520.f), FVector(8.f, 420.f + ((i + j) % 3) * 110.f, 190.f), Cloth[(i * 2 + j) % 5])->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
+	}
+
+	// Staple arches, and mineral flakes the size of umbrellas where the salt has bloomed.
+	for (const float X : { 9500.f, 13500.f, 17200.f })
+	{
+		for (const float Side : { -1.f, 1.f }) { AddBlock(O + FVector(X, Side * 2300.f, 1300.f), FVector(170.f, 170.f, 2600.f), Rust); }
+		AddBlock(O + FVector(X, 0.f, 2600.f + 85.f), FVector(170.f, 4770.f, 170.f), Rust);
+	}
+	FRandomStream Salt(7);
+	for (int32 i = 0; i < 16; ++i)
+	{
+		if (UStaticMeshComponent* Flake = AddBlock(O + FVector(Salt.FRandRange(2500.f, 18000.f), (i % 2 ? 1.f : -1.f) * Salt.FRandRange(3600.f, 5800.f), Salt.FRandRange(20.f, 60.f)),
+			FVector(Salt.FRandRange(60.f, 130.f), Salt.FRandRange(60.f, 130.f), 6.f), FLinearColor(0.75f, 0.78f, 0.8f)))
+		{
+			Flake->SetRelativeRotation(FRotator(Salt.FRandRange(-25.f, 25.f), Salt.FRandRange(0.f, 360.f), Salt.FRandRange(-25.f, 25.f)));
+			Flake->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
+	}
+
+	// The classroom, on the right.
+	AddBlock(O + FVector(7800.f, 3900.f, 700.f), FVector(1800.f, 1400.f, 1400.f), FLinearColor(0.2f, 0.12f, 0.08f));
+	Glow(O + FVector(7800.f, 3190.f, 110.f), FVector(110.f, 8.f, 220.f), FLinearColor(1.f, 0.8f, 0.5f));
+	for (int32 i = 0; i < 3; ++i) { Glow(O + FVector(7200.f + i * 600.f, 3190.f, 800.f), FVector(260.f, 8.f, 300.f), FLinearColor(1.f, 0.8f, 0.5f) * 0.7f); }
+
+	// Petition plaza: three boards, and the two ways of keeping the vote.
+	AddBlock(O + FVector(11200.f, 0.f, 2.f), FVector(2600.f, 2600.f, 4.f), ArkChalk * 0.4f);
+	for (int32 i = 0; i < 3; ++i) { AddBlock(O + FVector(10500.f + i * 700.f, -900.f, 130.f), FVector(500.f, 30.f, 220.f), ArkWhite * 0.8f); }
+	AddLamp(O + FVector(11200.f, -400.f, 600.f), FLinearColor(1.f, 0.9f, 0.75f), 14000.f, 2200.f, false);
+	AddProp(TEXT("Petitions"), TEXT("use:Petitions"), TEXT("[E] Read the three petitions, then go in to the meeting"), O + FVector(11200.f, -650.f, 0.f));
+	AddBlock(O + FVector(10500.f, 900.f, 110.f), FVector(300.f, 30.f, 180.f), ArkSulfur * 0.6f);
+	AddProp(TEXT("Totals"), TEXT("use:Totals"), TEXT("[E] \"Post totals at the gallery.\" (The count is public; no names are shown)"), O + FVector(10500.f, 650.f, 0.f));
+	AddBlock(O + FVector(11900.f, 900.f, 70.f), FVector(160.f, 120.f, 40.f), FLinearColor(0.3f, 0.1f, 0.08f));
+	AddProp(TEXT("School"), TEXT("use:School"), TEXT("[E] \"Keep the roll with the teacher.\" (Visitors ring and wait to be asked in)"), O + FVector(11900.f, 650.f, 0.f));
+	AddPerson(TEXT("Tavi "), O + FVector(11200.f, 300.f, 0.f), 180.f, 5);
+
+	// The lever monument: the town's own end of the release, held by a strap with nobody in it.
+	AddBlock(O + FVector(15500.f, 0.f, 150.f), FVector(900.f, 900.f, 300.f), ArkStone * 4.f);
+	if (UStaticMeshComponent* Lever = AddBlock(O + FVector(15500.f, 0.f, 1500.f), FVector(130.f, 130.f, 2500.f), ArkBrass)) { Lever->SetRelativeRotation(FRotator(18.f, 0.f, 0.f)); }
+	Glow(O + FVector(15500.f, 0.f, 520.f), FVector(60.f, 1500.f, 40.f), ArkSulfur);
+	for (const float Side : { -1.f, 1.f }) { AddBlock(O + FVector(15100.f, Side * 760.f, 40.f), FVector(120.f, 120.f, 80.f), Rust); }
+	AddLamp(O + FVector(15300.f, 0.f, 900.f), FLinearColor(1.f, 0.85f, 0.5f), 16000.f, 2600.f, false);
+	AddProp(TEXT("AnchorOne"), TEXT("use:AnchorOne"), TEXT("[E] Pull the left anchor with Peli"), O + FVector(14950.f, -760.f, 0.f));
+	AddProp(TEXT("AnchorTwo"), TEXT("use:AnchorTwo"), TEXT("[E] Pull the right anchor with Peli"), O + FVector(14950.f, 760.f, 0.f));
+	AddPerson(TEXT("Peli "), O + FVector(15900.f, 500.f, 0.f), 180.f, 2);
+}
+
+void APWArchive::ApplyGate()
+{
+	if (Gate)
+	{
+		Gate->SetVisibility(!bGateOpen);
+		Gate->SetCollisionEnabled(bGateOpen ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
+	}
+}
+
+void APWArchive::Carry(const FVector& Local, float Yaw, const TCHAR* Title, const TCHAR* Under)
+{
+	APWGameMode* GM = GetWorld()->GetAuthGameMode<APWGameMode>();
+	if (GM && Hero.IsValid())
+	{
+		GM->ArchiveMove(Hero.Get(), GetActorTransform().TransformPosition(Local + FVector(0.f, 0.f, 10.f)), Yaw, Title, Under);
+	}
+}
+
+void APWArchive::PlaceForNode()
+{
+	// A hero who comes back is put down where the story stands, not at the front door.
+	const FString Id = Node.ToString();
+	if (Id.StartsWith(TEXT("IA3"))) { Carry(LumeAt + FVector(600.f, 0.f, 0.f), 0.f, TEXT("Lume"), TEXT("The street from the rain case, at its own size")); }
+	else if (Id == TEXT("IA210") || Id == TEXT("IAEND")) { Carry(FVector(TableX - 900.f, 0.f, 0.f), 0.f, TEXT("The Infinite Archive"), TEXT("The Fold Table")); }
+	else if (Id.StartsWith(TEXT("IA2"))) { Carry(FVector(11400.f, 2300.f, 0.f), -90.f, TEXT("The Infinite Archive"), TEXT("The exhibition gallery")); }
 }
 
 void APWArchive::Board(APWPlayerCharacter* Player, const FVector& InQuay)
@@ -452,7 +691,9 @@ void APWArchive::EnterNode()
 	const FString Id = Node.ToString();
 	bCradleRuns = Id == TEXT("IA102");
 	// The collar opens with the stamped pass and stays open.
-	const bool bOpen = Id == TEXT("IA111") || Id.StartsWith(TEXT("IA2")) || Id == TEXT("IAEND");
+	const bool bOpen = Id == TEXT("IA111") || Id.StartsWith(TEXT("IA2")) || Id.StartsWith(TEXT("IA3")) || Id == TEXT("IAEND");
+	bGateOpen = Id == TEXT("IA208") || Id == TEXT("IA210") || Id.StartsWith(TEXT("IA3")) || Id == TEXT("IAEND");
+	ApplyGate();
 	if (Collar)
 	{
 		Collar->SetVisibility(!bOpen);
@@ -474,7 +715,30 @@ void APWArchive::EnterNode()
 	{
 		Covered = ShutterWindow[1];
 	}
-	if (Id == TEXT("IA106") || Id == TEXT("IA111") || Id == TEXT("IA205"))
+	else if (Id == TEXT("IA208"))
+	{
+		// They have surrendered: nobody is left standing guard anywhere behind the hero either.
+		if (Crew.IsValid()) { StandCrewDown(); Crew->Destroy(); }
+		Crew = nullptr;
+		CrewEvent = NAME_None;
+	}
+	else if (Id == TEXT("IA209"))
+	{
+		bPostOne = bPostTwo = false;
+		SpawnCrew(FVector(GateX - 700.f, 0.f, 0.f), TEXT("the dispatch gate"), 15, nullptr);
+		CrewEvent = TEXT("clear:Gate");
+	}
+	else if (Id == TEXT("IA304"))
+	{
+		bGateSteps = bGateRoof = false;
+	}
+	else if (Id == TEXT("IA309"))
+	{
+		bAnchorOne = bAnchorTwo = false;
+		SpawnCrew(LumeAt + FVector(14200.f, -1500.f, 0.f), TEXT("the lever monument"), 15, nullptr);
+		CrewEvent = TEXT("clear:Sled");
+	}
+	if (Id == TEXT("IA106") || Id == TEXT("IA111") || Id == TEXT("IA205") || Id == TEXT("IA210") || Id == TEXT("IA305") || Id == TEXT("IA310"))
 	{
 		Commit();
 	}
@@ -491,7 +755,9 @@ void APWArchive::RefreshProps()
 		FString Sent = Prop.Event.ToString();
 		if (Sent.StartsWith(TEXT("use:Shutter"))) { Sent = TEXT("use:Shutter"); }
 		for (int32 i = 0; Now && !bWanted && i < Now->Exits.Num(); ++i) { bWanted = Sent == Now->Exits[i].Event; }
-		if ((Prop.Id == TEXT("HingeLeft") && bHingeLeft) || (Prop.Id == TEXT("HingeRight") && bHingeRight) || (Prop.Id == TEXT("PanOne") && bPanOne) || (Prop.Id == TEXT("PanTwo") && bPanTwo)) { bWanted = false; }
+		if ((Prop.Id == TEXT("HingeLeft") && bHingeLeft) || (Prop.Id == TEXT("HingeRight") && bHingeRight) || (Prop.Id == TEXT("PanOne") && bPanOne) || (Prop.Id == TEXT("PanTwo") && bPanTwo)
+			|| (Prop.Id == TEXT("PostOne") && (bPostOne || bGateOpen)) || (Prop.Id == TEXT("PostTwo") && (bPostTwo || bGateOpen)) || (Prop.Id == TEXT("GateSteps") && bGateSteps) || (Prop.Id == TEXT("GateRoof") && bGateRoof)
+			|| (Prop.Id == TEXT("AnchorOne") && bAnchorOne) || (Prop.Id == TEXT("AnchorTwo") && bAnchorTwo)) { bWanted = false; }
 		Prop.bOn = bWanted;
 		if (Prop.Marker.IsValid()) { Prop.Marker->SetVisibility(bWanted); }
 	}
@@ -569,13 +835,48 @@ bool APWArchive::Fire(FName Event)
 			if (Sent == TEXT("use:HingeRight")) { bHingeRight = true; }
 			if (Sent == TEXT("use:PanOne")) { bPanOne = true; }
 			if (Sent == TEXT("use:PanTwo")) { bPanTwo = true; }
+			if (Sent == TEXT("use:PostOne")) { bPostOne = true; }
+			if (Sent == TEXT("use:PostTwo")) { bPostTwo = true; }
+			if (Sent == TEXT("use:GateSteps")) { bGateSteps = true; }
+			if (Sent == TEXT("use:GateRoof")) { bGateRoof = true; }
+			if (Sent == TEXT("use:AnchorOne")) { bAnchorOne = true; }
+			if (Sent == TEXT("use:AnchorTwo")) { bAnchorTwo = true; }
+			if (Node == TEXT("IA207") && Sent == TEXT("auto"))
+			{
+				// The way the hero came in decides what waits at the gate.
+				GoTo(GetFact(TEXT("XEN.IA.entry")) == TEXT("Bench") ? TEXT("IA208") : TEXT("IA209"));
+				return true;
+			}
+			if (Node == TEXT("IA209") && !bGateOpen && ((bPostOne && bPostTwo) || Sent == TEXT("clear:Gate")))
+			{
+				StandCrewDown();
+				CrewEvent = NAME_None;
+				bGateOpen = true;
+				ApplyGate();
+				Goal = TEXT("The lane is open. Step onto the Fold Table");
+			}
+			if (Node == TEXT("IA210") && Sent == TEXT("auto"))
+			{
+				// Nothing is shrunk: the hero is carried to the larger room, behind the closing lip of the cup.
+				Carry(LumeAt + FVector(600.f, 0.f, 0.f), 0.f, TEXT("Lume"), TEXT("The street from the rain case, at its own size"));
+				GoTo(TEXT("IA301"));
+				return true;
+			}
+			if (Node == TEXT("IA310") && Sent == TEXT("use:Cup"))
+			{
+				Carry(FVector(TableX - 300.f, 0.f, 0.f), 180.f, TEXT("The Infinite Archive"), TEXT("The Fold Table, the blue cup behind you"));
+				GoTo(TEXT("IAEND"));
+				return true;
+			}
 			RefreshProps();
 			if (bHingeLeft && bHingeRight && Node == TEXT("IA108")) { StandCrewDown(); return Fire(TEXT("hinges")); }
 			if (bPanOne && bPanTwo && Node == TEXT("IA110")) { StandCrewDown(); return Fire(TEXT("pans")); }
+			if (bGateSteps && bGateRoof && Node == TEXT("IA304")) { return Fire(TEXT("water")); }
+			if (bAnchorOne && bAnchorTwo && Node == TEXT("IA309")) { StandCrewDown(); return Fire(TEXT("anchors")); }
 			return true;
 		}
 		if (Exit.Fact) { Facts.Add(FName(*FString::Printf(TEXT("XEN.IA.%s"), Exit.Fact)), Exit.Value); }
-		if (Sent.StartsWith(TEXT("clear:")) || Sent == TEXT("hinges") || Sent == TEXT("pans")) { CrewEvent = NAME_None; }
+		if (Sent.StartsWith(TEXT("clear:")) || Sent == TEXT("hinges") || Sent == TEXT("pans") || Sent == TEXT("anchors")) { CrewEvent = NAME_None; }
 		Node = FName(Exit.To);
 		EnterNode();
 		return true;
@@ -644,6 +945,10 @@ void APWArchive::UpdateRainCase(float Now)
 	for (int32 i = 0; i < Windows.Num(); ++i)
 	{
 		if (Windows[i]) { Windows[i]->SetVisibility(!IsDark(i / 8, i % 8, Now)); }
+	}
+	for (int32 i = 0; i < LumeWindows.Num(); ++i)
+	{
+		if (LumeWindows[i]) { LumeWindows[i]->SetVisibility(!IsDark(i / 8, i % 8, Now)); }
 	}
 }
 
@@ -745,7 +1050,7 @@ void APWArchive::Tick(float DeltaSeconds)
 			bBoarding = false;
 			GM->ArchiveEnter(Hero.Get());
 			if (Node == TEXT("IA101")) { Fire(TEXT("arrive")); }
-			else { EnterNode(); }
+			else { EnterNode(); PlaceForNode(); }
 		}
 		return;
 	}
@@ -765,6 +1070,11 @@ void APWArchive::Tick(float DeltaSeconds)
 	}
 	if (Node == TEXT("IA111") && Local.X > 9800.f) { Fire(TEXT("cross")); return; }
 	if (Node == TEXT("IA201") && FVector::Dist2D(Local, FVector(12800.f, -1300.f, 0.f)) < 800.f) { Fire(TEXT("at:Rain")); return; }
+	if ((Node == TEXT("IA205") || Node == TEXT("IA206")) && Local.X > GateX - 1100.f && Local.Y < 7000.f) { Fire(TEXT("at:Gate")); return; }
+	if ((Node == TEXT("IA208") || Node == TEXT("IA209")) && bGateOpen && FVector::Dist2D(Local, FVector(TableX, 0.f, 0.f)) < 600.f) { Fire(TEXT("at:Table")); return; }
+	const FVector InLume = Local - LumeAt;
+	if (Node == TEXT("IA301") && InLume.X > 1500.f && InLume.Y > -6300.f) { Fire(TEXT("at:Gutter")); return; }
+	if ((Node == TEXT("IA307") || Node == TEXT("IA308")) && FVector::Dist2D(InLume, FVector(15500.f, 0.f, 0.f)) < 1700.f) { Fire(TEXT("at:Lever")); return; }
 	if (bLinesDone && LineTime > 1.2f) { if (Fire(TEXT("auto"))) { return; } }
 
 	if (!CrewEvent.IsNone())
