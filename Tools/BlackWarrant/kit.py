@@ -236,6 +236,7 @@ PAINTS = {
     'Steel': ((.150, .145, .152), (.55, .54, .55), .34, .9, .8, (.0007, 70)),         # plain grey steel: the drum
     'Plate': ((.120, .115, .120), (.60, .59, .60), .44, .85, 1.0, (.0010, 60)),       # a paler worn plate
     'Slotted': ((.102, .098, .103), (.46, .45, .46), .43, .85, 1.0, (.0011, 55)),     # and one between it and the body
+    'Frame': ((.090, .086, .092), (.44, .43, .44), .45, .8, 1.0, (.0011, 55)),       # a long gun's plain grey body, evenly worn
     'Matte': ((.043, .041, .044), (.24, .23, .24), .50, .45, .8, (.0012, 55)),       # a flat dark finish that shows no shine
     'Lacquer': ((.020, .018, .020), (.15, .14, .15), .26, .1, .7, (.0006, 60)),      # a black sheath
     'Cord': ((.42, .018, .13), (.62, .10, .26), .62, .0, .4, (.004, 30)),             # pink binding; it does not shine
@@ -252,7 +253,7 @@ PAINTS = {
 }
 
 
-CLOUDS = {'Lamp': 0, 'Arc': 0, 'Clear': .1, 'Keen': .06, 'Flat': .12, 'Lacquer': .1, 'Cord': .2, 'Core': 0, 'Edge': 0, 'Matte': .16, 'Steel': .14, 'Plate': .24, 'Slotted': .24, 'Brass': .2, 'Stock': .16, 'Mag': .22, 'Gun': .30, 'Mark': .1, 'Pink': 0}      # how patchy a paint is, when not .45
+CLOUDS = {'Frame': .13, 'Lamp': 0, 'Arc': 0, 'Clear': .1, 'Keen': .06, 'Flat': .12, 'Lacquer': .1, 'Cord': .2, 'Core': 0, 'Edge': 0, 'Matte': .16, 'Steel': .14, 'Plate': .24, 'Slotted': .24, 'Brass': .2, 'Stock': .16, 'Mag': .22, 'Gun': .30, 'Mark': .1, 'Pink': 0}      # how patchy a paint is, when not .45
 GLOW = {'Lamp': (.165, .0055, .058), 'Arc': (.170, .008, .130), 'Pink': (1.0, .035, .52), 'Core': (.100, .0016, .088), 'Edge': (.150, .040, .145)}      # the paints that shine, and in what colour
 
 SCRATCHES = []      # lines in a clear pane: from (y, z), to (y, z), half width, how white
