@@ -328,7 +328,7 @@
     "M042"
    ],
    "enabled": false,
-   "arcSources": {},
+   "arcSources": {"A01": "Docs/Zones/MercysReach/LastCrossing"},
    "districtAnchors": {
     "D01": "Thornwind Canyon",
     "D02": "Northbank",

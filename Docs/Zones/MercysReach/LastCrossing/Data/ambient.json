@@ -1,0 +1,162 @@
+[
+  {
+    "anchor": "Booth",
+    "trigger": "idle_before_offer",
+    "line": "MR_A01_B01"
+  },
+  {
+    "anchor": "Booth",
+    "trigger": "on_defer",
+    "line": "MR_A01_B02"
+  },
+  {
+    "anchor": "Dock",
+    "trigger": "near_idle",
+    "line": "MR_A01_B03"
+  },
+  {
+    "anchor": "Signal",
+    "trigger": "timer_480",
+    "line": "MR_A01_B04"
+  },
+  {
+    "anchor": "Signal",
+    "trigger": "timer_240",
+    "line": "MR_A01_B05"
+  },
+  {
+    "anchor": "Signal",
+    "trigger": "timer_240",
+    "line": "MR_A01_B06"
+  },
+  {
+    "anchor": "Signal",
+    "trigger": "timer_060",
+    "line": "MR_A01_B07"
+  },
+  {
+    "anchor": "Signal",
+    "trigger": "timer_015",
+    "line": "MR_A01_B08"
+  },
+  {
+    "anchor": "Signal",
+    "trigger": "timer_000",
+    "line": "MR_A01_B09"
+  },
+  {
+    "anchor": "Signal",
+    "trigger": "retry_hold",
+    "line": "MR_A01_B10"
+  },
+  {
+    "anchor": "RampEdge",
+    "trigger": "miss_mark",
+    "line": "MR_A01_B11"
+  },
+  {
+    "anchor": "Pier",
+    "trigger": "miss_mark",
+    "line": "MR_A01_B12"
+  },
+  {
+    "anchor": "Cold",
+    "trigger": "idle_after",
+    "line": "MR_A01_B13"
+  },
+  {
+    "anchor": "Cold",
+    "trigger": "idle_after",
+    "line": "MR_A01_B14"
+  },
+  {
+    "anchor": "Diner",
+    "trigger": "idle_before_interview",
+    "line": "MR_A01_B15"
+  },
+  {
+    "anchor": "Diner",
+    "trigger": "idle_before_interview",
+    "line": "MR_A01_B16"
+  },
+  {
+    "anchor": "Diner",
+    "trigger": "idle_after",
+    "line": "MR_A01_B17"
+  },
+  {
+    "anchor": "Depot",
+    "trigger": "idle_pilot",
+    "line": "MR_A01_B18"
+  },
+  {
+    "anchor": "Ramp",
+    "trigger": "idle_pilot",
+    "line": "MR_A01_B19"
+  },
+  {
+    "anchor": "Meeting",
+    "trigger": "reenter_until_consent",
+    "line": "MR_A01_B20"
+  },
+  {
+    "anchor": "Studio",
+    "trigger": "idle_before_decision",
+    "line": "MR_A01_B21"
+  },
+  {
+    "anchor": "Booth",
+    "trigger": "return_after",
+    "line": "MR_A01_B22"
+  },
+  {
+    "anchor": "Booth",
+    "trigger": "return_after",
+    "line": "MR_A01_B23"
+  },
+  {
+    "anchor": "Booth",
+    "trigger": "return_after",
+    "line": "MR_A01_B24"
+  },
+  {
+    "anchor": "Diner",
+    "trigger": "return_after",
+    "line": "MR_A01_B25"
+  },
+  {
+    "anchor": "Diner",
+    "trigger": "return_after",
+    "line": "MR_A01_B26"
+  },
+  {
+    "anchor": "Studio",
+    "trigger": "kmrv_before",
+    "line": "MR_A01_B27"
+  },
+  {
+    "anchor": "Studio",
+    "trigger": "kmrv_after",
+    "line": "MR_A01_B28"
+  },
+  {
+    "anchor": "Studio",
+    "trigger": "kmrv_after",
+    "line": "MR_A01_B29"
+  },
+  {
+    "anchor": "Booth",
+    "trigger": "after_A01",
+    "line": "MR_A01_B30"
+  },
+  {
+    "anchor": "Cold",
+    "trigger": "E02_wait",
+    "line": "MR_A01_B31"
+  },
+  {
+    "anchor": "Dock",
+    "trigger": "E01_wait",
+    "line": "MR_A01_B32"
+  }
+]

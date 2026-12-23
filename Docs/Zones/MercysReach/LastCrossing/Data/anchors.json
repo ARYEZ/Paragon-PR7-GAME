@@ -1,0 +1,86 @@
+[
+  {
+    "key": "Booth",
+    "site": "R01 dispatch booth",
+    "bind": "Stop bar, desk, viewer, drawer",
+    "fallback": "Outside duplicate console if interior unloaded"
+  },
+  {
+    "key": "Dock",
+    "site": "Last Ferry landing near proposed XY 10000, −36000 cm",
+    "bind": "Dent, bent rail, empty boat and far-bank feed",
+    "fallback": "Observation line behind barriers"
+  },
+  {
+    "key": "Signal",
+    "site": "Signal shelter",
+    "bind": "Square button, striped board and live confirmation",
+    "fallback": "Duplicate input beside booth"
+  },
+  {
+    "key": "RampEdge",
+    "site": "Dry ramp shelter",
+    "bind": "Chalk sight and shore lock",
+    "fallback": "Booth remote"
+  },
+  {
+    "key": "Pier",
+    "site": "Service pier",
+    "bind": "Berth post and catch",
+    "fallback": "Shore camera with input"
+  },
+  {
+    "key": "Cold",
+    "site": "R03 ice plant",
+    "bind": "Drain, emergency light, cart",
+    "fallback": "Refrigeration van"
+  },
+  {
+    "key": "Freezer",
+    "site": "Ice plant reserve bay",
+    "bind": "Two trays on a shared rack",
+    "fallback": "Transfer from standing height"
+  },
+  {
+    "key": "Lamp",
+    "site": "Ice plant workbench",
+    "bind": "Printer roll, lamp, label fragments",
+    "fallback": "Portable lit clipboard"
+  },
+  {
+    "key": "Diner",
+    "site": "R02 diner",
+    "bind": "Front counter and wall phone",
+    "fallback": "Serving window"
+  },
+  {
+    "key": "Till",
+    "site": "Diner side station",
+    "bind": "Sunday relief board and two stubs",
+    "fallback": "Photograph at window"
+  },
+  {
+    "key": "Ramp",
+    "site": "Reopened shore winch",
+    "bind": "Dry section only, beyond scene barrier",
+    "fallback": "Meeting at adjacent safe ramp approach"
+  },
+  {
+    "key": "Depot",
+    "site": "Bus shelter",
+    "bind": "Spare winch and service sign",
+    "fallback": "Curbside winch clear of traffic"
+  },
+  {
+    "key": "Meeting",
+    "site": "Resolve using ramp state",
+    "bind": "braced uses Ramp, cargo or timeout uses Depot",
+    "fallback": "Use same shot marks relative to prop"
+  },
+  {
+    "key": "Studio",
+    "site": "R05 KMRV booth",
+    "bind": "Mic, edit pads and two return lights",
+    "fallback": "Station van outside diner"
+  }
+]

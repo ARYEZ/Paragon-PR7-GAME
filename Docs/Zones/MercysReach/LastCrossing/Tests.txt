@@ -1,0 +1,25 @@
+PASS • 61 nodes • 86 transitions • 167 reachable scene lines • 32 supplemental cues • 676 distinct node/state pairs • 7 forced expiry sites • 24 outcome/mode combinations
+assist / braced / food / private
+assist / braced / food / public
+assist / braced / record / private
+assist / braced / record / public
+assist / cargo / food / private
+assist / cargo / food / public
+assist / cargo / record / private
+assist / cargo / record / public
+assist / timeout / food / private
+assist / timeout / food / public
+assist / timeout / record / private
+assist / timeout / record / public
+timed / braced / food / private
+timed / braced / food / public
+timed / braced / record / private
+timed / braced / record / public
+timed / cargo / food / private
+timed / cargo / food / public
+timed / cargo / record / private
+timed / cargo / record / public
+timed / timeout / food / private
+timed / timeout / food / public
+timed / timeout / record / private
+timed / timeout / record / public

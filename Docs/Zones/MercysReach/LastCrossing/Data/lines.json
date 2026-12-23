@@ -1,0 +1,1455 @@
+[
+  {
+    "id": "MR_offer_01",
+    "speaker": "J",
+    "text": "“And in closing, I’d like to thank the board for seventeen years of…” No. Twenty-three. Lord, that’s worse.",
+    "when": {},
+    "source": "offer"
+  },
+  {
+    "id": "MR_offer_02",
+    "speaker": "P",
+    "text": "Are you leaving?",
+    "when": {},
+    "source": "offer"
+  },
+  {
+    "id": "MR_offer_03",
+    "speaker": "J",
+    "text": "I’m practicing. Every time I get to the end somebody needs a boat.",
+    "when": {},
+    "source": "offer"
+  },
+  {
+    "id": "MR_offer_04",
+    "speaker": "J",
+    "text": "Want to earn the ride back? My lookout’s stuck behind a roadblock. Stand here for the six o’clock.",
+    "when": {},
+    "source": "offer"
+  },
+  {
+    "id": "MR_later_01",
+    "speaker": "J",
+    "text": "Take two. Coffee’s better if you walk past the first pot.",
+    "when": {},
+    "source": "later"
+  },
+  {
+    "id": "MR_impact_01",
+    "speaker": "J",
+    "text": "Get back from the glass!",
+    "when": {},
+    "source": "impact"
+  },
+  {
+    "id": "MR_impact_02",
+    "speaker": "F",
+    "text": "Last Ferry, tug Four. I can see the whole deck. Nobody at the wheel.",
+    "when": {},
+    "source": "impact"
+  },
+  {
+    "id": "MR_impact_03",
+    "speaker": "J",
+    "text": "Felix, look across.",
+    "when": {},
+    "source": "impact"
+  },
+  {
+    "id": "MR_impact_04",
+    "speaker": "F",
+    "text": "I am looking across.",
+    "when": {},
+    "source": "impact"
+  },
+  {
+    "id": "MR_impact_05",
+    "speaker": "J",
+    "text": "Further left.",
+    "when": {},
+    "source": "impact"
+  },
+  {
+    "id": "MR_impact_06",
+    "speaker": "F",
+    "text": "…That’s her. She’s still tied up over there.",
+    "when": {},
+    "source": "impact"
+  },
+  {
+    "id": "MR_near_01",
+    "speaker": "J",
+    "text": "Starboard bow. Follow the plate down to the water. See that little kick at the end?",
+    "when": {},
+    "source": "near"
+  },
+  {
+    "id": "MR_near_02",
+    "speaker": "P",
+    "text": "Like a fishhook.",
+    "when": {},
+    "source": "near"
+  },
+  {
+    "id": "MR_near_03",
+    "speaker": "J",
+    "text": "That’s where I sneezed. Go ahead. Laugh.",
+    "when": {},
+    "source": "near"
+  },
+  {
+    "id": "MR_nearHelp_01",
+    "speaker": "J",
+    "text": "Third rivet. I’ll put my thumb under it. There.",
+    "when": {},
+    "source": "nearHelp"
+  },
+  {
+    "id": "MR_far_01",
+    "speaker": "J",
+    "text": "I’ll swing the camera to the other bank. Ask the deckhand for a wave.",
+    "when": {},
+    "source": "far"
+  },
+  {
+    "id": "MR_far_02",
+    "speaker": "P",
+    "text": "Yellow coat, can you wave at dispatch?",
+    "when": {},
+    "source": "far"
+  },
+  {
+    "id": "MR_far_03",
+    "speaker": "F",
+    "text": "There. Both hands. Kid’s a natural.",
+    "when": {},
+    "source": "far"
+  },
+  {
+    "id": "MR_paint_01",
+    "speaker": "J",
+    "text": "We’ve had three boats with that number. Go lower. Try the hull.",
+    "when": {},
+    "source": "paint"
+  },
+  {
+    "id": "MR_describe_01",
+    "speaker": "J",
+    "text": "Three rivets in a row. The seam drops a finger’s width, turns up sharp. Same place on both.",
+    "when": {},
+    "source": "describe"
+  },
+  {
+    "id": "MR_match_01",
+    "speaker": "J",
+    "text": "I put that patch on her myself. Once.",
+    "when": {},
+    "source": "match"
+  },
+  {
+    "id": "MR_match_02",
+    "speaker": "P",
+    "text": "What time does she get here?",
+    "when": {},
+    "source": "match"
+  },
+  {
+    "id": "MR_match_03",
+    "speaker": "J",
+    "text": "Six. It’s five forty-nine.",
+    "when": {},
+    "source": "match"
+  },
+  {
+    "id": "MR_match_04",
+    "speaker": "F",
+    "text": "Dispatch, shore gang’s waiting on your signal.",
+    "when": {},
+    "source": "match"
+  },
+  {
+    "id": "MR_match_05",
+    "speaker": "J",
+    "text": "My signal board’s dark. You want to help, get me a hold on that boat.",
+    "when": {},
+    "source": "match"
+  },
+  {
+    "id": "MR_desk_01",
+    "speaker": "F",
+    "text": "I can haul the clinic float clear or put my tug against the ramp. One engine. Pick one job.",
+    "when": {},
+    "source": "desk"
+  },
+  {
+    "id": "MR_desk_02",
+    "speaker": "J",
+    "text": "First we stop that departure. The backup signal is outside. If it fails, I have a runner.",
+    "when": {},
+    "source": "desk"
+  },
+  {
+    "id": "MR_signal_01",
+    "speaker": "J",
+    "text": "Lift the cover. Hold is the square. Wait for a square back.",
+    "when": {},
+    "source": "signal"
+  },
+  {
+    "id": "MR_board_01",
+    "speaker": "F",
+    "text": "Higher. You’ve got a row of vans between you and the wheelhouse.",
+    "when": {},
+    "source": "board"
+  },
+  {
+    "id": "MR_split_01",
+    "speaker": "F",
+    "text": "Got the square! They’re tying her off. Now look down. Every time that wreck rolls, the ramp jumps a foot.",
+    "when": {},
+    "source": "split"
+  },
+  {
+    "id": "MR_split_02",
+    "speaker": "J",
+    "text": "Clinic boxes are strapped to the white float. We can get them back cold if we move now.",
+    "when": {},
+    "source": "split"
+  },
+  {
+    "id": "MR_brace_01",
+    "speaker": "F",
+    "text": "Stand on the dry side. Call it when the black tire lines up with the chalk.",
+    "when": {},
+    "source": "brace"
+  },
+  {
+    "id": "MR_brace2_01",
+    "speaker": "F",
+    "text": "That’s it. Set the shore lock and get clear.",
+    "when": {},
+    "source": "brace2"
+  },
+  {
+    "id": "MR_tow_01",
+    "speaker": "F",
+    "text": "You see that lot number on the cooler? Forty-one. Tell me when it’s past the post.",
+    "when": {},
+    "source": "tow"
+  },
+  {
+    "id": "MR_tow2_01",
+    "speaker": "F",
+    "text": "Hit the catch. Leave the line to me.",
+    "when": {},
+    "source": "tow2"
+  },
+  {
+    "id": "MR_late_01",
+    "speaker": "J",
+    "text": "I got a runner through. They’re staying tied up.",
+    "when": {
+      "hold": "june"
+    },
+    "source": "late"
+  },
+  {
+    "id": "MR_late_02",
+    "speaker": "J",
+    "text": "Your hold’s still good. Both crews are clear.",
+    "when": {
+      "hold": "player"
+    },
+    "source": "late"
+  },
+  {
+    "id": "MR_late_03",
+    "speaker": "F",
+    "text": "The ramp’s folded. Float’s in the reeds. I’ve got everybody on the wall.",
+    "when": {},
+    "source": "late"
+  },
+  {
+    "id": "MR_braced_01",
+    "speaker": "F",
+    "text": "Ramp’s holding. Cal’s got the recovery cart out for those boxes.",
+    "when": {},
+    "source": "braced"
+  },
+  {
+    "id": "MR_braced_02",
+    "speaker": "J",
+    "text": "Six on the dot. Tell me you saw it go.",
+    "when": {},
+    "source": "braced"
+  },
+  {
+    "id": "MR_cargo_01",
+    "speaker": "F",
+    "text": "The clinic’s signed for all six boxes. Don’t put a foot on that ramp.",
+    "when": {},
+    "source": "cargo"
+  },
+  {
+    "id": "MR_cargo_02",
+    "speaker": "J",
+    "text": "Six o’clock. Look where the wreck was.",
+    "when": {},
+    "source": "cargo"
+  },
+  {
+    "id": "MR_timeout_01",
+    "speaker": "J",
+    "text": "Six. There was a whole boat there a second ago.",
+    "when": {},
+    "source": "timeout"
+  },
+  {
+    "id": "MR_timeout_02",
+    "speaker": "F",
+    "text": "I’ll tow the float once the water settles. Mark those boxes for inspection.",
+    "when": {},
+    "source": "timeout"
+  },
+  {
+    "id": "MR_dent_01",
+    "speaker": "P",
+    "text": "That groove in the handrail. Fresh metal.",
+    "when": {},
+    "source": "dent"
+  },
+  {
+    "id": "MR_dent_02",
+    "speaker": "J",
+    "text": "The boat went away. That stayed.",
+    "when": {},
+    "source": "dent"
+  },
+  {
+    "id": "MR_dent_03",
+    "speaker": "F",
+    "text": "Cal wants you in the ice plant. He found something in the drain with your time on it.",
+    "when": {},
+    "source": "dent"
+  },
+  {
+    "id": "MR_cold_01",
+    "speaker": "C",
+    "text": "“When the heat gets mean, keep it Ortiz clean…” No. Makes me sound like I sell soap.",
+    "when": {},
+    "source": "cold"
+  },
+  {
+    "id": "MR_cold_02",
+    "speaker": "P",
+    "text": "You the one with the receipt?",
+    "when": {},
+    "source": "cold"
+  },
+  {
+    "id": "MR_cold_03",
+    "speaker": "C",
+    "text": "Yeah. I got a freezer door hanging open and a slip turning to soup. Can you give me two hands?",
+    "when": {},
+    "source": "cold"
+  },
+  {
+    "id": "MR_cold_04",
+    "speaker": "C",
+    "text": "Clinic boxes came back with the cart. They’re on hold for inspection. Grocery load’s still here.",
+    "when": {
+      "ramp": "braced"
+    },
+    "source": "cold"
+  },
+  {
+    "id": "MR_cold_05",
+    "speaker": "C",
+    "text": "Clinic’s fine. All this fuss is over tomorrow’s groceries.",
+    "when": {
+      "ramp": "cargo"
+    },
+    "source": "cold"
+  },
+  {
+    "id": "MR_cold_06",
+    "speaker": "C",
+    "text": "Felix got the clinic float back. Those boxes stay sealed for the inspector. Give me a hand with the food.",
+    "when": {
+      "ramp": "timeout"
+    },
+    "source": "cold"
+  },
+  {
+    "id": "MR_food_01",
+    "speaker": "C",
+    "text": "Take the one marked SCHOOL. I’ll get the heavy end.",
+    "when": {},
+    "source": "food"
+  },
+  {
+    "id": "MR_food2_01",
+    "speaker": "C",
+    "text": "Saved the whole order. All I can read on the bottom line is the tail of a Y.",
+    "when": {},
+    "source": "food2"
+  },
+  {
+    "id": "MR_food2_02",
+    "speaker": "P",
+    "text": "What about the carbon roll?",
+    "when": {},
+    "source": "food2"
+  },
+  {
+    "id": "MR_food2_03",
+    "speaker": "C",
+    "text": "You and my aunt would get along.",
+    "when": {},
+    "source": "food2"
+  },
+  {
+    "id": "MR_scan_01",
+    "speaker": "C",
+    "text": "One shot. The ink’s already walking.",
+    "when": {},
+    "source": "scan"
+  },
+  {
+    "id": "MR_scan_02",
+    "speaker": "P",
+    "text": "Says it was signed for by dispatch.",
+    "when": {},
+    "source": "scan"
+  },
+  {
+    "id": "MR_scan_03",
+    "speaker": "C",
+    "text": "Dispatch hasn’t taken a delivery all afternoon.",
+    "when": {},
+    "source": "scan"
+  },
+  {
+    "id": "MR_scan2_01",
+    "speaker": "C",
+    "text": "Lost the berries. Mark down a tray against my share. Kitchen’s got to eat the rest of the week.",
+    "when": {},
+    "source": "scan2"
+  },
+  {
+    "id": "MR_pieces_01",
+    "speaker": "C",
+    "text": "The roll tears right through the little printed boat. Get the two halves together. Then read down.",
+    "when": {},
+    "source": "pieces"
+  },
+  {
+    "id": "MR_flip_01",
+    "speaker": "C",
+    "text": "That gives us a boat going straight down. I get enough of that outside.",
+    "when": {},
+    "source": "flip"
+  },
+  {
+    "id": "MR_invoice_01",
+    "speaker": "C",
+    "text": "Printed five forty-nine. Delivered six. It even charged us for unloading.",
+    "when": {},
+    "source": "invoice"
+  },
+  {
+    "id": "MR_invoice_02",
+    "speaker": "P",
+    "text": "Did the scale move?",
+    "when": {},
+    "source": "invoice"
+  },
+  {
+    "id": "MR_invoice_03",
+    "speaker": "C",
+    "text": "Zero pounds. The local printer caught it when the dispatch feed skipped. Yesterday’s roll did it too.",
+    "when": {},
+    "source": "invoice"
+  },
+  {
+    "id": "MR_invoice_04",
+    "speaker": "C",
+    "text": "Somebody circled that one and wrote “two coffees” in the margin. Bea’s across the street. Tell her the berries—",
+    "when": {},
+    "source": "invoice"
+  },
+  {
+    "id": "MR_invoice_05",
+    "speaker": "C",
+    "text": "Actually, tell her she’s getting every last one.",
+    "when": {
+      "priority": "food"
+    },
+    "source": "invoice"
+  },
+  {
+    "id": "MR_invoice_06",
+    "speaker": "C",
+    "text": "Tell her I owe her a tray.",
+    "when": {
+      "priority": "record"
+    },
+    "source": "invoice"
+  },
+  {
+    "id": "MR_counter_01",
+    "speaker": "B",
+    "text": "If it’s about the eggs, you ordered them that way.",
+    "when": {},
+    "source": "counter"
+  },
+  {
+    "id": "MR_counter_02",
+    "speaker": "P",
+    "text": "Cal sent me. Two coffees.",
+    "when": {},
+    "source": "counter"
+  },
+  {
+    "id": "MR_counter_03",
+    "speaker": "B",
+    "text": "You’ll have to narrow that down considerably.",
+    "when": {},
+    "source": "counter"
+  },
+  {
+    "id": "MR_counter_04",
+    "speaker": "B",
+    "text": "Is that my fruit list? Good. We can still do the special.",
+    "when": {
+      "priority": "food"
+    },
+    "source": "counter"
+  },
+  {
+    "id": "MR_counter_05",
+    "speaker": "B",
+    "text": "And there goes the special. Put the chalk down, I’ll spell “substitution” myself.",
+    "when": {
+      "priority": "record"
+    },
+    "source": "counter"
+  },
+  {
+    "id": "MR_counter_06",
+    "speaker": "B",
+    "text": "Breakfast crew’s off the grill now. Felix just came in. He did the counter yesterday. He owes me a shift every time he breaks a window.",
+    "when": {},
+    "source": "counter"
+  },
+  {
+    "id": "MR_regular_01",
+    "speaker": "B",
+    "text": "You ask a question like that in here and half the room calls a lawyer. Leave names out of it.",
+    "when": {},
+    "source": "regular"
+  },
+  {
+    "id": "MR_regular_02",
+    "speaker": "P",
+    "text": "Fair. Just the time, then.",
+    "when": {},
+    "source": "regular"
+  },
+  {
+    "id": "MR_quiet_01",
+    "speaker": "B",
+    "text": "A person who understands breakfast. You can stay.",
+    "when": {},
+    "source": "quiet"
+  },
+  {
+    "id": "MR_quiet_02",
+    "speaker": "P",
+    "text": "Can I see the stubs without the account numbers?",
+    "when": {},
+    "source": "quiet"
+  },
+  {
+    "id": "MR_quiet_03",
+    "speaker": "B",
+    "text": "Already tore those off.",
+    "when": {},
+    "source": "quiet"
+  },
+  {
+    "id": "MR_cups_01",
+    "speaker": "B",
+    "text": "First cup at seven twelve. Replacement at seven twenty-three. Both black. Both with a lid punched for a left thumb.",
+    "when": {},
+    "source": "cups"
+  },
+  {
+    "id": "MR_cups_02",
+    "speaker": "F",
+    "text": "I cut those lids. One of our relief pilots can’t get his glove around the little tab.",
+    "when": {},
+    "source": "cups"
+  },
+  {
+    "id": "MR_cups_03",
+    "speaker": "P",
+    "text": "Why’d he need the second one?",
+    "when": {},
+    "source": "cups"
+  },
+  {
+    "id": "MR_cups_04",
+    "speaker": "F",
+    "text": "Dropped the first one when he saw himself walk in.",
+    "when": {},
+    "source": "cups"
+  },
+  {
+    "id": "MR_speak_01",
+    "speaker": "F",
+    "text": "One in the doorway said “Don’t let her sail.” The one at the counter said exactly what I would’ve said.",
+    "when": {},
+    "source": "speak"
+  },
+  {
+    "id": "MR_speak_02",
+    "speaker": "P",
+    "text": "Which was?",
+    "when": {},
+    "source": "speak"
+  },
+  {
+    "id": "MR_speak_03",
+    "speaker": "F",
+    "text": "Well, Bea’s working.",
+    "when": {},
+    "source": "speak"
+  },
+  {
+    "id": "MR_speak_04",
+    "speaker": "B",
+    "text": "Thank you.",
+    "when": {},
+    "source": "speak"
+  },
+  {
+    "id": "MR_keys_01",
+    "speaker": "F",
+    "text": "I didn’t. I went around back to breathe. When I came in there was one man and a lot of coffee on the floor.",
+    "when": {},
+    "source": "keys"
+  },
+  {
+    "id": "MR_keys_02",
+    "speaker": "B",
+    "text": "He mopped it up. That’s how I know which one stayed.",
+    "when": {},
+    "source": "keys"
+  },
+  {
+    "id": "MR_hook_01",
+    "speaker": "B",
+    "text": "Mark on the bottom’s a little wheel with a line through it. Look at the relief board.",
+    "when": {},
+    "source": "hook"
+  },
+  {
+    "id": "MR_tug_01",
+    "speaker": "F",
+    "text": "Tug’s a hook. I’m right there under the soup of the day.",
+    "when": {},
+    "source": "tug"
+  },
+  {
+    "id": "MR_pilot_01",
+    "speaker": "B",
+    "text": "That’s as far as that piece of paper takes you. June can ask if he wants to talk.",
+    "when": {},
+    "source": "pilot"
+  },
+  {
+    "id": "MR_pilot_02",
+    "speaker": "P",
+    "text": "Who wrote on the receipt?",
+    "when": {},
+    "source": "pilot"
+  },
+  {
+    "id": "MR_pilot_03",
+    "speaker": "B",
+    "text": "I did. Folks forget a face. They remember buying the same man breakfast twice.",
+    "when": {},
+    "source": "pilot"
+  },
+  {
+    "id": "MR_pilot_04",
+    "speaker": "J",
+    "text": "I heard back. He’ll meet you. Come by the booth and take him something for me.",
+    "when": {},
+    "source": "pilot"
+  },
+  {
+    "id": "MR_tool_01",
+    "speaker": "J",
+    "text": "He gave me permission to tell you. Longstrike. I trained him before he ever wore that patch.",
+    "when": {},
+    "source": "tool"
+  },
+  {
+    "id": "MR_tool_02",
+    "speaker": "P",
+    "text": "He still works for you?",
+    "when": {},
+    "source": "tool"
+  },
+  {
+    "id": "MR_tool_03",
+    "speaker": "J",
+    "text": "He still fixes things on Sundays. As far as payroll’s concerned we’re strangers.",
+    "when": {},
+    "source": "tool"
+  },
+  {
+    "id": "MR_tool_04",
+    "speaker": "J",
+    "text": "Take him my ratchet. He brought it back Sunday and left the winch half done. I’d like a working winch.",
+    "when": {},
+    "source": "tool"
+  },
+  {
+    "id": "MR_tool_05",
+    "speaker": "J",
+    "text": "He’s on the ramp. Walk around the barricade on the town side.",
+    "when": {
+      "ramp": "braced"
+    },
+    "source": "tool"
+  },
+  {
+    "id": "MR_tool_06",
+    "speaker": "J",
+    "text": "Ramp’s out. He’s at the depot working on the spare winch.",
+    "when": {
+      "ramp": "cargo"
+    },
+    "source": "tool"
+  },
+  {
+    "id": "MR_tool_07",
+    "speaker": "J",
+    "text": "Both crews are using the depot. You’ll find him by the spare winch.",
+    "when": {
+      "ramp": "timeout"
+    },
+    "source": "tool"
+  },
+  {
+    "id": "MR_onRamp_01",
+    "speaker": "L",
+    "text": "Watch the third board. Still floats at one end.",
+    "when": {},
+    "source": "onRamp"
+  },
+  {
+    "id": "MR_onRamp_02",
+    "speaker": "P",
+    "text": "Felix said the ramp would hold.",
+    "when": {},
+    "source": "onRamp"
+  },
+  {
+    "id": "MR_onRamp_03",
+    "speaker": "L",
+    "text": "Felix says that about his marriage. Step over it.",
+    "when": {},
+    "source": "onRamp"
+  },
+  {
+    "id": "MR_atBus_01",
+    "speaker": "L",
+    "text": "If you’re here about the last bus, you missed it.",
+    "when": {},
+    "source": "atBus"
+  },
+  {
+    "id": "MR_atBus_02",
+    "speaker": "P",
+    "text": "If you’re here about the last boat, so did you.",
+    "when": {},
+    "source": "atBus"
+  },
+  {
+    "id": "MR_atBus_03",
+    "speaker": "L",
+    "text": "You sound like June.",
+    "when": {},
+    "source": "atBus"
+  },
+  {
+    "id": "MR_click_01",
+    "speaker": "L",
+    "text": "You hear that little double click? June fixed the spring with a piece of her hair clip. I’ve bought her three new ones.",
+    "when": {},
+    "source": "click"
+  },
+  {
+    "id": "MR_click_02",
+    "speaker": "P",
+    "text": "Ratchets?",
+    "when": {},
+    "source": "click"
+  },
+  {
+    "id": "MR_click_03",
+    "speaker": "L",
+    "text": "Hair clips.",
+    "when": {},
+    "source": "click"
+  },
+  {
+    "id": "MR_click_04",
+    "speaker": "L",
+    "text": "All right. What did Bea tell you?",
+    "when": {},
+    "source": "click"
+  },
+  {
+    "id": "MR_warn_01",
+    "speaker": "L",
+    "text": "A man in my coat came in. I knew the tear in the cuff. I’d done it that morning on a cleat.",
+    "when": {},
+    "source": "warn"
+  },
+  {
+    "id": "MR_warn_02",
+    "speaker": "P",
+    "text": "And his face?",
+    "when": {},
+    "source": "warn"
+  },
+  {
+    "id": "MR_warn_03",
+    "speaker": "L",
+    "text": "I shave it every day.",
+    "when": {},
+    "source": "warn"
+  },
+  {
+    "id": "MR_listen_01",
+    "speaker": "L",
+    "text": "I thought I’d fallen asleep in my chair. Then Bea put a towel in my hand. Wet coffee, real towel.",
+    "when": {},
+    "source": "listen"
+  },
+  {
+    "id": "MR_listen_02",
+    "speaker": "P",
+    "text": "Take your time.",
+    "when": {},
+    "source": "listen"
+  },
+  {
+    "id": "MR_listen_03",
+    "speaker": "L",
+    "text": "That’s the part I can’t seem to hang on to.",
+    "when": {},
+    "source": "listen"
+  },
+  {
+    "id": "MR_truth_01",
+    "speaker": "L",
+    "text": "I went straight down to the landing. There she was against the wall, glass out, rail bent. I held the morning run.",
+    "when": {},
+    "source": "truth"
+  },
+  {
+    "id": "MR_truth_02",
+    "speaker": "L",
+    "text": "By the time I got back for the second cup, the whole thing had gone clear. What came across after was a perfectly good boat.",
+    "when": {},
+    "source": "truth"
+  },
+  {
+    "id": "MR_truth_03",
+    "speaker": "P",
+    "text": "You saw a wreck yesterday and kept it quiet?",
+    "when": {},
+    "source": "truth"
+  },
+  {
+    "id": "MR_truth_04",
+    "speaker": "L",
+    "text": "I called it in. Command moved the sailing times. This morning they asked me which of my crew had been talking to the radio station.",
+    "when": {},
+    "source": "truth"
+  },
+  {
+    "id": "MR_crew_01",
+    "speaker": "L",
+    "text": "I’m going to leave them out of this. I’d like you to do the same for me.",
+    "when": {},
+    "source": "crew"
+  },
+  {
+    "id": "MR_crew_02",
+    "speaker": "P",
+    "text": "No crew list. No names.",
+    "when": {},
+    "source": "crew"
+  },
+  {
+    "id": "MR_today_01",
+    "speaker": "L",
+    "text": "I saw that boat stay tied up. Somebody on this bank finally listened.",
+    "when": {},
+    "source": "today"
+  },
+  {
+    "id": "MR_today_02",
+    "speaker": "P",
+    "text": "What can I tell people?",
+    "when": {},
+    "source": "today"
+  },
+  {
+    "id": "MR_terms_01",
+    "speaker": "L",
+    "text": "You can tell them to hold a crossing when the signals disagree. You can say there’s been more than one bad reading.",
+    "when": {},
+    "source": "terms"
+  },
+  {
+    "id": "MR_terms_02",
+    "speaker": "L",
+    "text": "Leave out my voice, the shift, the place we met. Keep my name out.",
+    "when": {},
+    "source": "terms"
+  },
+  {
+    "id": "MR_noTape_01",
+    "speaker": "L",
+    "text": "No. He knows my voice. He’s been calling my ball games since I was twelve.",
+    "when": {},
+    "source": "noTape"
+  },
+  {
+    "id": "MR_noTape_02",
+    "speaker": "P",
+    "text": "Understood. No recording.",
+    "when": {},
+    "source": "noTape"
+  },
+  {
+    "id": "MR_consent_01",
+    "speaker": "L",
+    "text": "One more thing. See that green case by the steps? Every new departure order this week came in on paper.",
+    "when": {},
+    "source": "consent"
+  },
+  {
+    "id": "MR_consent_02",
+    "speaker": "P",
+    "text": "Who signs them?",
+    "when": {},
+    "source": "consent"
+  },
+  {
+    "id": "MR_consent_03",
+    "speaker": "L",
+    "text": "Ask the clerk who keeps the originals.",
+    "when": {},
+    "source": "consent"
+  },
+  {
+    "id": "MR_consent_04",
+    "speaker": "L",
+    "text": "And tell June I’ll come by Sunday.",
+    "when": {},
+    "source": "consent"
+  },
+  {
+    "id": "MR_studio_01",
+    "speaker": "D",
+    "text": "Got forty seconds before I have to pretend to like a song about a pickup truck.",
+    "when": {},
+    "source": "studio"
+  },
+  {
+    "id": "MR_studio_02",
+    "speaker": "P",
+    "text": "I’ve got a warning about the ferry. Two bad readings. No attribution.",
+    "when": {},
+    "source": "studio"
+  },
+  {
+    "id": "MR_studio_03",
+    "speaker": "D",
+    "text": "I’ve got a listener recording. You can hear somebody calling down the pier. Let me play—",
+    "when": {},
+    "source": "studio"
+  },
+  {
+    "id": "MR_studio_04",
+    "speaker": "P",
+    "text": "No. Somebody on that tape could lose their job.",
+    "when": {},
+    "source": "studio"
+  },
+  {
+    "id": "MR_studio_05",
+    "speaker": "D",
+    "text": "Right. We do a clean read. What can we prove?",
+    "when": {},
+    "source": "studio"
+  },
+  {
+    "id": "MR_ethics_01",
+    "speaker": "D",
+    "text": "I’d love an interview. I’d also love to keep getting invited to my sister’s house. Let’s do the useful bit first.",
+    "when": {},
+    "source": "ethics"
+  },
+  {
+    "id": "MR_proof_01",
+    "speaker": "D",
+    "text": "Carbon strip’s legible. I can confirm the time. I won’t call that a signature.",
+    "when": {
+      "priority": "food"
+    },
+    "source": "proof"
+  },
+  {
+    "id": "MR_proof_02",
+    "speaker": "D",
+    "text": "That’s a good scan. We keep the image off the public feed. Too much handwriting on it.",
+    "when": {
+      "priority": "record"
+    },
+    "source": "proof"
+  },
+  {
+    "id": "MR_proof_03",
+    "speaker": "D",
+    "text": "Two clocks disagree. The crew has a procedure. Leave the rest for the investigation.",
+    "when": {},
+    "source": "proof"
+  },
+  {
+    "id": "MR_redact_01",
+    "speaker": "D",
+    "text": "That puts it down to two people on duty. Take the time out too.",
+    "when": {},
+    "source": "redact"
+  },
+  {
+    "id": "MR_decision_01",
+    "speaker": "D",
+    "text": "If we go on air, everybody gets it at once. Might put a line of cars on the high road.",
+    "when": {},
+    "source": "decision"
+  },
+  {
+    "id": "MR_decision_02",
+    "speaker": "D",
+    "text": "Or June walks it through the crews. Quieter, slower. Anybody out on their own has to wait for a sign.",
+    "when": {},
+    "source": "decision"
+  },
+  {
+    "id": "MR_air_01",
+    "speaker": "D",
+    "text": "KMRV, ninety-four seven. A crossing advisory for Mercy’s Reach. Crews have reported conflicting signals more than once.",
+    "when": {},
+    "source": "air"
+  },
+  {
+    "id": "MR_air_02",
+    "speaker": "D",
+    "text": "If signals disagree, stay ashore. Wait for both crews to confirm before you board. Keep the service lane clear for medical traffic.",
+    "when": {},
+    "source": "air"
+  },
+  {
+    "id": "MR_air_03",
+    "speaker": "D",
+    "text": "We’ll repeat that after the weather.",
+    "when": {},
+    "source": "air"
+  },
+  {
+    "id": "MR_air_04",
+    "speaker": "J",
+    "text": "I’ve got cars backing up at the turn. I’ve also got a dozen people helping us direct them.",
+    "when": {},
+    "source": "air"
+  },
+  {
+    "id": "MR_wire_01",
+    "speaker": "J",
+    "text": "Shore crews, repeated signal faults. If signals disagree, hold boarding until both ends confirm. Post it at the approaches. Read it back.",
+    "when": {},
+    "source": "wire"
+  },
+  {
+    "id": "MR_wire_02",
+    "speaker": "F",
+    "text": "Hold on a mismatch. Both ends confirm. I’ll take the road sign.",
+    "when": {},
+    "source": "wire"
+  },
+  {
+    "id": "MR_wire_03",
+    "speaker": "J",
+    "text": "Other bank confirms by board. Give me a few minutes to get the sign up at the turn.",
+    "when": {},
+    "source": "wire"
+  },
+  {
+    "id": "MR_wire_04",
+    "speaker": "D",
+    "text": "Weather and a song, then. For once I’ve got a scoop and I’m going to bed early.",
+    "when": {},
+    "source": "wire"
+  },
+  {
+    "id": "MR_close_01",
+    "speaker": "J",
+    "text": "Tomorrow’s first crew can use the ramp. The clinic’s keeping a replacement order open.",
+    "when": {
+      "ramp": "braced"
+    },
+    "source": "close"
+  },
+  {
+    "id": "MR_close_02",
+    "speaker": "J",
+    "text": "Clinic called to say thanks. We’re boarding buses until the ramp’s fixed.",
+    "when": {
+      "ramp": "cargo"
+    },
+    "source": "close"
+  },
+  {
+    "id": "MR_close_03",
+    "speaker": "J",
+    "text": "Repair crew starts at dawn. Clinic’s getting a replacement delivery by road.",
+    "when": {
+      "ramp": "timeout"
+    },
+    "source": "close"
+  },
+  {
+    "id": "MR_close_04",
+    "speaker": "J",
+    "text": "Dev got it right. I’m going to have to tell him. That’ll cost me.",
+    "when": {
+      "warningMode": "public"
+    },
+    "source": "close"
+  },
+  {
+    "id": "MR_close_05",
+    "speaker": "J",
+    "text": "Both signs are up. Folks are passing it down the line.",
+    "when": {
+      "warningMode": "private"
+    },
+    "source": "close"
+  },
+  {
+    "id": "MR_close_06",
+    "speaker": "P",
+    "text": "Longstrike said he’d be by on Sunday.",
+    "when": {},
+    "source": "close"
+  },
+  {
+    "id": "MR_close_07",
+    "speaker": "J",
+    "text": "Good. I made too much stew.",
+    "when": {},
+    "source": "close"
+  },
+  {
+    "id": "MR_close_08",
+    "speaker": "P",
+    "text": "Did you ever finish that speech?",
+    "when": {},
+    "source": "close"
+  },
+  {
+    "id": "MR_close_09",
+    "speaker": "J",
+    "text": "I got as far as the word “leaving.”",
+    "when": {},
+    "source": "close"
+  },
+  {
+    "id": "MR_end_01",
+    "speaker": "J",
+    "text": "Look at that. Somebody’s been asking for the original crossing agreement. Three times this week.",
+    "when": {},
+    "source": "end"
+  },
+  {
+    "id": "MR_end_02",
+    "speaker": "P",
+    "text": "Did they get it?",
+    "when": {},
+    "source": "end"
+  },
+  {
+    "id": "MR_end_03",
+    "speaker": "J",
+    "text": "We’ve had the same page missing since I started here. Ask Arthur Bell why the page before it’s gone now, too.",
+    "when": {},
+    "source": "end"
+  },
+  {
+    "id": "MR_A01_B01",
+    "speaker": "J",
+    "text": "Twenty-three years. Twenty-three winters. Maybe I’ll lead with the winters.",
+    "when": {},
+    "source": "idle_before_offer"
+  },
+  {
+    "id": "MR_A01_B02",
+    "speaker": "F",
+    "text": "June, your coffee’s going to need a life jacket.",
+    "when": {},
+    "source": "on_defer"
+  },
+  {
+    "id": "MR_A01_B03",
+    "speaker": "F",
+    "text": "Deck’s empty. I can see all the way down the aisle.",
+    "when": {},
+    "source": "near_idle"
+  },
+  {
+    "id": "MR_A01_B04",
+    "speaker": "J",
+    "text": "Eight minutes. Watch the square on the far bank.",
+    "when": {},
+    "source": "timer_480"
+  },
+  {
+    "id": "MR_A01_B05",
+    "speaker": "F",
+    "text": "Four minutes. I’ve still got the engine.",
+    "when": {
+      "hold": "player"
+    },
+    "source": "timer_240"
+  },
+  {
+    "id": "MR_A01_B06",
+    "speaker": "J",
+    "text": "Four minutes. I’ve got a runner ready.",
+    "when": {
+      "hold": "unset"
+    },
+    "source": "timer_240"
+  },
+  {
+    "id": "MR_A01_B07",
+    "speaker": "J",
+    "text": "One minute. Everybody behind the rail.",
+    "when": {},
+    "source": "timer_060"
+  },
+  {
+    "id": "MR_A01_B08",
+    "speaker": "F",
+    "text": "Fifteen seconds. Clear the line.",
+    "when": {},
+    "source": "timer_015"
+  },
+  {
+    "id": "MR_A01_B09",
+    "speaker": "J",
+    "text": "Clear the landing. I’m taking the desk.",
+    "when": {},
+    "source": "timer_000"
+  },
+  {
+    "id": "MR_A01_B10",
+    "speaker": "J",
+    "text": "No square back yet. Try the board beside you.",
+    "when": {},
+    "source": "retry_hold"
+  },
+  {
+    "id": "MR_A01_B11",
+    "speaker": "F",
+    "text": "Bring it back a little. Watch the white stripe.",
+    "when": {},
+    "source": "miss_mark"
+  },
+  {
+    "id": "MR_A01_B12",
+    "speaker": "F",
+    "text": "Missed the post. I’ll bring her round again.",
+    "when": {},
+    "source": "miss_mark"
+  },
+  {
+    "id": "MR_A01_B13",
+    "speaker": "C",
+    "text": "Ice plant pancakes. That’s a name with a future, right?",
+    "when": {
+      "priority": "food"
+    },
+    "source": "idle_after"
+  },
+  {
+    "id": "MR_A01_B14",
+    "speaker": "C",
+    "text": "Next pay envelope, first thing, Bea gets her berries.",
+    "when": {
+      "priority": "record"
+    },
+    "source": "idle_after"
+  },
+  {
+    "id": "MR_A01_B15",
+    "speaker": "B",
+    "text": "If the sign says breakfast all day, that includes today, Felix.",
+    "when": {},
+    "source": "idle_before_interview"
+  },
+  {
+    "id": "MR_A01_B16",
+    "speaker": "F",
+    "text": "That sign’s cost me two good afternoons.",
+    "when": {},
+    "source": "idle_before_interview"
+  },
+  {
+    "id": "MR_A01_B17",
+    "speaker": "B",
+    "text": "I washed your two cups. If you need to look again I’ve still got the lids.",
+    "when": {},
+    "source": "idle_after"
+  },
+  {
+    "id": "MR_A01_B18",
+    "speaker": "L",
+    "text": "You’d think there’d be one wrench in this place the size it says on the handle.",
+    "when": {},
+    "source": "idle_pilot"
+  },
+  {
+    "id": "MR_A01_B19",
+    "speaker": "L",
+    "text": "I’ve got the pin in. Anybody want to try the handle?",
+    "when": {},
+    "source": "idle_pilot"
+  },
+  {
+    "id": "MR_A01_B20",
+    "speaker": "L",
+    "text": "I can wait. That boat’s going nowhere.",
+    "when": {},
+    "source": "reenter_until_consent"
+  },
+  {
+    "id": "MR_A01_B21",
+    "speaker": "D",
+    "text": "Could somebody please write a song about a sensible little hatchback?",
+    "when": {},
+    "source": "idle_before_decision"
+  },
+  {
+    "id": "MR_A01_B22",
+    "speaker": "J",
+    "text": "Watch the wet boards. We just got the ramp back.",
+    "when": {
+      "ramp": "braced"
+    },
+    "source": "return_after"
+  },
+  {
+    "id": "MR_A01_B23",
+    "speaker": "J",
+    "text": "Bus stop’s past the diner. You can follow the coffee cups.",
+    "when": {
+      "ramp": "cargo"
+    },
+    "source": "return_after"
+  },
+  {
+    "id": "MR_A01_B24",
+    "speaker": "J",
+    "text": "Got a bus every half hour until the boards come in.",
+    "when": {
+      "ramp": "timeout"
+    },
+    "source": "return_after"
+  },
+  {
+    "id": "MR_A01_B25",
+    "speaker": "B",
+    "text": "Heard that bulletin three times. Even the cook’s checking for a second signal.",
+    "when": {
+      "warningMode": "public"
+    },
+    "source": "return_after"
+  },
+  {
+    "id": "MR_A01_B26",
+    "speaker": "B",
+    "text": "I made copies of the sign for the tables. Somebody’s got to tell the people eating pie.",
+    "when": {
+      "warningMode": "private"
+    },
+    "source": "return_after"
+  },
+  {
+    "id": "MR_A01_B27",
+    "speaker": "D",
+    "text": "You’re on ninety-four seven. Big game’s been moved again. Call the gym before you pack the bus.",
+    "when": {},
+    "source": "kmrv_before"
+  },
+  {
+    "id": "MR_A01_B28",
+    "speaker": "D",
+    "text": "A reminder from both shores. Conflicting signals mean wait for confirmation at both ends. Leave the service lane clear.",
+    "when": {
+      "warningMode": "public"
+    },
+    "source": "kmrv_after"
+  },
+  {
+    "id": "MR_A01_B29",
+    "speaker": "D",
+    "text": "Route change at the school. Keep the turn clear. And somebody come get the trombone you left at the station.",
+    "when": {
+      "warningMode": "private"
+    },
+    "source": "kmrv_after"
+  },
+  {
+    "id": "MR_A01_B30",
+    "speaker": "J",
+    "text": "Arthur’s number is in the book. Call before you visit. He likes to know how much coffee to make.",
+    "when": {},
+    "source": "after_A01"
+  },
+  {
+    "id": "MR_A01_B31",
+    "speaker": "C",
+    "text": "I’ll bring the spare cable when the counter clears.",
+    "when": {},
+    "source": "E02_wait"
+  },
+  {
+    "id": "MR_A01_B32",
+    "speaker": "F",
+    "text": "I’ve got the tug. Just give me a minute to clear this landing.",
+    "when": {},
+    "source": "E01_wait"
+  }
+]

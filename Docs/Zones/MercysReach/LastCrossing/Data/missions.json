@@ -1,0 +1,74 @@
+[
+  {
+    "id": "M001",
+    "title": "Crooked Patch",
+    "contact": "J",
+    "start": "Last Ferry",
+    "goal": "Compare the wreck with the live ferry.",
+    "journal": "A boat due at six has already hit the landing. Both bows carry the same repair.",
+    "reward": "Unlock dispatch console",
+    "minutes": "6–9",
+    "requires": "Start",
+    "entry": "offer"
+  },
+  {
+    "id": "M002",
+    "title": "Eleven Minutes",
+    "contact": "F",
+    "start": "Last Ferry",
+    "goal": "Stop the launch. Decide where Felix can help.",
+    "journal": "Both crews are accounted for. The damage at Last Ferry is real.",
+    "reward": "New recovery route and dock state",
+    "minutes": "5–12",
+    "requires": "M001",
+    "entry": "desk"
+  },
+  {
+    "id": "M003",
+    "title": "Ice Receipt",
+    "contact": "C",
+    "start": "Ice plant",
+    "goal": "Identify a delivery that never happened.",
+    "journal": "The scanner printed a signed receipt for a crossing the crew prevented.",
+    "reward": "Invoice evidence and cold-store favor or audit copy",
+    "minutes": "6–9",
+    "requires": "M002",
+    "entry": "cold"
+  },
+  {
+    "id": "M004",
+    "title": "Two Coffees",
+    "contact": "B",
+    "start": "Diner",
+    "goal": "Learn who saw the earlier crossing.",
+    "journal": "Yesterday a relief pilot came back twice. June has something of his.",
+    "reward": "A private introduction to the pilot",
+    "minutes": "6–8",
+    "requires": "M003",
+    "entry": "counter"
+  },
+  {
+    "id": "M005",
+    "title": "The Borrowed Ratchet",
+    "contact": "J",
+    "start": "Dispatch",
+    "goal": "Return a tool and hear the pilot’s account.",
+    "journal": "Longstrike saw the wreck yesterday. He authorized a safety warning without attribution.",
+    "reward": "Witness consent and redacted summary",
+    "minutes": "7–10",
+    "requires": "M004",
+    "entry": "tool"
+  },
+  {
+    "id": "M006",
+    "title": "Keep My Name Out",
+    "contact": "D",
+    "start": "KMRV 94.7",
+    "goal": "Warn the valley without exposing the witness.",
+    "journal": "The crews know what to do. A question about the old crossing agreement remains.",
+    "reward": "A02 and A08, A09, A10, A12, A14 available",
+    "minutes": "5–8",
+    "requires": "M005",
+    "entry": "studio"
+  }
+]

@@ -1,0 +1,29 @@
+[
+  {
+    "key": "ramp",
+    "value": "braced",
+    "meeting": "Ramp",
+    "rampStatus": "usable",
+    "clinic": "inspection",
+    "result": "Felix braces landing. Cal recovers sealed boxes. Clinic orders replacement stock.",
+    "downstream": "T3 normal ramp"
+  },
+  {
+    "key": "ramp",
+    "value": "cargo",
+    "meeting": "Depot",
+    "rampStatus": "closed",
+    "clinic": "delivered",
+    "result": "Service pier open for supplies. Passengers use bus shelter.",
+    "downstream": "T3 add tow unless repaired"
+  },
+  {
+    "key": "ramp",
+    "value": "timeout",
+    "meeting": "Depot",
+    "rampStatus": "closed",
+    "clinic": "recovered for inspection",
+    "result": "Recovery flags and spare winch. Road replacement dispatched.",
+    "downstream": "T3 add tow unless repaired"
+  }
+]

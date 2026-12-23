@@ -1,0 +1,57 @@
+{
+  "version": "1.0.0",
+  "arc": "A01",
+  "zone": "Canyon",
+  "district": "D01",
+  "start": "offer",
+  "end": "END",
+  "seconds": 660,
+  "timerNodes": [
+    "signal",
+    "board",
+    "split",
+    "brace",
+    "brace2",
+    "tow",
+    "tow2"
+  ],
+  "timeoutTo": "late",
+  "expiryDefault": {
+    "hold": "june"
+  },
+  "missionIDs": [
+    "M001",
+    "M002",
+    "M003",
+    "M004",
+    "M005",
+    "M006"
+  ],
+  "followOn": [
+    "A02",
+    "A08",
+    "A09",
+    "A10",
+    "A12",
+    "A14"
+  ],
+  "persistentKeys": [
+    "nearWeld",
+    "liveWeld",
+    "clock",
+    "hold",
+    "ramp",
+    "dent",
+    "priority",
+    "coldFavor",
+    "auditCopy",
+    "invoice",
+    "witness",
+    "ratchet",
+    "consent",
+    "warningMode",
+    "publicNotice",
+    "crewTrust",
+    "arcComplete"
+  ]
+}

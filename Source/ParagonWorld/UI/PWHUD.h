@@ -119,6 +119,10 @@ protected:
 	void DrawInteractPrompt(const APWPlayerCharacter* Hero, const APWGameMode* GM);
 	/** The Infinite Archive: who is speaking, what to do, what can be used. */
 	void DrawStory(const APWPlayerCharacter* Hero, const APWGameMode* GM);
+	/** A story arc staged in the zone: its goal, clock, spoken lines, choices and scenes. */
+	void DrawArc(const APWPlayerCharacter* Hero, const APWGameMode* GM);
+	/** The journal's third page: what the zone's story has established, and the evidence filed. */
+	void DrawCase(const APWGameMode* GM);
 
 	void DrawBar(float X, float Y, float W, float H, float Fraction, const FLinearColor& Fill, const FString& Label, const FString& Value = FString(), float Ghost = 0.f);
 	void DrawTextCentered(const FString& Text, float CenterX, float Y, const FLinearColor& Color, float Scale = 1.f, EPWFace Font = EPWFace::Medium);

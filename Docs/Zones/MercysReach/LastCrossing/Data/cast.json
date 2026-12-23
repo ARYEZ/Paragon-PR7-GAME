@@ -1,0 +1,51 @@
+[
+  {
+    "key": "P",
+    "id": "PLAYER",
+    "name": "Player hero • AJAX default",
+    "voice": "Curious, quick, observant. Let other people finish. No assumed power set.",
+    "blocking": "Keep face free for custom avatars. Indicate objects with open palm."
+  },
+  {
+    "key": "J",
+    "id": "N001",
+    "name": "June Vale",
+    "voice": "Warm gravel, exact orders. The speech is funny until the last scene. Half a beat before Once.",
+    "blocking": "Work jacket, scratched watch. Cover radio with palm for family business."
+  },
+  {
+    "key": "F",
+    "id": "N008",
+    "name": "Felix Park",
+    "voice": "Clipped tug traffic, easy diner humor. The first silence is fear.",
+    "blocking": "Reflective bib, taped radio. An empty hand demonstrates distance."
+  },
+  {
+    "key": "C",
+    "id": "N002",
+    "name": "Cal Ortiz",
+    "voice": "Always half a syllable ahead. Sing the bad line with absolute conviction.",
+    "blocking": "Grease pencil, patched thermal vest. Move a tray while thinking."
+  },
+  {
+    "key": "B",
+    "id": "N005",
+    "name": "Bea Franklin",
+    "voice": "Choose who gets to hear each word. Keep drying a cup during the strangest story.",
+    "blocking": "Rolled sleeves, marker tucked into apron. Look at Felix before admitting fear."
+  },
+  {
+    "key": "L",
+    "id": "W09",
+    "name": "Longstrike",
+    "voice": "Economical and tired. Speak to the winch until the audience earns eye contact. No stylized accent.",
+    "blocking": "Work gloves, torn cuff, patrol gear at rest. Holster weapon, disable patrol hostility during scene."
+  },
+  {
+    "key": "D",
+    "id": "N003",
+    "name": "Dev Mercer",
+    "voice": "Conversational off air. On mic, open vowels and slow down. Make the correction generous.",
+    "blocking": "Station headphones on one ear, pencil balanced over console."
+  }
+]

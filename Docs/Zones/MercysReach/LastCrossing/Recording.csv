@@ -1,0 +1,200 @@
+﻿LineId,ActorId,Speaker,Source,Condition,Subtitle_EN
+MR_offer_02,PLAYER,Player hero • AJAX default,offer,{},Are you leaving?
+MR_near_02,PLAYER,Player hero • AJAX default,near,{},Like a fishhook.
+MR_far_02,PLAYER,Player hero • AJAX default,far,{},"Yellow coat, can you wave at dispatch?"
+MR_match_02,PLAYER,Player hero • AJAX default,match,{},What time does she get here?
+MR_dent_01,PLAYER,Player hero • AJAX default,dent,{},That groove in the handrail. Fresh metal.
+MR_cold_02,PLAYER,Player hero • AJAX default,cold,{},You the one with the receipt?
+MR_food2_02,PLAYER,Player hero • AJAX default,food2,{},What about the carbon roll?
+MR_scan_02,PLAYER,Player hero • AJAX default,scan,{},Says it was signed for by dispatch.
+MR_invoice_02,PLAYER,Player hero • AJAX default,invoice,{},Did the scale move?
+MR_counter_02,PLAYER,Player hero • AJAX default,counter,{},Cal sent me. Two coffees.
+MR_regular_02,PLAYER,Player hero • AJAX default,regular,{},"Fair. Just the time, then."
+MR_quiet_02,PLAYER,Player hero • AJAX default,quiet,{},Can I see the stubs without the account numbers?
+MR_cups_03,PLAYER,Player hero • AJAX default,cups,{},Why’d he need the second one?
+MR_speak_02,PLAYER,Player hero • AJAX default,speak,{},Which was?
+MR_pilot_02,PLAYER,Player hero • AJAX default,pilot,{},Who wrote on the receipt?
+MR_tool_02,PLAYER,Player hero • AJAX default,tool,{},He still works for you?
+MR_onRamp_02,PLAYER,Player hero • AJAX default,onRamp,{},Felix said the ramp would hold.
+MR_atBus_02,PLAYER,Player hero • AJAX default,atBus,{},"If you’re here about the last boat, so did you."
+MR_click_02,PLAYER,Player hero • AJAX default,click,{},Ratchets?
+MR_warn_02,PLAYER,Player hero • AJAX default,warn,{},And his face?
+MR_listen_02,PLAYER,Player hero • AJAX default,listen,{},Take your time.
+MR_truth_03,PLAYER,Player hero • AJAX default,truth,{},You saw a wreck yesterday and kept it quiet?
+MR_crew_02,PLAYER,Player hero • AJAX default,crew,{},No crew list. No names.
+MR_today_02,PLAYER,Player hero • AJAX default,today,{},What can I tell people?
+MR_noTape_02,PLAYER,Player hero • AJAX default,noTape,{},Understood. No recording.
+MR_consent_02,PLAYER,Player hero • AJAX default,consent,{},Who signs them?
+MR_studio_02,PLAYER,Player hero • AJAX default,studio,{},I’ve got a warning about the ferry. Two bad readings. No attribution.
+MR_studio_04,PLAYER,Player hero • AJAX default,studio,{},No. Somebody on that tape could lose their job.
+MR_close_06,PLAYER,Player hero • AJAX default,close,{},Longstrike said he’d be by on Sunday.
+MR_close_08,PLAYER,Player hero • AJAX default,close,{},Did you ever finish that speech?
+MR_end_02,PLAYER,Player hero • AJAX default,end,{},Did they get it?
+MR_offer_01,N001,June Vale,offer,{},"“And in closing, I’d like to thank the board for seventeen years of…” No. Twenty-three. Lord, that’s worse."
+MR_offer_03,N001,June Vale,offer,{},I’m practicing. Every time I get to the end somebody needs a boat.
+MR_offer_04,N001,June Vale,offer,{},Want to earn the ride back? My lookout’s stuck behind a roadblock. Stand here for the six o’clock.
+MR_later_01,N001,June Vale,later,{},Take two. Coffee’s better if you walk past the first pot.
+MR_impact_01,N001,June Vale,impact,{},Get back from the glass!
+MR_impact_03,N001,June Vale,impact,{},"Felix, look across."
+MR_impact_05,N001,June Vale,impact,{},Further left.
+MR_near_01,N001,June Vale,near,{},Starboard bow. Follow the plate down to the water. See that little kick at the end?
+MR_near_03,N001,June Vale,near,{},That’s where I sneezed. Go ahead. Laugh.
+MR_nearHelp_01,N001,June Vale,nearHelp,{},Third rivet. I’ll put my thumb under it. There.
+MR_far_01,N001,June Vale,far,{},I’ll swing the camera to the other bank. Ask the deckhand for a wave.
+MR_paint_01,N001,June Vale,paint,{},We’ve had three boats with that number. Go lower. Try the hull.
+MR_describe_01,N001,June Vale,describe,{},"Three rivets in a row. The seam drops a finger’s width, turns up sharp. Same place on both."
+MR_match_01,N001,June Vale,match,{},I put that patch on her myself. Once.
+MR_match_03,N001,June Vale,match,{},Six. It’s five forty-nine.
+MR_match_05,N001,June Vale,match,{},"My signal board’s dark. You want to help, get me a hold on that boat."
+MR_desk_02,N001,June Vale,desk,{},"First we stop that departure. The backup signal is outside. If it fails, I have a runner."
+MR_signal_01,N001,June Vale,signal,{},Lift the cover. Hold is the square. Wait for a square back.
+MR_split_02,N001,June Vale,split,{},Clinic boxes are strapped to the white float. We can get them back cold if we move now.
+MR_late_01,N001,June Vale,late,"{""hold"": ""june""}",I got a runner through. They’re staying tied up.
+MR_late_02,N001,June Vale,late,"{""hold"": ""player""}",Your hold’s still good. Both crews are clear.
+MR_braced_02,N001,June Vale,braced,{},Six on the dot. Tell me you saw it go.
+MR_cargo_02,N001,June Vale,cargo,{},Six o’clock. Look where the wreck was.
+MR_timeout_01,N001,June Vale,timeout,{},Six. There was a whole boat there a second ago.
+MR_dent_02,N001,June Vale,dent,{},The boat went away. That stayed.
+MR_pilot_04,N001,June Vale,pilot,{},I heard back. He’ll meet you. Come by the booth and take him something for me.
+MR_tool_01,N001,June Vale,tool,{},He gave me permission to tell you. Longstrike. I trained him before he ever wore that patch.
+MR_tool_03,N001,June Vale,tool,{},He still fixes things on Sundays. As far as payroll’s concerned we’re strangers.
+MR_tool_04,N001,June Vale,tool,{},Take him my ratchet. He brought it back Sunday and left the winch half done. I’d like a working winch.
+MR_tool_05,N001,June Vale,tool,"{""ramp"": ""braced""}",He’s on the ramp. Walk around the barricade on the town side.
+MR_tool_06,N001,June Vale,tool,"{""ramp"": ""cargo""}",Ramp’s out. He’s at the depot working on the spare winch.
+MR_tool_07,N001,June Vale,tool,"{""ramp"": ""timeout""}",Both crews are using the depot. You’ll find him by the spare winch.
+MR_air_04,N001,June Vale,air,{},I’ve got cars backing up at the turn. I’ve also got a dozen people helping us direct them.
+MR_wire_01,N001,June Vale,wire,{},"Shore crews, repeated signal faults. If signals disagree, hold boarding until both ends confirm. Post it at the approaches. Read it back."
+MR_wire_03,N001,June Vale,wire,{},Other bank confirms by board. Give me a few minutes to get the sign up at the turn.
+MR_close_01,N001,June Vale,close,"{""ramp"": ""braced""}",Tomorrow’s first crew can use the ramp. The clinic’s keeping a replacement order open.
+MR_close_02,N001,June Vale,close,"{""ramp"": ""cargo""}",Clinic called to say thanks. We’re boarding buses until the ramp’s fixed.
+MR_close_03,N001,June Vale,close,"{""ramp"": ""timeout""}",Repair crew starts at dawn. Clinic’s getting a replacement delivery by road.
+MR_close_04,N001,June Vale,close,"{""warningMode"": ""public""}",Dev got it right. I’m going to have to tell him. That’ll cost me.
+MR_close_05,N001,June Vale,close,"{""warningMode"": ""private""}",Both signs are up. Folks are passing it down the line.
+MR_close_07,N001,June Vale,close,{},Good. I made too much stew.
+MR_close_09,N001,June Vale,close,{},I got as far as the word “leaving.”
+MR_end_01,N001,June Vale,end,{},Look at that. Somebody’s been asking for the original crossing agreement. Three times this week.
+MR_end_03,N001,June Vale,end,{},"We’ve had the same page missing since I started here. Ask Arthur Bell why the page before it’s gone now, too."
+MR_A01_B01,N001,June Vale,idle_before_offer,{},Twenty-three years. Twenty-three winters. Maybe I’ll lead with the winters.
+MR_A01_B04,N001,June Vale,timer_480,{},Eight minutes. Watch the square on the far bank.
+MR_A01_B06,N001,June Vale,timer_240,"{""hold"": ""unset""}",Four minutes. I’ve got a runner ready.
+MR_A01_B07,N001,June Vale,timer_060,{},One minute. Everybody behind the rail.
+MR_A01_B09,N001,June Vale,timer_000,{},Clear the landing. I’m taking the desk.
+MR_A01_B10,N001,June Vale,retry_hold,{},No square back yet. Try the board beside you.
+MR_A01_B22,N001,June Vale,return_after,"{""ramp"": ""braced""}",Watch the wet boards. We just got the ramp back.
+MR_A01_B23,N001,June Vale,return_after,"{""ramp"": ""cargo""}",Bus stop’s past the diner. You can follow the coffee cups.
+MR_A01_B24,N001,June Vale,return_after,"{""ramp"": ""timeout""}",Got a bus every half hour until the boards come in.
+MR_A01_B30,N001,June Vale,after_A01,{},Arthur’s number is in the book. Call before you visit. He likes to know how much coffee to make.
+MR_impact_02,N008,Felix Park,impact,{},"Last Ferry, tug Four. I can see the whole deck. Nobody at the wheel."
+MR_impact_04,N008,Felix Park,impact,{},I am looking across.
+MR_impact_06,N008,Felix Park,impact,{},…That’s her. She’s still tied up over there.
+MR_far_03,N008,Felix Park,far,{},There. Both hands. Kid’s a natural.
+MR_match_04,N008,Felix Park,match,{},"Dispatch, shore gang’s waiting on your signal."
+MR_desk_01,N008,Felix Park,desk,{},I can haul the clinic float clear or put my tug against the ramp. One engine. Pick one job.
+MR_board_01,N008,Felix Park,board,{},Higher. You’ve got a row of vans between you and the wheelhouse.
+MR_split_01,N008,Felix Park,split,{},"Got the square! They’re tying her off. Now look down. Every time that wreck rolls, the ramp jumps a foot."
+MR_brace_01,N008,Felix Park,brace,{},Stand on the dry side. Call it when the black tire lines up with the chalk.
+MR_brace2_01,N008,Felix Park,brace2,{},That’s it. Set the shore lock and get clear.
+MR_tow_01,N008,Felix Park,tow,{},You see that lot number on the cooler? Forty-one. Tell me when it’s past the post.
+MR_tow2_01,N008,Felix Park,tow2,{},Hit the catch. Leave the line to me.
+MR_late_03,N008,Felix Park,late,{},The ramp’s folded. Float’s in the reeds. I’ve got everybody on the wall.
+MR_braced_01,N008,Felix Park,braced,{},Ramp’s holding. Cal’s got the recovery cart out for those boxes.
+MR_cargo_01,N008,Felix Park,cargo,{},The clinic’s signed for all six boxes. Don’t put a foot on that ramp.
+MR_timeout_02,N008,Felix Park,timeout,{},I’ll tow the float once the water settles. Mark those boxes for inspection.
+MR_dent_03,N008,Felix Park,dent,{},Cal wants you in the ice plant. He found something in the drain with your time on it.
+MR_cups_02,N008,Felix Park,cups,{},I cut those lids. One of our relief pilots can’t get his glove around the little tab.
+MR_cups_04,N008,Felix Park,cups,{},Dropped the first one when he saw himself walk in.
+MR_speak_01,N008,Felix Park,speak,{},One in the doorway said “Don’t let her sail.” The one at the counter said exactly what I would’ve said.
+MR_speak_03,N008,Felix Park,speak,{},"Well, Bea’s working."
+MR_keys_01,N008,Felix Park,keys,{},I didn’t. I went around back to breathe. When I came in there was one man and a lot of coffee on the floor.
+MR_tug_01,N008,Felix Park,tug,{},Tug’s a hook. I’m right there under the soup of the day.
+MR_wire_02,N008,Felix Park,wire,{},Hold on a mismatch. Both ends confirm. I’ll take the road sign.
+MR_A01_B02,N008,Felix Park,on_defer,{},"June, your coffee’s going to need a life jacket."
+MR_A01_B03,N008,Felix Park,near_idle,{},Deck’s empty. I can see all the way down the aisle.
+MR_A01_B05,N008,Felix Park,timer_240,"{""hold"": ""player""}",Four minutes. I’ve still got the engine.
+MR_A01_B08,N008,Felix Park,timer_015,{},Fifteen seconds. Clear the line.
+MR_A01_B11,N008,Felix Park,miss_mark,{},Bring it back a little. Watch the white stripe.
+MR_A01_B12,N008,Felix Park,miss_mark,{},Missed the post. I’ll bring her round again.
+MR_A01_B16,N008,Felix Park,idle_before_interview,{},That sign’s cost me two good afternoons.
+MR_A01_B32,N008,Felix Park,E01_wait,{},I’ve got the tug. Just give me a minute to clear this landing.
+MR_cold_01,N002,Cal Ortiz,cold,{},"“When the heat gets mean, keep it Ortiz clean…” No. Makes me sound like I sell soap."
+MR_cold_03,N002,Cal Ortiz,cold,{},Yeah. I got a freezer door hanging open and a slip turning to soup. Can you give me two hands?
+MR_cold_04,N002,Cal Ortiz,cold,"{""ramp"": ""braced""}",Clinic boxes came back with the cart. They’re on hold for inspection. Grocery load’s still here.
+MR_cold_05,N002,Cal Ortiz,cold,"{""ramp"": ""cargo""}",Clinic’s fine. All this fuss is over tomorrow’s groceries.
+MR_cold_06,N002,Cal Ortiz,cold,"{""ramp"": ""timeout""}",Felix got the clinic float back. Those boxes stay sealed for the inspector. Give me a hand with the food.
+MR_food_01,N002,Cal Ortiz,food,{},Take the one marked SCHOOL. I’ll get the heavy end.
+MR_food2_01,N002,Cal Ortiz,food2,{},Saved the whole order. All I can read on the bottom line is the tail of a Y.
+MR_food2_03,N002,Cal Ortiz,food2,{},You and my aunt would get along.
+MR_scan_01,N002,Cal Ortiz,scan,{},One shot. The ink’s already walking.
+MR_scan_03,N002,Cal Ortiz,scan,{},Dispatch hasn’t taken a delivery all afternoon.
+MR_scan2_01,N002,Cal Ortiz,scan2,{},Lost the berries. Mark down a tray against my share. Kitchen’s got to eat the rest of the week.
+MR_pieces_01,N002,Cal Ortiz,pieces,{},The roll tears right through the little printed boat. Get the two halves together. Then read down.
+MR_flip_01,N002,Cal Ortiz,flip,{},That gives us a boat going straight down. I get enough of that outside.
+MR_invoice_01,N002,Cal Ortiz,invoice,{},Printed five forty-nine. Delivered six. It even charged us for unloading.
+MR_invoice_03,N002,Cal Ortiz,invoice,{},Zero pounds. The local printer caught it when the dispatch feed skipped. Yesterday’s roll did it too.
+MR_invoice_04,N002,Cal Ortiz,invoice,{},Somebody circled that one and wrote “two coffees” in the margin. Bea’s across the street. Tell her the berries—
+MR_invoice_05,N002,Cal Ortiz,invoice,"{""priority"": ""food""}","Actually, tell her she’s getting every last one."
+MR_invoice_06,N002,Cal Ortiz,invoice,"{""priority"": ""record""}",Tell her I owe her a tray.
+MR_A01_B13,N002,Cal Ortiz,idle_after,"{""priority"": ""food""}","Ice plant pancakes. That’s a name with a future, right?"
+MR_A01_B14,N002,Cal Ortiz,idle_after,"{""priority"": ""record""}","Next pay envelope, first thing, Bea gets her berries."
+MR_A01_B31,N002,Cal Ortiz,E02_wait,{},I’ll bring the spare cable when the counter clears.
+MR_counter_01,N005,Bea Franklin,counter,{},"If it’s about the eggs, you ordered them that way."
+MR_counter_03,N005,Bea Franklin,counter,{},You’ll have to narrow that down considerably.
+MR_counter_04,N005,Bea Franklin,counter,"{""priority"": ""food""}",Is that my fruit list? Good. We can still do the special.
+MR_counter_05,N005,Bea Franklin,counter,"{""priority"": ""record""}","And there goes the special. Put the chalk down, I’ll spell “substitution” myself."
+MR_counter_06,N005,Bea Franklin,counter,{},Breakfast crew’s off the grill now. Felix just came in. He did the counter yesterday. He owes me a shift every time he breaks a window.
+MR_regular_01,N005,Bea Franklin,regular,{},You ask a question like that in here and half the room calls a lawyer. Leave names out of it.
+MR_quiet_01,N005,Bea Franklin,quiet,{},A person who understands breakfast. You can stay.
+MR_quiet_03,N005,Bea Franklin,quiet,{},Already tore those off.
+MR_cups_01,N005,Bea Franklin,cups,{},First cup at seven twelve. Replacement at seven twenty-three. Both black. Both with a lid punched for a left thumb.
+MR_speak_04,N005,Bea Franklin,speak,{},Thank you.
+MR_keys_02,N005,Bea Franklin,keys,{},He mopped it up. That’s how I know which one stayed.
+MR_hook_01,N005,Bea Franklin,hook,{},Mark on the bottom’s a little wheel with a line through it. Look at the relief board.
+MR_pilot_01,N005,Bea Franklin,pilot,{},That’s as far as that piece of paper takes you. June can ask if he wants to talk.
+MR_pilot_03,N005,Bea Franklin,pilot,{},I did. Folks forget a face. They remember buying the same man breakfast twice.
+MR_A01_B15,N005,Bea Franklin,idle_before_interview,{},"If the sign says breakfast all day, that includes today, Felix."
+MR_A01_B17,N005,Bea Franklin,idle_after,{},I washed your two cups. If you need to look again I’ve still got the lids.
+MR_A01_B25,N005,Bea Franklin,return_after,"{""warningMode"": ""public""}",Heard that bulletin three times. Even the cook’s checking for a second signal.
+MR_A01_B26,N005,Bea Franklin,return_after,"{""warningMode"": ""private""}",I made copies of the sign for the tables. Somebody’s got to tell the people eating pie.
+MR_onRamp_01,W09,Longstrike,onRamp,{},Watch the third board. Still floats at one end.
+MR_onRamp_03,W09,Longstrike,onRamp,{},Felix says that about his marriage. Step over it.
+MR_atBus_01,W09,Longstrike,atBus,{},"If you’re here about the last bus, you missed it."
+MR_atBus_03,W09,Longstrike,atBus,{},You sound like June.
+MR_click_01,W09,Longstrike,click,{},You hear that little double click? June fixed the spring with a piece of her hair clip. I’ve bought her three new ones.
+MR_click_03,W09,Longstrike,click,{},Hair clips.
+MR_click_04,W09,Longstrike,click,{},All right. What did Bea tell you?
+MR_warn_01,W09,Longstrike,warn,{},A man in my coat came in. I knew the tear in the cuff. I’d done it that morning on a cleat.
+MR_warn_03,W09,Longstrike,warn,{},I shave it every day.
+MR_listen_01,W09,Longstrike,listen,{},"I thought I’d fallen asleep in my chair. Then Bea put a towel in my hand. Wet coffee, real towel."
+MR_listen_03,W09,Longstrike,listen,{},That’s the part I can’t seem to hang on to.
+MR_truth_01,W09,Longstrike,truth,{},"I went straight down to the landing. There she was against the wall, glass out, rail bent. I held the morning run."
+MR_truth_02,W09,Longstrike,truth,{},"By the time I got back for the second cup, the whole thing had gone clear. What came across after was a perfectly good boat."
+MR_truth_04,W09,Longstrike,truth,{},I called it in. Command moved the sailing times. This morning they asked me which of my crew had been talking to the radio station.
+MR_crew_01,W09,Longstrike,crew,{},I’m going to leave them out of this. I’d like you to do the same for me.
+MR_today_01,W09,Longstrike,today,{},I saw that boat stay tied up. Somebody on this bank finally listened.
+MR_terms_01,W09,Longstrike,terms,{},You can tell them to hold a crossing when the signals disagree. You can say there’s been more than one bad reading.
+MR_terms_02,W09,Longstrike,terms,{},"Leave out my voice, the shift, the place we met. Keep my name out."
+MR_noTape_01,W09,Longstrike,noTape,{},No. He knows my voice. He’s been calling my ball games since I was twelve.
+MR_consent_01,W09,Longstrike,consent,{},One more thing. See that green case by the steps? Every new departure order this week came in on paper.
+MR_consent_03,W09,Longstrike,consent,{},Ask the clerk who keeps the originals.
+MR_consent_04,W09,Longstrike,consent,{},And tell June I’ll come by Sunday.
+MR_A01_B18,W09,Longstrike,idle_pilot,{},You’d think there’d be one wrench in this place the size it says on the handle.
+MR_A01_B19,W09,Longstrike,idle_pilot,{},I’ve got the pin in. Anybody want to try the handle?
+MR_A01_B20,W09,Longstrike,reenter_until_consent,{},I can wait. That boat’s going nowhere.
+MR_studio_01,N003,Dev Mercer,studio,{},Got forty seconds before I have to pretend to like a song about a pickup truck.
+MR_studio_03,N003,Dev Mercer,studio,{},I’ve got a listener recording. You can hear somebody calling down the pier. Let me play—
+MR_studio_05,N003,Dev Mercer,studio,{},Right. We do a clean read. What can we prove?
+MR_ethics_01,N003,Dev Mercer,ethics,{},I’d love an interview. I’d also love to keep getting invited to my sister’s house. Let’s do the useful bit first.
+MR_proof_01,N003,Dev Mercer,proof,"{""priority"": ""food""}",Carbon strip’s legible. I can confirm the time. I won’t call that a signature.
+MR_proof_02,N003,Dev Mercer,proof,"{""priority"": ""record""}",That’s a good scan. We keep the image off the public feed. Too much handwriting on it.
+MR_proof_03,N003,Dev Mercer,proof,{},Two clocks disagree. The crew has a procedure. Leave the rest for the investigation.
+MR_redact_01,N003,Dev Mercer,redact,{},That puts it down to two people on duty. Take the time out too.
+MR_decision_01,N003,Dev Mercer,decision,{},"If we go on air, everybody gets it at once. Might put a line of cars on the high road."
+MR_decision_02,N003,Dev Mercer,decision,{},"Or June walks it through the crews. Quieter, slower. Anybody out on their own has to wait for a sign."
+MR_air_01,N003,Dev Mercer,air,{},"KMRV, ninety-four seven. A crossing advisory for Mercy’s Reach. Crews have reported conflicting signals more than once."
+MR_air_02,N003,Dev Mercer,air,{},"If signals disagree, stay ashore. Wait for both crews to confirm before you board. Keep the service lane clear for medical traffic."
+MR_air_03,N003,Dev Mercer,air,{},We’ll repeat that after the weather.
+MR_wire_04,N003,Dev Mercer,wire,{},"Weather and a song, then. For once I’ve got a scoop and I’m going to bed early."
+MR_A01_B21,N003,Dev Mercer,idle_before_decision,{},Could somebody please write a song about a sensible little hatchback?
+MR_A01_B27,N003,Dev Mercer,kmrv_before,{},You’re on ninety-four seven. Big game’s been moved again. Call the gym before you pack the bus.
+MR_A01_B28,N003,Dev Mercer,kmrv_after,"{""warningMode"": ""public""}",A reminder from both shores. Conflicting signals mean wait for confirmation at both ends. Leave the service lane clear.
+MR_A01_B29,N003,Dev Mercer,kmrv_after,"{""warningMode"": ""private""}",Route change at the school. Keep the turn clear. And somebody come get the trombone you left at the station.

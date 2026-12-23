@@ -13,6 +13,7 @@ class APWContactNPC;
 class APWMissionObject;
 class APWExplorationMarker;
 class APWPlaque;
+class APWStoryStage;
 enum class EPWMasteryEvent : uint8;
 
 /** The card on the screen: a plaque's text or a Field File. Zone Mastery counts it once the HUD has really drawn it. */
@@ -220,6 +221,11 @@ public:
 	void UseDesk(APWPlayerCharacter* Player);
 	/** May this hero start the zone's signature story? Keeps the way in for a hero who was already inside. */
 	bool CanStartSignature(FString& Why);
+
+	/** The story arc staged in this zone, if it has one (Actors/PWStoryStage.h). */
+	APWStoryStage* GetStoryStage() const { return StoryStage.Get(); }
+	/** A number key while a story's choices are up: true when it chose one, so that no power fires. */
+	bool StoryChoice(int32 Index);
 	/** Giant monster variant: a towering creature appears at the group; bring it down for a big reward. */
 	bool StartMonsterEvent(APWEnemySpawnGroup* Group, float Duration = 300.f);
 	APWEnemyCharacter* GetEventMonster() const { return EventMonster.Get(); }
@@ -418,6 +424,7 @@ protected:
 	TArray<TWeakObjectPtr<APWExplorationMarker>> ExplorationMarkers;
 	bool bPlacedExplorationMarkers = false;
 	TArray<TWeakObjectPtr<APWPlaque>> Plaques;
+	TWeakObjectPtr<APWStoryStage> StoryStage;
 	FPWReading Reading;
 	mutable bool bReadingShown = false;
 	/** The neighbourhood last reported as visited, so standing still reports nothing. */

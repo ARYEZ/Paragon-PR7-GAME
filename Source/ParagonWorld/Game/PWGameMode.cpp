@@ -36,6 +36,8 @@
 #include "Actors/PWMissionObject.h"
 #include "Actors/PWExplorationMarker.h"
 #include "Actors/PWPlaque.h"
+#include "Actors/PWCrossing.h"
+#include "Actors/PWStoryStage.h"
 #include "Game/PWMastery.h"
 #include "Actors/PWHostage.h"
 #include "Game/PWPlayerState.h"
@@ -1561,6 +1563,11 @@ void APWGameMode::MasteryEvent(EPWMasteryEvent Event, FName Id)
 	if (Says.Num() > 0) { ShowMessage(FString::Join(Says, TEXT("      ")), FLinearColor(0.4f, 0.95f, 1.f), 7.f); }
 }
 
+bool APWGameMode::StoryChoice(int32 Index)
+{
+	return StoryStage.IsValid() && !IsHeroInside() && StoryStage->Choose(Index);
+}
+
 void APWGameMode::MasterySignature(bool bDone)
 {
 	const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
@@ -1726,6 +1733,12 @@ void APWGameMode::InspectTarget(APWPlayerCharacter* Player)
 		Name = TEXT("Evi");
 		Under = TEXT("Contact");
 	}
+	else if (const FString Near = StoryStage.IsValid() ? StoryStage->FindNamedNear(Player, 700.f) : FString(); !Near.IsEmpty())
+	{
+		// Somebody of the zone's story, standing in front of the hero.
+		Name = Near;
+		Under = TEXT("Resident");
+	}
 	else
 	{
 		ShowMessage(TEXT("Nobody to look up: select someone first, then press I."), FLinearColor(0.8f, 0.8f, 0.8f), 3.f);
@@ -1844,6 +1857,10 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 	if (Reading.bOpen)
 	{
 		CloseReading();
+		return;
+	}
+	if (StoryStage.IsValid() && !IsHeroInside() && StoryStage->TryInteract(Player))
+	{
 		return;
 	}
 	if (IsAtArchiveQuay(Player) && !(Interior && Interior->IsHeroInside()))
@@ -3992,6 +4009,22 @@ void APWGameMode::SpawnZoneGangs()
 		}
 	}
 	SpawnPlaques();
+	// Mercy's Reach: the Last Ferry landing and the first story told there (arc A01).
+	if (ZoneId == FName(TEXT("Canyon")) && !StoryStage.IsValid())
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		if (APWCrossing* Stage = GetWorld()->SpawnActor<APWCrossing>(APWCrossing::StaticClass(), FTransform::Identity, Params))
+		{
+			// (Without its data, or without room for its set, the zone simply has no story yet.)
+			if (Stage->Open(APWCrossing::DataDir(), TEXT("MR_A01_")))
+			{
+				StoryStage = Stage;
+				Stage->Restore(Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0)));
+			}
+			else { Stage->Destroy(); }
+		}
+	}
 	// Xenolith: the quay by the gate where Evi waits with the empty bed (the way aboard the Infinite Archive).
 	bArchiveQuay = false;
 	if (const FPWZoneAnchor* Gate = ZoneId == FName(TEXT("Xenolith")) ? FindZoneAnchor(FName(TEXT("A01"))) : nullptr)

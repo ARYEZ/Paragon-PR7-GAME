@@ -47,6 +47,8 @@ private:
 	void AddZoneFlySteps();
 	/** -PWArchiveProbe: boards the Infinite Archive from Xenolith's quay and plays its arrival block through. */
 	void AddArchiveSteps();
+	/** -PWCrossingProbe: plays The Last Crossing (Mercy's Reach, arc A01) through at the Last Ferry landing. */
+	void AddCrossingSteps();
 	void FlyTick();
 	bool bFlying = false;
 	int32 FlyFrame = 0;

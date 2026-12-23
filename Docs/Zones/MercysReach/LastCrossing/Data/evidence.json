@@ -1,0 +1,65 @@
+[
+  {
+    "id": "EV01",
+    "node": "near",
+    "title": "Twin plate study",
+    "copy": "Starboard plate • three rivets • hook below third. Opposite bank live confirmation received.",
+    "use": "Keep the two stills side by side. A player can pin just the text."
+  },
+  {
+    "id": "EV02",
+    "node": "dent",
+    "title": "Pier damage report",
+    "copy": "Landing rail struck before six. Vessel absent at six. Damage remains. Far departure held.",
+    "use": "Visible in every later state."
+  },
+  {
+    "id": "EV03",
+    "node": "invoice",
+    "title": "Cold-store reconciliation",
+    "copy": "Local spool 17:49 / claimed delivery 18:00 / measured load 0 lb / unloading fee $18.00. Duplicate feed. No physical delivery verified.",
+    "use": "Never share a raw signature with the station."
+  },
+  {
+    "id": "EV04",
+    "node": "invoice",
+    "title": "Yesterday’s carbon",
+    "copy": "Dock order / missing scale event / pencil note “two coffees” / lower edge missing.",
+    "use": "Open the diner lead after reading."
+  },
+  {
+    "id": "EV05",
+    "node": "cups",
+    "title": "Breakfast stub pair",
+    "copy": "07:12 black, left vent. 07:23 remake, left vent. Wheel crossed through. Customer numbers removed.",
+    "use": "Display with text labels. Leave originals in the diner."
+  },
+  {
+    "id": "EV06",
+    "node": "consent",
+    "title": "Approved copy",
+    "copy": "Repeated conflicting signals. Hold boarding until both crews confirm. Keep the medical lane clear.",
+    "use": "Only this sanitized record enters the radio workflow."
+  },
+  {
+    "id": "EV07",
+    "node": "end",
+    "title": "Drawer slip",
+    "copy": "Reading room request 03 • Thornwind Agreement • transportation annex. Last audit missing p. 18. Today missing pp. 17–18. Refer to Arthur Bell.",
+    "use": "Lead into A02. This is a finding aid, not the original agreement."
+  },
+  {
+    "id": "EV08",
+    "node": "counter",
+    "title": "Reach Dispatch • yesterday",
+    "copy": "CROSSING RUNS LATE AGAIN / The morning ferry resumed after an unscheduled hold. The company blamed a loose connector. Merchants have asked for receipts for the delay. The diner will accept an apology in small bills.",
+    "use": "Optional clipping in the menu."
+  },
+  {
+    "id": "EV09",
+    "node": "close",
+    "title": "Reach Dispatch • evening board",
+    "copy": "SERVICE UPDATE / Follow instructions at both approaches. The clinic lane stays open. The school gym has room for anyone waiting for a ride. Please return borrowed chairs.",
+    "use": "Post in both routes. No identifying detail."
+  }
+]

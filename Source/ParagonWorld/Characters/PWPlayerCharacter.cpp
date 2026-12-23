@@ -23,6 +23,7 @@
 #include "UI/PWHUD.h"
 #include "Core/PWAssetSettings.h"
 #include "Game/PWGameMode.h"
+#include "Actors/PWStoryStage.h"
 #include "Game/PWZones.h"
 #include "Game/PWPlayerState.h"
 #include "GAS/PWPlayerPowers.h"
@@ -1143,6 +1144,7 @@ void APWPlayerCharacter::OnToggleJournal()
 	// Missions, then Zone Mastery, then shut.
 	if (!bJournalScreen) { SetJournalOpen(true); }
 	else if (JournalPage == 0) { JournalPage = 1; }
+	else if (const APWGameMode* Mode = GetWorld()->GetAuthGameMode<APWGameMode>(); JournalPage == 1 && Mode && Mode->GetStoryStage() && Mode->GetStoryStage()->IsStarted()) { JournalPage = 2; }
 	else { SetJournalOpen(false); }
 }
 
@@ -2011,6 +2013,12 @@ void APWPlayerCharacter::OnDescendHeld()
 
 void APWPlayerCharacter::OnPowerSlot(int32 SlotIndex)
 {
+	// While a story's choices are up, the number keys answer it.
+	if (APWGameMode* Mode = GetWorld()->GetAuthGameMode<APWGameMode>(); Mode && !bDead && Mode->StoryChoice(SlotIndex))
+	{
+		PWSound::Play2D(this, TEXT("Click"));
+		return;
+	}
 	EndTalk();
 	UsePowerSlot(SlotIndex + ActiveTray * TraySize);
 }

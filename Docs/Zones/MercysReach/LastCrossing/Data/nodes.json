@@ -1,0 +1,1652 @@
+[
+  {
+    "id": "offer",
+    "mission": "M001",
+    "anchor": "Booth",
+    "kind": "Talk",
+    "objective": "Meet June before the evening crossing.",
+    "sequence": null,
+    "lines": [
+      "MR_offer_01",
+      "MR_offer_02",
+      "MR_offer_03",
+      "MR_offer_04"
+    ],
+    "edges": [
+      {
+        "id": "MR_offer_O1",
+        "action": "accept",
+        "label": "I’ve got the watch.",
+        "to": "impact",
+        "set": {},
+        "when": {}
+      },
+      {
+        "id": "MR_offer_O2",
+        "action": "defer",
+        "label": "Give me a minute.",
+        "to": "later",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "later",
+    "mission": "M001",
+    "anchor": "Booth",
+    "kind": "Talk",
+    "objective": "Return when ready. No clock is running.",
+    "sequence": null,
+    "lines": [
+      "MR_later_01"
+    ],
+    "edges": [
+      {
+        "id": "MR_later_O1",
+        "action": "accept",
+        "label": "Ready for the six o’clock.",
+        "to": "impact",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "impact",
+    "mission": "M001",
+    "anchor": "Booth",
+    "kind": "Scene",
+    "objective": "Watch the empty ferry hit the landing.",
+    "sequence": "C01",
+    "lines": [
+      "MR_impact_01",
+      "MR_impact_02",
+      "MR_impact_03",
+      "MR_impact_04",
+      "MR_impact_05",
+      "MR_impact_06"
+    ],
+    "edges": [
+      {
+        "id": "MR_impact_O1",
+        "action": "next",
+        "label": "Take the field viewer.",
+        "to": "near",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "near",
+    "mission": "M001",
+    "anchor": "Dock",
+    "kind": "Inspect",
+    "objective": "Record the weld on the empty hull from behind the rail.",
+    "sequence": null,
+    "lines": [
+      "MR_near_01",
+      "MR_near_02",
+      "MR_near_03"
+    ],
+    "edges": [
+      {
+        "id": "MR_near_O1",
+        "action": "inspect",
+        "label": "Focus on the hook below the third rivet.",
+        "to": "far",
+        "set": {
+          "nearWeld": "yes"
+        },
+        "when": {}
+      },
+      {
+        "id": "MR_near_O2",
+        "action": "assist",
+        "label": "Ask June to mark it on the monitor.",
+        "to": "nearHelp",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "nearHelp",
+    "mission": "M001",
+    "anchor": "Booth",
+    "kind": "Talk",
+    "objective": "Use June’s high-contrast still.",
+    "sequence": null,
+    "lines": [
+      "MR_nearHelp_01"
+    ],
+    "edges": [
+      {
+        "id": "MR_nearHelp_O1",
+        "action": "inspect",
+        "label": "Save the annotated image.",
+        "to": "far",
+        "set": {
+          "nearWeld": "yes"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "far",
+    "mission": "M001",
+    "anchor": "Booth",
+    "kind": "Compare",
+    "objective": "Match a feature on the live feed.",
+    "sequence": null,
+    "lines": [
+      "MR_far_01",
+      "MR_far_02",
+      "MR_far_03"
+    ],
+    "edges": [
+      {
+        "id": "MR_far_O1",
+        "action": "match",
+        "label": "The hook under rivet three.",
+        "to": "match",
+        "set": {
+          "liveWeld": "yes"
+        },
+        "when": {}
+      },
+      {
+        "id": "MR_far_O2",
+        "action": "wrong",
+        "label": "The painted number on the cabin.",
+        "to": "paint",
+        "set": {},
+        "when": {}
+      },
+      {
+        "id": "MR_far_O3",
+        "action": "assist",
+        "label": "Ask for a tactile description.",
+        "to": "describe",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "paint",
+    "mission": "M001",
+    "anchor": "Booth",
+    "kind": "Talk",
+    "objective": "Find a detail that paint cannot explain.",
+    "sequence": null,
+    "lines": [
+      "MR_paint_01"
+    ],
+    "edges": [
+      {
+        "id": "MR_paint_O1",
+        "action": "match",
+        "label": "Align the hooks under the third rivets.",
+        "to": "match",
+        "set": {
+          "liveWeld": "yes"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "describe",
+    "mission": "M001",
+    "anchor": "Booth",
+    "kind": "Talk",
+    "objective": "Compare the two repair descriptions.",
+    "sequence": null,
+    "lines": [
+      "MR_describe_01"
+    ],
+    "edges": [
+      {
+        "id": "MR_describe_O1",
+        "action": "match",
+        "label": "Confirm the matching seam.",
+        "to": "match",
+        "set": {
+          "liveWeld": "yes"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "match",
+    "mission": "M001",
+    "anchor": "Booth",
+    "kind": "Scene",
+    "objective": "Capture both feeds in one frame.",
+    "sequence": "C02",
+    "lines": [
+      "MR_match_01",
+      "MR_match_02",
+      "MR_match_03",
+      "MR_match_04",
+      "MR_match_05"
+    ],
+    "edges": [
+      {
+        "id": "MR_match_O1",
+        "action": "accept",
+        "label": "Open the emergency desk.",
+        "to": "desk",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "desk",
+    "mission": "M002",
+    "anchor": "Booth",
+    "kind": "Talk",
+    "objective": "Choose clock mode. The countdown begins on acceptance.",
+    "sequence": null,
+    "lines": [
+      "MR_desk_01",
+      "MR_desk_02"
+    ],
+    "edges": [
+      {
+        "id": "MR_desk_O1",
+        "action": "timed",
+        "label": "Take the dock call • eleven active minutes.",
+        "to": "signal",
+        "set": {
+          "clock": "timed"
+        },
+        "when": {}
+      },
+      {
+        "id": "MR_desk_O2",
+        "action": "assist",
+        "label": "Take the dock call • unhurried mode.",
+        "to": "signal",
+        "set": {
+          "clock": "assist"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "signal",
+    "mission": "M002",
+    "anchor": "Signal",
+    "kind": "Interact",
+    "objective": "Send HOLD to the boarding crew.",
+    "sequence": null,
+    "lines": [
+      "MR_signal_01"
+    ],
+    "edges": [
+      {
+        "id": "MR_signal_O1",
+        "action": "hold",
+        "label": "Send the square and verify the return.",
+        "to": "split",
+        "set": {
+          "hold": "player"
+        },
+        "when": {}
+      },
+      {
+        "id": "MR_signal_O2",
+        "action": "alt",
+        "label": "Use the manual shore board.",
+        "to": "board",
+        "set": {},
+        "when": {}
+      },
+      {
+        "id": "MR_signal_O3",
+        "action": "standdown",
+        "label": "Hand the entire response to June. Both loads will need recovery.",
+        "to": "late",
+        "set": {
+          "hold": "june"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "board",
+    "mission": "M002",
+    "anchor": "Signal",
+    "kind": "Interact",
+    "objective": "Raise the striped board above the rail.",
+    "sequence": null,
+    "lines": [
+      "MR_board_01"
+    ],
+    "edges": [
+      {
+        "id": "MR_board_O1",
+        "action": "hold",
+        "label": "Lock the board upright and verify the return.",
+        "to": "split",
+        "set": {
+          "hold": "player"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "split",
+    "mission": "M002",
+    "anchor": "Dock",
+    "kind": "Choice",
+    "objective": "Commit Felix to one job. The second crew will stand clear.",
+    "sequence": null,
+    "lines": [
+      "MR_split_01",
+      "MR_split_02"
+    ],
+    "edges": [
+      {
+        "id": "MR_split_O1",
+        "action": "choose",
+        "label": "Save the ramp. Guide Felix under the landing.",
+        "to": "brace",
+        "set": {},
+        "when": {}
+      },
+      {
+        "id": "MR_split_O2",
+        "action": "choose",
+        "label": "Save the medicine. Bring the float to the service pier.",
+        "to": "tow",
+        "set": {},
+        "when": {}
+      },
+      {
+        "id": "MR_split_O3",
+        "action": "standdown",
+        "label": "Clear the dock and let both jobs go to recovery.",
+        "to": "late",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "brace",
+    "mission": "M002",
+    "anchor": "RampEdge",
+    "kind": "Interact",
+    "objective": "Position the tug against the chalk mark.",
+    "sequence": null,
+    "lines": [
+      "MR_brace_01"
+    ],
+    "edges": [
+      {
+        "id": "MR_brace_O1",
+        "action": "align",
+        "label": "Signal when tire and chalk overlap.",
+        "to": "brace2",
+        "set": {},
+        "when": {}
+      },
+      {
+        "id": "MR_brace_O2",
+        "action": "assist",
+        "label": "Have Felix call alignment.",
+        "to": "brace2",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "brace2",
+    "mission": "M002",
+    "anchor": "RampEdge",
+    "kind": "Interact",
+    "objective": "Secure the shore brace.",
+    "sequence": null,
+    "lines": [
+      "MR_brace2_01"
+    ],
+    "edges": [
+      {
+        "id": "MR_brace2_O1",
+        "action": "lock",
+        "label": "Set the lock from the shelter.",
+        "to": "braced",
+        "set": {
+          "ramp": "braced"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "tow",
+    "mission": "M002",
+    "anchor": "Pier",
+    "kind": "Interact",
+    "objective": "Guide the medicine float into the empty berth.",
+    "sequence": null,
+    "lines": [
+      "MR_tow_01"
+    ],
+    "edges": [
+      {
+        "id": "MR_tow_O1",
+        "action": "align",
+        "label": "Signal when the cooler clears the post.",
+        "to": "tow2",
+        "set": {},
+        "when": {}
+      },
+      {
+        "id": "MR_tow_O2",
+        "action": "assist",
+        "label": "Have Felix confirm clearance.",
+        "to": "tow2",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "tow2",
+    "mission": "M002",
+    "anchor": "Pier",
+    "kind": "Interact",
+    "objective": "Catch the barge at the service pier.",
+    "sequence": null,
+    "lines": [
+      "MR_tow2_01"
+    ],
+    "edges": [
+      {
+        "id": "MR_tow2_O1",
+        "action": "lock",
+        "label": "Close the berth catch.",
+        "to": "cargo",
+        "set": {
+          "ramp": "cargo"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "late",
+    "mission": "M002",
+    "anchor": "Booth",
+    "kind": "Resolve",
+    "objective": "Account for both crews.",
+    "sequence": null,
+    "lines": [
+      "MR_late_01",
+      "MR_late_02",
+      "MR_late_03"
+    ],
+    "edges": [
+      {
+        "id": "MR_late_O1",
+        "action": "next",
+        "label": "Call the recovery crews.",
+        "to": "timeout",
+        "set": {
+          "ramp": "timeout"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "braced",
+    "mission": "M002",
+    "anchor": "Dock",
+    "kind": "Scene",
+    "objective": "Watch the minute turn.",
+    "sequence": "C03",
+    "lines": [
+      "MR_braced_01",
+      "MR_braced_02"
+    ],
+    "edges": [
+      {
+        "id": "MR_braced_O1",
+        "action": "next",
+        "label": "Check the dent.",
+        "to": "dent",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "cargo",
+    "mission": "M002",
+    "anchor": "Pier",
+    "kind": "Scene",
+    "objective": "Watch the minute turn.",
+    "sequence": "C03",
+    "lines": [
+      "MR_cargo_01",
+      "MR_cargo_02"
+    ],
+    "edges": [
+      {
+        "id": "MR_cargo_O1",
+        "action": "next",
+        "label": "Check the dent from the safe rail.",
+        "to": "dent",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "timeout",
+    "mission": "M002",
+    "anchor": "Booth",
+    "kind": "Scene",
+    "objective": "Watch the minute turn.",
+    "sequence": "C03",
+    "lines": [
+      "MR_timeout_01",
+      "MR_timeout_02"
+    ],
+    "edges": [
+      {
+        "id": "MR_timeout_O1",
+        "action": "next",
+        "label": "Check the dent from the safe rail.",
+        "to": "dent",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "dent",
+    "mission": "M002",
+    "anchor": "Dock",
+    "kind": "Inspect",
+    "objective": "Record what survived the disappearance.",
+    "sequence": null,
+    "lines": [
+      "MR_dent_01",
+      "MR_dent_02",
+      "MR_dent_03"
+    ],
+    "edges": [
+      {
+        "id": "MR_dent_O1",
+        "action": "inspect",
+        "label": "Photograph the dent and follow the drain line.",
+        "to": "cold",
+        "set": {
+          "dent": "yes"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "cold",
+    "mission": "M003",
+    "anchor": "Cold",
+    "kind": "Scene",
+    "objective": "Find Cal by the emergency lamp.",
+    "sequence": "C04",
+    "lines": [
+      "MR_cold_01",
+      "MR_cold_02",
+      "MR_cold_03",
+      "MR_cold_04",
+      "MR_cold_05",
+      "MR_cold_06"
+    ],
+    "edges": [
+      {
+        "id": "MR_cold_O1",
+        "action": "choose",
+        "label": "Move the groceries first. The signature will bleed.",
+        "to": "food",
+        "set": {
+          "priority": "food"
+        },
+        "when": {}
+      },
+      {
+        "id": "MR_cold_O2",
+        "action": "choose",
+        "label": "Image the receipt first. Some groceries will spoil.",
+        "to": "scan",
+        "set": {
+          "priority": "record"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "food",
+    "mission": "M003",
+    "anchor": "Freezer",
+    "kind": "Carry",
+    "objective": "Move two trays to the reserve cabinet.",
+    "sequence": null,
+    "lines": [
+      "MR_food_01"
+    ],
+    "edges": [
+      {
+        "id": "MR_food_O1",
+        "action": "carry",
+        "label": "Transfer both trays on the rolling rack.",
+        "to": "food2",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "food2",
+    "mission": "M003",
+    "anchor": "Lamp",
+    "kind": "Inspect",
+    "objective": "Rescue the remaining print.",
+    "sequence": null,
+    "lines": [
+      "MR_food2_01",
+      "MR_food2_02",
+      "MR_food2_03"
+    ],
+    "edges": [
+      {
+        "id": "MR_food2_O1",
+        "action": "inspect",
+        "label": "Take the carbon strip to the lamp.",
+        "to": "pieces",
+        "set": {
+          "coldFavor": "yes"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "scan",
+    "mission": "M003",
+    "anchor": "Lamp",
+    "kind": "Inspect",
+    "objective": "Photograph the wet receipt under the shield.",
+    "sequence": null,
+    "lines": [
+      "MR_scan_01",
+      "MR_scan_02",
+      "MR_scan_03"
+    ],
+    "edges": [
+      {
+        "id": "MR_scan_O1",
+        "action": "inspect",
+        "label": "Seal the image for an independent audit.",
+        "to": "scan2",
+        "set": {
+          "auditCopy": "yes"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "scan2",
+    "mission": "M003",
+    "anchor": "Freezer",
+    "kind": "Carry",
+    "objective": "Separate the spoiled tray.",
+    "sequence": null,
+    "lines": [
+      "MR_scan2_01"
+    ],
+    "edges": [
+      {
+        "id": "MR_scan2_O1",
+        "action": "carry",
+        "label": "Move the remaining groceries to reserve.",
+        "to": "pieces",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "pieces",
+    "mission": "M003",
+    "anchor": "Lamp",
+    "kind": "Compare",
+    "objective": "Rebuild the label strip in feed order.",
+    "sequence": null,
+    "lines": [
+      "MR_pieces_01"
+    ],
+    "edges": [
+      {
+        "id": "MR_pieces_O1",
+        "action": "match",
+        "label": "Bow above stern, then the clock strip.",
+        "to": "invoice",
+        "set": {},
+        "when": {}
+      },
+      {
+        "id": "MR_pieces_O2",
+        "action": "wrong",
+        "label": "Clock strip first, then both halves.",
+        "to": "flip",
+        "set": {},
+        "when": {}
+      },
+      {
+        "id": "MR_pieces_O3",
+        "action": "assist",
+        "label": "Let Cal fit the matching edges.",
+        "to": "invoice",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "flip",
+    "mission": "M003",
+    "anchor": "Lamp",
+    "kind": "Talk",
+    "objective": "Correct the inverted label.",
+    "sequence": null,
+    "lines": [
+      "MR_flip_01"
+    ],
+    "edges": [
+      {
+        "id": "MR_flip_O1",
+        "action": "match",
+        "label": "Put the matching boat above the time.",
+        "to": "invoice",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "invoice",
+    "mission": "M003",
+    "anchor": "Lamp",
+    "kind": "Scene",
+    "objective": "Compare issue time and delivery time.",
+    "sequence": "C05",
+    "lines": [
+      "MR_invoice_01",
+      "MR_invoice_02",
+      "MR_invoice_03",
+      "MR_invoice_04",
+      "MR_invoice_05",
+      "MR_invoice_06"
+    ],
+    "edges": [
+      {
+        "id": "MR_invoice_O1",
+        "action": "inspect",
+        "label": "File both timestamps and yesterday’s annotation.",
+        "to": "counter",
+        "set": {
+          "invoice": "yes"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "counter",
+    "mission": "M004",
+    "anchor": "Diner",
+    "kind": "Talk",
+    "objective": "Ask Bea about yesterday’s breakfast shift.",
+    "sequence": null,
+    "lines": [
+      "MR_counter_01",
+      "MR_counter_02",
+      "MR_counter_03",
+      "MR_counter_04",
+      "MR_counter_05",
+      "MR_counter_06"
+    ],
+    "edges": [
+      {
+        "id": "MR_counter_O1",
+        "action": "ask",
+        "label": "Was anybody here twice yesterday?",
+        "to": "regular",
+        "set": {},
+        "when": {}
+      },
+      {
+        "id": "MR_counter_O2",
+        "action": "ask",
+        "label": "I need to check a time, not a name.",
+        "to": "quiet",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "regular",
+    "mission": "M004",
+    "anchor": "Diner",
+    "kind": "Talk",
+    "objective": "Let Bea set the ground rules.",
+    "sequence": null,
+    "lines": [
+      "MR_regular_01",
+      "MR_regular_02"
+    ],
+    "edges": [
+      {
+        "id": "MR_regular_O1",
+        "action": "next",
+        "label": "Ask for the order stubs.",
+        "to": "cups",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "quiet",
+    "mission": "M004",
+    "anchor": "Diner",
+    "kind": "Talk",
+    "objective": "Let Bea set the ground rules.",
+    "sequence": null,
+    "lines": [
+      "MR_quiet_01",
+      "MR_quiet_02",
+      "MR_quiet_03"
+    ],
+    "edges": [
+      {
+        "id": "MR_quiet_O1",
+        "action": "next",
+        "label": "Compare both stubs.",
+        "to": "cups",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "cups",
+    "mission": "M004",
+    "anchor": "Till",
+    "kind": "Scene",
+    "objective": "Match the duplicate order to a shift.",
+    "sequence": "C06",
+    "lines": [
+      "MR_cups_01",
+      "MR_cups_02",
+      "MR_cups_03",
+      "MR_cups_04"
+    ],
+    "edges": [
+      {
+        "id": "MR_cups_O1",
+        "action": "ask",
+        "label": "Did the two of them speak?",
+        "to": "speak",
+        "set": {},
+        "when": {}
+      },
+      {
+        "id": "MR_cups_O2",
+        "action": "ask",
+        "label": "How did you know which one stayed?",
+        "to": "keys",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "speak",
+    "mission": "M004",
+    "anchor": "Till",
+    "kind": "Talk",
+    "objective": "Hear Felix’s account.",
+    "sequence": null,
+    "lines": [
+      "MR_speak_01",
+      "MR_speak_02",
+      "MR_speak_03",
+      "MR_speak_04"
+    ],
+    "edges": [
+      {
+        "id": "MR_speak_O1",
+        "action": "next",
+        "label": "Check the hook behind the till.",
+        "to": "hook",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "keys",
+    "mission": "M004",
+    "anchor": "Till",
+    "kind": "Talk",
+    "objective": "Hear Felix’s account.",
+    "sequence": null,
+    "lines": [
+      "MR_keys_01",
+      "MR_keys_02"
+    ],
+    "edges": [
+      {
+        "id": "MR_keys_O1",
+        "action": "next",
+        "label": "Check the hook behind the till.",
+        "to": "hook",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "hook",
+    "mission": "M004",
+    "anchor": "Till",
+    "kind": "Compare",
+    "objective": "Identify the roster entry that fits both cups.",
+    "sequence": null,
+    "lines": [
+      "MR_hook_01"
+    ],
+    "edges": [
+      {
+        "id": "MR_hook_O1",
+        "action": "match",
+        "label": "Relief pilot, off rotation.",
+        "to": "pilot",
+        "set": {},
+        "when": {}
+      },
+      {
+        "id": "MR_hook_O2",
+        "action": "wrong",
+        "label": "Tug operator, on rotation.",
+        "to": "tug",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "tug",
+    "mission": "M004",
+    "anchor": "Till",
+    "kind": "Talk",
+    "objective": "Compare the sleeve with Felix’s mark.",
+    "sequence": null,
+    "lines": [
+      "MR_tug_01"
+    ],
+    "edges": [
+      {
+        "id": "MR_tug_O1",
+        "action": "match",
+        "label": "Choose the crossed wheel for relief duty.",
+        "to": "pilot",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "pilot",
+    "mission": "M004",
+    "anchor": "Diner",
+    "kind": "Talk",
+    "objective": "Arrange a private meeting.",
+    "sequence": null,
+    "lines": [
+      "MR_pilot_01",
+      "MR_pilot_02",
+      "MR_pilot_03",
+      "MR_pilot_04"
+    ],
+    "edges": [
+      {
+        "id": "MR_pilot_O1",
+        "action": "next",
+        "label": "Leave the stubs with Bea.",
+        "to": "tool",
+        "set": {
+          "witness": "yes"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "tool",
+    "mission": "M005",
+    "anchor": "Booth",
+    "kind": "Talk",
+    "objective": "Collect June’s ratchet for Longstrike.",
+    "sequence": null,
+    "lines": [
+      "MR_tool_01",
+      "MR_tool_02",
+      "MR_tool_03",
+      "MR_tool_04",
+      "MR_tool_05",
+      "MR_tool_06",
+      "MR_tool_07"
+    ],
+    "edges": [
+      {
+        "id": "MR_tool_O1",
+        "action": "take",
+        "label": "Sign out the ratchet.",
+        "to": "where",
+        "set": {
+          "ratchet": "held"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "where",
+    "mission": "M005",
+    "anchor": "Booth",
+    "kind": "Route",
+    "objective": "Follow the safe meeting marker.",
+    "sequence": null,
+    "lines": [],
+    "edges": [
+      {
+        "id": "MR_where_O1",
+        "action": "travel",
+        "label": "Walk to the open ramp.",
+        "to": "onRamp",
+        "set": {},
+        "when": {
+          "ramp": "braced"
+        }
+      },
+      {
+        "id": "MR_where_O2",
+        "action": "travel",
+        "label": "Walk to the bus depot.",
+        "to": "atBus",
+        "set": {},
+        "when": {
+          "ramp": "cargo"
+        }
+      },
+      {
+        "id": "MR_where_O3",
+        "action": "travel",
+        "label": "Join the recovery crews at the depot.",
+        "to": "atBus",
+        "set": {},
+        "when": {
+          "ramp": "timeout"
+        }
+      }
+    ]
+  },
+  {
+    "id": "onRamp",
+    "mission": "M005",
+    "anchor": "Ramp",
+    "kind": "Talk",
+    "objective": "Approach the pilot at the shore winch.",
+    "sequence": null,
+    "lines": [
+      "MR_onRamp_01",
+      "MR_onRamp_02",
+      "MR_onRamp_03"
+    ],
+    "edges": [
+      {
+        "id": "MR_onRamp_O1",
+        "action": "give",
+        "label": "Hand over June’s borrowed tool.",
+        "to": "click",
+        "set": {
+          "ratchet": "returned"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "atBus",
+    "mission": "M005",
+    "anchor": "Depot",
+    "kind": "Talk",
+    "objective": "Find the pilot beneath the route sign.",
+    "sequence": null,
+    "lines": [
+      "MR_atBus_01",
+      "MR_atBus_02",
+      "MR_atBus_03"
+    ],
+    "edges": [
+      {
+        "id": "MR_atBus_O1",
+        "action": "give",
+        "label": "Hand over June’s borrowed tool.",
+        "to": "click",
+        "set": {
+          "ratchet": "returned"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "click",
+    "mission": "M005",
+    "anchor": "Meeting",
+    "kind": "Scene",
+    "objective": "Wait for him to finish the repair.",
+    "sequence": "C07",
+    "lines": [
+      "MR_click_01",
+      "MR_click_02",
+      "MR_click_03",
+      "MR_click_04"
+    ],
+    "edges": [
+      {
+        "id": "MR_click_O1",
+        "action": "ask",
+        "label": "You saw another man come in.",
+        "to": "warn",
+        "set": {},
+        "when": {}
+      },
+      {
+        "id": "MR_click_O2",
+        "action": "ask",
+        "label": "I’d rather hear it from you.",
+        "to": "listen",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "warn",
+    "mission": "M005",
+    "anchor": "Meeting",
+    "kind": "Talk",
+    "objective": "Let him correct the account.",
+    "sequence": null,
+    "lines": [
+      "MR_warn_01",
+      "MR_warn_02",
+      "MR_warn_03"
+    ],
+    "edges": [
+      {
+        "id": "MR_warn_O1",
+        "action": "next",
+        "label": "Ask about the boat.",
+        "to": "truth",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "listen",
+    "mission": "M005",
+    "anchor": "Meeting",
+    "kind": "Talk",
+    "objective": "Let him lead.",
+    "sequence": null,
+    "lines": [
+      "MR_listen_01",
+      "MR_listen_02",
+      "MR_listen_03"
+    ],
+    "edges": [
+      {
+        "id": "MR_listen_O1",
+        "action": "next",
+        "label": "Ask about the boat.",
+        "to": "truth",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "truth",
+    "mission": "M005",
+    "anchor": "Meeting",
+    "kind": "Talk",
+    "objective": "Establish what happened yesterday.",
+    "sequence": null,
+    "lines": [
+      "MR_truth_01",
+      "MR_truth_02",
+      "MR_truth_03",
+      "MR_truth_04"
+    ],
+    "edges": [
+      {
+        "id": "MR_truth_O1",
+        "action": "ask",
+        "label": "Who else saw it?",
+        "to": "crew",
+        "set": {},
+        "when": {}
+      },
+      {
+        "id": "MR_truth_O2",
+        "action": "ask",
+        "label": "Why trust me now?",
+        "to": "today",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "crew",
+    "mission": "M005",
+    "anchor": "Meeting",
+    "kind": "Talk",
+    "objective": "Respect the crew’s boundary.",
+    "sequence": null,
+    "lines": [
+      "MR_crew_01",
+      "MR_crew_02"
+    ],
+    "edges": [
+      {
+        "id": "MR_crew_O1",
+        "action": "next",
+        "label": "Agree on safe wording.",
+        "to": "terms",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "today",
+    "mission": "M005",
+    "anchor": "Meeting",
+    "kind": "Talk",
+    "objective": "Listen before asking for permission.",
+    "sequence": null,
+    "lines": [
+      "MR_today_01",
+      "MR_today_02"
+    ],
+    "edges": [
+      {
+        "id": "MR_today_O1",
+        "action": "next",
+        "label": "Agree on safe wording.",
+        "to": "terms",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "terms",
+    "mission": "M005",
+    "anchor": "Meeting",
+    "kind": "Choice",
+    "objective": "Confirm what may leave this conversation.",
+    "sequence": null,
+    "lines": [
+      "MR_terms_01",
+      "MR_terms_02"
+    ],
+    "edges": [
+      {
+        "id": "MR_terms_O1",
+        "action": "confirm",
+        "label": "Only the safety instructions and repeated readings.",
+        "to": "consent",
+        "set": {},
+        "when": {}
+      },
+      {
+        "id": "MR_terms_O2",
+        "action": "ask",
+        "label": "Can I play Dev a clip in private?",
+        "to": "noTape",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "noTape",
+    "mission": "M005",
+    "anchor": "Meeting",
+    "kind": "Talk",
+    "objective": "Accept the refusal.",
+    "sequence": null,
+    "lines": [
+      "MR_noTape_01",
+      "MR_noTape_02"
+    ],
+    "edges": [
+      {
+        "id": "MR_noTape_O1",
+        "action": "confirm",
+        "label": "Keep only the approved safety summary.",
+        "to": "consent",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "consent",
+    "mission": "M005",
+    "anchor": "Meeting",
+    "kind": "Talk",
+    "objective": "Leave the tool with the pilot.",
+    "sequence": null,
+    "lines": [
+      "MR_consent_01",
+      "MR_consent_02",
+      "MR_consent_03",
+      "MR_consent_04"
+    ],
+    "edges": [
+      {
+        "id": "MR_consent_O1",
+        "action": "next",
+        "label": "Take the approved summary to KMRV.",
+        "to": "studio",
+        "set": {
+          "consent": "yes"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "studio",
+    "mission": "M006",
+    "anchor": "Studio",
+    "kind": "Scene",
+    "objective": "Meet Dev during the station break.",
+    "sequence": "C08",
+    "lines": [
+      "MR_studio_01",
+      "MR_studio_02",
+      "MR_studio_03",
+      "MR_studio_04",
+      "MR_studio_05"
+    ],
+    "edges": [
+      {
+        "id": "MR_studio_O1",
+        "action": "show",
+        "label": "Show the matched welds and the print times.",
+        "to": "proof",
+        "set": {},
+        "when": {}
+      },
+      {
+        "id": "MR_studio_O2",
+        "action": "ask",
+        "label": "Would you run this without an interview?",
+        "to": "ethics",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "ethics",
+    "mission": "M006",
+    "anchor": "Studio",
+    "kind": "Talk",
+    "objective": "Set the standard for the report.",
+    "sequence": null,
+    "lines": [
+      "MR_ethics_01"
+    ],
+    "edges": [
+      {
+        "id": "MR_ethics_O1",
+        "action": "show",
+        "label": "Verify the evidence without the recording.",
+        "to": "proof",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "proof",
+    "mission": "M006",
+    "anchor": "Studio",
+    "kind": "Compare",
+    "objective": "Prepare a safe bulletin.",
+    "sequence": null,
+    "lines": [
+      "MR_proof_01",
+      "MR_proof_02",
+      "MR_proof_03"
+    ],
+    "edges": [
+      {
+        "id": "MR_proof_O1",
+        "action": "edit",
+        "label": "Use only the approved safety text.",
+        "to": "decision",
+        "set": {},
+        "when": {}
+      },
+      {
+        "id": "MR_proof_O2",
+        "action": "wrong",
+        "label": "Include the exact time of the earlier sighting.",
+        "to": "redact",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "redact",
+    "mission": "M006",
+    "anchor": "Studio",
+    "kind": "Talk",
+    "objective": "Remove the detail that identifies the shift.",
+    "sequence": null,
+    "lines": [
+      "MR_redact_01"
+    ],
+    "edges": [
+      {
+        "id": "MR_redact_O1",
+        "action": "edit",
+        "label": "Clear the time and use the safety text.",
+        "to": "decision",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "decision",
+    "mission": "M006",
+    "anchor": "Studio",
+    "kind": "Choice",
+    "objective": "Choose who hears the warning. Both routes protect the witness.",
+    "sequence": null,
+    "lines": [
+      "MR_decision_01",
+      "MR_decision_02"
+    ],
+    "edges": [
+      {
+        "id": "MR_decision_O1",
+        "action": "public",
+        "label": "Broadcast a fresh, anonymous safety bulletin.",
+        "to": "air",
+        "set": {
+          "warningMode": "public"
+        },
+        "when": {}
+      },
+      {
+        "id": "MR_decision_O2",
+        "action": "private",
+        "label": "Brief the crews privately and post instructions.",
+        "to": "wire",
+        "set": {
+          "warningMode": "private"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "air",
+    "mission": "M006",
+    "anchor": "Studio",
+    "kind": "Scene",
+    "objective": "Listen to the live bulletin.",
+    "sequence": "C09",
+    "lines": [
+      "MR_air_01",
+      "MR_air_02",
+      "MR_air_03",
+      "MR_air_04"
+    ],
+    "edges": [
+      {
+        "id": "MR_air_O1",
+        "action": "next",
+        "label": "Log the public bulletin.",
+        "to": "close",
+        "set": {
+          "publicNotice": "yes"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "wire",
+    "mission": "M006",
+    "anchor": "Studio",
+    "kind": "Scene",
+    "objective": "Confirm both crews received the message.",
+    "sequence": "C10",
+    "lines": [
+      "MR_wire_01",
+      "MR_wire_02",
+      "MR_wire_03",
+      "MR_wire_04"
+    ],
+    "edges": [
+      {
+        "id": "MR_wire_O1",
+        "action": "next",
+        "label": "Log the acknowledgments.",
+        "to": "close",
+        "set": {
+          "crewTrust": "yes"
+        },
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "close",
+    "mission": "M006",
+    "anchor": "Dock",
+    "kind": "Scene",
+    "objective": "Return to June at the safe rail.",
+    "sequence": "C11",
+    "lines": [
+      "MR_close_01",
+      "MR_close_02",
+      "MR_close_03",
+      "MR_close_04",
+      "MR_close_05",
+      "MR_close_06",
+      "MR_close_07",
+      "MR_close_08",
+      "MR_close_09"
+    ],
+    "edges": [
+      {
+        "id": "MR_close_O1",
+        "action": "next",
+        "label": "Help June shut the booth.",
+        "to": "end",
+        "set": {},
+        "when": {}
+      }
+    ]
+  },
+  {
+    "id": "end",
+    "mission": "M006",
+    "anchor": "Booth",
+    "kind": "Scene",
+    "objective": "Read the note tucked into the dispatch drawer.",
+    "sequence": "C12",
+    "lines": [
+      "MR_end_01",
+      "MR_end_02",
+      "MR_end_03"
+    ],
+    "edges": [
+      {
+        "id": "MR_end_O1",
+        "action": "finish",
+        "label": "Add Arthur Bell to contacts. Finish The Last Crossing.",
+        "to": "END",
+        "set": {
+          "arcComplete": "yes"
+        },
+        "when": {}
+      }
+    ]
+  }
+]

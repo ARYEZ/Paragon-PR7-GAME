@@ -8,6 +8,8 @@
 #include "Camera/CameraActor.h"
 #include "Actors/PWEnergyFX.h"
 #include "Actors/PWArchive.h"
+#include "Actors/PWCrossing.h"
+#include "Game/PWStoryArc.h"
 #include "Actors/PWPlaque.h"
 #include "Game/PWMastery.h"
 #include "Game/PWSaveGame.h"
@@ -544,6 +546,11 @@ void UPWSelfTestSubsystem::BuildSteps()
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWArchiveProbe")))
 	{
 		AddArchiveSteps();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWCrossingProbe")))
+	{
+		AddCrossingSteps();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWZoneFly")))
@@ -8488,6 +8495,300 @@ void UPWSelfTestSubsystem::AddGateLookSteps()
 // The zone's film
 // ---------------------------------------------------------------------------
 
+void UPWSelfTestSubsystem::AddCrossingSteps()
+{
+	auto Stage = [this]() -> APWCrossing* { return GM() ? Cast<APWCrossing>(GM()->GetStoryStage()) : nullptr; };
+	// Puts the hero where the story wants them next, as walking there would.
+	auto Stand = [this, Stage]()
+	{
+		APWCrossing* Story = Stage();
+		const FPWArcNode* Node = Story ? Story->GetArc().FindNode(Story->GetState().Node) : nullptr;
+		if (Node) { TeleportHero(Story->GetSitePlace(Node->Anchor) + FVector(0.f, 0.f, 100.f)); }
+	};
+	// Takes one way out, as the number key would, then goes to where the next scene is.
+	auto Take = [this, Stage, Stand](const TCHAR* Edge)
+	{
+		const FName EdgeId(Edge);
+		Add(*FString::Printf(TEXT("Crossing: %s"), Edge), 0.45f, [this, Stage, Stand, EdgeId]()
+		{
+			APWCrossing* Story = Stage();
+			if (!Story) { Check(false, TEXT("the story is running")); return; }
+			Story->SkipLines();
+			const FName From = Story->GetState().Node;
+			if (!Story->ChooseEdge(EdgeId)) { Check(false, FString::Printf(TEXT("%s can be taken from %s (at its place: %d)"), *EdgeId.ToString(), *From.ToString(), Story->IsAtGoal() ? 1 : 0)); }
+			Stand();
+		});
+	};
+
+	Add(TEXT("Crossing: the landing"), 14.f, [this, Stage]()
+	{
+		APWCrossing* Story = Stage();
+		APWPlayerCharacter* H = Hero();
+		if (!Story || !H) { Check(false, TEXT("Mercy's Reach has the Last Ferry landing and its story")); return; }
+		H->SetMaxVitals(6000.f, H->GetMaxEndurance(), true);
+		Check(Story->IsReady() && Story->GetLoadErrors().Num() == 0 && Story->GetNumSites() == 13, FString::Printf(TEXT("the landing stands with a site for every scene (%d sites, %s)"), Story->GetNumSites(), Story->GetLoadErrors().Num() > 0 ? *Story->GetLoadErrors()[0] : TEXT("no faults")));
+		Note(FString::Printf(TEXT("CROSSING %d pieces from the packs stand at %s"), Story->GetNumPieces(), *Story->GetOrigin().ToCompactString()));
+		Check(Story->GetNamed().Num() == 6, FString::Printf(TEXT("June, Felix, Cal, Bea, Longstrike and Dev are there (%d)"), Story->GetNamed().Num()));
+		Check(!Story->IsStarted() && !Story->IsWreckShown(), TEXT("nothing has happened yet: no wreck on the ramp"));
+		const FPWMasteryZone* Zone = UPWMasterySubsystem::Get(this) ? UPWMasterySubsystem::Get(this)->Find(FName(TEXT("Canyon"))) : nullptr;
+		Check(Zone && !Zone->IsGateLive() && !Zone->Unbound.ContainsByPredicate([](const FString& Why) { return Why.Contains(TEXT("A01")); }), TEXT("Zone Mastery knows A01 can be played, and still holds the lock off for the stories that cannot"));
+		TeleportHero(Story->GetOrigin() + FVector(-600.f, 2600.f, 500.f));
+		if (AController* PC = H->GetController()) { PC->SetControlRotation(FRotator(-14.f, -84.f, 0.f)); }
+	});
+	Add(TEXT("Crossing: the landing, seen"), 1.5f, [this, Stage]()
+	{
+		Shot(TEXT("C_0_landing"));
+		if (!Stage() || !Hero()) { return; }
+		TeleportHero(Stage()->GetOrigin() + FVector(0.f, 3800.f, 3600.f));
+		if (Hero()->GetController()) { Hero()->GetController()->SetControlRotation(FRotator(-38.f, -90.f, 0.f)); }
+	});
+	Add(TEXT("Crossing: the landing, from above"), 0.25f, [this, Stage, Stand]()
+	{
+		Shot(TEXT("C_0b_above"));
+		Stand();
+		if (Hero() && Hero()->GetController()) { Hero()->GetController()->SetControlRotation(FRotator(-8.f, -60.f, 0.f)); }
+	});
+	Add(TEXT("Crossing: June's offer"), 1.2f, [this, Stage]()
+	{
+		APWCrossing* Story = Stage();
+		APWPlayerCharacter* H = Hero();
+		if (!Story || !H) { return; }
+		Check(Story->IsOffering(H), TEXT("standing by the booth, the hero is offered a word with June"));
+		Shot(TEXT("C_1_offer"));
+		TArray<FString> Ways;
+		Story->GetChoices(Ways);
+		Check(Ways.Num() == 0, TEXT("the story does not begin by walking past"));
+		H->OnInteractForTest();
+		Check(Story->IsStarted(), TEXT("the use key begins it"));
+	});
+	Add(TEXT("Crossing: June speaks"), 1.5f, [this, Stage]()
+	{
+		APWCrossing* Story = Stage();
+		if (!Story) { return; }
+		FString Who, Words;
+		Check(Story->GetCaption(Who, Words) && Who == TEXT("June Vale") && !Words.IsEmpty(), FString::Printf(TEXT("June speaks first, in words on the screen (%d letters)"), Words.Len()));
+		Shot(TEXT("C_2_june"));
+		Story->SkipLines();
+	});
+	Add(TEXT("Crossing: the offer's choices"), 0.5f, [this, Stage]()
+	{
+		APWCrossing* Story = Stage();
+		APWPlayerCharacter* H = Hero();
+		if (!Story || !H) { return; }
+		TArray<FString> Ways;
+		Story->GetChoices(Ways);
+		Check(Ways.Num() == 2, FString::Printf(TEXT("then the hero may take the watch or ask for a minute (%d choices)"), Ways.Num()));
+		Shot(TEXT("C_3_choices"));
+		// The second number key, as a player would press it: "Give me a minute."
+		Check(GM()->StoryChoice(1) && Story->GetState().Node == FName(TEXT("later")), TEXT("a number key answers; asking for a minute costs nothing"));
+	});
+	Take(TEXT("MR_later_O1"));
+	Add(TEXT("Crossing: the impact"), 3.f, [this, Stage]()
+	{
+		APWCrossing* Story = Stage();
+		if (!Story) { return; }
+		Check(Story->GetState().Node == FName(TEXT("impact")) && Story->IsInScene() && Story->IsWreckShown(), TEXT("the empty ferry hits the landing, as a scene with its own camera"));
+		Check(Story->GetSecondsLeft() < 0.f, TEXT("no clock runs during the first mission"));
+		Shot(TEXT("C_4_impact"));
+	});
+	Add(TEXT("Crossing: the impact, second shot"), 5.f, [this]() { Shot(TEXT("C_5_impact2")); });
+	Take(TEXT("MR_impact_O1"));
+	Take(TEXT("MR_near_O1"));
+	Add(TEXT("Crossing: the compare"), 0.6f, [this, Stage]()
+	{
+		APWCrossing* Story = Stage();
+		if (!Story) { return; }
+		Story->SkipLines();
+		Check(Story->GetState().Evidence.Contains(FName(TEXT("EV01"))) && Story->GetState().Get(TEXT("nearWeld")) == TEXT("yes"), TEXT("recording the weld files the first evidence"));
+	});
+	Add(TEXT("Crossing: the compare, seen"), 0.4f, [this]() { Shot(TEXT("C_6_compare")); });
+	// The wrong answer first: the story corrects it and loses nothing.
+	Take(TEXT("MR_far_O2"));
+	Take(TEXT("MR_paint_O1"));
+	Take(TEXT("MR_match_O1"));
+	Take(TEXT("MR_desk_O1"));
+	Add(TEXT("Crossing: the clock"), 2.5f, [this, Stage]()
+	{
+		APWCrossing* Story = Stage();
+		const APWPlayerState* PS = Hero() ? Hero()->GetPlayerState<APWPlayerState>() : nullptr;
+		if (!Story || !PS) { return; }
+		Story->SkipLines();
+		Check(Story->GetState().Completed.Contains(FName(TEXT("M001"))) && PS->GetStoryFacts().FindRef(FName(TEXT("MR_A01_node"))) == TEXT("signal"), TEXT("the first mission is done and the hero's place is in the saved record"));
+		Check(Story->GetState().Get(TEXT("clock")) == TEXT("timed") && Story->GetSecondsLeft() > 600.f && Story->GetSecondsLeft() <= 660.f, FString::Printf(TEXT("taking the dock call starts eleven minutes (%.0f s left)"), Story->GetSecondsLeft()));
+	});
+	Add(TEXT("Crossing: the clock runs"), 2.f, [this, Stage]()
+	{
+		APWCrossing* Story = Stage();
+		if (!Story) { return; }
+		Check(Story->IsClockRunning() && Story->GetSecondsLeft() < 659.f, FString::Printf(TEXT("it runs while the hero has the controls (%.1f s left)"), Story->GetSecondsLeft()));
+		Shot(TEXT("C_7_clock"));
+	});
+	Take(TEXT("MR_signal_O1"));
+	Take(TEXT("MR_split_O1"));
+	Take(TEXT("MR_brace_O1"));
+	Take(TEXT("MR_brace2_O1"));
+	Add(TEXT("Crossing: six o'clock"), 4.f, [this, Stage]()
+	{
+		APWCrossing* Story = Stage();
+		if (!Story) { return; }
+		Check(Story->GetState().Get(TEXT("ramp")) == TEXT("braced") && Story->GetState().Get(TEXT("hold")) == TEXT("player") && Story->GetSecondsLeft() < 0.f, TEXT("bracing the ramp in time settles the dock, and the clock is over"));
+		Check(!Story->IsWreckShown(), TEXT("when the minute turns, the boat that hit the landing is gone"));
+		Shot(TEXT("C_8_six"));
+	});
+	Take(TEXT("MR_braced_O1"));
+	Take(TEXT("MR_dent_O1"));
+	Take(TEXT("MR_cold_O1"));
+	Take(TEXT("MR_food_O1"));
+	Take(TEXT("MR_food2_O1"));
+	Take(TEXT("MR_pieces_O1"));
+	Take(TEXT("MR_invoice_O1"));
+	Take(TEXT("MR_counter_O1"));
+	Take(TEXT("MR_regular_O1"));
+	Take(TEXT("MR_cups_O1"));
+	Take(TEXT("MR_speak_O1"));
+	Take(TEXT("MR_hook_O1"));
+	Take(TEXT("MR_pilot_O1"));
+	Take(TEXT("MR_tool_O1"));
+	Add(TEXT("Crossing: where the pilot waits"), 0.5f, [this, Stage]()
+	{
+		APWCrossing* Story = Stage();
+		if (!Story) { return; }
+		Story->SkipLines();
+		TArray<FString> Ways;
+		Story->GetChoices(Ways);
+		Check(Ways.Num() == 1 && Ways[0].Contains(TEXT("ramp")), FString::Printf(TEXT("with the ramp saved, the pilot is met at the ramp and nowhere else (%s)"), Ways.Num() > 0 ? *Ways[0] : TEXT("no way offered")));
+		Check(Story->GetState().Get(TEXT("priority")) == TEXT("food") && Story->GetState().Get(TEXT("coldFavor")) == TEXT("yes") && Story->GetState().Get(TEXT("witness")) == TEXT("yes"), TEXT("the choices at the ice plant and the diner are remembered"));
+	});
+	Take(TEXT("MR_where_O1"));
+	Add(TEXT("Crossing: Longstrike"), 0.8f, [this, Stage]()
+	{
+		APWCrossing* Story = Stage();
+		if (!Story) { return; }
+		const TWeakObjectPtr<APWPedestrian>* Pilot = Story->GetNamed().Find(TEXT("Longstrike"));
+		Check(Pilot && Pilot->IsValid() && !(*Pilot)->IsHidden() && FVector::Dist2D((*Pilot)->GetActorLocation(), Story->GetSitePlace(FName(TEXT("Ramp")))) < 600.f, TEXT("Longstrike is at the shore winch"));
+		Shot(TEXT("C_9_pilot"));
+	});
+	Take(TEXT("MR_onRamp_O1"));
+	Take(TEXT("MR_click_O2"));
+	Take(TEXT("MR_listen_O1"));
+	Take(TEXT("MR_truth_O1"));
+	Take(TEXT("MR_crew_O1"));
+	// Asking for a clip is refused, and the story goes on.
+	Take(TEXT("MR_terms_O2"));
+	Take(TEXT("MR_noTape_O1"));
+	Take(TEXT("MR_consent_O1"));
+	Take(TEXT("MR_studio_O1"));
+	Take(TEXT("MR_proof_O1"));
+	Take(TEXT("MR_decision_O1"));
+	Take(TEXT("MR_air_O1"));
+	Take(TEXT("MR_close_O1"));
+	Add(TEXT("Crossing: the last scene"), 0.6f, [this, Stage]()
+	{
+		APWCrossing* Story = Stage();
+		if (!Story) { return; }
+		Check(Story->GetState().Node == FName(TEXT("end")) && !Story->IsDone() && Story->GetState().Get(TEXT("warningMode")) == TEXT("public") && Story->GetState().Get(TEXT("publicNotice")) == TEXT("yes") && Story->GetState().Get(TEXT("consent")) == TEXT("yes"),
+			FString::Printf(TEXT("the warning went out in public with the witness's consent (at %s)"), *Story->GetState().Node.ToString()));
+	});
+	Take(TEXT("MR_end_O1"));
+	Add(TEXT("Crossing: finished"), 0.8f, [this, Stage]()
+	{
+		APWCrossing* Story = Stage();
+		APWPlayerCharacter* H = Hero();
+		const APWPlayerState* PS = H ? H->GetPlayerState<APWPlayerState>() : nullptr;
+		const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+		const FPWMasteryZone* Zone = Mastery ? Mastery->Find(FName(TEXT("Canyon"))) : nullptr;
+		if (!Story || !PS || !Zone) { return; }
+		Check(Story->IsDone() && Story->GetState().Completed.Num() == 6 && Story->GetState().Get(TEXT("arcComplete")) == TEXT("yes"), FString::Printf(TEXT("The Last Crossing is finished, all six missions (%d)"), Story->GetState().Completed.Num()));
+		Check(Story->GetState().Evidence.Num() == 9, FString::Printf(TEXT("all nine pieces of evidence are in the case file (%d)"), Story->GetState().Evidence.Num()));
+		Check(Story->GetScenesPlayed() >= 10, FString::Printf(TEXT("its scenes were staged with their own camera (%d of 12 on this way through)"), Story->GetScenesPlayed()));
+		Check(PS->GetStoryFacts().FindRef(FName(TEXT("MR_A01_node"))).Equals(TEXT("END"), ESearchCase::CaseSensitive) && PS->GetStoryFacts().FindRef(FName(TEXT("MR_A01_is.ramp"))) == TEXT("braced"), TEXT("the finished arc and its outcome are in the saved hero"));
+		const FPWMasteryView Seen = UPWMasterySubsystem::View(*Zone, PS->GetMastery());
+		Check(PS->GetMastery().Receipts.Contains(FName(TEXT("ZM.Canyon.Arc.A01"))) && Seen.Have[EPWSeal::Protector] == 1 && Seen.Have[EPWSeal::Historian] == 1 && !Seen.bAvailable,
+			FString::Printf(TEXT("Zone Mastery counts it: Protector %d/%d, and its chapter of the timeline restored (%d/%d)"), Seen.Have[EPWSeal::Protector], Seen.Need[EPWSeal::Protector], Seen.Have[EPWSeal::Historian], Seen.Need[EPWSeal::Historian]));
+		// And a hero who comes back finds it as they left it.
+		FPWArcState Back;
+		Check(Story->GetArc().Read(TEXT("MR_A01_"), PS->GetStoryFacts(), Back) && Back.IsDone() && Back.Completed.Num() == 6 && Back.Evidence.Num() == 9, TEXT("read back from the save, the arc is done with nothing lost"));
+		Note(FString::Printf(TEXT("CROSSING %d saves, %d background lines said"), Story->GetSaves(), Story->GetAsidesPlayed()));
+		H->SetJournalOpen(true);
+		H->SetJournalPage(2);
+	});
+	Add(TEXT("Crossing: the case file"), 0.8f, [this]() { Shot(TEXT("C_10_casefile")); });
+	Add(TEXT("Crossing: June's Field File"), 0.6f, [this, Stage]()
+	{
+		APWCrossing* Story = Stage();
+		APWPlayerCharacter* H = Hero();
+		if (!Story || !H) { return; }
+		H->SetJournalOpen(false);
+		TeleportHero(Story->GetSitePlace(FName(TEXT("Booth"))) + FVector(0.f, 0.f, 100.f));
+	});
+	Add(TEXT("Crossing: June's Field File opens"), 1.f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!GM() || !H) { return; }
+		H->SetCurrentTarget(nullptr);
+		GM()->InspectTarget(H);
+		Check(GM()->GetReading().bOpen && GM()->GetReading().Title == TEXT("June Vale"), FString::Printf(TEXT("I beside June opens her Field File (%s)"), *GM()->GetReading().Title));
+	});
+	Add(TEXT("Crossing: June's Field File counts"), 1.f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		const APWPlayerState* PS = H ? H->GetPlayerState<APWPlayerState>() : nullptr;
+		if (!GM() || !PS) { return; }
+		Check(PS->GetMastery().Receipts.Contains(FName(TEXT("ZM.Canyon.File.N001"))), TEXT("and it counts as Field File N001"));
+		Shot(TEXT("C_11_file"));
+		GM()->CloseReading();
+	});
+
+	// A second hero's worth: the clock runs out with nothing done.
+	Add(TEXT("Crossing: again, from nothing"), 0.6f, [this, Stage, Stand]()
+	{
+		APWCrossing* Story = Stage();
+		APWPlayerCharacter* H = Hero();
+		if (!Story || !H) { return; }
+		Story->ResetForTest();
+		Stand();
+		Check(!Story->IsStarted() && !Story->IsWreckShown(), TEXT("(for the test) the story is put back to its beginning"));
+	});
+	Add(TEXT("Crossing: again, begun"), 0.8f, [this, Stage]()
+	{
+		if (Hero()) { Hero()->OnInteractForTest(); }
+		Check(Stage() && Stage()->IsStarted(), TEXT("and begun again"));
+	});
+	Take(TEXT("MR_offer_O1"));
+	Take(TEXT("MR_impact_O1"));
+	Take(TEXT("MR_near_O2"));
+	Take(TEXT("MR_nearHelp_O1"));
+	Take(TEXT("MR_far_O3"));
+	Take(TEXT("MR_describe_O1"));
+	Take(TEXT("MR_match_O1"));
+	Take(TEXT("MR_desk_O1"));
+	Add(TEXT("Crossing: seconds left"), 0.8f, [this, Stage]()
+	{
+		APWCrossing* Story = Stage();
+		if (!Story) { return; }
+		Story->SkipLines();
+		Story->SetRemainingForTest(900);
+	});
+	Add(TEXT("Crossing: too late"), 2.f, [this, Stage, Stand]()
+	{
+		APWCrossing* Story = Stage();
+		if (!Story) { return; }
+		Check(Story->GetState().Node == FName(TEXT("late")) && Story->GetState().Get(TEXT("hold")) == TEXT("june") && Story->GetSecondsLeft() < 0.f,
+			FString::Printf(TEXT("when the clock runs out June takes the desk, and the story goes on (at %s, hold %s)"), *Story->GetState().Node.ToString(), *Story->GetState().Get(TEXT("hold"))));
+		Stand();
+	});
+	Take(TEXT("MR_late_O1"));
+	Take(TEXT("MR_timeout_O1"));
+	Add(TEXT("Crossing: the ramp is shut"), 0.8f, [this, Stage]()
+	{
+		APWCrossing* Story = Stage();
+		if (!Story) { return; }
+		Check(Story->GetState().Get(TEXT("ramp")) == TEXT("timeout") && Story->IsRampShut() && Story->GetSitePlace(FName(TEXT("Meeting"))).Equals(Story->GetSitePlace(FName(TEXT("Depot")))),
+			TEXT("the ramp is shut behind a barrier, and the pilot will be met at the bus shelter instead"));
+		Shot(TEXT("C_12_shut"));
+	});
+}
+
 void UPWSelfTestSubsystem::AddArchiveSteps()
 {
 	// Uses a thing of the story as a player would: stands at it and presses the use key.
@@ -10148,6 +10449,37 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 						Check(Snap && Snap->Mastery.Receipts.Contains(FName(TEXT("ZM.Test.Mark"))) && Snap->Mastery.Schema == 1, TEXT("the mastery record is part of the saved hero"));
 						State0->SetMastery(Kept);
 					}
+				}
+			}
+			{
+				// The Last Crossing (arc A01): every way through its data, as the writer's own rehearsal walks it.
+				FPWStoryArc Arc;
+				TArray<FString> Errors;
+				const bool bRead = Arc.Load(APWCrossing::DataDir(), Errors);
+				Check(bRead && Arc.Nodes.Num() == 61 && Arc.Lines.Num() == 199 && Arc.Sequences.Num() == 12 && Arc.Missions.Num() == 6 && Arc.Evidence.Num() == 9 && Arc.Ambient.Num() == 32,
+					FString::Printf(TEXT("The Last Crossing's data reads whole: %d nodes, %d lines, %d scenes (%s)"), Arc.Nodes.Num(), Arc.Lines.Num(), Arc.Sequences.Num(), Errors.Num() > 0 ? *Errors[0] : TEXT("no faults")));
+				if (bRead)
+				{
+					const FPWStoryArc::FAudit Walk = Arc.Audit({ TEXT("clock"), TEXT("ramp"), TEXT("priority"), TEXT("warningMode") });
+					Check(Walk.Faults.Num() == 0 && Walk.Nodes == 61 && Walk.Edges == 86 && Walk.Lines == 167 && Walk.States == 676 && Walk.Expiries == 7 && Walk.Endings == 24,
+						FString::Printf(TEXT("every way through it holds, exactly as its rehearsal counts them: %d nodes, %d ways, %d lines, %d positions, %d deadlines, %d endings (%s)"),
+							Walk.Nodes, Walk.Edges, Walk.Lines, Walk.States, Walk.Expiries, Walk.Endings, Walk.Faults.Num() > 0 ? *Walk.Faults[0] : TEXT("no faults")));
+					// A hero's place in it survives being written into the saved record and read back, beside other stories' facts.
+					FPWArcState There;
+					There.Node = FName(TEXT("where"));
+					There.Facts.Add(TEXT("ramp"), TEXT("cargo"));
+					There.Facts.Add(TEXT("warningMode"), TEXT("private"));
+					There.Completed = { FName(TEXT("M001")), FName(TEXT("M002")) };
+					There.Evidence = { FName(TEXT("EV01")) };
+					There.RemainingMs = 0;
+					TMap<FName, FString> Facts;
+					Facts.Add(FName(TEXT("XEN.IA.node")), TEXT("IA106"));
+					Arc.Write(There, TEXT("MR_A01_"), Facts);
+					FPWArcState Back;
+					const bool bBack = Arc.Read(TEXT("MR_A01_"), Facts, Back);
+					Check(bBack && Back.Node == There.Node && Back.Get(TEXT("ramp")) == TEXT("cargo") && Back.Get(TEXT("warningMode")) == TEXT("private") && Back.Completed == There.Completed && Back.Evidence == There.Evidence
+						&& Facts.FindRef(FName(TEXT("XEN.IA.node"))) == TEXT("IA106") && Arc.Available(Back).Num() == 1,
+						TEXT("a hero's place in the arc is saved and read back whole, and no other story's facts are touched"));
 				}
 			}
 			Check(APWArchive::GetNumNodes() >= 16 && APWArchive::GetNumLines() >= 40, FString::Printf(TEXT("the Infinite Archive's script is in: %d nodes, %d spoken lines"), APWArchive::GetNumNodes(), APWArchive::GetNumLines()));

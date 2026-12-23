@@ -9,6 +9,7 @@
 #include "Actors/PWMissionDoor.h"
 #include "Actors/PWExplorationMarker.h"
 #include "Actors/PWPlaque.h"
+#include "Actors/PWStoryStage.h"
 #include "Game/PWMastery.h"
 #include "Characters/PWAllyCharacter.h"
 #include "CanvasTypes.h"
@@ -207,6 +208,7 @@ void APWHUD::DrawHUD()
 		DrawRadar(Hero, GM);
 		DrawInteractPrompt(Hero, GM);
 		if (GM) { DrawStory(Hero, GM); }
+		if (GM) { DrawArc(Hero, GM); }
 		if (GM && GM->GetReading().bOpen) { DrawReading(GM); }
 		else if (const APWPlaque* Near = GM && !GM->IsHeroInside() ? GM->FindPlaqueInReach(Hero) : nullptr)
 		{
@@ -235,7 +237,8 @@ void APWHUD::DrawHUD()
 	}
 	else if (Hero && GM && PS && Hero->IsJournalOpen())
 	{
-		if (Hero->GetJournalPage() == 1) { DrawMastery(GM, PS); }
+		if (Hero->GetJournalPage() == 2) { DrawCase(GM); }
+		else if (Hero->GetJournalPage() == 1) { DrawMastery(GM, PS); }
 		else { DrawJournal(GM, PS); }
 	}
 	else if (PS)
@@ -2102,6 +2105,135 @@ void APWHUD::DrawJournal(const APWGameMode* GM, const APWPlayerState* PS)
 	DrawKeyedCentered(FString::Printf(TEXT("Missions completed: %d      [L] Zone Mastery"), PS->GetMissionsCompleted()), X + W * 0.5f, Y + H - 24.f, PR7Dim, SmallFont());
 }
 
+void APWHUD::DrawArc(const APWPlayerCharacter* Hero, const APWGameMode* GM)
+{
+	const APWStoryStage* Stage = GM->GetStoryStage();
+	if (!Stage || !Stage->IsReady() || GM->IsHeroInside())
+	{
+		return;
+	}
+	const float CX = Canvas->ClipX * 0.5f;
+	if (Stage->IsInScene())
+	{
+		// A scene: bars top and bottom, and the way out of it.
+		const float Bar = Canvas->ClipY * 0.105f;
+		DrawRect(FLinearColor::Black, 0.f, 0.f, Canvas->ClipX, Bar);
+		DrawRect(FLinearColor::Black, 0.f, Canvas->ClipY - Bar, Canvas->ClipX, Bar);
+		DrawKeyedCentered(TEXT("[E] Skip the scene"), CX, Canvas->ClipY - Bar + 10.f, PR7Dim, SmallFont());
+	}
+	else
+	{
+		for (const TPair<FString, TWeakObjectPtr<APWPedestrian>>& Person : Stage->GetNamed())
+		{
+			if (!Person.Value.IsValid() || Person.Value->IsHidden() || FVector::DistSquared(Person.Value->GetActorLocation(), Hero->GetActorLocation()) > FMath::Square(4500.f)) { continue; }
+			const FVector Screen = Project(Person.Value->GetActorLocation() + FVector(0.f, 0.f, 120.f), true);
+			if (Screen.Z > 0.f) { DrawTextCentered(Person.Key, Screen.X, Screen.Y - 10.f, FLinearColor(0.5f, 0.85f, 1.f), 1.f, SmallFont()); }
+		}
+		FVector Place;
+		if (!Stage->IsDone() && Stage->GetGoalPlace(Place) && FVector::DistSquared(Place, Hero->GetActorLocation()) < FMath::Square(40000.f))
+		{
+			// Where the story is waiting, and how far.
+			const FVector Screen = Project(Place + FVector(0.f, 0.f, 260.f), true);
+			if (Screen.Z > 0.f)
+			{
+				DrawTextCentered(Stage->IsStarted() ? TEXT("v") : TEXT("Last Ferry"), Screen.X, Screen.Y - 18.f, PR7Orange, 1.f, EPWFace::Title);
+				DrawTextCentered(FString::Printf(TEXT("%d m"), FMath::RoundToInt(FVector::Dist(Place, Hero->GetActorLocation()) / 100.f)), Screen.X, Screen.Y + 4.f, PR7Orange, 1.f, SmallFont());
+			}
+		}
+		if (Stage->IsOffering(Hero)) { DrawPrompt(Stage->GetOfferPrompt(), CX, Canvas->ClipY * 0.62f, PR7Orange); }
+		if (Stage->IsStarted() && !Stage->IsDone())
+		{
+			const FString Goal = Stage->GetMissionTitle().ToUpper() + TEXT("   ") + Stage->GetGoal();
+			float GoalW = 0.f, GoalH = 0.f;
+			GetTextSize(Goal, GoalW, GoalH, EPWFace::Medium);
+			DrawRounded(CX - GoalW * 0.5f - 16.f, 84.f, GoalW + 32.f, GoalH + 12.f, PR7Screen(0.7f));
+			DrawTextCentered(Goal, CX, 90.f, PR7Pearl, 1.f, EPWFace::Medium);
+			const float Left = Stage->GetSecondsLeft();
+			if (Left >= 0.f)
+			{
+				// The clock, with a word for when it is standing still: never the colour alone.
+				const FString Clock = FString::Printf(TEXT("%d:%02d"), FMath::FloorToInt(Left / 60.f), FMath::FloorToInt(Left) % 60);
+				// (Down the left side, clear of the messages that come and go under the goal.)
+				const float ClockX = 92.f, ClockY = Canvas->ClipY * 0.3f;
+				DrawRounded(ClockX - 70.f, ClockY, 140.f, 58.f, PR7Screen(0.85f));
+				DrawTextCentered(Clock, ClockX, ClockY + 4.f, Left < 60.f ? PR7Accent : PR7Pearl, 1.f, EPWFace::Title);
+				DrawTextCentered(Stage->IsClockRunning() ? TEXT("until six") : TEXT("clock held"), ClockX, ClockY + 36.f, PR7Dim, 1.f, SmallFont());
+			}
+		}
+	}
+	TArray<FString> Ways;
+	Stage->GetChoices(Ways);
+	FString Who, Words;
+	if (Stage->GetCaption(Who, Words))
+	{
+		const EPWFace Face = LargeFont();
+		float CharW = 0.f, CharH = 0.f;
+		GetTextSize(TEXT("Wg"), CharW, CharH, Face);
+		const float Step = CharH + 6.f;
+		const float W = FMath::Min(760.f, Canvas->ClipX - 80.f), X = (Canvas->ClipX - W) * 0.5f;
+		TArray<FString> Rows;
+		WrapText(Words, Face, W - 48.f, Rows);
+		const float H = 20.f + (Rows.Num() + 1) * Step, Y = Canvas->ClipY * (Ways.Num() > 0 ? 0.5f : 0.74f) - H;
+		DrawRounded(X, Y, W, H, PR7Screen(0.82f));
+		DrawRect(PR7Orange, X, Y + 8.f, 4.f, H - 16.f);
+		DrawText(Who, PR7Orange, X + 24.f, Y + 8.f, EPWFace::Title);
+		for (int32 i = 0; i < Rows.Num(); ++i) { DrawText(Rows[i], PR7Pearl, X + 24.f, Y + 10.f + (i + 1) * Step, Face); }
+	}
+	if (Ways.Num() > 0)
+	{
+		// What the hero may do here, each on its number key.
+		const EPWFace Face = EPWFace::Medium;
+		float CharW = 0.f, CharH = 0.f;
+		GetTextSize(TEXT("Wg"), CharW, CharH, Face);
+		const float Step = CharH + 10.f;
+		const float W = FMath::Min(760.f, Canvas->ClipX - 80.f), X = (Canvas->ClipX - W) * 0.5f;
+		const float H = 20.f + Ways.Num() * Step, Y = Canvas->ClipY * 0.74f - H;
+		DrawRounded(X, Y, W, H, PR7Screen(0.9f));
+		DrawRect(PR7Orange, X, Y + 8.f, 4.f, H - 16.f);
+		for (int32 i = 0; i < Ways.Num(); ++i)
+		{
+			DrawText(FString::Printf(TEXT("[%d]"), i + 1), PR7Orange, X + 20.f, Y + 10.f + i * Step, Face);
+			TArray<FString> Rows;
+			WrapText(Ways[i], Face, W - 90.f, Rows);
+			DrawText(Rows.Num() > 0 ? Rows[0] + (Rows.Num() > 1 ? TEXT("...") : TEXT("")) : Ways[i], PR7Pearl, X + 64.f, Y + 10.f + i * Step, Face);
+		}
+	}
+}
+
+void APWHUD::DrawCase(const APWGameMode* GM)
+{
+	const APWStoryStage* Stage = GM->GetStoryStage();
+	TArray<FString> Missions, Proof;
+	if (Stage) { Stage->GetCaseFile(Missions, Proof); }
+	const float W = FMath::Min(820.f, Canvas->ClipX - 60.f);
+	TArray<FString> Rows;
+	auto Section = [this, W, &Rows](const TCHAR* Head, const TArray<FString>& Items, const TCHAR* None)
+	{
+		Rows.Add(FString(TEXT("#")) + Head);
+		if (Items.Num() == 0) { Rows.Add(None); }
+		for (const FString& Item : Items)
+		{
+			TArray<FString> Wrapped;
+			WrapText(Item, SmallFont(), W - 64.f, Wrapped);
+			for (int32 i = 0; i < Wrapped.Num(); ++i) { Rows.Add((i == 0 ? TEXT("-") : TEXT(" ")) + Wrapped[i]); }
+		}
+	};
+	Section(TEXT("ESTABLISHED"), Missions, TEXT(" Nothing yet."));
+	Section(TEXT("EVIDENCE"), Proof, TEXT(" Nothing filed yet."));
+	const float H = FMath::Min(Canvas->ClipY - 80.f, 96.f + Rows.Num() * 19.f);
+	const float X = (Canvas->ClipX - W) * 0.5f, Y = FMath::Max(40.f, (Canvas->ClipY - H) * 0.5f - 30.f);
+	DrawScreen(X, Y, W, H, TEXT("Case File  -  The Last Crossing"));
+	float RowY = Y + 46.f;
+	for (const FString& Row : Rows)
+	{
+		if (RowY > Y + H - 50.f) { break; }
+		if (Row.StartsWith(TEXT("#"))) { RowY += 6.f; DrawText(Row.RightChop(1), PR7Accent, X + 24.f, RowY, HeadFont()); RowY += 6.f; }
+		else { DrawText(Row.RightChop(1), Row.StartsWith(TEXT("-")) ? PR7Pearl : PR7Dim, X + (Row.StartsWith(TEXT("-")) ? 24.f : 36.f), RowY, SmallFont()); }
+		RowY += 19.f;
+	}
+	DrawKeyedCentered(TEXT("[L] Close"), X + W * 0.5f, Y + H - 24.f, PR7Dim, SmallFont());
+}
+
 void APWHUD::DrawMastery(const APWGameMode* GM, const APWPlayerState* PS)
 {
 	const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
@@ -2170,7 +2302,7 @@ void APWHUD::DrawMastery(const APWGameMode* GM, const APWPlayerState* PS)
 		DrawText(Zone->MasterTitle, Seen.bMaster ? Pearl : PR7Dim, X + 130.f, RowY + 44.f, SmallFont());
 		DrawText(FString::Printf(TEXT("Missed something? %s."), *Zone->Recovery), PR7Dim, X + 24.f, RowY + 80.f, SmallFont());
 	}
-	DrawKeyedCentered(FString::Printf(TEXT("Paragon of Worlds: %d mastered  -  %d field log%s open  -  10 planned      [L] Close"), Mastered, Logs, Logs == 1 ? TEXT("") : TEXT("s")), X + W * 0.5f, Y + H - 24.f, PR7Dim, SmallFont());
+	DrawKeyedCentered(FString::Printf(TEXT("Paragon of Worlds: %d mastered  -  %d field log%s open  -  10 planned      [L] Next"), Mastered, Logs, Logs == 1 ? TEXT("") : TEXT("s")), X + W * 0.5f, Y + H - 24.f, PR7Dim, SmallFont());
 }
 
 void APWHUD::DrawReading(const APWGameMode* GM)

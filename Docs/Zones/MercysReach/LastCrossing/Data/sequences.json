@@ -1,0 +1,328 @@
+[
+  {
+    "id": "C01",
+    "name": "Impact",
+    "targetSeconds": 35,
+    "mix": "Glass tick, wood compression, radio squelch. Kill score immediately.",
+    "description": "Wreck hits. No pilot visible. A second ferry is across the river.",
+    "bindings": [
+      "impact"
+    ],
+    "cuts": [
+      {
+        "at": 0,
+        "minSec": 4,
+        "direction": "28mm • Track behind June’s shoulder as a coffee ring trembles. Empty pilot windows cross frame left."
+      },
+      {
+        "at": 4,
+        "minSec": 7,
+        "direction": "35mm • Cut on impact to the locked shore side. Keep both crew and audience behind glazing."
+      },
+      {
+        "at": 11,
+        "minSec": 24,
+        "direction": "85mm • Felix’s tug radio in June’s hand. Rack to the intact boat on the opposite shore."
+      }
+    ]
+  },
+  {
+    "id": "C02",
+    "name": "Once",
+    "targetSeconds": 25,
+    "mix": "Two uneven metal taps. Ferry motor idles on the opposite shore.",
+    "description": "Both welds match. Booth clock reads 5:49.",
+    "bindings": [
+      "match"
+    ],
+    "cuts": [
+      {
+        "at": 0,
+        "minSec": 5,
+        "direction": "65mm • Diptych of both plates with a persistent notch marker."
+      },
+      {
+        "at": 5,
+        "minSec": 5,
+        "direction": "50mm • June taps the scar on her thumb, eyes still on the feed."
+      },
+      {
+        "at": 10,
+        "minSec": 15,
+        "direction": "40mm • Clock and square signal box share frame. Ease to normal camera."
+      }
+    ]
+  },
+  {
+    "id": "C03",
+    "name": "Six",
+    "targetSeconds": 26,
+    "mix": "Cancel the second engine over two seconds. Keep water and an ordinary cough of machinery.",
+    "description": "The empty wreck disappears. The dent stays. The real ferry remains tied up.",
+    "bindings": [
+      "braced",
+      "cargo",
+      "timeout"
+    ],
+    "cuts": [
+      {
+        "at": 0,
+        "minSec": 5,
+        "direction": "35mm • Match camera across all outcomes at the safe rail. Match-cut the clock to 6:00 after crews clear."
+      },
+      {
+        "at": 5,
+        "minSec": 8,
+        "direction": "50mm • Reflection loses the wreck first. Hull disappears from stern to bow without a flash."
+      },
+      {
+        "at": 13,
+        "minSec": 13,
+        "direction": "85mm • Stay on fresh metal where the dent remains. Frame brace, clinic cart or recovery flags at edge."
+      }
+    ]
+  },
+  {
+    "id": "C04",
+    "name": "The jingle",
+    "targetSeconds": 28,
+    "mix": "Compressor in B flat, pencil taps in time to Cal, no backing song.",
+    "description": "Water reaches the ink. The freezer is open.",
+    "bindings": [
+      "cold"
+    ],
+    "cuts": [
+      {
+        "at": 0,
+        "minSec": 4,
+        "direction": "35mm • Through strips of cold-room vinyl, follow Cal backward to his lamp."
+      },
+      {
+        "at": 4,
+        "minSec": 6,
+        "direction": "65mm • Find the slipping paper beside the dripping drain, then the open cabinet."
+      },
+      {
+        "at": 10,
+        "minSec": 18,
+        "direction": "32mm • End on two action targets, never force a walking direction."
+      }
+    ]
+  },
+  {
+    "id": "C05",
+    "name": "No weight",
+    "targetSeconds": 25,
+    "mix": "Printer chattering, a stopped fan, then a distant diner chime.",
+    "description": "Scale reads zero. A second receipt says two coffees.",
+    "bindings": [
+      "invoice"
+    ],
+    "cuts": [
+      {
+        "at": 0,
+        "minSec": 5,
+        "direction": "90mm • Hold on 17:49 and 18:00 in large type."
+      },
+      {
+        "at": 5,
+        "minSec": 6,
+        "direction": "50mm • Pan across a dead scale to a previous roll pinned behind it."
+      },
+      {
+        "at": 11,
+        "minSec": 14,
+        "direction": "75mm • Pencil circles two coffees. Cal turns the sheet away from the lamp."
+      }
+    ]
+  },
+  {
+    "id": "C06",
+    "name": "Left handed",
+    "targetSeconds": 28,
+    "mix": "Ceramic clink, till, short empty space after Felix’s last word.",
+    "description": "Two cups. Both lids cut for the same glove.",
+    "bindings": [
+      "cups"
+    ],
+    "cuts": [
+      {
+        "at": 0,
+        "minSec": 4,
+        "direction": "50mm • Bea sets cups where two people would sit. Felix turns them both toward one stool."
+      },
+      {
+        "at": 4,
+        "minSec": 5,
+        "direction": "85mm • Match lids to the same thumb position. Let Felix stop wiping the counter."
+      },
+      {
+        "at": 9,
+        "minSec": 19,
+        "direction": "35mm • Show an empty doorway in the mirror behind him. Do not materialize the pilot here."
+      }
+    ]
+  },
+  {
+    "id": "C07",
+    "name": "The extra tooth",
+    "targetSeconds": 26,
+    "mix": "Two dry clicks, no score until the smile. Use bus air brake or lapping water by route.",
+    "description": "A repaired ratchet clicks twice. Longstrike relaxes.",
+    "bindings": [
+      "click"
+    ],
+    "cuts": [
+      {
+        "at": 0,
+        "minSec": 4,
+        "direction": "75mm • Close on the hero passing the ratchet handle first."
+      },
+      {
+        "at": 4,
+        "minSec": 7,
+        "direction": "85mm • Hold on the glove tear and a double click against the winch."
+      },
+      {
+        "at": 11,
+        "minSec": 15,
+        "direction": "50mm • Two-shot from the side. Anchor all tracks to the winch for both locations."
+      }
+    ]
+  },
+  {
+    "id": "C08",
+    "name": "Forty seconds",
+    "targetSeconds": 30,
+    "mix": "Music bed fades to instrumental loop. Never play identifiable source audio.",
+    "description": "Playback is canceled. Dev prepares a new bulletin.",
+    "bindings": [
+      "studio"
+    ],
+    "cuts": [
+      {
+        "at": 0,
+        "minSec": 4,
+        "direction": "35mm • Move through a wall of local gig flyers toward Dev’s raised finger."
+      },
+      {
+        "at": 4,
+        "minSec": 6,
+        "direction": "65mm • His hand hovers above play. Release the button unpressed."
+      },
+      {
+        "at": 10,
+        "minSec": 20,
+        "direction": "40mm • Dev turns from console to player and lifts both headphone cups."
+      }
+    ]
+  },
+  {
+    "id": "C09",
+    "name": "On air",
+    "targetSeconds": 32,
+    "mix": "Dry broadcast master over diegetic radio tail. No extra voice beneath bulletin.",
+    "description": "A public warning airs. Traffic shifts aside.",
+    "bindings": [
+      "air"
+    ],
+    "cuts": [
+      {
+        "at": 0,
+        "minSec": 5,
+        "direction": "50mm • Tally lamp illuminates beside ON AIR lettering."
+      },
+      {
+        "at": 5,
+        "minSec": 9,
+        "direction": "35mm • Cut to diner radio. Bea turns it toward the line, captions remain uninterrupted."
+      },
+      {
+        "at": 14,
+        "minSec": 18,
+        "direction": "65mm • Return through glass as drivers make space for the marked lane."
+      }
+    ]
+  },
+  {
+    "id": "C10",
+    "name": "The small net",
+    "targetSeconds": 30,
+    "mix": "Two return pips and wood hinges, instrumental bed stays on air.",
+    "description": "Both crews acknowledge. The public channel keeps playing music.",
+    "bindings": [
+      "wire"
+    ],
+    "cuts": [
+      {
+        "at": 0,
+        "minSec": 5,
+        "direction": "50mm • ON AIR goes dark on the talkback strip. Keep the music deck running."
+      },
+      {
+        "at": 5,
+        "minSec": 8,
+        "direction": "65mm • Follow two return lamps with separate shore labels."
+      },
+      {
+        "at": 13,
+        "minSec": 17,
+        "direction": "35mm • A folding sign opens on the near bank. Cut back before Dev speaks."
+      }
+    ]
+  },
+  {
+    "id": "C11",
+    "name": "The word leaving",
+    "targetSeconds": 38,
+    "mix": "One unpaired metal tap, boots stop, almost no river under leaving.",
+    "description": "June folds her retirement speech and puts it away.",
+    "bindings": [
+      "close"
+    ],
+    "cuts": [
+      {
+        "at": 0,
+        "minSec": 6,
+        "direction": "35mm • Return to the dent from C03 at dusk. Show the actual ramp state."
+      },
+      {
+        "at": 6,
+        "minSec": 8,
+        "direction": "50mm • Walk beside June for three paces. Her hand pauses above the crease."
+      },
+      {
+        "at": 14,
+        "minSec": 24,
+        "direction": "65mm • Stay in profile after the last line. Give her two quiet seconds."
+      }
+    ]
+  },
+  {
+    "id": "C12",
+    "name": "The page before",
+    "targetSeconds": 27,
+    "mix": "Single key turn resolves the two-click motif. Bring the street back up.",
+    "description": "Two pages are missing. One tear is fresh.",
+    "bindings": [
+      "end"
+    ],
+    "cuts": [
+      {
+        "at": 0,
+        "minSec": 4,
+        "direction": "65mm • Insert of drawer, three request stamps, old staples."
+      },
+      {
+        "at": 4,
+        "minSec": 6,
+        "direction": "85mm • Show torn fibers beside a clean older gap. Keep page numbers legible."
+      },
+      {
+        "at": 10,
+        "minSec": 17,
+        "direction": "35mm • Back through the door as June locks the drawer. Return movement to player."
+      }
+    ]
+  }
+]
