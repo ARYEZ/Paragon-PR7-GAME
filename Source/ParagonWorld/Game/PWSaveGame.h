@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/SaveGame.h"
+#include "Game/PWMastery.h"
 #include "PWSaveGame.generated.h"
 
 /** Hero progression written to Saved/SaveGames/ParagonHero.sav. */
@@ -61,4 +62,7 @@ public:
 
 	/** What the hero has decided in the written stories (the Infinite Archive: "XEN.IA.rescue" is "Hand"). A save from before has none. */
 	UPROPERTY() TMap<FName, FString> StoryFacts;
+
+	/** Zone Mastery: what the hero has seen, read, visited and finished in each zone. A save from before has none. */
+	UPROPERTY() FPWMasteryState Mastery;
 };

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Game/PWMastery.h"
 #include "GameFramework/PlayerState.h"
 #include "PWPlayerState.generated.h"
 
@@ -122,6 +123,9 @@ public:
 	/** Choices made in the written stories, as they stood at the last checkpoint. */
 	const TMap<FName, FString>& GetStoryFacts() const { return StoryFacts; }
 	void SetStoryFacts(const TMap<FName, FString>& InFacts) { StoryFacts = InFacts; }
+	/** Zone Mastery receipts. Changed only through the game mode, which runs every change through the one set of rules. */
+	const FPWMasteryState& GetMastery() const { return Mastery; }
+	void SetMastery(const FPWMasteryState& InMastery) { Mastery = InMastery; }
 	void AddJournalEntry(const FString& Line);
 	/** Adds to the pool, which never holds more than one level's worth. */
 	void AddPatrolXP(int32 Amount);
@@ -319,6 +323,7 @@ protected:
 	int32 PatrolXP = 0;
 	TArray<FString> Journal;
 	TMap<FName, FString> StoryFacts;
+	FPWMasteryState Mastery;
 	int32 StoryArcParts = 0;
 	int32 RiftArcParts = 0;
 	int32 PatrolGainedOnLoad = 0;

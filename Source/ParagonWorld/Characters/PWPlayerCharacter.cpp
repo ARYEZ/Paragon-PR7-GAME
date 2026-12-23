@@ -894,6 +894,13 @@ float APWPlayerCharacter::GetReflectFraction() const
 void APWPlayerCharacter::OnCycleArchetype()
 {
 	PWSound::Play2D(this, TEXT("Click"));
+	if (!bInfoScreen && !bCreateScreen)
+	{
+		// In play, I is "who is that?": the Field File of whoever is selected. It never changes the target or an attack.
+		APWGameMode* Mode = GetWorld()->GetAuthGameMode<APWGameMode>();
+		if (Mode && !bDead && !bEnhanceScreen && !bMapScreen && !bJournalScreen) { Mode->InspectTarget(this); }
+		return;
+	}
 	APWPlayerState* PS = GetPWPlayerState();
 	if (!PS || !(bInfoScreen || bCreateScreen) || bDead)
 	{
@@ -1123,6 +1130,7 @@ void APWPlayerCharacter::SetJournalOpen(bool bOpen)
 	bJournalScreen = bOpen;
 	if (bOpen)
 	{
+		JournalPage = 0;
 		bEnhanceScreen = false;
 		bInfoScreen = false;
 		bMapScreen = false;
@@ -1132,7 +1140,10 @@ void APWPlayerCharacter::SetJournalOpen(bool bOpen)
 void APWPlayerCharacter::OnToggleJournal()
 {
 	PWSound::Play2D(this, TEXT("Click"));
-	SetJournalOpen(!bJournalScreen);
+	// Missions, then Zone Mastery, then shut.
+	if (!bJournalScreen) { SetJournalOpen(true); }
+	else if (JournalPage == 0) { JournalPage = 1; }
+	else { SetJournalOpen(false); }
 }
 
 int32 APWPlayerCharacter::GetEmoteCount()

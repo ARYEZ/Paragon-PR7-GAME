@@ -35,6 +35,8 @@
 #include "AI/PWEnemyAIController.h"
 #include "Actors/PWMissionObject.h"
 #include "Actors/PWExplorationMarker.h"
+#include "Actors/PWPlaque.h"
+#include "Game/PWMastery.h"
 #include "Actors/PWHostage.h"
 #include "Game/PWPlayerState.h"
 #include "UI/PWHUD.h"
@@ -217,6 +219,7 @@ void APWGameMode::BeginPlay()
 	FTimerHandle BreachHandle;
 	GetWorldTimerManager().SetTimer(BreachHandle, this, &APWGameMode::SpawnBreachContact, 3.5f, false);
 	GetWorldTimerManager().SetTimer(DoorTimer, this, &APWGameMode::UpdateDoors, 0.25f, true);
+	GetWorldTimerManager().SetTimer(MasteryTimer, this, &APWGameMode::TickMastery, 0.2f, true);
 
 	NextEventTime = GetWorld()->GetTimeSeconds() + FMath::FRandRange(75.f, 120.f);
 	GetWorldTimerManager().SetTimer(EventTimer, this, &APWGameMode::UpdateStreetEvent, 1.f, true);
@@ -1537,6 +1540,256 @@ void APWGameMode::OnPlaceDiscovered(APWExplorationMarker* Marker)
 	}
 }
 
+void APWGameMode::MasteryEvent(EPWMasteryEvent Event, FName Id)
+{
+	const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+	const FPWMasteryZone* Zone = Mastery ? Mastery->Find(ZoneId) : nullptr;
+	APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	if (!Zone || !PS)
+	{
+		return;
+	}
+	FPWMasteryState State = PS->GetMastery();
+	TArray<FString> Says;
+	if (!UPWMasterySubsystem::Reduce(*Zone, State, Event, Id, Says))
+	{
+		return;
+	}
+	PS->SetMastery(State);
+	PS->SaveProgress();
+	// Everything one event earned, as one line.
+	if (Says.Num() > 0) { ShowMessage(FString::Join(Says, TEXT("      ")), FLinearColor(0.4f, 0.95f, 1.f), 7.f); }
+}
+
+void APWGameMode::MasterySignature(bool bDone)
+{
+	const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+	if (const FPWMasteryZone* Zone = Mastery ? Mastery->Find(ZoneId) : nullptr)
+	{
+		MasteryEvent(bDone ? EPWMasteryEvent::SignatureCommitted : EPWMasteryEvent::SignatureResumed, Zone->Signature);
+	}
+}
+
+void APWGameMode::ReconcileMastery()
+{
+	// What the saved stories already prove. Only the Infinite Archive is a signature story that can be played so far.
+	const APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	if (!PS || ZoneId != FName(TEXT("Xenolith")))
+	{
+		return;
+	}
+	const FString* Done = PS->GetStoryFacts().Find(FName(TEXT("XEN.IA.complete")));
+	const FString* Node = PS->GetStoryFacts().Find(FName(TEXT("XEN.IA.node")));
+	if (Done && *Done == TEXT("1")) { MasterySignature(true); }
+	// (A saved checkpoint, not merely having stood at the door.)
+	else if (Node && !Node->IsEmpty()) { MasterySignature(false); }
+}
+
+bool APWGameMode::CanStartSignature(FString& Why)
+{
+	ReconcileMastery();
+	const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+	const APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	return !Mastery || !PS || UPWMasterySubsystem::CanStartSignature(Mastery->Find(ZoneId), PS->GetMastery(), Why);
+}
+
+void APWGameMode::SpawnPlaques()
+{
+	UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+	if (!Mastery || IsCityZone() || Plaques.Num() > 0 || !Mastery->Find(ZoneId))
+	{
+		return;
+	}
+	TArray<FString> Labels;
+	for (const FPWZoneAnchor& Spot : ZoneAnchors)
+	{
+		if (Spot.Kind == EPWAnchorKind::Landmark && Spot.Tag == FName(TEXT("Hood"))) { Labels.Add(Spot.Label); }
+	}
+	Mastery->BindDistricts(ZoneId, Labels);
+	const FPWMasteryZone* Zone = Mastery->Find(ZoneId);
+	auto Stand = [this](const FVector& Middle, int32 Turn, FName Plaque, const FString& Site) -> bool
+	{
+		// A little off the middle of the neighbourhood, on ground a hero can stand on.
+		for (int32 Try = 0; Try < 8; ++Try)
+		{
+			const FVector Near = Middle + FRotator(0.f, Turn * 97.f + Try * 45.f, 0.f).RotateVector(FVector(420.f + Try * 160.f, 0.f, 0.f));
+			FVector Feet;
+			if (!FindSolidGround(Near, Feet)) { continue; }
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			if (APWPlaque* Made = GetWorld()->SpawnActor<APWPlaque>(APWPlaque::StaticClass(), FTransform(FRotator(0.f, Turn * 97.f + Try * 45.f, 0.f), Feet), Params))
+			{
+				Made->Setup(ZoneId, Plaque, Site);
+				Plaques.Add(Made);
+				return true;
+			}
+		}
+		return false;
+	};
+	bool bDesk = false;
+	int32 Turn = 0;
+	for (const FPWMasteryPlace& Place : Zone->Places)
+	{
+		const FPWZoneAnchor* Hood = Place.Anchor.IsEmpty() ? nullptr : ZoneAnchors.FindByPredicate([&Place](const FPWZoneAnchor& Spot) { return Spot.Kind == EPWAnchorKind::Landmark && Spot.Tag == FName(TEXT("Hood")) && Spot.Label == Place.Anchor; });
+		if (!Hood) { continue; }
+		if (!Stand(Hood->Location, Turn++, Place.Plaque, Place.Site)) { UE_LOG(LogParagonWorld, Warning, TEXT("Zone Mastery: no ground for plaque %s in %s"), *Place.Plaque.ToString(), *Place.Name); }
+		if (!bDesk) { bDesk = Stand(Hood->Location, Turn + 2, NAME_None, Zone->Recovery); }
+	}
+	UE_LOG(LogParagonWorld, Display, TEXT("Zone Mastery: %d plaques and desks stand in %s; signature gate %s"), Plaques.Num(), *ZoneId.ToString(), Zone->IsGateLive() ? TEXT("on") : TEXT("off"));
+	ReconcileMastery();
+}
+
+APWPlaque* APWGameMode::FindPlaqueInReach(const AActor* Who) const
+{
+	APWPlaque* Best = nullptr;
+	float BestSq = FMath::Square(330.f);
+	for (const TWeakObjectPtr<APWPlaque>& Each : Plaques)
+	{
+		if (!Who || !Each.IsValid() || FMath::Abs(Each->GetFootLocation().Z - Who->GetActorLocation().Z) > 300.f) { continue; }
+		const float Sq = FVector::DistSquared2D(Each->GetFootLocation(), Who->GetActorLocation());
+		if (Sq < BestSq) { BestSq = Sq; Best = Each.Get(); }
+	}
+	return Best;
+}
+
+void APWGameMode::OpenPlaque(FName PlaqueId, bool bCopy, const FVector& Where)
+{
+	const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+	const FPWMasteryZone* Zone = Mastery ? Mastery->Find(ZoneId) : nullptr;
+	const FPWMasteryPlace* Place = Zone ? Zone->FindPlaque(PlaqueId) : nullptr;
+	if (!Place)
+	{
+		return;
+	}
+	Reading = FPWReading();
+	Reading.bOpen = true;
+	Reading.bCounts = true;
+	Reading.Id = PlaqueId;
+	Reading.Title = Place->Site;
+	Reading.Under = FString::Printf(TEXT("%s  -  %s%s"), *Place->Name, *Place->Date, bCopy ? TEXT("  -  public copy, from the desk") : TEXT(""));
+	Reading.Body = Place->Reading;
+	Reading.Where = Where;
+	bReadingShown = false;
+}
+
+void APWGameMode::OpenFile(FName FileId, const FString& LiveName, const FString& LiveUnder, const FVector& Where)
+{
+	const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+	const FPWMasteryZone* Zone = Mastery ? Mastery->Find(ZoneId) : nullptr;
+	const FPWMasteryFile* File = Zone ? Zone->FindFile(FileId) : nullptr;
+	Reading = FPWReading();
+	Reading.bOpen = true;
+	Reading.bFile = true;
+	Reading.Where = Where;
+	if (File)
+	{
+		// The first, public tier: who they are and what they do. Nothing the story has not told yet.
+		Reading.bCounts = true;
+		Reading.Id = FileId;
+		Reading.Title = File->Name;
+		Reading.Under = FString::Printf(TEXT("Field File %s  -  %s"), *FileId.ToString(), *File->Role);
+		Reading.Body = FString::Printf(TEXT("Identified. %s. More of this file opens as you see them at work and finish the stories they are part of."), *File->Role);
+	}
+	else
+	{
+		// Anyone else: what can be seen of them, and no credit.
+		Reading.Title = LiveName;
+		Reading.Under = LiveUnder;
+		Reading.Body = TEXT("No Field File is kept on them yet. What you can see is what is known.");
+	}
+	bReadingShown = false;
+}
+
+void APWGameMode::InspectTarget(APWPlayerCharacter* Player)
+{
+	if (!Player || IsArriving())
+	{
+		return;
+	}
+	if (Reading.bOpen)
+	{
+		CloseReading();
+		return;
+	}
+	const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+	const FPWMasteryZone* Zone = Mastery ? Mastery->Find(ZoneId) : nullptr;
+	FString Name, Under;
+	FVector Where = Player->GetActorLocation();
+	if (const APWCharacterBase* Target = Player->GetCurrentTarget())
+	{
+		Name = Target->GetCharacterName().ToString();
+		const APWEnemyCharacter* Foe = Cast<APWEnemyCharacter>(Target);
+		Under = Foe ? FString::Printf(TEXT("Hostile  -  %s"), *Foe->GetRankName()) : TEXT("Ally");
+	}
+	else if (bArchiveQuay && FVector::DistSquared2D(Player->GetActorLocation(), ArchiveQuay) < FMath::Square(700.f))
+	{
+		Name = TEXT("Evi");
+		Under = TEXT("Contact");
+	}
+	else
+	{
+		ShowMessage(TEXT("Nobody to look up: select someone first, then press I."), FLinearColor(0.8f, 0.8f, 0.8f), 3.f);
+		return;
+	}
+	// A character of the zone's manifest is known by the name on their file.
+	const FPWMasteryFile* File = Zone ? Zone->Files.FindByPredicate([&Name](const FPWMasteryFile& F) { return F.Name == Name; }) : nullptr;
+	OpenFile(File ? File->Id : NAME_None, Name, Under, Where);
+}
+
+void APWGameMode::UseDesk(APWPlayerCharacter* Player)
+{
+	const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+	const FPWMasteryZone* Zone = Mastery ? Mastery->Find(ZoneId) : nullptr;
+	const APWPlayerState* PS = Player ? Player->GetPlayerState<APWPlayerState>() : nullptr;
+	if (!Zone || !PS)
+	{
+		return;
+	}
+	const TSet<FName>& Have = PS->GetMastery().Receipts;
+	// A file's public copy is here once the story it belongs to is finished, however that story went.
+	FName Earliest;
+	for (const FPWMasteryFile& File : Zone->Files)
+	{
+		if (Have.Contains(UPWMasterySubsystem::Key(ZoneId, TEXT("File"), File.Id))) { continue; }
+		if (Have.Contains(UPWMasterySubsystem::Key(ZoneId, TEXT("Arc"), File.DeskAfterArc)))
+		{
+			OpenFile(File.Id, FString(), FString(), Player->GetActorLocation());
+			return;
+		}
+		if (Earliest.IsNone()) { Earliest = File.DeskAfterArc; }
+	}
+	// Plaque copies after the last story; a copy is the reading only, never the visit.
+	if (Have.Contains(UPWMasterySubsystem::Key(ZoneId, TEXT("Arc"), Zone->Arcs.Last())))
+	{
+		for (const FPWMasteryPlace& Place : Zone->Places)
+		{
+			if (!Have.Contains(UPWMasterySubsystem::Key(ZoneId, TEXT("Read"), Place.Plaque)))
+			{
+				OpenPlaque(Place.Plaque, true, Player->GetActorLocation());
+				return;
+			}
+		}
+	}
+	ShowMessage(Earliest.IsNone() ? TEXT("Recovery desk: you have every public copy kept here.")
+		: *FString::Printf(TEXT("Recovery desk: no public copies for you yet. The first is released after the story %s."), *Earliest.ToString()), FLinearColor(0.5f, 0.85f, 1.f), 6.f);
+}
+
+void APWGameMode::TickMastery()
+{
+	if (!Reading.bOpen)
+	{
+		return;
+	}
+	// Only a card that was really on the screen counts, and only once.
+	if (Reading.bCounts && bReadingShown)
+	{
+		Reading.bCounts = false;
+		MasteryEvent(Reading.bFile ? EPWMasteryEvent::FileViewed : EPWMasteryEvent::PlaqueViewed, Reading.Id);
+	}
+	const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!Hero || FVector::DistSquared(Hero->GetActorLocation(), Reading.Where) > FMath::Square(700.f)) { CloseReading(); }
+}
+
 float APWGameMode::GetMissionTimeLeft() const
 {
 	return FMath::Max(0.f, GetWorldTimerManager().GetTimerRemaining(MissionTimer));
@@ -1588,8 +1841,20 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 			return;
 		}
 	}
+	if (Reading.bOpen)
+	{
+		CloseReading();
+		return;
+	}
 	if (IsAtArchiveQuay(Player) && !(Interior && Interior->IsHeroInside()))
 	{
+		// The signature story opens on the zone's four seals (where that lock is in force).
+		FString Why;
+		if (!CanStartSignature(Why))
+		{
+			ShowMessage(TEXT("Evi: \"Not yet. Learn the place first.\"   ") + Why, FLinearColor(1.f, 0.7f, 0.4f), 9.f);
+			return;
+		}
 		if (Interior && !GetArchive())
 		{
 			ShowMessage(TEXT("Evi: \"Finish what you have behind that door first. The bed will wait.\""), FLinearColor(1.f, 0.7f, 0.4f), 5.f);
@@ -1605,6 +1870,15 @@ void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 		if (APWMissionObject* Object = FindObjectInRange(Player))
 		{
 			Object->BeginSearch(Player);
+			return;
+		}
+	}
+	if (!IsHeroInside())
+	{
+		if (APWPlaque* Near = FindPlaqueInReach(Player))
+		{
+			if (Near->IsDesk()) { UseDesk(Player); }
+			else { OpenPlaque(Near->GetPlaque(), false, Near->GetFootLocation()); }
 			return;
 		}
 	}
@@ -3346,6 +3620,7 @@ void APWGameMode::BeginZone(FName WantedAnchor)
 		APWZoneBuilder::AddWalkable(GetWorld(), InteriorSlot, FVector(11000.f, 11000.f, 6500.f));
 		APWZoneBuilder::AddWalkable(GetWorld(), FVector(Middle.X, Middle.Y, APWInterior::Height), FVector(11000.f, 11000.f, 6500.f));
 		GetWorldTimerManager().SetTimer(DoorTimer, this, &APWGameMode::UpdateDoors, 0.25f, true);
+		GetWorldTimerManager().SetTimer(MasteryTimer, this, &APWGameMode::TickMastery, 0.2f, true);
 		SpawnZoneStops();
 		// Villains step out once the ground has been worked out for walking.
 		ZoneSettleStart = GetWorld()->GetTimeSeconds();
@@ -3716,6 +3991,7 @@ void APWGameMode::SpawnZoneGangs()
 			}
 		}
 	}
+	SpawnPlaques();
 	// Xenolith: the quay by the gate where Evi waits with the empty bed (the way aboard the Infinite Archive).
 	bArchiveQuay = false;
 	if (const FPWZoneAnchor* Gate = ZoneId == FName(TEXT("Xenolith")) ? FindZoneAnchor(FName(TEXT("A01"))) : nullptr)
@@ -4134,6 +4410,14 @@ void APWGameMode::KeepInZone()
 			ShowMessage(Lowest > 0 ? FString::Printf(TEXT("%s  -  villains of level %d and up"), *In->Label.ToUpper(), Lowest) : In->Label.ToUpper(), FLinearColor(1.f, 0.62f, 0.3f), 5.f);
 		}
 		if (In) { CurrentHood = In->AnchorId; }
+		if (In && In->Label != MasteryHood)
+		{
+			// Standing in a district is what counts as visiting it: not the map, not arriving in the zone.
+			MasteryHood = In->Label;
+			const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+			const FPWMasteryZone* Zone = Mastery ? Mastery->Find(ZoneId) : nullptr;
+			if (const FPWMasteryPlace* Place = Zone ? Zone->FindByAnchor(In->Label) : nullptr) { MasteryEvent(EPWMasteryEvent::DistrictEntered, Place->District); }
+		}
 	}
 	// (Behind a mission door the hero is far outside the zone on purpose.)
 	if (!Def || !Hero || bArriving || bDeparting || !Def->Bounds.IsValid || IsHeroInside())

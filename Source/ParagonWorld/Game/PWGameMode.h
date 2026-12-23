@@ -12,6 +12,22 @@ class APWEnemySpawnGroup;
 class APWContactNPC;
 class APWMissionObject;
 class APWExplorationMarker;
+class APWPlaque;
+enum class EPWMasteryEvent : uint8;
+
+/** The card on the screen: a plaque's text or a Field File. Zone Mastery counts it once the HUD has really drawn it. */
+struct FPWReading
+{
+	bool bOpen = false;
+	bool bFile = false;
+	/** Still to be counted when it is shown. */
+	bool bCounts = false;
+	FName Id;
+	FString Title;
+	FString Under;
+	FString Body;
+	FVector Where = FVector::ZeroVector;
+};
 class APWHostage;
 class APWInterior;
 class APWMissionDoor;
@@ -182,6 +198,28 @@ public:
 	bool IsOpenStreet(const FVector& Point, FVector& OutGround) const;
 	const TArray<TWeakObjectPtr<APWExplorationMarker>>& GetExplorationMarkers() const { return ExplorationMarkers; }
 	void OnPlaceDiscovered(APWExplorationMarker* Marker);
+
+	// Zone Mastery (Game/PWMastery.h): the game mode is where the world reports what the hero really did.
+	/** Something that can count towards this zone's mastery happened: tells the player what it earned, and saves. */
+	void MasteryEvent(EPWMasteryEvent Event, FName Id);
+	/** The zone's signature story was entered by a hero who was already in it, or finished. */
+	void MasterySignature(bool bDone);
+	/** Stands a plaque in every district of the zone's manifest that is built, and the recovery desk in the first. */
+	void SpawnPlaques();
+	const TArray<TWeakObjectPtr<APWPlaque>>& GetPlaques() const { return Plaques; }
+	APWPlaque* FindPlaqueInReach(const AActor* Who) const;
+	const FPWReading& GetReading() const { return Reading; }
+	/** (From the HUD, which is handed the game mode read-only: the card was really drawn this frame.) */
+	void NoteReadingShown() const { bReadingShown = true; }
+	void OpenPlaque(FName PlaqueId, bool bCopy, const FVector& Where);
+	void OpenFile(FName FileId, const FString& LiveName, const FString& LiveUnder, const FVector& Where);
+	void CloseReading() { Reading = FPWReading(); }
+	/** I in play: the Field File of the selected character, or of Evi at her quay. */
+	void InspectTarget(APWPlayerCharacter* Player);
+	/** The recovery desk: one public copy at a time of what the hero has earned the right to but missed. */
+	void UseDesk(APWPlayerCharacter* Player);
+	/** May this hero start the zone's signature story? Keeps the way in for a hero who was already inside. */
+	bool CanStartSignature(FString& Why);
 	/** Giant monster variant: a towering creature appears at the group; bring it down for a big reward. */
 	bool StartMonsterEvent(APWEnemySpawnGroup* Group, float Duration = 300.f);
 	APWEnemyCharacter* GetEventMonster() const { return EventMonster.Get(); }
@@ -379,6 +417,14 @@ protected:
 	bool UpdateRift(double Now);
 	TArray<TWeakObjectPtr<APWExplorationMarker>> ExplorationMarkers;
 	bool bPlacedExplorationMarkers = false;
+	TArray<TWeakObjectPtr<APWPlaque>> Plaques;
+	FPWReading Reading;
+	mutable bool bReadingShown = false;
+	/** The neighbourhood last reported as visited, so standing still reports nothing. */
+	FString MasteryHood;
+	FTimerHandle MasteryTimer;
+	void TickMastery();
+	void ReconcileMastery();
 	double AmbushEndTime = 0.0;
 	int32 AmbushesSprung = 0;
 	EPWFaction LastMissionFaction = EPWFaction::Scrap;

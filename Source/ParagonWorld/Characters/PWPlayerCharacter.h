@@ -85,6 +85,9 @@ public:
 	/** Mission journal (L). */
 	bool IsJournalOpen() const { return bJournalScreen; }
 	void SetJournalOpen(bool bOpen);
+	/** The journal has two pages: missions, then Zone Mastery. L turns the page, then closes. */
+	int32 GetJournalPage() const { return JournalPage; }
+	void SetJournalPage(int32 Page) { JournalPage = Page; }
 
 	/** City map (M). */
 	bool IsMapOpen() const { return bMapScreen; }
@@ -251,6 +254,7 @@ protected:
 	double PowerSetArmedUntil = 0.0;
 	double RespecArmedUntil = 0.0;
 	bool bJournalScreen = false;
+	int32 JournalPage = 0;
 	UPROPERTY(Transient) TObjectPtr<UInputAction> JournalAction;
 	void OnEmote();
 	void StopEmote();

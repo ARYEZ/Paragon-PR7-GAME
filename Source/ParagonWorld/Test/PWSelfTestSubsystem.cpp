@@ -8,6 +8,9 @@
 #include "Camera/CameraActor.h"
 #include "Actors/PWEnergyFX.h"
 #include "Actors/PWArchive.h"
+#include "Actors/PWPlaque.h"
+#include "Game/PWMastery.h"
+#include "Game/PWSaveGame.h"
 #include "Actors/PWInterior.h"
 #include "Actors/PWMissionDoor.h"
 #include "Actors/PWPsychicFX.h"
@@ -8520,6 +8523,139 @@ void UPWSelfTestSubsystem::AddArchiveSteps()
 		if (AController* PC = H->GetController()) { PC->SetControlRotation(FRotator(-6.f, Yaw, 0.f)); }
 	};
 
+	Add(TEXT("Mastery: the district, a plaque and the desk"), 14.f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		APWPlayerCharacter* H = Hero();
+		const APWPlayerState* PS = H ? H->GetPlayerState<APWPlayerState>() : nullptr;
+		const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+		const FPWMasteryZone* Zone = Mastery ? Mastery->Find(FName(TEXT("Xenolith"))) : nullptr;
+		if (!Mode || !H || !PS || !Zone) { Check(false, TEXT("Zone Mastery is running on Xenolith")); return; }
+		// (This run is about the stories, not about surviving them: a level 1 hero among level 15 guards needs the room.)
+		H->SetMaxVitals(6000.f, H->GetMaxEndurance(), true);
+		int32 Stones = 0, Desks = 0;
+		for (const TWeakObjectPtr<APWPlaque>& Each : Mode->GetPlaques()) { if (Each.IsValid()) { (Each->IsDesk() ? Desks : Stones)++; } }
+		Check(Stones == 12 && Desks == 1, FString::Printf(TEXT("a plaque stands in each of Xenolith's twelve districts, and one recovery desk (%d, %d)"), Stones, Desks));
+		int32 Bound = 0;
+		for (const FPWMasteryPlace& Place : Zone->Places) { Bound += Place.Anchor.IsEmpty() ? 0 : 1; }
+		Check(Bound == 12, FString::Printf(TEXT("all twelve districts of the manifest are built neighbourhoods (%d)"), Bound));
+		const TSet<FName>& Have = PS->GetMastery().Receipts;
+		const bool bGate = Have.Contains(UPWMasterySubsystem::Key(Zone->Zone, TEXT("Visit"), FName(TEXT("N01")))), bPrints = Have.Contains(UPWMasterySubsystem::Key(Zone->Zone, TEXT("Visit"), FName(TEXT("N02"))));
+		int32 Visits = 0;
+		for (const FPWMasteryPlace& Place : Zone->Places) { Visits += Have.Contains(UPWMasterySubsystem::Key(Zone->Zone, TEXT("Visit"), Place.District)) ? 1 : 0; }
+		Check((bGate || bPrints) && Visits <= 2 && Have.Contains(UPWMasterySubsystem::Key(Zone->Zone, TEXT("Opened"))), FString::Printf(TEXT("arriving ticks only the district the hero stands in, and opens the field log (%d visited)"), Visits));
+		Note(FString::Printf(TEXT("MASTERY gate live: %s; first reason held off: %s"), Zone->IsGateLive() ? TEXT("yes") : TEXT("no"), Zone->Unbound.Num() > 0 ? *Zone->Unbound[0] : TEXT("none")));
+		// Walk up to a plaque without reading it: nothing.
+		for (const TWeakObjectPtr<APWPlaque>& Each : Mode->GetPlaques())
+		{
+			if (Each.IsValid() && !Each->IsDesk() && Each->GetPlaque() == FName(TEXT("P01")))
+			{
+				TeleportHero(Each->GetFootLocation() + FVector(-150.f, 0.f, 100.f));
+				if (AController* PC = H->GetController()) { PC->SetControlRotation(FRotator(-10.f, 0.f, 0.f)); }
+			}
+		}
+	});
+	Add(TEXT("Mastery: read the plaque"), 1.5f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		APWPlayerCharacter* H = Hero();
+		const APWPlayerState* PS = H ? H->GetPlayerState<APWPlayerState>() : nullptr;
+		if (!Mode || !H || !PS) { return; }
+		const FName Read(TEXT("ZM.Xenolith.Read.P01"));
+		const APWPlaque* Near = Mode->FindPlaqueInReach(H);
+		Check(Near && Near->GetPlaque() == FName(TEXT("P01")) && !PS->GetMastery().Receipts.Contains(Read), TEXT("standing at a plaque offers it, and earns nothing until it is read"));
+		Shot(TEXT("M_0_plaque"));
+		H->OnInteractForTest();
+		Check(Mode->GetReading().bOpen && !Mode->GetReading().Body.IsEmpty(), TEXT("E opens the plaque's text"));
+	});
+	Add(TEXT("Mastery: the reading counts once"), 1.2f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		APWPlayerCharacter* H = Hero();
+		const APWPlayerState* PS = H ? H->GetPlayerState<APWPlayerState>() : nullptr;
+		const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+		const FPWMasteryZone* Zone = Mastery ? Mastery->Find(FName(TEXT("Xenolith"))) : nullptr;
+		if (!Mode || !H || !PS || !Zone) { return; }
+		Check(PS->GetMastery().Receipts.Contains(FName(TEXT("ZM.Xenolith.Read.P01"))), TEXT("the plaque counts once its text has really been on the screen"));
+		Shot(TEXT("M_1_reading"));
+		const int32 Had = UPWMasterySubsystem::View(*Zone, PS->GetMastery()).Have[EPWSeal::Explorer];
+		H->OnInteractForTest();
+		Check(!Mode->GetReading().bOpen, TEXT("E again puts the plaque away"));
+		H->OnInteractForTest();
+		Check(Mode->GetReading().bOpen && UPWMasterySubsystem::View(*Zone, PS->GetMastery()).Have[EPWSeal::Explorer] == Had, TEXT("reading it again is free and earns nothing more"));
+		H->OnInteractForTest();
+		// The desk, before any story is finished, has nothing to hand out and ticks nothing.
+		for (const TWeakObjectPtr<APWPlaque>& Each : Mode->GetPlaques())
+		{
+			if (Each.IsValid() && Each->IsDesk()) { TeleportHero(Each->GetFootLocation() + FVector(-150.f, 0.f, 100.f)); }
+		}
+	});
+	Add(TEXT("Mastery: the desk and the journal"), 1.5f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		APWPlayerCharacter* H = Hero();
+		const APWPlayerState* PS = H ? H->GetPlayerState<APWPlayerState>() : nullptr;
+		const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+		const FPWMasteryZone* Zone = Mastery ? Mastery->Find(FName(TEXT("Xenolith"))) : nullptr;
+		if (!Mode || !H || !PS || !Zone) { return; }
+		const int32 Had = PS->GetMastery().Receipts.Num();
+		const APWPlaque* Near = Mode->FindPlaqueInReach(H);
+		H->OnInteractForTest();
+		Check(Near && Near->IsDesk() && !Mode->GetReading().bOpen && PS->GetMastery().Receipts.Num() == Had, TEXT("the recovery desk hands out nothing before a story is finished"));
+		// I with nobody selected and nobody near says so, and earns nothing.
+		H->SetCurrentTarget(nullptr);
+		Mode->InspectTarget(H);
+		Check(!Mode->GetReading().bOpen || !Mode->GetReading().bCounts || Mode->GetReading().Title == TEXT("Evi"), TEXT("I with nobody selected opens no file that counts"));
+		Mode->CloseReading();
+		const FPWMasteryView Seen = UPWMasterySubsystem::View(*Zone, PS->GetMastery());
+		Check(Seen.Percent > 0 && Seen.Percent < 100 && !Seen.bAvailable && !Seen.Next.IsEmpty(), FString::Printf(TEXT("the journal has the zone at %d%%, with something to do next (%s)"), Seen.Percent, *Seen.Next));
+		H->SetJournalOpen(true);
+		H->SetJournalPage(1);
+	});
+	Add(TEXT("Mastery: the journal page"), 0.8f, [this]()
+	{
+		Shot(TEXT("M_2_journal"));
+	});
+	Add(TEXT("Mastery: the journal shut"), 0.6f, [this]()
+	{
+		if (Hero()) { Hero()->SetJournalOpen(false); }
+	});
+	Add(TEXT("Mastery: Evi's file"), 0.6f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		APWPlayerCharacter* H = Hero();
+		if (!Mode || !H) { return; }
+		TeleportHero(Mode->GetArchiveQuay() + FVector(0.f, 0.f, 100.f));
+	});
+	Add(TEXT("Mastery: Evi's file opens"), 1.2f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		APWPlayerCharacter* H = Hero();
+		if (!Mode || !H) { return; }
+		H->SetCurrentTarget(nullptr);
+		Mode->InspectTarget(H);
+		Check(Mode->GetReading().bOpen && Mode->GetReading().bFile && Mode->GetReading().Title == TEXT("Evi"), TEXT("I beside Evi opens her Field File"));
+	});
+	Add(TEXT("Mastery: Evi's file counts"), 1.f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		APWPlayerCharacter* H = Hero();
+		const APWPlayerState* PS = H ? H->GetPlayerState<APWPlayerState>() : nullptr;
+		if (!Mode || !PS) { return; }
+		Check(PS->GetMastery().Receipts.Contains(FName(TEXT("ZM.Xenolith.File.X04"))), TEXT("her file counts as Field File X04, from a real view of it"));
+		Shot(TEXT("M_3_file"));
+	});
+	Add(TEXT("Mastery: Evi's file shut"), 0.6f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		APWPlayerCharacter* H = Hero();
+		if (!Mode || !H) { return; }
+		Mode->InspectTarget(H);
+		Check(!Mode->GetReading().bOpen, TEXT("I again closes the file"));
+		FString Why;
+		Check(Mode->CanStartSignature(Why), TEXT("with the lock not in force, the way aboard the Archive is as it was"));
+	});
+
 	Add(TEXT("Archive: to the quay"), 16.f, [this]()
 	{
 		APWGameMode* Mode = GM();
@@ -9946,6 +10082,74 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			const FPWZoneDef* Star = UPWZoneSubsystem::Find(FName(TEXT("Xenolith")));
 			Check(Star && Star->RequiredPacks.Num() == 1 && Mode->FindZoneAnchor(FName(TEXT("PlatformStar"))) && Star->MinLevel == 13 && Star->MaxLevel == 17 && UPWZoneSubsystem::ArtFileFor(Star->ZoneId),
 				TEXT("Xenolith, the alien world, is on the line from its own platform with its own picture"));
+			{
+				// Zone Mastery: the rules, on a record of its own (a fixture: no hero is changed by this).
+				const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+				const FPWMasteryZone* Reach = Mastery ? Mastery->Find(FName(TEXT("Canyon"))) : nullptr;
+				const FPWMasteryZone* Xeno = Mastery ? Mastery->Find(FName(TEXT("Xenolith"))) : nullptr;
+				Check(Mastery && Mastery->GetZones().Num() == 2 && Reach && Xeno && Reach->Files.Num() == 10 && Reach->Places.Num() == 12 && Reach->History.Num() == 14 && Reach->Arcs.Num() == 6
+					&& Xeno->Files.Num() == 10 && Xeno->Places.Num() == 12 && Xeno->History.Num() == 5 && Xeno->Arcs.Num() == 4,
+					FString::Printf(TEXT("Zone Mastery reads both pilot manifests from the data file (%d zones, %d errors)"), Mastery ? Mastery->GetZones().Num() : 0, Mastery ? Mastery->GetErrors().Num() : -1));
+				if (Xeno && Reach)
+				{
+					Check(!Xeno->IsGateLive() && !Reach->IsGateLive() && Xeno->Unbound.Num() > 0, FString::Printf(TEXT("neither signature is locked while a required story cannot be played (%s)"), Xeno->Unbound.Num() > 0 ? *Xeno->Unbound[0] : TEXT("nothing held off")));
+					const FPWMasteryZone Gated = UPWMasterySubsystem::MakeFixture(*Xeno);
+					FPWMasteryState State;
+					TArray<FString> Says;
+					FString Why;
+					Check(!UPWMasterySubsystem::CanStartSignature(&Gated, State, Why) && !Why.IsEmpty() && UPWMasterySubsystem::CanStartSignature(Xeno, State, Why) && UPWMasterySubsystem::CanStartSignature(nullptr, State, Why),
+						TEXT("a live gate refuses a new hero and says what is missing; a zone without one never refuses"));
+					// Everything but one file, one plaque: the bible's own example is 96%.
+					for (int32 i = 0; i < Gated.Files.Num() - 1; ++i) { UPWMasterySubsystem::Reduce(Gated, State, EPWMasteryEvent::FileViewed, Gated.Files[i].Id, Says); }
+					for (const FPWMasteryPlace& Place : Gated.Places) { UPWMasterySubsystem::Reduce(Gated, State, EPWMasteryEvent::DistrictEntered, Place.District, Says); }
+					for (int32 i = 0; i < Gated.Places.Num() - 1; ++i) { UPWMasterySubsystem::Reduce(Gated, State, EPWMasteryEvent::PlaqueViewed, Gated.Places[i].Plaque, Says); }
+					for (const FName Arc : Gated.Arcs) { UPWMasterySubsystem::Reduce(Gated, State, EPWMasteryEvent::RegionalArcCommitted, Arc, Says); }
+					FPWMasteryView Seen = UPWMasterySubsystem::View(Gated, State);
+					Check(Seen.Percent == 96 && Seen.Have[EPWSeal::Intelligence] == 9 && Seen.Have[EPWSeal::Explorer] == 23 && Seen.bSeal[EPWSeal::Historian] && Seen.bSeal[EPWSeal::Protector] && !Seen.bAvailable,
+						FString::Printf(TEXT("nine files, 23 of 24 places and every story is 96%% and two seals (%d%%, %d/%d files, %d/%d places)"), Seen.Percent, Seen.Have[0], Seen.Need[0], Seen.Have[1], Seen.Need[1]));
+					Check(Seen.Have[EPWSeal::Historian] == 5, TEXT("finishing the stories restores every chapter of the timeline, with no plaque needed"));
+					// Something that is not asked for, and a second time, earn nothing.
+					const int32 Had = State.Receipts.Num();
+					const bool bJunk = UPWMasterySubsystem::Reduce(Gated, State, EPWMasteryEvent::FileViewed, FName(TEXT("NotAFile")), Says) || UPWMasterySubsystem::Reduce(Gated, State, EPWMasteryEvent::PlaqueViewed, Gated.Places[0].Plaque, Says);
+					Check(!bJunk && State.Receipts.Num() == Had, TEXT("an unknown file and a plaque read twice earn nothing"));
+					UPWMasterySubsystem::Reduce(Gated, State, EPWMasteryEvent::FileViewed, Gated.Files.Last().Id, Says);
+					Seen = UPWMasterySubsystem::View(Gated, State);
+					Check(Seen.Percent == 98 && !Seen.bAvailable && !UPWMasterySubsystem::CanStartSignature(&Gated, State, Why), FString::Printf(TEXT("three seals and one plaque short is 98%% and still locked (%d%%)"), Seen.Percent));
+					// Finishing the signature without the four seals (a hero from before the gate) keeps the finish but is not mastery yet.
+					FPWMasteryState Early = State;
+					UPWMasterySubsystem::Reduce(Gated, Early, EPWMasteryEvent::SignatureCommitted, Gated.Signature, Says);
+					Check(!UPWMasterySubsystem::View(Gated, Early).bMaster && UPWMasterySubsystem::CanStartSignature(&Gated, Early, Why), TEXT("a finish from before the gate is kept, opens the way back in, and is not mastery until the seals are earned"));
+					Says.Reset();
+					UPWMasterySubsystem::Reduce(Gated, Early, EPWMasteryEvent::PlaqueViewed, Gated.Places.Last().Plaque, Says);
+					Check(UPWMasterySubsystem::View(Gated, Early).bMaster && !Early.Receipts.Contains(UPWMasterySubsystem::Key(Gated.Zone, TEXT("Invite"))), TEXT("that hero becomes Master on the last seal without replaying the story, and is not invited to it again"));
+					Says.Reset();
+					UPWMasterySubsystem::Reduce(Gated, State, EPWMasteryEvent::PlaqueViewed, Gated.Places.Last().Plaque, Says);
+					Seen = UPWMasterySubsystem::View(Gated, State);
+					Check(Seen.bAvailable && Seen.Percent == 100 && !Seen.bMaster && UPWMasterySubsystem::CanStartSignature(&Gated, State, Why) && State.Receipts.Contains(UPWMasterySubsystem::Key(Gated.Zone, TEXT("Invite"))),
+						FString::Printf(TEXT("the fourth seal opens the signature story once, at 100%%, with one invitation (%s)"), Says.Num() > 0 ? *Says.Last() : TEXT("nothing said")));
+					const int32 Full = State.Receipts.Num();
+					UPWMasterySubsystem::Reduce(Gated, State, EPWMasteryEvent::SignatureCommitted, Gated.Signature, Says);
+					const bool bAgain = UPWMasterySubsystem::Reduce(Gated, State, EPWMasteryEvent::SignatureCommitted, Gated.Signature, Says);
+					Check(UPWMasterySubsystem::View(Gated, State).bMaster && !bAgain && State.Receipts.Num() == Full + 3, TEXT("finishing the signature story makes the hero Master of the zone, once"));
+					Check(!State.Receipts.Contains(UPWMasterySubsystem::Key(FName(TEXT("Canyon")), TEXT("Opened"))) && !UPWMasterySubsystem::View(*Reach, State).bSeal[0], TEXT("nothing earned on Xenolith counts in Mercy's Reach"));
+					// A manifest with a mistake in it is left out, never trusted.
+					TArray<FPWMasteryZone> Parsed;
+					TArray<FString> Errors;
+					UPWMasterySubsystem::Parse(TEXT("{\"schema\":1,\"zones\":[{\"zone\":\"T\",\"edition\":1,\"recovery\":\"d\",\"signature\":\"S\",\"signatureName\":\"n\",\"masterTitle\":\"m\",\"requiredArcs\":[\"A\"],\"files\":[[\"F\",\"n\",\"A\",\"h\",\"r\"],[\"F\",\"n\",\"A\",\"h\",\"r\"]],\"places\":[[\"D\",\"n\",\"P\",\"s\",\"d\",\"r\"]],\"history\":[[\"H\",\"t\",\"A\",\"d\",\"s\"]]}]}"), Parsed, Errors);
+					Check(Parsed.Num() == 0 && Errors.Num() > 0, FString::Printf(TEXT("a manifest that lists a file twice is rejected (%s)"), Errors.Num() > 0 ? *Errors[0] : TEXT("no error")));
+					// And the record travels with the saved hero.
+					if (APWPlayerState* State0 = Hero() ? Hero()->GetPlayerState<APWPlayerState>() : nullptr)
+					{
+						const FPWMasteryState Kept = State0->GetMastery();
+						FPWMasteryState Marked = Kept;
+						Marked.Receipts.Add(FName(TEXT("ZM.Test.Mark")));
+						State0->SetMastery(Marked);
+						UPWSaveGame* Snap = State0->MakeSnapshot();
+						Check(Snap && Snap->Mastery.Receipts.Contains(FName(TEXT("ZM.Test.Mark"))) && Snap->Mastery.Schema == 1, TEXT("the mastery record is part of the saved hero"));
+						State0->SetMastery(Kept);
+					}
+				}
+			}
 			Check(APWArchive::GetNumNodes() >= 16 && APWArchive::GetNumLines() >= 40, FString::Printf(TEXT("the Infinite Archive's script is in: %d nodes, %d spoken lines"), APWArchive::GetNumNodes(), APWArchive::GetNumLines()));
 			// The First Nation's canyon: its own platform, and every camp in it theirs.
 			const FPWZoneDef* Canyon = UPWZoneSubsystem::Find(FName(TEXT("Canyon")));

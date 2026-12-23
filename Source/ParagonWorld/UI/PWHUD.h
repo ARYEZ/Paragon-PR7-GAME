@@ -79,6 +79,10 @@ protected:
 	void DrawRadar(const APWPlayerCharacter* Hero, const APWGameMode* GM);
 	void DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, const APWPlayerState* PS);
 	void DrawJournal(const APWGameMode* GM, const APWPlayerState* PS);
+	/** The journal's second page: the zone's four seals, what is missing and its signature story. */
+	void DrawMastery(const APWGameMode* GM, const APWPlayerState* PS);
+	/** A plaque's text or a Field File, in the middle of the screen. */
+	void DrawReading(const APWGameMode* GM);
 
 public:
 	/** How many things the city map showed the last time it was drawn (for the self-test). */

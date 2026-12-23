@@ -20,6 +20,7 @@ public class ParagonWorld : ModuleRules
 			"NavigationSystem",
 			"Niagara",
 			"DeveloperSettings",
+			"Json",
 			"LevelSequence",
 			"AudioMixer",
 			"MovieScene",

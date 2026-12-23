@@ -8,6 +8,8 @@
 #include "Actors/PWMissionObject.h"
 #include "Actors/PWMissionDoor.h"
 #include "Actors/PWExplorationMarker.h"
+#include "Actors/PWPlaque.h"
+#include "Game/PWMastery.h"
 #include "Characters/PWAllyCharacter.h"
 #include "CanvasTypes.h"
 #include "Engine/Canvas.h"
@@ -205,6 +207,11 @@ void APWHUD::DrawHUD()
 		DrawRadar(Hero, GM);
 		DrawInteractPrompt(Hero, GM);
 		if (GM) { DrawStory(Hero, GM); }
+		if (GM && GM->GetReading().bOpen) { DrawReading(GM); }
+		else if (const APWPlaque* Near = GM && !GM->IsHeroInside() ? GM->FindPlaqueInReach(Hero) : nullptr)
+		{
+			DrawPrompt(Near->IsDesk() ? TEXT("[E] Ask at the recovery desk") : TEXT("[E] Read plaque"), Canvas->ClipX * 0.5f, Canvas->ClipY * 0.62f, PR7Orange);
+		}
 	}
 	if (GM)
 	{
@@ -228,7 +235,8 @@ void APWHUD::DrawHUD()
 	}
 	else if (Hero && GM && PS && Hero->IsJournalOpen())
 	{
-		DrawJournal(GM, PS);
+		if (Hero->GetJournalPage() == 1) { DrawMastery(GM, PS); }
+		else { DrawJournal(GM, PS); }
 	}
 	else if (PS)
 	{
@@ -2091,7 +2099,111 @@ void APWHUD::DrawJournal(const APWGameMode* GM, const APWPlayerState* PS)
 			: PS->GetMissionsCompleted() < 1 ? TEXT("Police band: opens after your first mission") : TEXT("Police band: finish your current mission first"),
 			X + W * 0.5f, Y + H - 46.f, bCan ? PR7Orange : PR7Dim, SmallFont());
 	}
-	DrawKeyedCentered(FString::Printf(TEXT("Missions completed: %d      [L] Close"), PS->GetMissionsCompleted()), X + W * 0.5f, Y + H - 24.f, PR7Dim, SmallFont());
+	DrawKeyedCentered(FString::Printf(TEXT("Missions completed: %d      [L] Zone Mastery"), PS->GetMissionsCompleted()), X + W * 0.5f, Y + H - 24.f, PR7Dim, SmallFont());
+}
+
+void APWHUD::DrawMastery(const APWGameMode* GM, const APWPlayerState* PS)
+{
+	const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+	const FPWMasteryZone* Zone = Mastery ? Mastery->Find(GM->GetZoneId()) : nullptr;
+	const float W = 720.f, H = Zone ? 372.f : 210.f;
+	const float X = (Canvas->ClipX - W) * 0.5f;
+	const float Y = FMath::Max(56.f, (Canvas->ClipY - H) * 0.5f - 60.f);
+	const FLinearColor Pearl = PR7Hex(0xE8E8EA, 1.f);
+	DrawScreen(X, Y, W, H, Zone ? FString::Printf(TEXT("Zone Mastery  -  %s"), *GM->GetZoneName()) : FString(TEXT("Zone Mastery")));
+	float RowY = Y + 46.f;
+	int32 Mastered = 0, Logs = 0;
+	if (Mastery)
+	{
+		for (const FPWMasteryZone& Each : Mastery->GetZones())
+		{
+			const FPWMasteryView Seen = UPWMasterySubsystem::View(Each, PS->GetMastery());
+			Mastered += Seen.bMaster ? 1 : 0;
+			Logs += PS->GetMastery().Receipts.Contains(UPWMasterySubsystem::Key(Each.Zone, TEXT("Opened"))) ? 1 : 0;
+		}
+	}
+	if (!Zone)
+	{
+		DrawText(TEXT("No field log is kept for this zone yet."), PR7Dim, X + 24.f, RowY, SmallFont());
+		RowY += 26.f;
+		// The zones that do keep one, wherever the hero is.
+		for (const FPWMasteryZone& Each : Mastery ? Mastery->GetZones() : TArray<FPWMasteryZone>())
+		{
+			const FPWMasteryView Seen = UPWMasterySubsystem::View(Each, PS->GetMastery());
+			const bool bOpened = PS->GetMastery().Receipts.Contains(UPWMasterySubsystem::Key(Each.Zone, TEXT("Opened")));
+			DrawText(Each.MasterTitle.Replace(TEXT("Master of "), TEXT("")), Pearl, X + 24.f, RowY, HeadFont());
+			DrawText(!bOpened ? FString(TEXT("Not visited")) : Seen.bMaster ? FString(TEXT("Mastered")) : Seen.bAvailable ? FString(TEXT("Signature available")) : FString::Printf(TEXT("Discovering  -  %d%%"), Seen.Percent),
+				bOpened ? PR7Orange : PR7Dim, X + 260.f, RowY, SmallFont());
+			RowY += 22.f;
+		}
+	}
+	else
+	{
+		const FPWMasteryView Seen = UPWMasterySubsystem::View(*Zone, PS->GetMastery());
+		DrawText(Seen.bMaster ? FString(TEXT("MASTERED")) : Seen.bAvailable ? FString(TEXT("SIGNATURE AVAILABLE")) : FString::Printf(TEXT("DISCOVERING  -  %d%%"), Seen.Percent), PR7Accent, X + 24.f, RowY, HeadFont());
+		RowY += 30.f;
+		static const TCHAR* const What[] = { TEXT("Field Files read"), TEXT("Districts visited and plaques read"), TEXT("Chapters of the timeline restored"), TEXT("Regional stories finished") };
+		for (int32 i = 0; i < EPWSeal::Num; ++i, RowY += 26.f)
+		{
+			// A word as well as a mark and a colour: never the colour alone.
+			DrawText(Seen.bSeal[i] ? TEXT("[X] EARNED") : TEXT("[  ]"), Seen.bSeal[i] ? PR7Orange : PR7Dim, X + 24.f, RowY, SmallFont());
+			DrawText(UPWMasterySubsystem::SealName(i), Pearl, X + 130.f, RowY, HeadFont());
+			DrawText(FString::Printf(TEXT("%d / %d"), Seen.Have[i], Seen.Need[i]), Pearl, X + 280.f, RowY, SmallFont());
+			DrawText(What[i], PR7Dim, X + 360.f, RowY, SmallFont());
+		}
+		RowY += 6.f;
+		if (!Seen.Next.IsEmpty() && !Seen.bAvailable)
+		{
+			DrawText(TEXT("NEXT"), PR7Accent, X + 24.f, RowY, HeadFont());
+			DrawText(Seen.Next, Pearl, X + 130.f, RowY, SmallFont());
+		}
+		RowY += 34.f;
+		// The signature story, and the fifth seal that stays an outline until it is finished.
+		DrawRect(PR7Hex(0xFFFFFF, 0.06f), X + 16.f, RowY - 6.f, W - 32.f, 74.f);
+		DrawText(TEXT("SIGNATURE"), PR7Accent, X + 24.f, RowY, HeadFont());
+		DrawText(Zone->SignatureName, Pearl, X + 130.f, RowY, HeadFont());
+		const FString Door = Seen.bMaster ? FString(TEXT("Complete")) : Seen.bInProgress ? FString(TEXT("In progress  -  resume at the entrance"))
+			: Seen.bAvailable ? FString(TEXT("Available  -  the entrance is open to you"))
+			: Zone->IsGateLive() ? FString(TEXT("Locked  -  earn all four seals")) : FString(TEXT("Open to every hero for now: this zone's four-seal lock is not in force yet"));
+		DrawText(Door, Seen.bMaster || Seen.bAvailable ? PR7Orange : PR7Dim, X + 130.f, RowY + 22.f, SmallFont());
+		DrawText(Seen.bMaster ? TEXT("[X]") : TEXT("[  ]"), Seen.bMaster ? PR7Orange : PR7Dim, X + 24.f, RowY + 44.f, SmallFont());
+		DrawText(Zone->MasterTitle, Seen.bMaster ? Pearl : PR7Dim, X + 130.f, RowY + 44.f, SmallFont());
+		DrawText(FString::Printf(TEXT("Missed something? %s."), *Zone->Recovery), PR7Dim, X + 24.f, RowY + 80.f, SmallFont());
+	}
+	DrawKeyedCentered(FString::Printf(TEXT("Paragon of Worlds: %d mastered  -  %d field log%s open  -  10 planned      [L] Close"), Mastered, Logs, Logs == 1 ? TEXT("") : TEXT("s")), X + W * 0.5f, Y + H - 24.f, PR7Dim, SmallFont());
+}
+
+void APWHUD::DrawReading(const APWGameMode* GM)
+{
+	const FPWReading& Card = GM->GetReading();
+	const float W = FMath::Min(640.f, Canvas->ClipX - 80.f);
+	// The text, broken into lines that fit.
+	TArray<FString> Lines, Words;
+	Card.Body.ParseIntoArray(Words, TEXT(" "));
+	FString Line;
+	for (const FString& Word : Words)
+	{
+		const FString Longer = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
+		float TW = 0.f, TH = 0.f;
+		GetTextSize(Longer, TW, TH, SmallFont());
+		if (TW > W - 48.f && !Line.IsEmpty()) { Lines.Add(Line); Line = Word; }
+		else { Line = Longer; }
+	}
+	if (!Line.IsEmpty()) { Lines.Add(Line); }
+	const float H = 104.f + Lines.Num() * 20.f;
+	const float X = (Canvas->ClipX - W) * 0.5f, Y = Canvas->ClipY * 0.5f - H * 0.5f - 30.f;
+	DrawScreen(X, Y, W, H, Card.Title);
+	// Hostile, ally and contact each have a mark and a word, not only a colour.
+	DrawText(Card.Under, PR7Orange, X + 24.f, Y + 44.f, SmallFont());
+	float RowY = Y + 70.f;
+	for (const FString& Each : Lines)
+	{
+		DrawText(Each, PR7Hex(0xE8E8EA, 1.f), X + 24.f, RowY, SmallFont());
+		RowY += 20.f;
+	}
+	DrawKeyedCentered(Card.bFile ? TEXT("[I] Close") : TEXT("[E] Close"), X + W * 0.5f, Y + H - 24.f, PR7Dim, SmallFont());
+	// Only now has it really been shown: this is what Zone Mastery counts.
+	if (!Lines.IsEmpty() && !Card.Title.IsEmpty()) { GM->NoteReadingShown(); }
 }
 
 void APWHUD::DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, const APWPlayerState* PS)

@@ -1457,8 +1457,16 @@ void APWArchive::Commit()
 	++Commits;
 	if (APWPlayerState* PS = Hero.IsValid() ? Hero->GetPlayerState<APWPlayerState>() : nullptr)
 	{
-		PS->SetStoryFacts(Facts);
+		// Only the Archive's own facts go back, onto whatever the hero's record holds now: nothing learned since is lost.
+		TMap<FName, FString> Latest = PS->GetStoryFacts();
+		for (const TPair<FName, FString>& Fact : Facts)
+		{
+			if (Fact.Key.ToString().StartsWith(TEXT("XEN.IA."))) { Latest.Add(Fact.Key, Fact.Value); }
+		}
+		PS->SetStoryFacts(Latest);
 		PS->SaveProgress();
+		// The saved end of the story, never merely reaching its last room, is what Zone Mastery counts.
+		if (APWGameMode* Mode = GetWorld()->GetAuthGameMode<APWGameMode>(); Mode && Node == FName(TEXT("IADONE"))) { Mode->MasterySignature(true); }
 	}
 }
 

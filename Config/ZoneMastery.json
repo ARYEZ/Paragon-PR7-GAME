@@ -1,0 +1,602 @@
+{
+ "schema": 1,
+ "columns": {
+  "files": [
+   "subject",
+   "name",
+   "deskAfterArc",
+   "hint",
+   "publicRoleOrGroup"
+  ],
+  "places": [
+   "district",
+   "name",
+   "plaque",
+   "site",
+   "date",
+   "reading"
+  ],
+  "history": [
+   "chapter",
+   "title",
+   "onArcComplete",
+   "date",
+   "summary"
+  ]
+ },
+ "zones": [
+  {
+   "zone": "Canyon",
+   "edition": 1,
+   "recovery": "Last Ferry dispatch window or public duplicate at Northbank council cinema",
+   "signature": "A07",
+   "masterTitle": "Master of Mercy’s Reach",
+   "requiredArcs": [
+    "A01",
+    "A02",
+    "A03",
+    "A04",
+    "A05",
+    "A06"
+   ],
+   "files": [
+    [
+     "N001",
+     "June Vale",
+     "A01",
+     "Dispatcher at Last Ferry",
+     "Dispatcher and welder"
+    ],
+    [
+     "N008",
+     "Felix Park",
+     "A01",
+     "Check the launch crew at the landing",
+     "Harbor tug pilot"
+    ],
+    [
+     "N002",
+     "Cal Ortiz",
+     "A01",
+     "Follow the ice delivery",
+     "Cold store mechanic"
+    ],
+    [
+     "N005",
+     "Bea Franklin",
+     "A01",
+     "Ask about the two coffees at the diner",
+     "Diner owner"
+    ],
+    [
+     "N003",
+     "Dev Mercer",
+     "A01",
+     "Visit the radio desk for the public report",
+     "KMRV producer"
+    ],
+    [
+     "W09",
+     "Longstrike",
+     "A01",
+     "Review the pilot roster without identifying the witness",
+     "Breakwater"
+    ],
+    [
+     "N013",
+     "Arthur Bell",
+     "A02",
+     "Ask the Northbank keeper about the missing page",
+     "Family historian"
+    ],
+    [
+     "W16",
+     "Countermand",
+     "A05",
+     "Check the public warning about copied voices",
+     "Unbroken"
+    ],
+    [
+     "W21",
+     "Nightglass",
+     "A05",
+     "Inspect the Watch patrol bulletin",
+     "Watch"
+    ],
+    [
+     "W01",
+     "Iron Eagle",
+     "A06",
+     "Request the commander’s public profile after the vote",
+     "Vanguard"
+    ]
+   ],
+   "places": [
+    [
+     "D01",
+     "Thornwind Canyon",
+     "L04",
+     "Dispatch booth",
+     "1867",
+     "A cane wore this groove into the floor beside dispatch. Mercy could hear a cable slipping from this seat."
+    ],
+    [
+     "D02",
+     "Northbank",
+     "L06",
+     "Council cinema",
+     "Undated",
+     "The old ticket slit is wide enough for a permit. Look underneath. The price of a crossing is still penciled there."
+    ],
+    [
+     "D03",
+     "Copper Ridge",
+     "L11",
+     "Double fence",
+     "1882–1891",
+     "Two brands on this post mark two claims. A single gate let both crews reach the water."
+    ],
+    [
+     "D04",
+     "The Narrows",
+     "L16",
+     "Rescue hut",
+     "Undated",
+     "The oldest knot hangs above the new roof. The rescue crew measures the river from the waterline down."
+    ],
+    [
+     "D05",
+     "Juniper Flats",
+     "L23",
+     "Drive-in",
+     "Undated",
+     "These refunds record the last night of the drive-in. The final ticket was torn in half and returned to both sisters."
+    ],
+    [
+     "D06",
+     "Ironwood",
+     "L26",
+     "Seed shed",
+     "Undated",
+     "The stencil reads IRONWOOD. People used the word for the landing strip long after the seed crates stopped arriving."
+    ],
+    [
+     "D07",
+     "The Old Works",
+     "L33",
+     "Union kitchen",
+     "1968",
+     "The meal token bought a hot lunch on either side of the picket. The kitchen still honors it."
+    ],
+    [
+     "D08",
+     "Mercy Dam",
+     "L38",
+     "Lift refuge",
+     "1936–1941",
+     "The first intake photograph shows a road descending into the water. The families who lived there kept their street numbers."
+    ],
+    [
+     "D09",
+     "Blackglass Station",
+     "L44",
+     "Signal post",
+     "Undated",
+     "The union number is cut into the lens. In fog the returning crew could identify a lantern by touch."
+    ],
+    [
+     "D10",
+     "The Drowned Mile",
+     "L46",
+     "Survey office",
+     "Undated",
+     "Turn the public model toward the light. One room has no window. Its purpose is absent from the exhibition label."
+    ],
+    [
+     "D11",
+     "Crown Mesa",
+     "L51",
+     "Volunteer barracks",
+     "Before the emergency",
+     "A bake-sale sticker survives under the first armor rack. The volunteers raised money one folding table at a time."
+    ],
+    [
+     "D12",
+     "Stormbreak Peak",
+     "L56",
+     "Relay booth",
+     "Undated",
+     "Wind plays the guy wire like a string. A second recording carries that same note even when the weather report says calm."
+    ]
+   ],
+   "history": [
+    [
+     "H01",
+     "A working river",
+     "A02",
+     "Before the railroad",
+     "Long-established Indigenous communities sustain fisheries, exchange, maintained paths and farms. Living governments and knowledge holders decide what visitors may see. The family ferry is one enterprise among many."
+    ],
+    [
+     "H02",
+     "Mercy Abigail Bell",
+     "A02",
+     "1841–1859",
+     "Born into a ferry family, Mercy learns languages, accounts and repairs. At eighteen she takes over dispatch. She charges by means, cheats at singing contests by hiring a chorus and keeps an invoice for every favor."
+    ],
+    [
+     "H03",
+     "The Winter Crossing",
+     "A02",
+     "1867",
+     "A closure strands families. Volunteers carry roughly 140 people over three days. The cable snaps, Thomas Bell dies and Mercy walks with a cane. Asked how far she would go, she reportedly answers “As far as this damned boat will reach.” Residents give the river stretch her name."
+    ],
+    [
+     "H04",
+     "Thornwind Agreement",
+     "A02",
+     "1874",
+     "Local signatories negotiate passage, compensation and water protections. A transport agreement conveys no blanket transfer of sovereignty. A certified extract and later side deal survive separately."
+    ],
+    [
+     "H05",
+     "Blackglass and the Copper Ridge War",
+     "A02",
+     "1882–1891",
+     "Mercy champions rail access for medicine and markets. Displacement, polluted runoff and a violent grazing dispute cost her lifelong friendships. Two fences and one shared gate remain."
+    ],
+    [
+     "H06",
+     "The Reach Trust",
+     "A02",
+     "1903–1912",
+     "Mercy places transport assets into community stewardship, then dies in 1912. Her letter to the next trustees gets divided between a family envelope and escrow. The brass key opens the original ferry office desk."
+    ],
+    [
+     "H07",
+     "The lake rises",
+     "A03",
+     "1936–1941",
+     "Dam jobs and power divide families facing relocation. The drowned street survives on claim forms. The gallery counts buildings and omits tenants. The old crossing becomes today’s Last Ferry."
+    ],
+    [
+     "H08",
+     "The whistle",
+     "A03",
+     "1968–1987",
+     "A strike wins safety concessions after violence against organizers. Industrial collapse later empties workshops. The union canteen survives on borrowed equipment."
+    ],
+    [
+     "H09",
+     "Crown Mesa Recovery Project",
+     "A04",
+     "2004",
+     "Remediation contracts hide Blacksite Omega’s HORIZON research. Engineers can temporarily materialize one possible outcome up to eleven minutes ahead. Archived scenes can be staged as training models. The past cannot be changed."
+    ],
+    [
+     "H10",
+     "The volunteers",
+     "A05",
+     "12 years ago",
+     "Powered rescuers form FIRST NATION. Residents fund equipment. The organization operates alongside independent elected institutions. Its authority comes from assignments and a later emergency agreement."
+    ],
+    [
+     "H11",
+     "Red Ford",
+     "A04",
+     "6 years ago",
+     "An experimental convoy produces duplicate impacts. Forty-seven die, including Hannah Bell. Her father Gabriel, Mercy’s great-great-grandson, finds evidence of ignored warnings and militarizes the service."
+    ],
+    [
+     "H12",
+     "Blackglass Incident",
+     "A05",
+     "18 months ago",
+     "Nine hours of repeated short projections fracture transport. Rescue teams hold the crossings, station and repeater. Local authorities authorize emergency control. Most residents remember who carried them out."
+    ],
+    [
+     "H13",
+     "The refusal",
+     "A06",
+     "8 months ago",
+     "The mandate lapses. Gabriel retains the chokepoints after learning BLACK WARRANT plans extraction. Detentions follow. Breakwater resists, the Unbroken forge orders and the Watch splits over forecasts."
+    ],
+    [
+     "H14",
+     "5:49 PM",
+     "A01",
+     "Today",
+     "An empty wreck reaches the landing eleven minutes before its intact counterpart is due. A visible echo can damage real structures. Changing the launch prevents casualties. The dent survives when the projected hull fades."
+    ]
+   ],
+   "awardIds": [
+    "Intelligence",
+    "Explorer",
+    "Historian",
+    "Protector",
+    "Master"
+   ],
+   "gateId": "ZM.Canyon.Signature",
+   "signatureName": "The Price of Tomorrow",
+   "terminal": "A07 committed after M042",
+   "signatureSteps": [
+    "M037",
+    "M038",
+    "M039",
+    "M040",
+    "M041",
+    "M042"
+   ],
+   "enabled": false,
+   "arcSources": {},
+   "districtAnchors": {
+    "D01": "Thornwind Canyon",
+    "D02": "Northbank",
+    "D03": "Copper Ridge",
+    "D04": "The Narrows",
+    "D05": "Juniper Flats",
+    "D06": "Ironwood",
+    "D07": "The Old Works",
+    "D08": "Mercy Dam",
+    "D09": "Blackglass Station",
+    "D10": "The Drowned Mile",
+    "D11": "Crown Mesa",
+    "D12": "Stormbreak Peak"
+   }
+  },
+  {
+   "zone": "Xenolith",
+   "edition": 1,
+   "recovery": "Lander Gate relief desk or school exhibit at Last Apron",
+   "signature": "X5",
+   "masterTitle": "Master of Xenolith",
+   "requiredArcs": [
+    "X1",
+    "X2",
+    "X3",
+    "X4"
+   ],
+   "files": [
+    [
+     "X04",
+     "Evi",
+     "X1",
+     "Look for the door fitter at the rail",
+     "Veyri"
+    ],
+    [
+     "X03",
+     "Dr. Juno Pell",
+     "X1",
+     "Follow the sensor crew",
+     "Human"
+    ],
+    [
+     "X05",
+     "Len Aras",
+     "X1",
+     "Check the relief deck after the pod rescue",
+     "Human"
+    ],
+    [
+     "MOLT.SurveyorBelow",
+     "The Surveyor Below",
+     "X1",
+     "Open the drill encounter recording",
+     "The Hollow"
+    ],
+    [
+     "X02",
+     "Della Pye",
+     "X2",
+     "Request the public training recording",
+     "Human"
+    ],
+    [
+     "X06",
+     "Pellu",
+     "X2",
+     "Follow the school lunch delivery",
+     "Veyri"
+    ],
+    [
+     "PS.Marker",
+     "Pale Survey Marker",
+     "X3",
+     "Inspect the boundary flag safety notice",
+     "Pale Survey"
+    ],
+    [
+     "VB.Bearer",
+     "Vermilion Bearer",
+     "X4",
+     "Read the escort report near the nursery",
+     "Vermilion Brood"
+    ],
+    [
+     "VB.Asha",
+     "Asha Dorn",
+     "X4",
+     "Check the nursery encounter report",
+     "Vermilion Brood"
+    ],
+    [
+     "X01",
+     "Siv of the Long Stair",
+     "X4",
+     "Look through the maintenance grille after the reveal",
+     "Veyri"
+    ]
+   ],
+   "places": [
+    [
+     "N01",
+     "Lander Gate",
+     "P01",
+     "Relief counter",
+     "18 years ago",
+     "Two taps crossed a world before a single word did. A laundry engineer at Saint Mercy General kept her hand on the lever."
+    ],
+    [
+     "N02",
+     "Six Prints",
+     "P02",
+     "Payroll awning",
+     "Undated",
+     "A six-finger press signs each shift. The clerk keeps a blank plate for any hand the city has yet to meet."
+    ],
+    [
+     "N03",
+     "Needle Field",
+     "P03",
+     "West shelter",
+     "Undated",
+     "Cutters wait for the spines to fall. Wire taken early carries a vibration that can wake a whole household."
+    ],
+    [
+     "N04",
+     "Last Apron",
+     "P04",
+     "School lift rail",
+     "18 years ago",
+     "The children left in their night clothes. Their teachers returned for the doors so the families could recognize their homes."
+    ],
+    [
+     "N05",
+     "Bore Nine",
+     "P05",
+     "Public permit post",
+     "Nine days before arrival",
+     "The survey map ended at a dry spring. The buried return pipe carried water beyond the edge of the page."
+    ],
+    [
+     "N06",
+     "The White Orchard",
+     "P06",
+     "Canal overlook",
+     "307 years ago",
+     "These trees stood still for twenty years. In the next valley the water stopped. The canal arrived after the farmers left."
+    ],
+    [
+     "N07",
+     "Singing Rib",
+     "P07",
+     "Dry observation shelf",
+     "Undated",
+     "A ridge adds a beat of its own. The listening instruments here have a place for an answer that belongs to nobody on the platform."
+    ],
+    [
+     "N08",
+     "The Red Nursery",
+     "P08",
+     "Outer cooling rail",
+     "Undated",
+     "Keep the rail clear. A new shell needs a cool path to its first spring and a choice of where to settle."
+    ],
+    [
+     "N09",
+     "Spore Well",
+     "P09",
+     "Rescue shelf",
+     "Undated",
+     "Medic crews mark a dry ledge with three low grooves. A hand feeling through steam can count them."
+    ],
+    [
+     "N10",
+     "The Long Stair",
+     "P10",
+     "Public lift replica",
+     "18 years ago",
+     "Four hundred and twelve people survived the descent. The far operator had never seen the stair."
+    ],
+    [
+     "N11",
+     "Blue Hollow",
+     "P11",
+     "Upper public overlook",
+     "73 years ago",
+     "Seven rooms rolled down the slope in the blue winter. The wheels came from carts that never made their next delivery."
+    ],
+    [
+     "N12",
+     "Bed Street",
+     "P12",
+     "Lease stone on outer terrace",
+     "41 years ago",
+     "Families gave their quietest foundations to the infirmary. Each bed has a right to the final smooth crossing."
+    ]
+   ],
+   "history": [
+    [
+     "H01",
+     "The empty soles",
+     "X1",
+     "About 6,400 years ago",
+     "Travelers crossed the hot coast in relays. They passed fired-clay shoes back to the next family. Wear on a child’s sole changed the interpretation of a cave full of offerings."
+    ],
+    [
+     "H02",
+     "The marriage of streets",
+     "X2",
+     "1,120 years ago",
+     "Rival lift guilds reached the same shelf on the same morning. The families traded floors. Namar still has paired foundations and two inspection bills."
+    ],
+    [
+     "H03",
+     "First contact with Earth",
+     "X2",
+     "18 years ago",
+     "Della Pye and Siv balanced a school lift for six hours and eleven minutes across a pressure link. They learned to take turns before they knew each other’s names."
+    ],
+    [
+     "H04",
+     "The White Orchard",
+     "X3",
+     "307 years ago",
+     "Holding a ridge level cost another valley its springs. A buried canal survived the relocation and changed the consequences of drilling at Bore Nine."
+    ],
+    [
+     "H05",
+     "The price of the Long Stair",
+     "X4",
+     "18 years ago to today",
+     "Siv lost the tip of her left brace saving the school. Today the superintendent holding the hospital steady needs another operator. Each hour she buys the ward sends more heat into the nursery."
+    ]
+   ],
+   "awardIds": [
+    "Intelligence",
+    "Explorer",
+    "Historian",
+    "Protector",
+    "Master"
+   ],
+   "gateId": "ZM.Xenolith.Signature",
+   "signatureName": "The Infinite Archive",
+   "terminal": "IADONE and XEN.IA.complete=1",
+   "signatureSteps": [
+    "IA01",
+    "IA02",
+    "IA03",
+    "IA04",
+    "IA05",
+    "IA06"
+   ],
+   "enabled": false,
+   "arcSources": {},
+   "districtAnchors": {
+    "N01": "Lander Gate",
+    "N02": "Six Prints",
+    "N03": "Needle Field",
+    "N04": "Last Apron",
+    "N05": "Bore Nine",
+    "N06": "The White Orchard",
+    "N07": "Singing Rib",
+    "N08": "The Red Nursery",
+    "N09": "Spore Well",
+    "N10": "The Long Stair",
+    "N11": "Blue Hollow",
+    "N12": "Bed Street"
+   }
+  }
+ ]
+}
