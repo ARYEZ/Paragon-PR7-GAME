@@ -98,6 +98,7 @@ protected:
 	/** Pieces from the bought packs over the plain rooms: looks only, nothing the story or the floor depends on. */
 	void DressGallery();
 	void DressCustoms();
+	void DressLume();
 	void DressAcquisitions();
 	void DressEngine();
 	UStaticMeshComponent* Dress(const TCHAR* Path, const FVector& Where, float Yaw, const FVector& Scale);

@@ -358,6 +358,7 @@ void APWArchive::BuildBare()
 	DressCustoms();
 	DressGallery();
 	BuildLume();
+	DressLume();
 	BuildGarden();
 	BuildAcquisitions();
 	BuildEngine();
@@ -1017,6 +1018,75 @@ void APWArchive::DressGallery()
 #define PW_BASE TEXT("/Game/Mountain_base/Meshes/")
 #define PW_BAR TEXT("/Game/Space_cantina/Meshes/")
 #define PW_CORE TEXT("/Game/TheReactor/Meshes/StaticMesh/")
+
+void APWArchive::DressLume()
+{
+	// Lume as a lived-in town: paving, stone houses down both sides behind the story's own window wall, lines of washing
+	// and lanterns over the street, and what people leave outside their doors. The story's places stay where they are.
+	const FVector O = LumeAt;
+	const float Long = 18800.f, Half = 6300.f;
+#define PW_OLD TEXT("/Game/Ancient_City/Meshes/")
+#define PW_VIL TEXT("/Game/Forest_village/Meshes/")
+	for (int32 i = 0; i < 10; ++i)
+	{
+		for (int32 j = 0; j < 7; ++j)
+		{
+			Dress(PW_OLD TEXT("Floor/SM_floor_02.SM_floor_02"), O + FVector(FMath::Min(i * 2000.f, Long - 2000.f), FMath::Min(-Half + j * 2000.f, Half - 2000.f), -3.5f), 0.f, FVector(1.f));
+		}
+	}
+	static const TCHAR* Houses[] = {
+		PW_OLD TEXT("Building/SM_building_01.SM_building_01"), PW_OLD TEXT("Building/SM_building_04.SM_building_04"), PW_OLD TEXT("Building/SM_building_02.SM_building_02"),
+		PW_OLD TEXT("Building/SM_building_03.SM_building_03"), PW_OLD TEXT("Building/SM_building_05.SM_building_05"), PW_OLD TEXT("Building/SM_building_06.SM_building_06") };
+	auto House = [this, &O](int32 Kind, float X, float Y, float Yaw)
+	{
+		if (UStaticMeshComponent* Home = Dress(Houses[Kind % 6], O + FVector(X, Y, 0.f), Yaw, FVector(1.f)))
+		{
+			// (Solid, so nobody walks through a wall; they stand well back from every place the story uses.)
+			Home->SetCollisionProfileName(TEXT("BlockAll"));
+			if (Kind % 3 == 0) { Dress(PW_OLD TEXT("Dome/SM_top_building.SM_top_building"), O + FVector(X, Y, Home->Bounds.BoxExtent.Z * 2.f - 20.f), Yaw, FVector(0.9f)); }
+		}
+	};
+	for (int32 i = 0; i < 8; ++i)
+	{
+		const float X = 1700.f + i * 2250.f;
+		// The right-hand row, with a gap where the classroom stands.
+		if (FMath::Abs(X - 7800.f) > 1700.f) { House(i, X, 5000.f, 180.f); }
+		// The left-hand row starts where the window wall ends.
+		if (X > 9800.f) { House(i + 3, X, -4900.f, 0.f); }
+	}
+	// Washing and lanterns strung across the street beyond the plaza, and lanterns under the three arches.
+	for (int32 i = 0; i < 6; ++i)
+	{
+		const float X = 9000.f + i * 1450.f;
+		if (FMath::Abs(X - 11200.f) < 900.f || FMath::Abs(X - 15500.f) < 900.f) { continue; }
+		Dress(PW_OLD TEXT("Ropes/SM_ropes.SM_ropes"), O + FVector(X, -2000.f, 760.f), 90.f, FVector(1.f));
+		for (int32 j = 0; j < 5; ++j) { Dress(PW_VIL TEXT("Carpet/SM_carpet_wall.SM_carpet_wall"), O + FVector(X, -1500.f + j * 760.f, 690.f - ((i + j) % 2) * 40.f), 90.f, FVector(5.f + (j % 3), 1.f, 1.3f)); }
+		Dress(PW_VIL TEXT("Lantern/SM_lantern.SM_lantern"), O + FVector(X, 0.f, 640.f), 0.f, FVector(1.6f));
+	}
+	for (const float X : { 9500.f, 13500.f, 17200.f })
+	{
+		for (const float Y : { -1200.f, 0.f, 1200.f }) { Dress(PW_VIL TEXT("Lantern/SM_lantern.SM_lantern"), O + FVector(X, Y, 2600.f), 0.f, FVector(3.f)); }
+	}
+	// Columns at the corners of the petition plaza.
+	for (const float Sx : { -1.f, 1.f }) { for (const float Sy : { -1.f, 1.f }) { Dress(PW_OLD TEXT("Columns/SM_column_01.SM_column_01"), O + FVector(11200.f + Sx * 1400.f, Sy * 1400.f, 0.f), 0.f, FVector(1.f)); } }
+	// Doorsteps: a table and stools, sacks, crates, a rug.
+	FRandomStream Step(23);
+	for (int32 i = 0; i < 14; ++i)
+	{
+		const float Side = i % 2 ? 1.f : -1.f;
+		const FVector At = O + FVector(2400.f + i * 1150.f, Side * (Side > 0.f ? 3700.f : (2400.f + i * 1150.f < 9300.f ? 2750.f : 3600.f)), 0.f);
+		const float Yaw = Step.FRandRange(0.f, 360.f);
+		switch (i % 4)
+		{
+		case 0: Dress(PW_VIL TEXT("Interior_props/SM_table_01.SM_table_01"), At, Yaw, FVector(1.f)); Dress(PW_VIL TEXT("Interior_props/SM_small_stool.SM_small_stool"), At + FVector(150.f, 90.f, 0.f), Yaw + 40.f, FVector(1.f)); break;
+		case 1: Dress(PW_VIL TEXT("Door/SM_crate_group.SM_crate_group"), At, Yaw, FVector(1.f)); break;
+		case 2: Dress(PW_VIL TEXT("Interior_props/SM_bag_01.SM_bag_01"), At, Yaw, FVector(1.2f)); Dress(PW_VIL TEXT("Interior_props/SM_bag_02.SM_bag_02"), At + FVector(90.f, 40.f, 0.f), Yaw + 70.f, FVector(1.2f)); break;
+		default: Dress(PW_VIL TEXT("Carpet/SM_carpet.SM_carpet"), At + FVector(0.f, 0.f, 1.5f), Yaw, FVector(1.f)); Dress(PW_VIL TEXT("Door/SM_crate_01.SM_crate_01"), At + FVector(220.f, 0.f, 0.f), Yaw, FVector(1.f)); break;
+		}
+	}
+#undef PW_OLD
+#undef PW_VIL
+}
 
 void APWArchive::DressCustoms()
 {
