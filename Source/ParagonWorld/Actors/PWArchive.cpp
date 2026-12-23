@@ -363,6 +363,7 @@ void APWArchive::BuildBare()
 	BuildAcquisitions();
 	BuildEngine();
 	DressAcquisitions();
+	DressStory();
 	DressEngine();
 	const FTransform Here = GetActorTransform();
 	Bounds = FBox::BuildAABB(Here.TransformPosition(FVector(13450.f, -2780.f, 3350.f)), FVector(13550.f, 23200.f, 3520.f));
@@ -1086,6 +1087,83 @@ void APWArchive::DressLume()
 	}
 #undef PW_OLD
 #undef PW_VIL
+}
+
+void APWArchive::HidePlain(const FVector& Centre)
+{
+	TInlineComponentArray<UStaticMeshComponent*> All(this);
+	for (UStaticMeshComponent* Each : All)
+	{
+		if (Each && Each->GetRelativeLocation().Equals(Centre, 1.f)) { Each->SetVisibility(false); }
+	}
+}
+
+void APWArchive::DressStory()
+{
+	// The story's own pieces, in the same places and sizes, as pack pieces instead of plain blocks. Each plain block is
+	// only hidden when its stand-in loaded, and keeps blocking the way.
+#define PW_OLD TEXT("/Game/Ancient_City/Meshes/")
+#define PW_VIL TEXT("/Game/Forest_village/Meshes/")
+#define PW_SUN TEXT("/Game/Sun_Temple_Kit/Meshes/Modules/")
+	// The gallery's plinths: carved stone under every case.
+	const float CaseY = -1900.f;
+	static const float Low[] = { 12800.f, 14000.f, 15200.f, 16700.f, 17850.f, 19000.f, 20150.f };
+	for (const float X : Low)
+	{
+		if (Dress(PW_SUN TEXT("Circle_Architecture/SM_circle_module_01.SM_circle_module_01"), FVector(X, CaseY, 45.f), 0.f, FVector(270.f / 357.f, 270.f / 370.f, 90.f / 352.f))) { HidePlain(FVector(X, CaseY, 45.f)); }
+	}
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const FVector At(16700.f + i * 1150.f - 500.f, 2600.f, 60.f);
+		if (Dress(PW_SUN TEXT("Circle_Architecture/SM_circle_module_01.SM_circle_module_01"), At, 0.f, FVector(420.f / 357.f, 420.f / 370.f, 120.f / 352.f))) { HidePlain(At); }
+	}
+
+	const FVector O = LumeAt;
+	// The window wall: masonry behind the lit windows.
+	const float WallX = 6000.f, WallY = -3200.f;
+	bool bWall = false;
+	for (int32 i = 0; i < 6; ++i)
+	{
+		for (int32 Row = 0; Row < 3; ++Row)
+		{
+			bWall |= Dress(PW_OLD TEXT("Wall_modules/SM_wall_module_01.SM_wall_module_01"), O + FVector(WallX - 2950.f + i * 983.f, WallY + 120.f - 560.f, Row * 1167.f), 0.f, FVector(0.984f, 1.f, 1167.f / 1400.f)) != nullptr;
+		}
+	}
+	if (bWall) { HidePlain(O + FVector(WallX, WallY, 1750.f)); }
+	// The three staple arches: stone columns and a lintel.
+	for (const float X : { 9500.f, 13500.f, 17200.f })
+	{
+		bool bArch = false;
+		for (const float Side : { -1.f, 1.f })
+		{
+			if (Dress(PW_OLD TEXT("Columns/SM_column_01.SM_column_01"), O + FVector(X, Side * 2300.f, 0.f), 0.f, FVector(1.f, 1.f, 2600.f / 930.f))) { HidePlain(O + FVector(X, Side * 2300.f, 1300.f)); bArch = true; }
+		}
+		if (bArch)
+		{
+			for (int32 i = 0; i < 5; ++i) { Dress(PW_OLD TEXT("Wall_modules/SM_top_module_01.SM_top_module_01"), O + FVector(X + 265.f, -2400.f + i * 960.f, 2600.f), 90.f, FVector(0.96f, 1.f, 1.2f)); }
+			HidePlain(O + FVector(X, 0.f, 2685.f));
+		}
+	}
+	// The classroom: a real house behind its lit door and windows.
+	if (Dress(PW_OLD TEXT("Building/SM_building_06.SM_building_06"), O + FVector(7800.f, 3900.f, 0.f), 180.f, FVector(0.94f, 0.79f, 0.83f))) { HidePlain(O + FVector(7800.f, 3900.f, 700.f)); }
+	// The petition boards: planked panels.
+	for (int32 i = 0; i < 3; ++i)
+	{
+		const FVector At = O + FVector(10500.f + i * 700.f, -900.f, 130.f);
+		if (Dress(PW_VIL TEXT("Kit/SM_module_front.SM_module_front"), At + FVector(-250.f, -7.f, -110.f), 0.f, FVector(500.f / 484.f, 2.f, 220.f / 258.f))) { HidePlain(At); }
+	}
+	// The lever monument: a paved plinth and a timber lever.
+	if (Dress(PW_OLD TEXT("Floor/SM_large_floor.SM_large_floor"), O + FVector(15050.f, -450.f, 0.f), 0.f, FVector(0.6f, 0.6f, 300.f / 180.f))) { HidePlain(O + FVector(15500.f, 0.f, 150.f)); }
+	if (UStaticMeshComponent* Lever = Dress(PW_VIL TEXT("Wood_modules/SM_beam_circular.SM_beam_circular"), O + FVector(15500.f, 0.f, 300.f) - FRotator(18.f, 0.f, 0.f).RotateVector(FVector(0.f, 0.f, 50.f)), 0.f, FVector(4.f, 4.f, 2500.f / 376.f)))
+	{
+		Lever->SetRelativeRotation(FRotator(18.f, 0.f, 0.f));
+		HidePlain(O + FVector(15500.f, 0.f, 1500.f));
+	}
+	// The roof landing by the second gate.
+	if (Dress(PW_OLD TEXT("Floor/SM_large_floor.SM_large_floor"), O + FVector(3180.f, -3050.f, 0.f), 0.f, FVector(0.6f, 0.6f, 132.f / 180.f))) { HidePlain(O + FVector(3630.f, -2600.f, 66.f)); }
+#undef PW_OLD
+#undef PW_VIL
+#undef PW_SUN
 }
 
 void APWArchive::DressCustoms()

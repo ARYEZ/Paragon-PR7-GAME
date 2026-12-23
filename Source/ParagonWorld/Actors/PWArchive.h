@@ -98,6 +98,9 @@ protected:
 	/** Pieces from the bought packs over the plain rooms: looks only, nothing the story or the floor depends on. */
 	void DressGallery();
 	void DressCustoms();
+	void DressStory();
+	/** Stop drawing the plain block at this spot once a pack piece stands in for it; it still blocks the way. */
+	void HidePlain(const FVector& Centre);
 	void DressLume();
 	void DressAcquisitions();
 	void DressEngine();
