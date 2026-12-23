@@ -138,6 +138,21 @@ def screw(at, along, r, paint='Black', slot=True):
         lathe([(-.12, r), (.03, r), (.06, r * .8), (.06, 0)], at, along, paint, 16, name='pin')
 
 
+def eight(wide, low, high, corner, mid=0.0):
+    """A box's section seen from the front with its corners cut off."""
+    w, c = wide / 2, corner
+    return [(-w + c, low), (w - c, low), (w, low + c), (w, high - c), (w - c, high), (-w + c, high), (-w, high - c), (-w, low + c)]
+
+
+def rail(x0, x1, z, paint='Black', pitch=1.0, tooth=.55):
+    """A sight rail from x0 to x1 with the top of its teeth at z: a tooth and a gap to the centimetre."""
+    bar([(-.72, z - 1.0), (.72, z - 1.0), (.78, z - .55), (-.78, z - .55)], x0, x1, paint, .03, name='rail')
+    n = int((x1 - x0 - tooth) / pitch)
+    for i in range(n + 1):
+        x = x0 + .02 + i * pitch
+        bar([(-.80, z - .72), (.80, z - .72), (1.06, z - .5), (1.06, z - .22), (.86, z), (-.86, z), (-1.06, z - .22), (-1.06, z - .5)], x, x + tooth, paint, 0, name='tooth')
+
+
 def finish():
     """Cuts the edges, gives every flat its own even light, and joins all into one piece with a slot for each paint."""
     for o in PARTS:
@@ -180,9 +195,18 @@ PAINTS = {
     'Black': ((.014, .014, .016), (.17, .17, .18), .46, .8, .7, (.0012, 50)),         # rail, sights, small parts
     'Can': ((.017, .016, .018), (.22, .21, .22), .33, .9, .7, (.0008, 70)),           # the suppressor
     'Grip': ((.013, .013, .014), (.045, .045, .047), .78, .0, .5, (.012, 11)),
+    'Gun': ((.034, .033, .034), (.36, .35, .36), .46, .8, .9, (.0011, 55)),         # a rifle's dark body
+    'Stock': ((.050, .046, .048), (.15, .14, .145), .55, .0, .8, (.0016, 45)),        # moulded plastic
+    'Mag': ((.150, .130, .131), (.40, .36, .36), .56, .25, 1.0, (.0016, 40)),         # the pale, much handled magazine
+    'Mark': ((.62, .60, .60), (.25, .24, .24), .6, .0, .6, (.0, 10)),                 # the company's white mark
+    'Pink': ((.30, .01, .16), (.30, .01, .16), .15, .0, .0, (.0, 10)),                # shines: see GLOW
     'Bore': ((.004, .004, .004), (.01, .01, .01), .8, .3, .0, (.0, 10)),
     'Glass': ((.012, .010, .016), (.02, .02, .02), .04, .0, .0, (.0, 10)),
 }
+
+
+CLOUDS = {'Stock': .16, 'Mag': .22, 'Gun': .30, 'Mark': .1, 'Pink': 0}      # how patchy a paint is, when not .45
+GLOW = {'Pink': (1.0, .035, .52)}      # the paints that shine, and in what colour
 
 
 def paint(name):
@@ -257,7 +281,8 @@ def paint(name):
         wear = maths('MAXIMUM', wear, maths('MULTIPLY', spots, .28 * edges))
     cloud = noise(.55, 7)
     grime = maths('MULTIPLY', step(maths('SUBTRACT', 1.0, dark), .25, .8), .8)
-    tone = mix(step(cloud, .3, .7), tuple(c * .55 for c in base), tuple(c * 1.45 for c in base))
+    patchy = CLOUDS.get(name, .45)
+    tone = mix(step(cloud, .3, .7), tuple(c * (1 - patchy) for c in base), tuple(c * (1 + patchy) for c in base))
     colour = mix(wear, mix(grime, tone, (.010, .009, .009)), worn)
     r = maths('ADD', rough - .07, maths('MULTIPLY', cloud, .14))
     r = maths('SUBTRACT', maths('ADD', r, maths('MULTIPLY', grime, .25)), maths('MULTIPLY', wear, .14))
@@ -280,7 +305,9 @@ def paint(name):
             K(noise(size, 3), bump.inputs['Height'])
         K(bump.outputs[0], p.inputs['Normal'])
     m['out'] = out.name
-    data = {'Color': colour, 'Rough': r, 'Metal': me, 'AO': N('ShaderNodeAmbientOcclusion').outputs['AO']}
+    lit = N('ShaderNodeRGB')
+    lit.outputs[0].default_value = (*GLOW.get(name, (0, 0, 0)), 1)
+    data = {'Glow': lit.outputs[0], 'Color': colour, 'Rough': r, 'Metal': me, 'AO': N('ShaderNodeAmbientOcclusion').outputs['AO']}
     data['AO'].node.inputs['Distance'].default_value = 2.5
     data['AO'].node.samples = 16
     for k, socket in data.items():

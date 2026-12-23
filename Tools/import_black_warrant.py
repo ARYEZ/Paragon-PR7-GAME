@@ -1,5 +1,5 @@
 # Brings the Black Warrant weapons in Art/BlackWarrant into the game, each to Content/PW/Weapons/BlackWarrant/<name>:
-# the model (SK_BW_<name>, with its bones and three lighter versions), its three pictures, and its material, made from
+# the model (SK_BW_<name>, with its bones and three lighter versions), its pictures, and its material, made from
 # one shared paint (M_BW_Weapon). All of it is our own work. Run from the project folder, with the editor closed, after
 # Tools/BlackWarrant/build.py:
 #   UnrealEditor-Cmd.exe ParagonWorld.uproject -run=pythonscript -script=Tools/import_black_warrant.py -EnablePlugins=PythonScriptPlugin
@@ -98,6 +98,18 @@ def shared_paint(sample):
           mel.connect_material_property(times, '', P.MP_BASE_COLOR), mel.connect_material_property(node['Normal'], 'RGB', P.MP_NORMAL),
           mel.connect_material_property(node['ORM'], 'R', P.MP_AMBIENT_OCCLUSION), mel.connect_material_property(node['ORM'], 'G', P.MP_ROUGHNESS),
           mel.connect_material_property(node['ORM'], 'B', P.MP_METALLIC)]
+    # What shines, for the weapons that have such a picture; black, and so nothing, for the rest.
+    black = u.load_asset('/Engine/EngineResources/Black')
+    shine = mel.create_material_expression(mat, u.MaterialExpressionTextureSampleParameter2D, -700, 900)
+    shine.set_editor_property('parameter_name', 'Glow')
+    shine.set_editor_property('texture', black)
+    shine.set_editor_property('sampler_type', kinds['Color'])
+    power = mel.create_material_expression(mat, u.MaterialExpressionScalarParameter, -700, 1200)
+    power.set_editor_property('parameter_name', 'GlowStrength')
+    power.set_editor_property('default_value', 8.0)
+    lit = mel.create_material_expression(mat, u.MaterialExpressionMultiply, -300, 1000)
+    ok += [bool(black), mel.connect_material_expressions(shine, 'RGB', lit, 'A'), mel.connect_material_expressions(power, '', lit, 'B'),
+           mel.connect_material_property(lit, '', P.MP_EMISSIVE_COLOR)]
     mel.set_material_usage(mat, u.MaterialUsage.MATUSAGE_SKELETAL_MESH)
     mel.recompile_material(mat)
     eal.save_loaded_asset(mat, False)
@@ -108,15 +120,17 @@ def shared_paint(sample):
 def weapon(name, parent):
     src, path = os.path.join(SRC, name), DST + '/' + name
     press = {'Color': u.TextureCompressionSettings.TC_DEFAULT, 'Normal': u.TextureCompressionSettings.TC_NORMALMAP, 'ORM': u.TextureCompressionSettings.TC_MASKS}
+    if os.path.exists(os.path.join(src, 'Glow.png')):
+        press['Glow'] = u.TextureCompressionSettings.TC_DEFAULT
     pictures = {}
     for what in press:
         t = bring(os.path.join(src, what + '.png'), path, 'T_BW_%s_%s' % (name, what), u.Texture2D)
         if t:
-            t.set_editor_property('srgb', what == 'Color')
+            t.set_editor_property('srgb', what in ('Color', 'Glow'))
             t.set_editor_property('compression_settings', press[what])
             eal.save_loaded_asset(t, False)
             pictures[what] = t
-    if len(pictures) < 3:
+    if len(pictures) < len(press):
         return parent
     parent = parent or shared_paint(pictures)
     mi = path + '/MI_BW_' + name

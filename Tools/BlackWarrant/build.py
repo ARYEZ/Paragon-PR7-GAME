@@ -39,7 +39,8 @@ s = bpy.context.scene
 s.render.engine = 'CYCLES'
 s.cycles.use_denoising = False
 s.render.bake.margin = 6
-for m in {m.name for m in gun.data.materials}:
+USED = {m.name for m in gun.data.materials}
+for m in USED:
     kit.paint(m)
 
 
@@ -62,8 +63,9 @@ def bake(what, kind='EMIT', samples=8):
 
 
 def picture(name, a):
-    img = bpy.data.images.new(name, SIZE, SIZE, is_data=True)
-    b = np.ones((SIZE, SIZE, 4), np.float32)
+    size = len(a)
+    img = bpy.data.images.new(name, size, size, is_data=True)
+    b = np.ones((size, size, 4), np.float32)
     b[:, :, :3] = np.clip(a, 0, 1)
     img.pixels.foreach_set(b.ravel())
     img.filepath_raw = os.path.join(OUT, name + '.png')
@@ -74,6 +76,9 @@ def picture(name, a):
 if PICTURES:
     color = np.clip(bake('Color', samples=6), 0, 1)
     picture('Color', np.where(color <= .0031308, color * 12.92, 1.055 * color ** (1 / 2.4) - .055))
+    if any(o in kit.GLOW for o in USED):     # (only a weapon that shines has this one; it needs no detail)
+        g = np.clip(bake('Glow', samples=1), 0, 1).reshape(SIZE // 4, 4, SIZE // 4, 4, 3).mean((1, 3))
+        picture('Glow', np.where(g <= .0031308, g * 12.92, 1.055 * g ** (1 / 2.4) - .055))
     orm = [bake(k, samples=n)[:, :, 0] for k, n in (('AO', 16), ('Rough', 6), ('Metal', 6))]
     picture('ORM', np.dstack(orm))
     normal = bake('Normal', 'NORMAL', 4)
