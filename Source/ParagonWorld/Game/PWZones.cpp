@@ -85,8 +85,9 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 				{ TEXT("THE DYERS' STEPS"), TEXT("THE GRAIN COURT"), TEXT("THE WELL OF KITES"), TEXT("THE POTTERS' ROW") }, { TEXT("Scrap"), TEXT("Gilt"), TEXT("Hollow"), TEXT("Scrap") }, TEXT("Scribe Neferu Kal") },
 			{ TEXT("Ushemra"), TEXT("The Temples of Kemet"), TEXT("/Game/Egyptian_Temple_kit/Levels/L_Egyptian_temple"), TEXT("/Game/Egyptian_Temple_kit"), TEXT("PlatformTemple"), 12, 32,
 				{ TEXT("THE HALL OF PILLARS"), TEXT("THE JACKAL GATE"), TEXT("THE LAMP COURT"), TEXT("THE SEALED STAIR") }, { TEXT("Gilt"), TEXT("Hollow"), TEXT("Gilt"), TEXT("Hollow") }, TEXT("Keeper Amunet Sor") },
+			// (The Ghost Legion's district: every corner here is held by the company.)
 			{ TEXT("LumenRow"), TEXT("Neo Meridian"), TEXT("/Game/Cyberpunk_City/Level/L_Cyberpunk_city"), TEXT("/Game/Cyberpunk_City"), TEXT("PlatformNeon"), 15, 35,
-				{ TEXT("THE NOODLE ARCADE"), TEXT("THE SIGNAL MARKET"), TEXT("THE UNDERPASS"), TEXT("THE PAWN STACKS") }, { TEXT("Scrap"), TEXT("Gilt"), TEXT("Scrap"), TEXT("Hollow") }, TEXT("Fixer Juno Okabe") },
+				{ TEXT("THE NOODLE ARCADE"), TEXT("THE SIGNAL MARKET"), TEXT("THE UNDERPASS"), TEXT("THE PAWN STACKS") }, { TEXT("GhostLegion"), TEXT("GhostLegion"), TEXT("GhostLegion"), TEXT("GhostLegion") }, TEXT("Fixer Juno Okabe") },
 			{ TEXT("Aurelis"), TEXT("New Atlantis"), TEXT("/Game/Sci_Fi_city/Maps/L_showcase_map"), TEXT("/Game/Sci_Fi_city"), TEXT("PlatformSpire"), 20, 40,
 				{ TEXT("THE TRANSIT RING"), TEXT("THE CARGO TERRACE"), TEXT("THE GARDEN DECK"), TEXT("THE UNDERDECK") }, { TEXT("Gilt"), TEXT("Scrap"), TEXT("Hollow"), TEXT("Gilt") }, TEXT("Warden Sabine Okoro") },
 			// The First Nation's own country: red rock and sand, and every camp in it is theirs.
@@ -118,9 +119,10 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 			// (A canyon's walking ground is its floor and ledges: camps closer together than in a city.)
 			if (Z.ZoneId == FName(TEXT("Canyon")))
 			{
-				// Country of our own is laid out on the level's floor, two kilometres square, with the floor's edge as the zone's.
+				// Country of our own is laid out on the level's floor south and west of the rock, about a kilometre across and
+				// walled by cliffs: small enough to fill properly. The zone ends at that wall.
 				Z.Builder = APWZoneCanyon::StaticClass();
-				Z.Bounds = FBox(FVector(-97000.f, -105500.f, -3000.f), FVector(97500.f, 95500.f, 45000.f));
+				Z.Bounds = FBox(FVector(-73000.f, -101000.f, -3000.f), FVector(63000.f, 45000.f, 45000.f));
 				Z.FlightCeiling = 40000.f;
 				// Twice the usual reach, and two more camps for the room.
 				Z.Reach = 30000.f;
@@ -129,6 +131,9 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 				Z.bCampsAnywhere = true;
 				Z.GangLabels.Append({ TEXT("THE DRY FALLS"), TEXT("THE EAGLE STAIR") });
 				Z.GangTags.Append({ FName(TEXT("FirstNation")), FName(TEXT("FirstNation")) });
+				// The comic look was drawn for streets and walls. On bumpy sand and rock its crease lines turn to scribble and its
+				// shade to black: here only silhouettes are inked, the light is averaged wider, and shade stays lighter.
+				Z.InkTweaks = TEXT("NormalEdge=3,Smooth=6,ShadeStops=1.6,DepthEdge=0.05,Bands=0.6");
 			}
 			if (Z.ZoneId == FName(TEXT("LumenRow"))) { Z.GateGlow = 0.3f; Z.SkyDim = 0.5f; Z.HazeDim = 0.5f; Z.Colour = 0.7f; Z.Exposure = -1.2f; }
 		}

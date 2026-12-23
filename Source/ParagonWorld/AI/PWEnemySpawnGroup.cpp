@@ -245,7 +245,7 @@ void APWEnemySpawnGroup::SpawnGroup()
 
 	// From level 5 the gangs bring artillery. It stands in the ring with the rest: the middle of a
 	// hideout is where mission crates and bombs go.
-	const bool bSiege = Level >= 5 && !bBoss && CurrentFaction != EPWFaction::Hollow && CurrentFaction != EPWFaction::FirstNation && Melee + Lieutenants + Ranged >= 3;
+	const bool bSiege = Level >= 5 && !bBoss && CurrentFaction != EPWFaction::Hollow && CurrentFaction != EPWFaction::FirstNation && CurrentFaction != EPWFaction::GhostLegion && Melee + Lieutenants + Ranged >= 3;
 	const int32 Ring = Melee + Lieutenants + Ranged + (bSiege ? 1 : 0);
 	int32 Index = 0;
 

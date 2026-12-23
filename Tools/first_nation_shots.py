@@ -264,16 +264,37 @@ def warleader():
     return who
 
 
+def paragon(root, mesh, scale, idle, move, attacks, hits, deaths, stun, knock, emotes=()):
+    """One whole Paragon body with its own animations: nothing is built from pieces or put in its hands."""
+    own = lambda name: '%s/Animations/%s.%s' % (root, name, name)
+    lists = lambda key, names: '%s=(%s)' % (key, ','.join('"%s"' % own(n) for n in names))
+    return '(' + ','.join(['Mesh="%s.%s"' % (mesh, mesh.rsplit('/', 1)[1]), 'Scale=%s' % scale, 'YawOffset=-90'] + ([lists('IdleEmotes', emotes)] if emotes else []) + [
+        'IdleAnim="%s"' % own(idle), 'MoveAnim="%s"' % own(move), 'AttackAnim="%s"' % own(attacks[0]), lists('AttackAnims', attacks), lists('HitAnims', hits),
+        lists('DeathAnims', deaths), 'DeathAnim="%s"' % own(deaths[0]), 'StunAnim="%s"' % own(stun), 'KnockAnim="%s"' % own(knock)]) + ')'
+
+
+KHAIMERA = '/Game/ParagonKhaimera/Characters/Heroes/Khaimera'
+MORIGESH = '/Game/ParagonMorigesh/Characters/Heroes/Morigesh'
+
+
 def warchief():
-    """Who a hunt in the canyon is after: the axe fighter's build at a boss's size. The job gives the name."""
-    who = breaker()
-    who.update(Name='First Nation War Chief', Kind='FirstNationBoss', Tag='warchief', HalfHeight=122, Health=1.0, Speed=1.0,
-               Visual=who['Visual'].replace('Scale=1.06', 'Scale=1.35'))
-    return who
+    """Who a hunt in the canyon is after: a brute with an axe in each hand (Paragon's Khaimera), a little over a
+    warrior's height rather than a giant. The job gives the name."""
+    visual = paragon(KHAIMERA, KHAIMERA + '/Meshes/Khaimera', 1.12, 'Idle', 'Jog_Fwd', ['Melee_A', 'Melee_B', 'Melee_C'], ['HitReact_Front', 'HitReact_Back'],
+                     ['Death_A', 'Death_B'], 'Stunned_Loop', 'Knockback_Back', ['Emote_Taunt_Howl_T1'])
+    return dict(Name='First Nation War Chief', Kind='FirstNationBoss', Tag='warchief', HalfHeight=106, Health=1.0, Speed=1.0, Visual=visual)
+
+
+def hexer():
+    """A rare camp leader who stands off and hexes (Paragon's Morigesh). Her craft is thorns and bone dust: nothing
+    here is meant as any real people's practice."""
+    visual = paragon(MORIGESH, MORIGESH + '/Meshes/Morigesh', 1.0, 'Idle', 'Jog_Fwd', ['PrimaryAttack_A_Slow', 'PrimaryAttack_B_Slow', 'PrimaryAttack_C_Slow'],
+                     ['HitReact_Front', 'HitReact_Back'], ['Death'], 'Stun_Loop', 'Knock_Back', ['Emote_BlowSmoke'])
+    return dict(Name='Thornwind Hexer', Kind='FirstNationLieutenant', Tag='hexer', HalfHeight=92, Health=0.8, Speed=1.0, Weight=0.3, Caster=True, Visual=visual)
 
 
 def roster():
-    return [archer(), breaker(), huntress(), warleader(), warchief()]
+    return [archer(), breaker(), huntress(), warleader(), warchief(), hexer()]
 
 
 def proto():
@@ -310,7 +331,7 @@ def ini():
     if BEGIN in lines:
         lines = lines[:lines.index(BEGIN)] + lines[lines.index(END) + 1:]
     last = max(i for i, line in enumerate(lines) if line.startswith('+VillainLooks='))
-    made = [BEGIN] + ['+VillainLooks=(Name="%(Name)s",Kind="%(Kind)s",HalfHeight=%(HalfHeight)s,Health=%(Health)s,Speed=%(Speed)s,' % who + ('ShotDelay=%s,' % who['ShotDelay'] if who.get('ShotDelay') else '') + 'Visual=%(Visual)s)' % who for who in roster()] + [END]
+    made = [BEGIN] + ['+VillainLooks=(Name="%(Name)s",Kind="%(Kind)s",HalfHeight=%(HalfHeight)s,Health=%(Health)s,Speed=%(Speed)s,' % who + ('ShotDelay=%s,' % who['ShotDelay'] if who.get('ShotDelay') else '') + ('Weight=%s,' % who['Weight'] if who.get('Weight') else '') + ('bCaster=True,' if who.get('Caster') else '') + 'Visual=%(Visual)s)' % who for who in roster()] + [END]
     lines[last + 1:last + 1] = made
     open(path, 'w', encoding='utf-8', newline='').write(eol.join(lines))
     print('%d warriors written to Config/DefaultGame.ini' % len(roster()))

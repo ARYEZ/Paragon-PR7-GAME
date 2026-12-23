@@ -31,7 +31,9 @@ enum class EPWFaction : uint8
 	/** The Hollow: creatures from the rifts. Venomous bites, wisps that drain endurance, brutes that burst. */
 	Hollow,
 	/** The First Nation: warriors built from parts, each one its own person. Archers at range, axes up close. */
-	FirstNation
+	FirstNation,
+	/** The Ghost Legion: mercenaries in black armour with one yellow mark. Rifles at range, a staff and blades up close, an officer who shoots. */
+	GhostLegion
 };
 
 /** Villain. Rank decides stats, powers, look and XP reward. */

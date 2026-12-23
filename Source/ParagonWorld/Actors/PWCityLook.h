@@ -63,6 +63,9 @@ public:
 	bool IsInkOn() const { return bInk; }
 	void SetInk(bool bOn, bool bRemember = false);
 	void ToggleInk() { SetInk(!bInk, true); }
+	/** A place's own ink numbers over the usual ones: "NormalEdge=2,Smooth=5" (the names on the Ink= line; Light= scales
+	 *  the brightness the tones are counted from). Returns how many were taken. */
+	int32 TuneInk(const FString& Tweaks);
 	const APostProcessVolume* GetInkVolume() const { return InkVolume; }
 	const UMaterialInstanceDynamic* GetInkMaterial() const { return InkMaterial; }
 
@@ -82,6 +85,7 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<APostProcessVolume> Grade;
 	UPROPERTY(Transient) TObjectPtr<APostProcessVolume> InkVolume;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> InkMaterial;
+	float InkLightScale = 1.f;
 	UPROPERTY(Transient) TObjectPtr<UDirectionalLightComponent> Sun;
 	UPROPERTY(Transient) TObjectPtr<USkyLightComponent> SkyLight;
 	UPROPERTY(Transient) TObjectPtr<UExponentialHeightFogComponent> Fog;

@@ -535,7 +535,8 @@ void UPWSelfTestSubsystem::BuildSteps()
 		AddCardLookSteps();
 		return;
 	}
-	if (FParse::Param(FCommandLine::Get(), TEXT("PWNationProbe")))
+	bGhostProbe = FParse::Param(FCommandLine::Get(), TEXT("PWGhostProbe"));
+	if (bGhostProbe || FParse::Param(FCommandLine::Get(), TEXT("PWNationProbe")))
 	{
 		AddNationFightSteps();
 		return;
@@ -5622,7 +5623,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 				V->SetupEnemy(Rank, 5, nullptr, FText::GetEmpty(), Side);
 				V->FinishSpawning(T);
 				Health[k] = V->GetMaxHealth();
-				if (k && (V->GetVillainLook() != i || V->GetMesh()->GetSkeletalMeshAsset() != Settings->VillainLooks[i].Visual.Mesh.Get() || V->GetNumSimpleAttacks() == 0 || V->GetNumSimpleHits() < 4 || V->GetNumSimpleDeaths() < 2)) { Wrong += Settings->VillainLooks[i].Name + TEXT(" "); }
+				if (k && (V->GetVillainLook() != i || V->GetMesh()->GetSkeletalMeshAsset() != Settings->VillainLooks[i].Visual.Mesh.Get() || V->GetNumSimpleAttacks() == 0 || V->GetNumSimpleHits() < FMath::Min(4, Settings->VillainLooks[i].Visual.HitAnims.Num()) || V->GetNumSimpleDeaths() < FMath::Min(2, Settings->VillainLooks[i].Visual.DeathAnims.Num()))) { Wrong += Settings->VillainLooks[i].Name + TEXT(" "); }
 				V->Destroy();
 			}
 			// (A body may be written down as tougher or frailer than the usual one: then it is exactly that much.)
@@ -8306,8 +8307,11 @@ void UPWSelfTestSubsystem::AddNationFightSteps()
 		NationArrowsBefore = APWProjectile::ModelsFlown;
 		const FVector Ahead = H->GetActorLocation() + FRotator(0.f, H->GetControlRotation().Yaw, 0.f).Vector() * 1100.f;
 		NationPair.Reset();
-		for (APWEnemyCharacter* Warrior : GM()->SpawnNationPair(Ahead, 1)) { NationPair.Add(Warrior); }
-		Check(NationPair.Num() == 2, FString::Printf(TEXT("an archer and an axe of the First Nation stand before the hero (%d came)"), NationPair.Num()));
+		const EPWFaction Side = bGhostProbe ? EPWFaction::GhostLegion : EPWFaction::FirstNation;
+		const FString SideName = APWEnemyCharacter::GetFactionName(Side);
+		const TCHAR* SideKind = bGhostProbe ? TEXT("GhostLegion") : TEXT("FirstNation");
+		for (APWEnemyCharacter* Warrior : GM()->SpawnNationPair(Ahead, 1, 420.f, Side)) { NationPair.Add(Warrior); }
+		Check(NationPair.Num() == 2, FString::Printf(TEXT("one who shoots and one who closes in, of the %s, stand before the hero (%d came)"), *SideName, NationPair.Num()));
 		const UPWAssetSettings* Settings = UPWAssetSettings::Get();
 		for (int32 i = 0; i < NationPair.Num(); ++i)
 		{
@@ -8321,13 +8325,13 @@ void UPWSelfTestSubsystem::AddNationFightSteps()
 			Note(FString::Printf(TEXT("NATION %s: rank %s, look %d, model %s, %d pieces (%d cloth), %d attacks, %d flinches, %d falls, health %.0f, reach %.0f, capsule %.0f"),
 				*V->GetCharacterName().ToString(), *V->GetRankName(), V->GetVillainLook(), *GetNameSafe(V->GetMesh()->GetSkeletalMeshAsset()), Pieces, Cloth,
 				V->GetNumSimpleAttacks(), V->GetNumSimpleHits(), V->GetNumSimpleDeaths(), V->GetMaxHealth(), V->GetAttackRange(), V->GetSimpleCollisionHalfHeight()));
-			Check(V->GetFaction() == EPWFaction::FirstNation && V->GetTeamId() != H->GetTeamId(), FString::Printf(TEXT("%s is of the First Nation and against the hero"), *V->GetCharacterName().ToString()));
+			Check(V->GetFaction() == Side && V->GetTeamId() != H->GetTeamId(), FString::Printf(TEXT("%s is of the %s and against the hero"), *V->GetCharacterName().ToString(), *SideName));
 			if (bHasLook)
 			{
 				const FPWVillainLook& Look = Settings->VillainLooks[V->GetVillainLook()];
 				// (A warrior is either built of separate pieces or, like the huntress, one whole body.)
-				Check(Look.Kind.ToString().StartsWith(TEXT("FirstNation")) && Pieces == Look.Visual.Parts.Num() + Look.Visual.Attachments.Num() && V->GetMesh()->GetSkeletalMeshAsset() && V->GetNumSimpleAttacks() > 0 && V->GetNumSimpleDeaths() > 0,
-					FString::Printf(TEXT("%s wears a First Nation body of %d pieces with its own attacks and falls"), *V->GetCharacterName().ToString(), Pieces));
+				Check(Look.Kind.ToString().StartsWith(SideKind) && Pieces == Look.Visual.Parts.Num() + Look.Visual.Attachments.Num() && V->GetMesh()->GetSkeletalMeshAsset() && V->GetNumSimpleAttacks() > 0 && V->GetNumSimpleDeaths() > 0,
+					FString::Printf(TEXT("%s wears a %s body of %d pieces with its own attacks and falls"), *V->GetCharacterName().ToString(), *SideName, Pieces));
 				// What is held may move with the attack (the bowstring, the arrow in the fingers).
 				int32 Wanted = 0, Moving = 0;
 				for (const FPWAttachment& Thing : Look.Visual.Attachments) { Wanted += (Thing.Mesh.LoadSynchronous() && Thing.ActionAnim.LoadSynchronous()) ? 1 : 0; }
@@ -8378,7 +8382,7 @@ void UPWSelfTestSubsystem::AddNationFightSteps()
 		Check(Lost > 0.f, FString::Printf(TEXT("the First Nation pair hurt the hero (%.0f health)"), Lost));
 		Check(AxeAway < 420.f, FString::Printf(TEXT("the axe walked up to the hero (%.0f away)"), AxeAway));
 		Check(BowAway > 300.f, FString::Printf(TEXT("the archer kept her distance (%.0f away)"), BowAway));
-		if (UPWAssetSettings::Get()->VillainLooks.IsValidIndex(NationPair[0]->GetVillainLook()))
+		if (!bGhostProbe && UPWAssetSettings::Get()->VillainLooks.IsValidIndex(NationPair[0]->GetVillainLook()))
 		{
 			Check(Arrows > 0, FString::Printf(TEXT("the archer's shots fly as arrows (%d)"), Arrows));
 		}
@@ -8501,6 +8505,12 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 			Check(Canyon->GetRockCount() >= 300 && Canyon->GetPlantCount() >= 300, FString::Printf(TEXT("the canyon's own country is laid out (%d rocks, %d plants)"), Canyon->GetRockCount(), Canyon->GetPlantCount()));
 			Check(Canyon->GetTrailStoneCount() >= 1000 && Canyon->GetCairnCount() >= 6, FString::Printf(TEXT("trails of stones run between its neighbourhoods (%d stones, %d cairns)"), Canyon->GetTrailStoneCount(), Canyon->GetCairnCount()));
 			Check(Levelled >= 10 && Hoods >= 6, FString::Printf(TEXT("with %d camps of a set level in %d neighbourhoods"), Levelled, Hoods));
+			// (Built from three more packs, and none of it there without them: the country then stands as rock and scrub.)
+			const bool bCampPack = FPackageName::DoesPackageExist(TEXT("/Game/Cave_Camp/Meshes/Props_02/SM_tent_01"));
+			const bool bTownPack = FPackageName::DoesPackageExist(TEXT("/Game/Forest_village/Meshes/Kit/SM_round_house02"));
+			Check(Canyon->GetPlantCount() >= 6000 && Canyon->GetMountainCount() >= 20, FString::Printf(TEXT("the country is covered in scrub and walled by far cliffs (%d plants, %d far cliffs)"), Canyon->GetPlantCount(), Canyon->GetMountainCount()));
+			Check(!bCampPack || Canyon->GetTentCount() >= 30, FString::Printf(TEXT("its camps have tents (%d tents, camp pack %s)"), Canyon->GetTentCount(), bCampPack ? TEXT("in") : TEXT("missing")));
+			Check(!bTownPack || Canyon->GetHouseCount() >= 6, FString::Printf(TEXT("and the town by the gate has houses (%d houses, village pack %s; %d mills, %d pools)"), Canyon->GetHouseCount(), bTownPack ? TEXT("in") : TEXT("missing"), Canyon->GetMillCount(), Canyon->GetPoolCount()));
 			Check(HighEnough >= 40, FString::Printf(TEXT("whose villains are of the neighbourhood's level (%d of level 20 or more)"), HighEnough));
 			Check(Resting >= 8, FString::Printf(TEXT("and the camps far from the hero stand at rest (%d at rest, %d near and awake)"), Resting, Awake));
 			const FPWZoneAnchor* Hood = Mode->FindZoneAnchor(Mode->GetCurrentHood());
@@ -9210,6 +9220,32 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			for (int32 i = 0; Canyon && i < Canyon->GangTags.Num(); ++i) { NationCamps += Canyon->GangTags[i] == FName(TEXT("FirstNation")) ? 1 : 0; }
 			Check(Canyon && Canyon->RequiredPacks.Num() == 1 && Mode->FindZoneAnchor(FName(TEXT("PlatformCanyon"))) && Canyon->AutoGangs >= 4 && NationCamps == Canyon->AutoGangs,
 				FString::Printf(TEXT("Mercy's Reach is on the line from its own platform, and its %d camps are the First Nation's"), NationCamps));
+			Check(Canyon && Canyon->InkTweaks.Contains(TEXT("NormalEdge=")), TEXT("Mercy's Reach has its own numbers for the comic look"));
+			// Neo Meridian is the Ghost Legion's: every corner theirs, and the one a hunt there is after is their commander.
+			const FPWZoneDef* Neon = UPWZoneSubsystem::Find(FName(TEXT("LumenRow")));
+			int32 GhostCorners = 0;
+			for (int32 i = 0; Neon && i < Neon->GangTags.Num(); ++i) { GhostCorners += Neon->GangTags[i] == FName(TEXT("GhostLegion")) ? 1 : 0; }
+			Check(Neon && GhostCorners == Neon->AutoGangs, FString::Printf(TEXT("Neo Meridian's %d corners are the Ghost Legion's"), GhostCorners));
+			if (APWPlayerCharacter* H = Hero())
+			{
+				const UPWAssetSettings* Looks = UPWAssetSettings::Get();
+				const FTransform Up(H->GetActorLocation() + FVector(0.f, 0.f, 3000.f));
+				bool bPack = false;
+				for (const FPWVillainLook& Look : Looks->VillainLooks) { bPack |= Look.Kind == FName(TEXT("GhostLegionBoss")) && Look.Visual.Mesh.LoadSynchronous() != nullptr; }
+				const EPWEnemyRank Ranks[] = { EPWEnemyRank::MeleeMinion, EPWEnemyRank::RangedMinion, EPWEnemyRank::Lieutenant, EPWEnemyRank::Boss };
+				int32 Right = 0, Own = 0;
+				for (const EPWEnemyRank R : Ranks)
+				{
+					APWEnemyCharacter* G = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), Up, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+					if (!G) { continue; }
+					G->SetupEnemy(R, 20, nullptr, R == EPWEnemyRank::Boss ? FText::FromString(TEXT("Commander Voss Calder")) : FText::GetEmpty(), EPWFaction::GhostLegion);
+					G->FinishSpawning(Up);
+					Right += (G->GetFaction() == EPWFaction::GhostLegion && G->GetMaxHealth() > 0.f && (R == EPWEnemyRank::Boss ? G->GetCharacterName().ToString() == TEXT("Commander Voss Calder") : G->GetCharacterName().ToString().StartsWith(TEXT("Ghost Legion")))) ? 1 : 0;
+					Own += (Looks->VillainLooks.IsValidIndex(G->GetVillainLook()) && Looks->VillainLooks[G->GetVillainLook()].Kind.ToString().StartsWith(TEXT("GhostLegion"))) ? 1 : 0;
+					G->Destroy();
+				}
+				Check(Right == 4 && (!bPack || Own == 4), FString::Printf(TEXT("the Ghost Legion fields a striker, a shooter, an officer and a named commander (%d of 4 right, %d in their own bodies%s)"), Right, Own, bPack ? TEXT("") : TEXT("; the character packs are not installed")));
+			}
 			{
 				// A camp's leader is of the First Nation too, with the axe's blow, and they bring no artillery.
 				const FTransform At(FRotator::ZeroRotator, Hero()->GetActorLocation() + FVector(0.f, 0.f, 3000.f));
@@ -9217,6 +9253,24 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 				{
 					Leader->SetupEnemy(EPWEnemyRank::Lieutenant, 20, nullptr, FText::GetEmpty(), EPWFaction::FirstNation);
 					Leader->FinishSpawning(At);
+					// (The hexer is the one leader who stands off; any other closes in.)
+					const UPWAssetSettings* LeaderLooks = UPWAssetSettings::Get();
+					const bool bHexer = LeaderLooks->VillainLooks.IsValidIndex(Leader->GetVillainLook()) && LeaderLooks->VillainLooks[Leader->GetVillainLook()].bCaster;
+					Check(bHexer == (Leader->GetAttackRange() > 1000.f), FString::Printf(TEXT("a First Nation leader's reach suits it: %s, %.0f"), bHexer ? TEXT("a hexer") : TEXT("a fighter"), Leader->GetAttackRange()));
+					for (int32 i = 0; i < LeaderLooks->VillainLooks.Num(); ++i)
+					{
+						const FPWVillainLook& Look = LeaderLooks->VillainLooks[i];
+						if (!Look.bCaster || !Look.Visual.Mesh.LoadSynchronous()) { continue; }
+						APWEnemyCharacter::VillainLookOverride = i;
+						if (APWEnemyCharacter* Hexer = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+						{
+							Hexer->SetupEnemy(EPWEnemyRank::Lieutenant, 20, nullptr, FText::GetEmpty(), EPWFaction::FirstNation);
+							Hexer->FinishSpawning(At);
+							Check(Hexer->GetVillainLook() == i && Hexer->GetAttackRange() > 1000.f && Look.Weight < 1.f, FString::Printf(TEXT("%s is a rare leader who hexes from range (reach %.0f, weight %.2f)"), *Hexer->GetCharacterName().ToString(), Hexer->GetAttackRange(), Look.Weight));
+							Hexer->Destroy();
+						}
+						APWEnemyCharacter::VillainLookOverride = -2;
+					}
 					Check(Leader->GetFaction() == EPWFaction::FirstNation && Leader->GetMaxHealth() > 0.f && !Leader->GetCharacterName().ToString().Contains(TEXT("Scrap")),
 						FString::Printf(TEXT("a First Nation camp is led by one of its own (%s, health %.0f)"), *Leader->GetCharacterName().ToString(), Leader->GetMaxHealth()));
 					Leader->Destroy();

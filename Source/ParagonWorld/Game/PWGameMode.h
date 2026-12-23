@@ -181,7 +181,9 @@ public:
 	// --- The First Nation's test fight (-PWNationFight): an archer and an axe near the hero, and a fresh pair after each win.
 	//     Nothing else in the game sends this faction out yet. ---
 	/** Stands one archer and one axe by a spot, facing the hero. Returns them (archer first); empty where there is no hero. */
-	TArray<APWEnemyCharacter*> SpawnNationPair(const FVector& Near, int32 Level, float Apart = 420.f);
+	TArray<APWEnemyCharacter*> SpawnNationPair(const FVector& Near, int32 Level, float Apart = 420.f, EPWFaction Faction = EPWFaction::FirstNation);
+	/** The same test fight with the Ghost Legion (-PWGhostFight): a rifle and a blade, and their officer with every third pair. */
+	EPWFaction GetTestFightFaction() const { return TestFightFaction; }
 	const TArray<TWeakObjectPtr<APWEnemyCharacter>>& GetNationFighters() const { return NationFighters; }
 	int32 GetNationFightsWon() const { return NationFightsWon; }
 	// --- Rift: Hollow creatures pour out of a tear in the street, in waves. Defeat them all in time to close it. ---
@@ -301,6 +303,7 @@ protected:
 	void TickNationFight();
 	TArray<TWeakObjectPtr<APWEnemyCharacter>> NationFighters;
 	int32 NationFightsWon = 0;
+	EPWFaction TestFightFaction = EPWFaction::FirstNation;
 	double NationNextAt = 0.0;
 	TArray<TWeakObjectPtr<APWEnemyCharacter>> Ambushers;
 	TArray<TWeakObjectPtr<APWEnemyCharacter>> RiftCreatures;

@@ -48,6 +48,8 @@ private:
 	TArray<TWeakObjectPtr<class APWEnemyCharacter>> NationPair;
 	float NationHealthBefore = 0.f;
 	int32 NationArrowsBefore = 0;
+	/** The same fight with the Ghost Legion's rifle and blade (-PWGhostProbe). */
+	bool bGhostProbe = false;
 	void AddCardLookSteps();
 	/** The checks on the zones that need no travelling. */
 	void AddZoneChecks();

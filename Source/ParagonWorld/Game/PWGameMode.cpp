@@ -161,8 +161,10 @@ void APWGameMode::BeginPlay()
 
 	PinCharacterAssets();
 	// (Before the zones part ways: the test fight comes to the hero in whichever zone the save opens.)
-	if (FParse::Param(FCommandLine::Get(), TEXT("PWNationFight")) && !FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest")))
+	const bool bGhostFight = FParse::Param(FCommandLine::Get(), TEXT("PWGhostFight"));
+	if ((bGhostFight || FParse::Param(FCommandLine::Get(), TEXT("PWNationFight"))) && !FParse::Param(FCommandLine::Get(), TEXT("PWSelfTest")))
 	{
+		TestFightFaction = bGhostFight ? EPWFaction::GhostLegion : EPWFaction::FirstNation;
 		GetWorldTimerManager().SetTimer(NationTimer, this, &APWGameMode::TickNationFight, 1.f, true, 6.f);
 	}
 	if (!IsCityZone())
@@ -1910,10 +1912,15 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 		TEXT("Warchief Hale Ironroot"), TEXT("Marshal Sable Ridgewatch"), TEXT("Old Thornwind"), TEXT("Captain Brannoch Dusk"),
 	};
 	const bool bNationHunt = !bRift && ArcPart == 0 && ZoneId == FName(TEXT("Canyon"));
-	const EPWFaction HuntFaction = bNationHunt ? EPWFaction::FirstNation : bRift ? EPWFaction::Hollow : ArcPart == 3 ? EPWFaction::Gilt : (HuntIndex % 3) == 1 ? EPWFaction::Gilt : (HuntIndex % 3) == 2 ? EPWFaction::Hollow : EPWFaction::Scrap;
+	// (And in Neo Meridian, one of the Ghost Legion's commanders.)
+	static const TCHAR* const GhostBosses[] = {
+		TEXT("Commander Voss Calder"), TEXT("Major Ilse Rook"), TEXT("Captain Dray Mercer"), TEXT("Colonel Anton Vale"),
+	};
+	const bool bGhostHunt = !bRift && ArcPart == 0 && ZoneId == FName(TEXT("LumenRow"));
+	const EPWFaction HuntFaction = bGhostHunt ? EPWFaction::GhostLegion : bNationHunt ? EPWFaction::FirstNation : bRift ? EPWFaction::Hollow : ArcPart == 3 ? EPWFaction::Gilt : (HuntIndex % 3) == 1 ? EPWFaction::Gilt : (HuntIndex % 3) == 2 ? EPWFaction::Hollow : EPWFaction::Scrap;
 	MissionType = EPWMissionType::BossHunt;
 	MissionGroup = Chosen;
-	MissionBossName = bNationHunt ? NationBosses[HuntIndex % UE_ARRAY_COUNT(NationBosses)] : HuntFaction == EPWFaction::Gilt ? GiltBosses[(HuntIndex / 3) % UE_ARRAY_COUNT(GiltBosses)]
+	MissionBossName = bGhostHunt ? GhostBosses[HuntIndex % UE_ARRAY_COUNT(GhostBosses)] : bNationHunt ? NationBosses[HuntIndex % UE_ARRAY_COUNT(NationBosses)] : HuntFaction == EPWFaction::Gilt ? GiltBosses[(HuntIndex / 3) % UE_ARRAY_COUNT(GiltBosses)]
 		: HuntFaction == EPWFaction::Hollow ? HollowBosses[(HuntIndex / 3) % UE_ARRAY_COUNT(HollowBosses)]
 		: ScrapBosses[(HuntIndex / 3) % UE_ARRAY_COUNT(ScrapBosses)];
 	if (ArcPart == 3)
@@ -1949,6 +1956,10 @@ FString APWGameMode::PrepareNextMission(APWContactNPC* Contact)
 	if (HuntFaction == EPWFaction::Gilt)
 	{
 		return FString::Printf(TEXT("The Gilt Circle is making a move. %s is leading it in person. I have marked the spot."), *MissionBossName);
+	}
+	if (bGhostHunt)
+	{
+		return FString::Printf(TEXT("The Ghost Legion works for whoever pays, and this month somebody is paying them to hold these streets. %s runs the contract. I have marked where the squad is posted. Take the commander down and the rest lose their pay."), *MissionBossName);
 	}
 	if (bNationHunt)
 	{
@@ -2319,7 +2330,7 @@ void APWGameMode::SpawnRiftWave()
 	APWPowerVisual::SpawnPulse(this, RiftLocation, 520.f, FLinearColor(0.5f, 1.f, 0.3f), 1.0f);
 }
 
-TArray<APWEnemyCharacter*> APWGameMode::SpawnNationPair(const FVector& Near, int32 Level, float Apart)
+TArray<APWEnemyCharacter*> APWGameMode::SpawnNationPair(const FVector& Near, int32 Level, float Apart, EPWFaction PairFaction)
 {
 	TArray<APWEnemyCharacter*> Pair;
 	APWPlayerCharacter* Hero = Cast<APWPlayerCharacter>(UGameplayStatics::GetPlayerPawn(this, 0));
@@ -2346,7 +2357,7 @@ TArray<APWEnemyCharacter*> APWGameMode::SpawnNationPair(const FVector& Near, int
 			APWEnemyCharacter::StaticClass(), Transform, this, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 		if (Warrior)
 		{
-			Warrior->SetupEnemy(Ranks[i], FMath::Max(1, Level), nullptr, FText::GetEmpty(), EPWFaction::FirstNation);
+			Warrior->SetupEnemy(Ranks[i], FMath::Max(1, Level), nullptr, FText::GetEmpty(), PairFaction);
 			Warrior->FinishSpawning(Transform);
 			Pair.Add(Warrior);
 		}
@@ -2377,16 +2388,28 @@ void APWGameMode::TickNationFight()
 	{
 		++NationFightsWon;
 		NationFighters.Reset();
-		APWHUD::AddCombatLog(this, FString::Printf(TEXT("First Nation test: pair %d defeated. Another comes in a moment."), NationFightsWon), FLinearColor(1.f, 0.95f, 0.75f));
+		APWHUD::AddCombatLog(this, FString::Printf(TEXT("%s test: pair %d defeated. Another comes in a moment."), *APWEnemyCharacter::GetFactionName(TestFightFaction), NationFightsWon), FLinearColor(1.f, 0.95f, 0.75f));
 	}
 	if (Now < NationNextAt)
 	{
 		return;
 	}
 	const FVector Ahead = Hero->GetActorLocation() + FRotator(0.f, Hero->GetControlRotation().Yaw, 0.f).Vector() * 1300.f;
-	for (APWEnemyCharacter* Warrior : SpawnNationPair(Ahead, PS->GetHeroLevel()))
+	for (APWEnemyCharacter* Warrior : SpawnNationPair(Ahead, PS->GetHeroLevel(), 420.f, TestFightFaction))
 	{
 		NationFighters.Add(Warrior);
+	}
+	// (The Ghost Legion's officer comes with every third pair.)
+	if (TestFightFaction == EPWFaction::GhostLegion && (NationFightsWon % 3) == 2)
+	{
+		const FVector Where = Ahead + FVector(0.f, 0.f, 120.f);
+		const FTransform Transform(FRotator(0.f, (Hero->GetActorLocation() - Where).Rotation().Yaw, 0.f), Where);
+		if (APWEnemyCharacter* Officer = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), Transform, this, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn))
+		{
+			Officer->SetupEnemy(EPWEnemyRank::Lieutenant, FMath::Max(1, PS->GetHeroLevel()), nullptr, FText::GetEmpty(), EPWFaction::GhostLegion);
+			Officer->FinishSpawning(Transform);
+			NationFighters.Add(Officer);
+		}
 	}
 	// (Written to the log so that a launcher's run can be checked without watching it.)
 	UE_LOG(LogTemp, Log, TEXT("First Nation test fight: %d warriors sent at the hero"), NationFighters.Num());
@@ -3216,7 +3239,13 @@ void APWGameMode::BeginZone(FName WantedAnchor)
 		ToneZoneLook(*Def);
 		// One look for the whole game: the grade, the light on people and the F7 and F8 looks follow the hero here,
 		// and the rooms behind a mission door are lit against it as they are in the city.
-		GetWorld()->SpawnActor<APWCityLook>(APWCityLook::StaticClass(), FTransform::Identity);
+		if (APWCityLook* Ink = GetWorld()->SpawnActor<APWCityLook>(APWCityLook::StaticClass(), FTransform::Identity))
+		{
+			// (Tried from the command line with -PWInkSet=Name=Value,Name=Value.)
+			FString Tweaks = Def->InkTweaks;
+			FParse::Value(FCommandLine::Get(), TEXT("PWInkSet="), Tweaks, false);
+			Ink->TuneInk(Tweaks);
+		}
 		// The insides of this zone's mission doors go far under its middle (or far over it), as the city's do.
 		const FVector Middle = Def->Bounds.IsValid ? Def->Bounds.GetCenter() : FVector::ZeroVector;
 		InteriorSlot = FVector(Middle.X, Middle.Y, -APWInterior::Depth);
@@ -3559,7 +3588,7 @@ void APWGameMode::SpawnZoneGangs()
 		if (Spot.Kind == EPWAnchorKind::GangSpot)
 		{
 			// A street corner like the city's: the gang comes back after a while, and contacts send heroes after it.
-			const EPWFaction Gang = Spot.Tag == FName(TEXT("Gilt")) ? EPWFaction::Gilt : Spot.Tag == FName(TEXT("Hollow")) ? EPWFaction::Hollow : Spot.Tag == FName(TEXT("FirstNation")) ? EPWFaction::FirstNation : EPWFaction::Scrap;
+			const EPWFaction Gang = Spot.Tag == FName(TEXT("Gilt")) ? EPWFaction::Gilt : Spot.Tag == FName(TEXT("Hollow")) ? EPWFaction::Hollow : Spot.Tag == FName(TEXT("FirstNation")) ? EPWFaction::FirstNation : Spot.Tag == FName(TEXT("GhostLegion")) ? EPWFaction::GhostLegion : EPWFaction::Scrap;
 			const FTransform At(Spot.Facing, Spot.Location + FVector(0.f, 0.f, 20.f));
 			if (APWEnemySpawnGroup* Group = GetWorld()->SpawnActorDeferred<APWEnemySpawnGroup>(APWEnemySpawnGroup::StaticClass(), At, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
 			{
