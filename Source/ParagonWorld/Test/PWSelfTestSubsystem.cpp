@@ -8743,6 +8743,9 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 			Check(!bLifePack || Star->GetGrowthCount() >= 400, FString::Printf(TEXT("alien growths cover it (%d growths, biomass pack %s)"), Star->GetGrowthCount(), bLifePack ? TEXT("in") : TEXT("missing")));
 			Check(!bGearPack || (Star->GetOutpostCount() >= 10 && Star->GetPoolCount() >= 5), FString::Printf(TEXT("a survey outpost stands by the gate and The Glass Shore has water (%d pieces, %d pools, gear pack %s)"),
 				Star->GetOutpostCount(), Star->GetPoolCount(), bGearPack ? TEXT("in") : TEXT("missing")));
+			const bool bPlantPack = FPackageName::DoesPackageExist(TEXT("/Game/Tropcial_Island_Biome/Meshes/Plants/SM_Plant_02")) && FPackageName::DoesPackageExist(TEXT("/Game/Abandonned_Brutalist/Meshes/Grass/SM_plant_ground"));
+			Check(!bPlantPack || (Star->GetPlantCount() >= 2000 && Star->GetOrchardCount() >= 30), FString::Printf(TEXT("blue lichen, violet fans and a white orchard grow there (%d plants, %d trees, plant packs %s)"),
+				Star->GetPlantCount(), Star->GetOrchardCount(), bPlantPack ? TEXT("in") : TEXT("missing")));
 			const FPWZoneAnchor* Hood = Mode->FindZoneAnchor(Mode->GetCurrentHood());
 			Check(Hood && Hood->Label == TEXT("The Landing"), FString::Printf(TEXT("the hero arrives in The Landing, on Xenolith (%s)"), Hood ? *Hood->Label : TEXT("none")));
 		}

@@ -225,6 +225,9 @@ public:
 	int32 GetGrowthCount() const { return Growths; }
 	int32 GetOutpostCount() const { return Outpost; }
 	int32 GetPoolCount() const { return Pools; }
+	/** Lichen and fans, and the orchard's trees. */
+	int32 GetPlantCount() const { return Plants; }
+	int32 GetOrchardCount() const { return Orchard; }
 
 private:
 	void Dress();
@@ -236,6 +239,8 @@ private:
 	int32 Growths = 0;
 	int32 Outpost = 0;
 	int32 Pools = 0;
+	int32 Plants = 0;
+	int32 Orchard = 0;
 };
 
 /** A stop on the line: stand at it and press E to travel to where it leads. */

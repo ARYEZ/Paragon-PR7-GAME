@@ -21,6 +21,9 @@
 #include "Engine/PostProcessVolume.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Engine/Texture.h"
 #include "Materials/MaterialInterface.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
 #include "NavigationSystem.h"
@@ -2115,6 +2118,7 @@ void APWZoneXenolith::Dress()
 		{ TEXT("The Silent Columns"), -16500.f, 5000.f, 8000.f },
 		{ TEXT("The Humming Field"), -16500.f, -11500.f, 6500.f },
 		{ TEXT("The Sunken Vault"), -17000.f, -21000.f, 5000.f },
+		{ TEXT("The White Orchard"), 12200.f, -17700.f, 4800.f },
 	};
 	auto NearCamp = [this](float X, float Y, float Within)
 	{
@@ -2386,6 +2390,121 @@ void APWZoneXenolith::Dress()
 		}
 	}
 
+	// 11. What grows (Codex's story of the place: blue lichen where the ground has stopped moving, fans of violet fungus
+	// by the hot places, and an orchard gone white). Plants from three other packs, tinted; none of it there without them.
+	{
+		auto Other = [](const TCHAR* Path) { return LoadObject<UStaticMesh>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet); };
+		// (These packs' leaves are their picture turned round the colour wheel, times a tint; the leaf's outline is a picture
+		// of its own. So a turn makes green blue or violet, and a blank picture under a pale tint makes a tree white.)
+		UTexture* Blank = LoadObject<UTexture>(nullptr, TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"));
+		auto Tinted = [this, &Many, Blank](UStaticMesh* Mesh, const FLinearColor& Tint, float Hue, int32 SeenFrom, bool bBlank = false) -> UHierarchicalInstancedStaticMeshComponent*
+		{
+			UHierarchicalInstancedStaticMeshComponent* Made = Many(Mesh, false);
+			if (!Made) { return nullptr; }
+			for (int32 Slot = 0; Slot < Mesh->GetStaticMaterials().Num(); ++Slot)
+			{
+				if (UMaterialInstanceDynamic* Coloured = UMaterialInstanceDynamic::Create(Mesh->GetMaterial(Slot), this))
+				{
+					Coloured->SetVectorParameterValue(TEXT("Base Color_1"), Tint);
+					if (bBlank && Blank) { Coloured->SetTextureParameterValue(TEXT("Color"), Blank); }
+					Coloured->SetScalarParameterValue(TEXT("Hue Color"), Hue);
+					Made->SetMaterial(Slot, Coloured);
+				}
+			}
+			Made->SetCullDistances(0, SeenFrom);
+			Made->SetCastShadow(false);
+			return Made;
+		};
+		float LichenHue = 0.28f, FanHue = 0.44f;
+		FParse::Value(FCommandLine::Get(), TEXT("PWLichenHue="), LichenHue);
+		FParse::Value(FCommandLine::Get(), TEXT("PWFanHue="), FanHue);
+		const FLinearColor Blue(0.9f, 1.1f, 1.7f), Violet(1.3f, 0.9f, 1.5f), Bleached(0.8f, 0.8f, 0.74f);
+		UStaticMesh* Lichen[] = { Other(TEXT("/Game/Abandonned_Brutalist/Meshes/Grass/SM_plant_ground.SM_plant_ground")), Other(TEXT("/Game/Tropcial_Island_Biome/Meshes/Plants/SM_Plant_03.SM_Plant_03")),
+			Other(TEXT("/Game/Tropcial_Island_Biome/Meshes/Grasss_02/SM_grass_Clamp.SM_grass_Clamp")), Other(TEXT("/Game/Abandonned_Brutalist/Meshes/Grass/SM_grass_01.SM_grass_01")) };
+		UStaticMesh* Fan[] = { Other(TEXT("/Game/Tropcial_Island_Biome/Meshes/Plants/SM_Plant_02.SM_Plant_02")), Other(TEXT("/Game/Tropcial_Island_Biome/Meshes/Plants/SM_Plant_05.SM_Plant_05")),
+			Other(TEXT("/Game/Tropcial_Island_Biome/Meshes/Plants/SM_Plant_01.SM_Plant_01")) };
+		UStaticMesh* Fruit[] = { Other(TEXT("/Game/Tropcial_Island_Biome/Meshes/Tree/SM_palm_tree_03.SM_palm_tree_03")), Other(TEXT("/Game/Tropcial_Island_Biome/Meshes/Tree/SM_palm_tree_01.SM_palm_tree_01")) };
+		UStaticMesh* Lily[] = { Other(TEXT("/Game/Sci_Fi_Grassland/Meshes/Water_lily/SM_water_lily_03.SM_water_lily_03")), Other(TEXT("/Game/Sci_Fi_Grassland/Meshes/Water_lily/SM_water_lily_04.SM_water_lily_04")) };
+		for (UStaticMesh* Mesh : Lichen) { Tinted(Mesh, Blue, LichenHue, 14000); }
+		for (UStaticMesh* Mesh : Fan) { Tinted(Mesh, Violet, FanHue, 18000); }
+		for (UStaticMesh* Mesh : Fruit) { Tinted(Mesh, Bleached, 0.f, 40000, true); }
+		auto Grow = [this, &Many, &Dune](UStaticMesh* Mesh, float X, float Y, float Size, float Yaw)
+		{
+			float Z = 0.f;
+			UHierarchicalInstancedStaticMeshComponent* Bed = Many(Mesh, false);
+			if (!Bed || !Dune(X, Y, Z)) { return 0; }
+			Bed->AddInstance(FTransform(FRotator(0.f, Yaw, 0.f), FVector(X, Y, Z - 4.f), FVector(Size)), true);
+			return 1;
+		};
+		// Lichen: drifts of it over the settled ground, thickest by the gate and round every neighbourhood's middle,
+		// and in a trail from the gate to each of them (the way to walk that will not give under you).
+		auto Drift = [&Grow, &Dice, &Lichen, this](float X, float Y, float Spread, int32 Count)
+		{
+			for (int32 i = 0; i < Count; ++i)
+			{
+				const float A = Dice.FRandRange(0.f, 2.f * PI), R = Spread * FMath::Sqrt(Dice.FRand());
+				Plants += Grow(Lichen[Dice.RandRange(0, 3)], X + R * FMath::Cos(A), Y + R * FMath::Sin(A), Dice.FRandRange(0.7f, 1.5f), Dice.FRandRange(0.f, 360.f));
+			}
+		};
+		if (Lichen[0] && Lichen[3])
+		{
+			Drift(float(Arrival.X), float(Arrival.Y), 3200.f, 220);
+			for (const FHood& Hood : Hoods)
+			{
+				Drift(Hood.X, Hood.Y, Hood.Radius * 0.6f, 150);
+				const FVector2D From(Arrival.X, Arrival.Y), To(Hood.X, Hood.Y);
+				const int32 Steps = FMath::CeilToInt32(FVector2D::Distance(From, To) / 700.f);
+				for (int32 Step = 1; Step < Steps; ++Step)
+				{
+					const FVector2D At = FMath::Lerp(From, To, float(Step) / Steps);
+					Drift(At.X, At.Y, 420.f, 7);
+				}
+			}
+			for (int32 i = 0; i < 90; ++i) { Drift(Dice.FRandRange(-24000.f, 24000.f), Dice.FRandRange(-24000.f, 24000.f), Dice.FRandRange(600.f, 1500.f), Dice.RandRange(14, 30)); }
+		}
+		// Fans: stands of them by the machines, the pools and the vault, and in clumps out on the dunes.
+		auto Stand = [&Grow, &Dice, &Fan, this](float X, float Y, float Spread, int32 Count)
+		{
+			for (int32 i = 0; i < Count; ++i)
+			{
+				const float A = Dice.FRandRange(0.f, 2.f * PI), R = Spread * FMath::Sqrt(Dice.FRand());
+				Plants += Grow(Fan[Dice.RandRange(0, 2)], X + R * FMath::Cos(A), Y + R * FMath::Sin(A), Dice.FRandRange(0.6f, 1.4f), Dice.FRandRange(0.f, 360.f));
+			}
+		};
+		if (Fan[0] && Fan[2])
+		{
+			for (const float* Coil : Coils) { Stand(Coil[0], Coil[1], 2600.f, 26); }
+			static const float Wet[][2] = { { 23200.f, -1700.f }, { 18300.f, 3300.f }, { 21200.f, 2300.f }, { 23300.f, 6000.f }, { 17700.f, -900.f }, { 20300.f, 5800.f }, { -17000.f, -21000.f }, { -14500.f, -20000.f } };
+			for (const float* Pool : Wet) { Stand(Pool[0], Pool[1], 2200.f, 22); }
+			for (int32 i = 0; i < 70; ++i) { Stand(Dice.FRandRange(-24000.f, 24000.f), Dice.FRandRange(-24000.f, 24000.f), Dice.FRandRange(300.f, 900.f), Dice.RandRange(4, 10)); }
+		}
+		// The white orchard: rows of pale trees on the open ground south-east of the megastructure, a place of its own.
+		if (Fruit[0] && Fruit[1])
+		{
+			for (int32 Row = 0; Row < 6; ++Row)
+			{
+				for (int32 i = 0; i < 9; ++i)
+				{
+					if (Dice.FRand() < 0.12f) { continue; }
+					Orchard += Grow(Fruit[(Row + i) % 2], 8600.f + i * 900.f + Dice.FRandRange(-60.f, 60.f), -15600.f - Row * 850.f + Dice.FRandRange(-60.f, 60.f), Dice.FRandRange(0.8f, 1.15f), Dice.FRandRange(0.f, 360.f));
+				}
+			}
+			if (Orchard > 0) { Drift(12200.f, -17700.f, 4200.f, 260); }
+		}
+		for (int32 i = 0; i < 60 && Lily[0] && Lily[1] && Pools > 0; ++i)
+		{
+			static const float Pond[][3] = { { 23200.f, -1700.f, 2000.f }, { 18300.f, 3300.f, 700.f }, { 21200.f, 2300.f, 900.f }, { 23300.f, 6000.f, 1100.f }, { 17700.f, -900.f, 600.f }, { 20300.f, 5800.f, 550.f } };
+			const float* On = Pond[i % 6];
+			float Z = 0.f;
+			const float X = On[0] + Dice.FRandRange(-On[2], On[2]), Y = On[1] + Dice.FRandRange(-On[2], On[2]);
+			if (UHierarchicalInstancedStaticMeshComponent* Pads = Many(Lily[i % 2], false))
+			{
+				if (Dune(On[0], On[1], Z)) { Pads->AddInstance(FTransform(FRotator(0.f, Dice.FRandRange(0.f, 360.f), 0.f), FVector(X, Y, Z + 7.f + 90.f * 1.6f), FVector(1.6f)), true); }
+			}
+		}
+		UE_LOG(LogParagonWorld, Display, TEXT("Zone Xenolith: %d plants of lichen and fan, %d orchard trees"), Plants, Orchard);
+	}
+
 	// The camps, each on ground villains can find their way about, with a lamp of the zone's own colour over it.
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Camps); ++i)
 	{
@@ -2416,7 +2535,7 @@ void APWZoneXenolith::Dress()
 	// Places to look at it from (no name, so no pin on the map): where, and which way.
 	static const float Views[][3] = { { 16500.f, -4000.f, 60.f }, { 17500.f, 2500.f, 30.f }, { 11500.f, 14000.f, 0.f }, { 17000.f, 12000.f, 90.f }, { 11000.f, 19600.f, 180.f }, { 0.f, 19600.f, 180.f },
 		{ -9500.f, 12500.f, -140.f }, { -16500.f, 5000.f, 45.f }, { -10500.f, -8000.f, -150.f }, { -16500.f, -8500.f, -90.f }, { -12000.f, -18500.f, -150.f }, { -17500.f, -20500.f, -140.f },
-		{ 21000.f, -12000.f, 170.f }, { -22000.f, 16000.f, -50.f }, { 14900.f, -8900.f, 20.f }, { 20600.f, -3600.f, 40.f }, { 21500.f, 4300.f, -110.f } };
+		{ 21000.f, -12000.f, 170.f }, { -22000.f, 16000.f, -50.f }, { 14900.f, -8900.f, 20.f }, { 20600.f, -3600.f, 40.f }, { 21500.f, 4300.f, -110.f }, { 7200.f, -14600.f, -30.f }, { 17000.f, -5200.f, 200.f } };
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Views); ++i)
 	{
 		float Z = 0.f;
