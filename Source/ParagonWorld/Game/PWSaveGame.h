@@ -58,4 +58,7 @@ public:
 	UPROPERTY() FName DoorAnchor;
 	UPROPERTY() FName DoorMission;
 	UPROPERTY() FVector DoorSpot = FVector::ZeroVector;
+
+	/** What the hero has decided in the written stories (the Infinite Archive: "XEN.IA.rescue" is "Hand"). A save from before has none. */
+	UPROPERTY() TMap<FName, FString> StoryFacts;
 };

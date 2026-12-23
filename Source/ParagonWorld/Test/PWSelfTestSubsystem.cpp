@@ -7,6 +7,7 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraActor.h"
 #include "Actors/PWEnergyFX.h"
+#include "Actors/PWArchive.h"
 #include "Actors/PWInterior.h"
 #include "Actors/PWMissionDoor.h"
 #include "Actors/PWPsychicFX.h"
@@ -535,6 +536,11 @@ void UPWSelfTestSubsystem::BuildSteps()
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWZoneLook")))
 	{
 		AddZoneLookSteps();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWArchiveProbe")))
+	{
+		AddArchiveSteps();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWZoneFly")))
@@ -8479,6 +8485,217 @@ void UPWSelfTestSubsystem::AddGateLookSteps()
 // The zone's film
 // ---------------------------------------------------------------------------
 
+void UPWSelfTestSubsystem::AddArchiveSteps()
+{
+	// Uses a thing of the story as a player would: stands at it and presses the use key.
+	auto Use = [this](const TCHAR* PropId) -> bool
+	{
+		APWGameMode* Mode = GM();
+		APWPlayerCharacter* H = Hero();
+		APWArchive* Story = Mode ? Mode->GetArchive() : nullptr;
+		if (!Story || !H) { return false; }
+		for (const FPWStoryProp& Prop : Story->GetProps())
+		{
+			if (Prop.Id == FName(PropId))
+			{
+				TeleportHero(Prop.Where + FVector(0.f, 0.f, 100.f));
+				const bool bOffered = Story->FindPropInRange(H) == &Prop;
+				H->OnInteractForTest();
+				return bOffered;
+			}
+		}
+		return false;
+	};
+	auto At = [this]() -> FString
+	{
+		const APWArchive* Story = GM() ? GM()->GetArchive() : nullptr;
+		return Story ? Story->GetNode().ToString() : FString(TEXT("no archive"));
+	};
+	auto Look = [this](const FVector& Local, float Yaw)
+	{
+		APWArchive* Story = GM() ? GM()->GetArchive() : nullptr;
+		APWPlayerCharacter* H = Hero();
+		if (!Story || !H) { return; }
+		TeleportHero(Story->GetRoomPoint(Local) + FVector(0.f, 0.f, 100.f));
+		if (AController* PC = H->GetController()) { PC->SetControlRotation(FRotator(-6.f, Yaw, 0.f)); }
+	};
+
+	Add(TEXT("Archive: to the quay"), 16.f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		APWPlayerCharacter* H = Hero();
+		Check(Mode && Mode->HasArchiveQuay(), TEXT("Xenolith has a quay by the gate where Evi waits with the empty bed"));
+		if (!Mode || !H) { return; }
+		Check(!Mode->GetArchive(), TEXT("nothing of the Archive is built until the hero asks to board"));
+		TeleportHero(Mode->GetArchiveQuay() + FVector(0.f, 0.f, 100.f));
+	});
+	Add(TEXT("Archive: quay seen"), 2.f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		APWPlayerCharacter* H = Hero();
+		Check(Mode && H && Mode->IsAtArchiveQuay(H), TEXT("standing on the quay, the hero is offered the ride up"));
+		Shot(TEXT("A_0_quay"));
+		if (H) { H->OnInteractForTest(); }
+	});
+	Add(TEXT("Archive: boarding"), 3.f, [this, At]()
+	{
+		const APWArchive* Story = GM() ? GM()->GetArchive() : nullptr;
+		FString Who, Words;
+		Check(Story && Story->IsBoarding() && At() == TEXT("IA101"), FString::Printf(TEXT("the use key starts the boarding and the story at its first node (%s)"), *At()));
+		const bool bSpoken = Story && Story->GetCaption(Who, Words);
+		Check(bSpoken && Who == TEXT("Evi"), FString::Printf(TEXT("Evi speaks first, in words on the screen (%s: %s)"), *Who, *Words));
+		Shot(TEXT("A_0_evi"));
+	});
+	Add(TEXT("Archive: aboard"), 26.f, [this, At]()
+	{
+		const APWGameMode* Mode = GM();
+		const APWArchive* Story = Mode ? Mode->GetArchive() : nullptr;
+		const APWPlayerCharacter* H = Hero();
+		Check(Story && Story->IsReady() && Story->IsHeroInside() && H && Story->Contains(H->GetActorLocation()), TEXT("the hero is taken aboard once the rooms are ready and Evi has spoken"));
+		Check(At() == TEXT("IA102"), FString::Printf(TEXT("arriving starts the cradle rescue (%s)"), *At()));
+		Check(Story && Story->GetNumPeople() >= 4 && Story->GetNumLamps() == 24 && Story->GetProps().Num() >= 18,
+			FString::Printf(TEXT("customs and the gallery bend are built: %d people, %d windows in the rain case, %d things to use"), Story ? Story->GetNumPeople() : 0, Story ? Story->GetNumLamps() : 0, Story ? Story->GetProps().Num() : 0));
+		Check(Story && Story->GetNumReachable() >= 20, FString::Printf(TEXT("its floor can be walked (%d spots found from the way in)"), Story ? Story->GetNumReachable() : 0));
+		Note(FString::Printf(TEXT("ARCHIVE frame rate at the way in %.0f"), 1.f / FMath::Max(0.001f, GetWorld()->GetDeltaSeconds())));
+		Shot(TEXT("A_1_customs"));
+	});
+	Add(TEXT("Archive: catch the rail"), 3.f, [this, Use, At]()
+	{
+		const bool bOffered = Use(TEXT("Rail"));
+		const APWArchive* Story = GM()->GetArchive();
+		Check(bOffered && At() == TEXT("IA104") && Story && Story->GetFact(TEXT("XEN.IA.rescue")) == TEXT("Hand"), FString::Printf(TEXT("catching the white rail saves Bo by hand (%s, rescue %s)"), *At(), Story ? *Story->GetFact(TEXT("XEN.IA.rescue")) : TEXT("?")));
+	});
+	Add(TEXT("Archive: rail picture"), 1.5f, [this]() { Shot(TEXT("A_2_rail")); });
+	Add(TEXT("Archive: strap"), 1.f, [this, Use, At]()
+	{
+		Use(TEXT("Strap"));
+		const APWArchive* Story = GM()->GetArchive();
+		const APWPlayerState* PS = Hero() ? Hero()->GetPlayerState<APWPlayerState>() : nullptr;
+		const FString* Saved = PS ? PS->GetStoryFacts().Find(TEXT("XEN.IA.rescue")) : nullptr;
+		Check(At() == TEXT("IA106") && Story && Story->GetCommits() == 1 && Saved && *Saved == TEXT("Hand"), FString::Printf(TEXT("the first checkpoint puts the rescue in the saved hero (%s, %d commits)"), *At(), Story ? Story->GetCommits() : 0));
+	});
+	Add(TEXT("Archive: case"), 1.f, [this, Use, At]()
+	{
+		Use(TEXT("Case"));
+		Check(At() == TEXT("IA107"), FString::Printf(TEXT("the case goes to Iri, who offers two ways through (%s)"), *At()));
+		const APWArchive* Story = GM()->GetArchive();
+		Check(Story && !Story->GetCrew(), TEXT("nobody is hostile before the hero chooses"));
+	});
+	Add(TEXT("Archive: bench"), 1.5f, [this, Use, At]()
+	{
+		const bool bOffered = Use(TEXT("Bench"));
+		const APWArchive* Story = GM()->GetArchive();
+		Check(bOffered && At() == TEXT("IA108") && Story && Story->GetFact(TEXT("XEN.IA.entry")) == TEXT("Bench"), FString::Printf(TEXT("choosing the bench starts its defence (%s)"), *At()));
+	});
+	Add(TEXT("Archive: patrol"), 4.f, [this, Look]()
+	{
+		const APWArchive* Story = GM()->GetArchive();
+		Check(Story && Story->GetCrew() && Story->GetCrew()->GetMembers().Num() > 0, FString::Printf(TEXT("a patrol comes for the bench (%d of them)"), Story && Story->GetCrew() ? Story->GetCrew()->GetMembers().Num() : 0));
+		Look(FVector(6900.f, 2100.f, 0.f), 215.f);
+	});
+	Add(TEXT("Archive: patrol picture"), 1.5f, [this]() { Shot(TEXT("A_3_bench")); });
+	Add(TEXT("Archive: hinges"), 1.f, [this, Use, At]()
+	{
+		Use(TEXT("HingeLeft"));
+		Check(At() == TEXT("IA108"), TEXT("one hinge is not enough"));
+		Use(TEXT("HingeRight"));
+		Check(At() == TEXT("IA110"), FString::Printf(TEXT("both hinges locked: the patrol stands down without a blow, and the Keeper comes (%s)"), *At()));
+	});
+	Add(TEXT("Archive: keeper"), 4.f, [this, Look]()
+	{
+		const APWArchive* Story = GM()->GetArchive();
+		const APWEnemyCharacter* Boss = Story && Story->GetCrew() ? Story->GetCrew()->GetBoss() : nullptr;
+		Check(Boss != nullptr, TEXT("the Keeper of Measures is on the pit rim with its crew"));
+		Look(FVector(5300.f, -600.f, 0.f), 215.f);
+	});
+	Add(TEXT("Archive: keeper picture"), 1.5f, [this]() { Shot(TEXT("A_4_keeper")); });
+	Add(TEXT("Archive: pans"), 1.f, [this, Use, At]()
+	{
+		Use(TEXT("PanOne"));
+		Use(TEXT("PanTwo"));
+		const APWArchive* Story = GM()->GetArchive();
+		Check(At() == TEXT("IA111") && Story && Story->GetCommits() == 2, FString::Printf(TEXT("both pans braced stops the Keeper; the pass is stamped and saved (%s)"), *At()));
+	});
+	Add(TEXT("Archive: through the collar"), 2.f, [this, Look, At]()
+	{
+		Look(FVector(10100.f, 0.f, 0.f), 60.f);
+	});
+	Add(TEXT("Archive: the bend"), 2.f, [this, Look, At]()
+	{
+		Check(At() == TEXT("IA201"), FString::Printf(TEXT("walking through the open collar starts the gallery (%s)"), *At()));
+		Shot(TEXT("A_5_elbow"));
+		Look(FVector(12300.f, -900.f, 0.f), -50.f);
+	});
+	Add(TEXT("Archive: the rain case"), 2.5f, [this, At]()
+	{
+		const APWArchive* Story = GM()->GetArchive();
+		Check(At() == TEXT("IA202"), FString::Printf(TEXT("reaching the rail starts the watching (%s)"), *At()));
+		// Half way through the sweep, with nothing covered: the first twelve are out, bar the chair's window.
+		Check(Story && Story->GetCovered() < 0 && Story->GetReply(15.5f * 0.3f) == TEXT("000000000000010111111111"), FString::Printf(TEXT("the windows go out in order, and the chair's window never does (%s)"), Story ? *Story->GetReply(15.5f * 0.3f) : TEXT("")));
+		Shot(TEXT("A_6_rain"));
+	});
+	Add(TEXT("Archive: cover a lamp"), 1.f, [this, Use, At]()
+	{
+		const bool bOffered = Use(TEXT("Shutter2"));
+		const APWArchive* Story = GM()->GetArchive();
+		const FString Reply = Story ? Story->GetReply(12.5f * 0.3f) : FString();
+		Check(bOffered && At() == TEXT("IA203") && Story && Story->GetCovered() == 11 && Reply == TEXT("000000000001111111111111"),
+			FString::Printf(TEXT("covering the middle lamp changes the answer: its window is skipped (%s, covered %d)"), *Reply, Story ? Story->GetCovered() : -2));
+		Check(Story && Story->GetReply(14.5f * 0.3f).Mid(12, 1) == TEXT("1") && Story->GetReply(15.5f * 0.3f).Mid(12, 1) == TEXT("0"), TEXT("and the window after it is put out twice"));
+		Use(TEXT("Shutter1"));
+		Check(Story && Story->GetCovered() == 9 && Story->GetReply(12.5f * 0.3f) != Reply, TEXT("covering a different lamp gets a different answer"));
+	});
+	Add(TEXT("Archive: the household answers"), 22.f, [this, At]()
+	{
+		const APWArchive* Story = GM()->GetArchive();
+		const APWPlayerState* PS = Hero() ? Hero()->GetPlayerState<APWPlayerState>() : nullptr;
+		const FString* Saved = PS ? PS->GetStoryFacts().Find(TEXT("XEN.IA.node")) : nullptr;
+		Check((At() == TEXT("IA205") || At() == TEXT("IAEND")) && Story && Story->GetCommits() == 3 && Saved && *Saved == TEXT("IA205"), FString::Printf(TEXT("Peli answers, and the proof is saved as checkpoint CP2A (%s)"), *At()));
+		Shot(TEXT("A_7_reply"));
+	});
+	Add(TEXT("Archive: lift out"), 1.f, [this, Use]()
+	{
+		const bool bOffered = Use(TEXT("LiftGallery"));
+		const APWGameMode* Mode = GM();
+		const APWPlayerCharacter* H = Hero();
+		Check(bOffered && Mode && H && Mode->GetArchive() && !Mode->GetArchive()->IsHeroInside() && FVector::Dist2D(H->GetActorLocation(), Mode->GetArchiveQuay()) < 300.f, TEXT("the freight lift puts the hero back on the quay"));
+	});
+	Add(TEXT("Archive: come back as a saved hero"), 2.f, [this]()
+	{
+		// As if the game had been closed: the rooms are gone, and only the save knows where the story stood.
+		APWGameMode* Mode = GM();
+		APWPlayerCharacter* H = Hero();
+		if (!Mode || !H) { return; }
+		Mode->CloseInterior();
+		Check(!Mode->GetArchive(), TEXT("the Archive can be thrown away between visits"));
+		TeleportHero(Mode->GetArchiveQuay() + FVector(0.f, 0.f, 100.f));
+		H->OnInteractForTest();
+	});
+	Add(TEXT("Archive: resumed"), 12.f, [this, At]()
+	{
+		const APWArchive* Story = GM() ? GM()->GetArchive() : nullptr;
+		Check(Story && Story->IsHeroInside() && At() != TEXT("IA101") && Story->GetFact(TEXT("XEN.IA.rescue")) == TEXT("Hand") && Story->GetFact(TEXT("XEN.IA.entry")) == TEXT("Bench"),
+			FString::Printf(TEXT("a hero who comes back is taken straight in at the last checkpoint with their choices kept (%s)"), *At()));
+	});
+	Add(TEXT("Archive: the other choices"), 1.f, [this, At]()
+	{
+		APWArchive* Story = GM() ? GM()->GetArchive() : nullptr;
+		if (!Story) { return; }
+		Story->GoTo(TEXT("IA102"));
+		Story->Fire(TEXT("late"));
+		Check(At() == TEXT("IA105") && Story->GetFact(TEXT("XEN.IA.rescue")) == TEXT("Cut"), FString::Printf(TEXT("a hero who only watches: Evi cuts the strap, and Bo still lives (%s)"), *At()));
+		Story->Fire(TEXT("use:Winch"));
+		Story->Fire(TEXT("use:Case"));
+		Story->Fire(TEXT("use:Register"));
+		Check(At() == TEXT("IA109") && Story->GetFact(TEXT("XEN.IA.entry")) == TEXT("Register") && !Story->GetCrew(), FString::Printf(TEXT("the register way has no fight at the bench (%s)"), *At()));
+		Story->Fire(TEXT("use:Manifest"));
+		Check(At() == TEXT("IA110"), FString::Printf(TEXT("and leads to the Keeper all the same (%s)"), *At()));
+		Story->GoTo(TEXT("IA202"));
+		Story->Fire(TEXT("use:Compare"));
+		Check(At() == TEXT("IA204") && Story->GetFact(TEXT("XEN.IA.response")) == TEXT("Guided") && Story->GetCovered() >= 0, FString::Printf(TEXT("Iri can show the two patterns instead (%s)"), *At()));
+	});
+}
+
 void UPWSelfTestSubsystem::AddZoneFlySteps()
 {
 	Add(TEXT("Zone film: start"), 30.f, [this]()
@@ -9451,6 +9668,7 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			const FPWZoneDef* Star = UPWZoneSubsystem::Find(FName(TEXT("Xenolith")));
 			Check(Star && Star->RequiredPacks.Num() == 1 && Mode->FindZoneAnchor(FName(TEXT("PlatformStar"))) && Star->MinLevel == 13 && Star->MaxLevel == 17 && UPWZoneSubsystem::ArtFileFor(Star->ZoneId),
 				TEXT("Xenolith, the alien world, is on the line from its own platform with its own picture"));
+			Check(APWArchive::GetNumNodes() >= 16 && APWArchive::GetNumLines() >= 40, FString::Printf(TEXT("the Infinite Archive's script is in: %d nodes, %d spoken lines"), APWArchive::GetNumNodes(), APWArchive::GetNumLines()));
 			// The First Nation's canyon: its own platform, and every camp in it theirs.
 			const FPWZoneDef* Canyon = UPWZoneSubsystem::Find(FName(TEXT("Canyon")));
 			int32 NationCamps = 0;

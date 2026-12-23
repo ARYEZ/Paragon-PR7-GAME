@@ -591,6 +591,7 @@ UPWSaveGame* APWPlayerState::MakeSnapshot() const
 	Save->XPDebt = XPDebt;
 	Save->PatrolXP = PatrolXP;
 	Save->Journal = Journal;
+	Save->StoryFacts = StoryFacts;
 	Save->StoryArcParts = StoryArcParts;
 	Save->RiftArcParts = RiftArcParts;
 	Save->LastPlayedUnix = FDateTime::UtcNow().ToUnixTimestamp();
@@ -702,6 +703,7 @@ bool APWPlayerState::LoadProgress()
 	RobberiesFoiled = FMath::Max(0, Save->RobberiesFoiled);
 	PatrolXP = FMath::Max(0, Save->PatrolXP);
 	Journal = Save->Journal;
+	StoryFacts = Save->StoryFacts;
 	StoryArcParts = FMath::Max(0, Save->StoryArcParts);
 	RiftArcParts = FMath::Max(0, Save->RiftArcParts);
 	if (Journal.Num() > MaxJournal)

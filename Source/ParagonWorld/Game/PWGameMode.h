@@ -153,6 +153,16 @@ public:
 	/** Through the door. False while the inside is not ready. */
 	bool EnterInterior(APWPlayerCharacter* Player);
 	bool LeaveInterior(APWPlayerCharacter* Player);
+
+	// --- The Infinite Archive: Xenolith's story inside the Survey lander, boarded from the quay by the gate ---
+	class APWArchive* GetArchive() const;
+	/** Builds its rooms far below (if they are not there already). */
+	class APWArchive* OpenArchive();
+	bool HasArchiveQuay() const { return bArchiveQuay; }
+	FVector GetArchiveQuay() const { return ArchiveQuay; }
+	bool IsAtArchiveQuay(const AActor* Who) const;
+	void ArchiveEnter(APWPlayerCharacter* Player);
+	void ArchiveLeave(APWPlayerCharacter* Player);
 	const TArray<TWeakObjectPtr<APWEnemySpawnGroup>>& GetInteriorGroups() const { return InteriorGroups; }
 	APWContactNPC* GetBreachContact() const { return BreachContact.Get(); }
 	int32 GetDoorJobsDone() const { return DoorJobsDone; }
@@ -327,6 +337,9 @@ protected:
 	FString InsideHostageName;
 	TWeakObjectPtr<APWMissionDoor> StreetDoor;
 	TWeakObjectPtr<APWMissionDoor> ExitDoor;
+	FVector ArchiveQuay = FVector::ZeroVector;
+	bool bArchiveQuay = false;
+	TWeakObjectPtr<AActor> QuayHand;
 	TArray<TWeakObjectPtr<APWEnemySpawnGroup>> InteriorGroups;
 	TWeakObjectPtr<APWContactNPC> BreachContact;
 	FTimerHandle DoorTimer;

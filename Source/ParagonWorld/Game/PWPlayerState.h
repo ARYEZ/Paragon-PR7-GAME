@@ -119,6 +119,9 @@ public:
 	/** Mission journal: one line per completed job, newest last. Keeps the most recent MaxJournal. */
 	static const int32 MaxJournal = 14;
 	const TArray<FString>& GetJournal() const { return Journal; }
+	/** Choices made in the written stories, as they stood at the last checkpoint. */
+	const TMap<FName, FString>& GetStoryFacts() const { return StoryFacts; }
+	void SetStoryFacts(const TMap<FName, FString>& InFacts) { StoryFacts = InFacts; }
 	void AddJournalEntry(const FString& Line);
 	/** Adds to the pool, which never holds more than one level's worth. */
 	void AddPatrolXP(int32 Amount);
@@ -315,6 +318,7 @@ protected:
 	int32 XPDebt = 0;
 	int32 PatrolXP = 0;
 	TArray<FString> Journal;
+	TMap<FName, FString> StoryFacts;
 	int32 StoryArcParts = 0;
 	int32 RiftArcParts = 0;
 	int32 PatrolGainedOnLoad = 0;

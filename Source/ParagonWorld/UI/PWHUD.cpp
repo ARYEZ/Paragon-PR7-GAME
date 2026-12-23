@@ -1,4 +1,6 @@
 #include "UI/PWHUD.h"
+#include "Actors/PWArchive.h"
+#include "Actors/PWCityLife.h"
 #include "Actors/PWZoneBuilder.h"
 #include "Actors/PWHostage.h"
 #include "GAS/PWPlayerPowers.h"
@@ -202,6 +204,7 @@ void APWHUD::DrawHUD()
 		if (!bScreen) { DrawCombatLog(); }
 		DrawRadar(Hero, GM);
 		DrawInteractPrompt(Hero, GM);
+		if (GM) { DrawStory(Hero, GM); }
 	}
 	if (GM)
 	{
@@ -1193,6 +1196,69 @@ void APWHUD::DrawPowerChoice(const APWPlayerState* PS)
 			}
 		}
 		RowY += RowH;
+	}
+}
+
+void APWHUD::DrawStory(const APWPlayerCharacter* Hero, const APWGameMode* GM)
+{
+	const APWArchive* Story = GM->GetArchive();
+	const bool bInside = Story && Story->IsHeroInside();
+	const float CX = Canvas->ClipX * 0.5f;
+	if (GM->HasArchiveQuay() && !bInside)
+	{
+		const FVector Screen = Project(GM->GetArchiveQuay() + FVector(0.f, 0.f, 240.f), true);
+		if (Screen.Z > 0.f && FVector::DistSquared(GM->GetArchiveQuay(), Hero->GetActorLocation()) < FMath::Square(12000.f))
+		{
+			DrawTextCentered(TEXT("Evi"), Screen.X, Screen.Y - 18.f, PR7Orange, 1.f, SmallFont());
+			DrawTextCentered(TEXT("(the Survey lander)"), Screen.X, Screen.Y - 4.f, PR7Orange, 1.f, SmallFont());
+		}
+		if (GM->IsAtArchiveQuay(Hero) && !(Story && Story->IsBoarding()))
+		{
+			DrawPrompt(TEXT("[E] Ride up with Evi and the empty bed"), CX, Canvas->ClipY * 0.62f, PR7Orange);
+		}
+	}
+	if (!Story || !(bInside || Story->IsBoarding()))
+	{
+		return;
+	}
+	if (bInside)
+	{
+		// A name over everyone who has one.
+		for (const TPair<FString, TWeakObjectPtr<APWPedestrian>>& Person : Story->GetNamed())
+		{
+			if (!Person.Value.IsValid() || FVector::DistSquared(Person.Value->GetActorLocation(), Hero->GetActorLocation()) > FMath::Square(4500.f)) { continue; }
+			const FVector Screen = Project(Person.Value->GetActorLocation() + FVector(0.f, 0.f, 120.f), true);
+			if (Screen.Z > 0.f) { DrawTextCentered(Person.Key.TrimEnd(), Screen.X, Screen.Y - 10.f, FLinearColor(0.5f, 0.85f, 1.f), 1.f, SmallFont()); }
+		}
+		if (const FPWStoryProp* Prop = Story->FindPropInRange(Hero))
+		{
+			DrawPrompt(Prop->Prompt, CX, Canvas->ClipY * 0.62f, PR7Orange);
+		}
+		// What there is to do, under the top edge.
+		float GoalW = 0.f, GoalH = 0.f;
+		GetTextSize(Story->GetGoal(), GoalW, GoalH, EPWFace::Medium);
+		DrawRounded(CX - GoalW * 0.5f - 16.f, 84.f, GoalW + 32.f, GoalH + 12.f, PR7Screen(0.7f));
+		DrawTextCentered(Story->GetGoal(), CX, 90.f, PR7Pearl, 1.f, EPWFace::Medium);
+	}
+	FString Who, Words;
+	if (Story->GetCaption(Who, Words))
+	{
+		// Spoken words along the bottom. The hero keeps the controls.
+		const EPWFace Face = LargeFont();
+		float CharW = 0.f, CharH = 0.f;
+		GetTextSize(TEXT("Wg"), CharW, CharH, Face);
+		const float Step = CharH + 6.f;
+		const float W = FMath::Min(760.f, Canvas->ClipX - 80.f), X = (Canvas->ClipX - W) * 0.5f;
+		TArray<FString> Rows;
+		WrapText(Words, Face, W - 48.f, Rows);
+		const float H = 20.f + (Rows.Num() + 1) * Step, Y = Canvas->ClipY * 0.74f - H;
+		DrawRounded(X, Y, W, H, PR7Screen(0.82f));
+		DrawRect(PR7Orange, X, Y + 8.f, 4.f, H - 16.f);
+		DrawText(Who, PR7Orange, X + 24.f, Y + 8.f, EPWFace::Title);
+		for (int32 i = 0; i < Rows.Num(); ++i)
+		{
+			DrawText(Rows[i], PR7Pearl, X + 24.f, Y + 10.f + (i + 1) * Step, Face);
+		}
 	}
 }
 

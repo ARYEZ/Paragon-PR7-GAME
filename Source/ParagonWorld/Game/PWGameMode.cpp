@@ -3,6 +3,7 @@
 #include "Core/PWFeel.h"
 #include "Actors/PWCityLife.h"
 #include "Actors/PWCityLook.h"
+#include "Actors/PWArchive.h"
 #include "Actors/PWInterior.h"
 #include "Actors/PWMissionDoor.h"
 #include "Actors/PWZoneBuilder.h"
@@ -308,6 +309,70 @@ void APWGameMode::CloseInterior()
 bool APWGameMode::IsHeroInside() const
 {
 	return Interior && Interior->IsHeroInside();
+}
+
+APWArchive* APWGameMode::GetArchive() const
+{
+	return Cast<APWArchive>(Interior);
+}
+
+APWArchive* APWGameMode::OpenArchive()
+{
+	if (APWArchive* Open = GetArchive())
+	{
+		return Open;
+	}
+	CloseInterior();
+	bInteriorPopulated = false;
+	FPWInteriorSettings Def;
+	Def.Name = TEXT("the Infinite Archive");
+	Def.FillLight = 0.35f;
+	Interior = GetWorld()->SpawnActor<APWArchive>(APWArchive::StaticClass(), FTransform(FVector(InteriorSlot.X, InteriorSlot.Y, -APWInterior::Depth)));
+	if (Interior)
+	{
+		Interior->Open(Def);
+	}
+	return GetArchive();
+}
+
+bool APWGameMode::IsAtArchiveQuay(const AActor* Who) const
+{
+	return bArchiveQuay && Who && FVector::DistSquared2D(Who->GetActorLocation(), ArchiveQuay) < FMath::Square(450.f) && FMath::Abs(Who->GetActorLocation().Z - ArchiveQuay.Z) < 500.f;
+}
+
+void APWGameMode::ArchiveEnter(APWPlayerCharacter* Player)
+{
+	APWArchive* Story = GetArchive();
+	if (!Player || !Story)
+	{
+		return;
+	}
+	// The quay is the way back out, also for a hero who stops playing while aboard.
+	if (UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(this))
+	{
+		Zones->RememberDoor(FName(*Story->GetPlaceName()), ArchiveQuay);
+		if (const APWPlayerState* PS = Player->GetPlayerState<APWPlayerState>()) { PS->SaveProgress(); }
+	}
+	MoveHero(Player, Story->GetEntry(), Story->GetEntryRotation());
+	Story->SetHeroInside(true);
+	APWHUD::ShowPlaceCard(this, TEXT("The Infinite Archive"), TEXT("Customs, aboard the Survey lander"));
+}
+
+void APWGameMode::ArchiveLeave(APWPlayerCharacter* Player)
+{
+	APWArchive* Story = GetArchive();
+	if (!Player || !Story)
+	{
+		return;
+	}
+	Story->SetHeroInside(false);
+	MoveHero(Player, ArchiveQuay, FRotator::ZeroRotator);
+	if (UPWZoneSubsystem* Zones = UPWZoneSubsystem::Get(this))
+	{
+		Zones->ForgetDoor();
+		if (const APWPlayerState* PS = Player->GetPlayerState<APWPlayerState>()) { PS->SaveProgress(); }
+	}
+	ShowMessage(TEXT("Back on the quay. Evi will take you up again whenever you like."), FLinearColor(1.f, 0.85f, 0.2f), 5.f);
 }
 
 APWMissionDoor* APWGameMode::FindDoorInRange(const AActor* Player) const
@@ -1506,6 +1571,25 @@ void APWGameMode::HoldMessages(float Seconds, const FString& Except)
 
 void APWGameMode::TryInteract(APWPlayerCharacter* Player)
 {
+	if (APWArchive* Story = GetArchive())
+	{
+		if (Story->TryInteract(Player))
+		{
+			return;
+		}
+	}
+	if (IsAtArchiveQuay(Player) && !(Interior && Interior->IsHeroInside()))
+	{
+		if (Interior && !GetArchive())
+		{
+			ShowMessage(TEXT("Evi: \"Finish what you have behind that door first. The bed will wait.\""), FLinearColor(1.f, 0.7f, 0.4f), 5.f);
+		}
+		else if (APWArchive* Story = OpenArchive())
+		{
+			Story->Board(Player, ArchiveQuay);
+		}
+		return;
+	}
 	if (MissionState == EPWMissionState::Active && IsObjectMission())
 	{
 		if (APWMissionObject* Object = FindObjectInRange(Player))
@@ -3619,6 +3703,30 @@ void APWGameMode::SpawnZoneGangs()
 				Contact->PlaceholderColor = bBreach ? FLinearColor(0.35f, 0.5f, 0.95f) : FLinearColor(1.f, 0.48f, 0.1f);
 				Contact->FinishSpawning(At);
 				(bBreach ? BreachContact : ZoneContact) = Contact;
+			}
+		}
+	}
+	// Xenolith: the quay by the gate where Evi waits with the empty bed (the way aboard the Infinite Archive).
+	bArchiveQuay = false;
+	if (const FPWZoneAnchor* Gate = ZoneId == FName(TEXT("Xenolith")) ? FindZoneAnchor(FName(TEXT("A01"))) : nullptr)
+	{
+		// (South of the gate, as far as the ground allows from the camps on either side.)
+		ArchiveQuay = Gate->Location + FVector(200.f, -1900.f, 0.f);
+		FHitResult Ground;
+		if (GetWorld()->LineTraceSingleByChannel(Ground, ArchiveQuay + FVector(0.f, 0.f, 1500.f), ArchiveQuay - FVector(0.f, 0.f, 1500.f), ECC_Visibility))
+		{
+			ArchiveQuay.Z = Ground.ImpactPoint.Z;
+		}
+		bArchiveQuay = true;
+		const TArray<FPWCostume>& Looks = UPWAssetSettings::Get()->CityLife.People;
+		if (!QuayHand.IsValid() && Looks.Num() > 0 && Looks[1 % Looks.Num()].Mesh.LoadSynchronous())
+		{
+			FActorSpawnParameters Params;
+			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			if (APWPedestrian* Evi = GetWorld()->SpawnActor<APWPedestrian>(APWPedestrian::StaticClass(), FTransform(FRotator(0.f, 135.f, 0.f), ArchiveQuay + FVector(160.f, -160.f, 88.f)), Params))
+			{
+				Evi->Setup(Looks[1 % Looks.Num()], 1.f);
+				QuayHand = Evi;
 			}
 		}
 	}

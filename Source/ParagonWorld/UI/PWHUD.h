@@ -113,6 +113,8 @@ protected:
 	void DrawBurst(float CenterX, float CenterY, float Radius, float Alpha, int32 Seed);
 	void DrawTriangle(const FVector2D& A, const FVector2D& B, const FVector2D& C, const FLinearColor& Color);
 	void DrawInteractPrompt(const APWPlayerCharacter* Hero, const APWGameMode* GM);
+	/** The Infinite Archive: who is speaking, what to do, what can be used. */
+	void DrawStory(const APWPlayerCharacter* Hero, const APWGameMode* GM);
 
 	void DrawBar(float X, float Y, float W, float H, float Fraction, const FLinearColor& Fill, const FString& Label, const FString& Value = FString(), float Ghost = 0.f);
 	void DrawTextCentered(const FString& Text, float CenterX, float Y, const FLinearColor& Color, float Scale = 1.f, EPWFace Font = EPWFace::Medium);

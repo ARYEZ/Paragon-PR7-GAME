@@ -45,6 +45,8 @@ private:
 	void AddGateLookSteps();
 	/** A film of the zone (-PWZoneFly): a camera flown through its viewpoints, one picture a frame, no checks. */
 	void AddZoneFlySteps();
+	/** -PWArchiveProbe: boards the Infinite Archive from Xenolith's quay and plays its arrival block through. */
+	void AddArchiveSteps();
 	void FlyTick();
 	bool bFlying = false;
 	int32 FlyFrame = 0;

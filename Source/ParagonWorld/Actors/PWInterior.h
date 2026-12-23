@@ -115,7 +115,8 @@ public:
 
 protected:
 	void OnMapIn();
-	void BuildBare();
+	/** (The Archive builds its own rooms here instead.) */
+	virtual void BuildBare();
 	UStaticMeshComponent* AddBlock(const FVector& Centre, const FVector& Size, const FLinearColor& Color);
 	void FindFloor();
 	/** Path length on foot, or -1. */
