@@ -82,6 +82,8 @@ struct FPWZoneDef
 	bool bSafe = false;
 	/** How strongly the gate to the junction glows here: under 1 in a dark place, where its full light is a white glare. */
 	float GateGlow = 1.f;
+	/** The colour of that gate's light. The junction's ring for this zone shines in the same colour. */
+	FLinearColor GateLight = FLinearColor(1.f, 0.78f, 0.42f);
 	/** A pack's level toned down for our game, each 1 to leave it alone: how bright its sky stays, how bright its haze,
 	    and how strong its colours. */
 	float SkyDim = 1.f;

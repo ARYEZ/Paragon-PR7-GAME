@@ -217,9 +217,16 @@ public:
 	void SetBare();
 	/**
 	 * For a stop that leads to the junction: a ring of the junction's stone with the portal's light in it, behind a
-	 * round dais under beams of light, with a wall of rising light and mist about it. False (and the plain post stays) when the sun temple kit is not installed.
+	 * round dais under beams of light, with a wall of rising light and mist about it. A zone with a gate of its own
+	 * (Tools/make_gates_blender.py) has that instead: its own pad and a crown floating over it, in its own materials and
+	 * colour. False (and the plain post stays) with neither that nor the sun temple kit.
 	 */
-	bool SetGate(bool bGrand, bool bCentred, float Glow = 1.f);
+	bool SetGate(bool bGrand, bool bCentred, const FPWZoneDef* Here = nullptr);
+	/** True when a zone has a gate of its own and its models are in the project. */
+	static bool HasOwnGate(FName Zone);
+	/** True when this gate is the zone's own, not the temple's ring; and in what colour a gate shines. */
+	bool IsOwnGate() const { return bOwnGate; }
+	FLinearColor GetGateLight() const { return GateLight; }
 	float GetGateGlow() const { return GateGlow; }
 	/** How high the top of a centred dais stands over the stop, and how wide the dais of this stop is. */
 	static constexpr float CentredDaisTop = 40.f;
@@ -235,6 +242,9 @@ public:
 	FString GetDestinationName() const;
 
 private:
+	/** Puts up a zone's own gate: its pad, the turning crown over it, the portal (High over the pad) and its light. */
+	void OwnGate(const FPWZoneDef& Here, const FVector& Dais, float DaisTop, float High);
+
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> Post;
 	UPROPERTY()
@@ -245,6 +255,8 @@ private:
 	FName ToAnchor;
 	bool bGate = false;
 	bool bGrandGate = false;
+	bool bOwnGate = false;
+	FLinearColor GateLight = FLinearColor(1.f, 0.78f, 0.42f);
 	int32 MistCount = 0;
 	float GateGlow = 1.f;
 	float DaisRadius = 150.f;

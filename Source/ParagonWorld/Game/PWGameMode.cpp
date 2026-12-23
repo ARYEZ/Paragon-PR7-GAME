@@ -3395,6 +3395,7 @@ void APWGameMode::PlaceZoneGates()
 	// Out in the zones the way back to the junction is a gate of the junction's own stone, when that kit is installed:
 	// a hero arrives standing on its dais, as if stepping out of the ring behind them.
 	if (ZoneBuilder.IsValid() && ZoneBuilder->GetPortalCount() > 0) { return; }
+	const FPWZoneDef* Here = UPWZoneSubsystem::Find(ZoneId);
 	for (const TWeakObjectPtr<APWTransitStop>& Held : TransitStops)
 	{
 		APWTransitStop* Stop = Held.Get();
@@ -3402,7 +3403,7 @@ void APWGameMode::PlaceZoneGates()
 		const FPWZoneAnchor* Spot = FindZoneAnchor(Stop->GetAnchorId());
 		if (!Spot)
 		{
-			Stop->SetGate(false, false);
+			Stop->SetGate(false, false, Here);
 			continue;
 		}
 		// The arrival spot is open ground for certain, so the pad goes there, and the ring hangs over it: the great one
@@ -3418,8 +3419,7 @@ void APWGameMode::PlaceZoneGates()
 		FVector Feet = Spot->Location;
 		FindSolidGround(Spot->Location, Feet);
 		Stop->SetActorLocationAndRotation(Feet, FRotator(0.f, BestYaw - 90.f, 0.f));
-		const FPWZoneDef* Here = UPWZoneSubsystem::Find(ZoneId);
-		if (Stop->SetGate(bGrand, true, Here ? Here->GateGlow : 1.f))
+		if (Stop->SetGate(bGrand, true, Here))
 		{
 			// The dais is solid and has just risen where the hero stands: up onto it, never left inside it.
 			if (ACharacter* Hero = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))

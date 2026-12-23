@@ -69,6 +69,7 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 		Rime.SafeArrival = FName(TEXT("Arrive"));
 		Rime.Arrivals = { FName(TEXT("Arrive")) };
 		Rime.Connections.Add({ FName(TEXT("Arrive")), EPWAnchorKind::Station, FName(TEXT("Junction")), FName(TEXT("PlatformNorth")) });
+		Rime.GateLight = FLinearColor(0.3f, 0.62f, 1.f);
 		Rime.AutoGangs = 4;
 		Rime.GangLabels = { TEXT("THE FROZEN STAIR"), TEXT("THE WHALEBONE CAMP"), TEXT("THE BLUE HOLLOW"), TEXT("THE SHELF") };
 		Rime.GangTags = { FName(TEXT("Hollow")), FName(TEXT("Scrap")), FName(TEXT("Hollow")), FName(TEXT("Gilt")) };
@@ -78,21 +79,21 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 		struct FPackZone
 		{
 			const TCHAR* Id; const TCHAR* Name; const TCHAR* Map; const TCHAR* Pack; const TCHAR* Platform; int32 MinLevel; int32 MaxLevel;
-			const TCHAR* Labels[4]; const TCHAR* Tags[4]; const TCHAR* Contact;
+			const TCHAR* Labels[4]; const TCHAR* Tags[4]; const TCHAR* Contact; FLinearColor GateLight;
 		};
 		static const FPackZone PackZones[] = {
 			{ TEXT("Amarketh"), TEXT("Kemet"), TEXT("/Game/Ancient_City/Level/L_ancient_city"), TEXT("/Game/Ancient_City"), TEXT("PlatformSand"), 10, 30,
-				{ TEXT("THE DYERS' STEPS"), TEXT("THE GRAIN COURT"), TEXT("THE WELL OF KITES"), TEXT("THE POTTERS' ROW") }, { TEXT("Scrap"), TEXT("Gilt"), TEXT("Hollow"), TEXT("Scrap") }, TEXT("Scribe Neferu Kal") },
+				{ TEXT("THE DYERS' STEPS"), TEXT("THE GRAIN COURT"), TEXT("THE WELL OF KITES"), TEXT("THE POTTERS' ROW") }, { TEXT("Scrap"), TEXT("Gilt"), TEXT("Hollow"), TEXT("Scrap") }, TEXT("Scribe Neferu Kal"), FLinearColor(1.f, 0.42f, 0.08f) },
 			{ TEXT("Ushemra"), TEXT("The Temples of Kemet"), TEXT("/Game/Egyptian_Temple_kit/Levels/L_Egyptian_temple"), TEXT("/Game/Egyptian_Temple_kit"), TEXT("PlatformTemple"), 12, 32,
-				{ TEXT("THE HALL OF PILLARS"), TEXT("THE JACKAL GATE"), TEXT("THE LAMP COURT"), TEXT("THE SEALED STAIR") }, { TEXT("Gilt"), TEXT("Hollow"), TEXT("Gilt"), TEXT("Hollow") }, TEXT("Keeper Amunet Sor") },
+				{ TEXT("THE HALL OF PILLARS"), TEXT("THE JACKAL GATE"), TEXT("THE LAMP COURT"), TEXT("THE SEALED STAIR") }, { TEXT("Gilt"), TEXT("Hollow"), TEXT("Gilt"), TEXT("Hollow") }, TEXT("Keeper Amunet Sor"), FLinearColor(1.f, 0.2f, 0.5f) },
 			// (The Ghost Legion's district: every corner here is held by the company.)
 			{ TEXT("LumenRow"), TEXT("Neo Meridian"), TEXT("/Game/Cyberpunk_City/Level/L_Cyberpunk_city"), TEXT("/Game/Cyberpunk_City"), TEXT("PlatformNeon"), 15, 35,
-				{ TEXT("THE NOODLE ARCADE"), TEXT("THE SIGNAL MARKET"), TEXT("THE UNDERPASS"), TEXT("THE PAWN STACKS") }, { TEXT("GhostLegion"), TEXT("GhostLegion"), TEXT("GhostLegion"), TEXT("GhostLegion") }, TEXT("Fixer Juno Okabe") },
+				{ TEXT("THE NOODLE ARCADE"), TEXT("THE SIGNAL MARKET"), TEXT("THE UNDERPASS"), TEXT("THE PAWN STACKS") }, { TEXT("GhostLegion"), TEXT("GhostLegion"), TEXT("GhostLegion"), TEXT("GhostLegion") }, TEXT("Fixer Juno Okabe"), FLinearColor(0.62f, 0.3f, 1.f) },
 			{ TEXT("Aurelis"), TEXT("New Atlantis"), TEXT("/Game/Sci_Fi_city/Maps/L_showcase_map"), TEXT("/Game/Sci_Fi_city"), TEXT("PlatformSpire"), 20, 40,
-				{ TEXT("THE TRANSIT RING"), TEXT("THE CARGO TERRACE"), TEXT("THE GARDEN DECK"), TEXT("THE UNDERDECK") }, { TEXT("Gilt"), TEXT("Scrap"), TEXT("Hollow"), TEXT("Gilt") }, TEXT("Warden Sabine Okoro") },
+				{ TEXT("THE TRANSIT RING"), TEXT("THE CARGO TERRACE"), TEXT("THE GARDEN DECK"), TEXT("THE UNDERDECK") }, { TEXT("Gilt"), TEXT("Scrap"), TEXT("Hollow"), TEXT("Gilt") }, TEXT("Warden Sabine Okoro"), FLinearColor(0.15f, 0.9f, 1.f) },
 			// The First Nation's own country: red rock and sand, and every camp in it is theirs.
 			{ TEXT("Canyon"), TEXT("Mercy's Reach"), TEXT("/Game/Canyon_Desert_biome/Level/L_desert_biome"), TEXT("/Game/Canyon_Desert_biome"), TEXT("PlatformCanyon"), 18, 38,
-				{ TEXT("THE WATCH LEDGE"), TEXT("THE RED FORD"), TEXT("THE STONE ARCH"), TEXT("THE HIGH CAMP") }, { TEXT("FirstNation"), TEXT("FirstNation"), TEXT("FirstNation"), TEXT("FirstNation") }, TEXT("Ranger Odessa Pike") },
+				{ TEXT("THE WATCH LEDGE"), TEXT("THE RED FORD"), TEXT("THE STONE ARCH"), TEXT("THE HIGH CAMP") }, { TEXT("FirstNation"), TEXT("FirstNation"), TEXT("FirstNation"), TEXT("FirstNation") }, TEXT("Ranger Odessa Pike"), FLinearColor(0.9f, 0.16f, 0.08f) },
 		};
 		for (const FPackZone& P : PackZones)
 		{
@@ -114,6 +115,7 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 				Z.GangTags.Add(FName(P.Tags[i]));
 			}
 			Z.ContactName = P.Contact;
+			Z.GateLight = P.GateLight;
 			// A city of night: the gate's daylight strength would wash the street out.
 			// (A city of night: black sky with the signs' colours in it, not a wash of blue and purple over everything.)
 			// (A canyon's walking ground is its floor and ledges: camps closer together than in a city.)
@@ -149,6 +151,7 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 		Halcyon.SafeArrival = FName(TEXT("Arrive"));
 		Halcyon.Arrivals = { FName(TEXT("Arrive")) };
 		Halcyon.Connections.Add({ FName(TEXT("Arrive")), EPWAnchorKind::Station, FName(TEXT("Junction")), FName(TEXT("PlatformSouth")) });
+		Halcyon.GateLight = FLinearColor(0.25f, 1.f, 0.62f);
 		Halcyon.AutoGangs = 4;
 		Halcyon.GangLabels = { TEXT("THE GLASS PROMENADE"), TEXT("THE LOWER CONCOURSE"), TEXT("THE SKYBRIDGE"), TEXT("THE FOUNTAIN COURT") };
 		Halcyon.GangTags = { FName(TEXT("Gilt")), FName(TEXT("Scrap")), FName(TEXT("Gilt")), FName(TEXT("Hollow")) };

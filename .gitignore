@@ -32,6 +32,7 @@ Plugins/*/Intermediate/
 !Art/Energy/*.obj
 !Art/Doors/*.obj
 !Art/Props/*.obj
+!Art/Gates/*.obj
 
 # ---- Purchased / Fab marketplace content (never commit) ----
 # Folder names are matched case-insensitively on Windows (core.ignorecase).

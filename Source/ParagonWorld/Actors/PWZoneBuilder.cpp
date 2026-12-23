@@ -17,6 +17,7 @@
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerStart.h"
+#include "GameFramework/RotatingMovementComponent.h"
 #include "ParagonWorld.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/World.h"
@@ -502,17 +503,17 @@ bool APWZoneJunction::BuildRotunda(const FPWZoneDef& Def)
 		Stand(Beam, FTransform(FRotator::ZeroRotator, C + FVector(0.f, 0.f, 300.f), FVector(9.f, 9.f, 1.5f)));
 	}
 
-	// A ring for each line, the city's straight across from the door. A ring whose place is not installed stays dark.
-	struct FRing { const TCHAR* Anchor; float Angle; FLinearColor Tint; };
+	// A ring for each line in the colour of its zone's own gate, the city's straight across from the door. A ring whose place is not installed stays dark.
+	struct FRing { const TCHAR* Anchor; float Angle; };
 	static const FRing Rings[] = {
-		{ TEXT("Platform"), 180.f, FLinearColor(1.f, 0.78f, 0.42f) },
-		{ TEXT("PlatformNorth"), 140.f, FLinearColor(0.3f, 0.62f, 1.f) },
-		{ TEXT("PlatformSouth"), 220.f, FLinearColor(0.25f, 1.f, 0.62f) },
-		{ TEXT("PlatformSand"), 160.f, FLinearColor(1.f, 0.42f, 0.08f) },
-		{ TEXT("PlatformTemple"), 200.f, FLinearColor(1.f, 0.2f, 0.5f) },
-		{ TEXT("PlatformNeon"), 120.f, FLinearColor(0.62f, 0.3f, 1.f) },
-		{ TEXT("PlatformSpire"), 240.f, FLinearColor(0.15f, 0.9f, 1.f) },
-		{ TEXT("PlatformCanyon"), 100.f, FLinearColor(0.9f, 0.16f, 0.08f) },
+		{ TEXT("Platform"), 180.f },
+		{ TEXT("PlatformNorth"), 140.f },
+		{ TEXT("PlatformSouth"), 220.f },
+		{ TEXT("PlatformSand"), 160.f },
+		{ TEXT("PlatformTemple"), 200.f },
+		{ TEXT("PlatformNeon"), 120.f },
+		{ TEXT("PlatformSpire"), 240.f },
+		{ TEXT("PlatformCanyon"), 100.f },
 	};
 	for (const FRing& Ring : Rings)
 	{
@@ -528,7 +529,7 @@ bool APWZoneJunction::BuildRotunda(const FPWZoneDef& Def)
 			for (int32 p = 0; To && bThere && p < To->RequiredPacks.Num(); ++p) { bThere = UPWZoneSubsystem::HasPack(To->RequiredPacks[p]); }
 			if (bThere)
 			{
-				Portal(C + Out * (1797.f * K) + FVector(0.f, 0.f, 280.f * K), -Out, 96.f * K, Ring.Tint, To->DisplayName);
+				Portal(C + Out * (1797.f * K) + FVector(0.f, 0.f, 280.f * K), -Out, 96.f * K, To->GateLight, To->DisplayName);
 				// As at every gate: a hero arrives on a disc of light, in a beam. (Only light: nothing to trip an arrival.)
 				const FVector Lit(Feet.X, Feet.Y, FloorAt(Feet.X, Feet.Y));
 				if (UStaticMeshComponent* Disc = NewObject<UStaticMeshComponent>(this))
@@ -544,8 +545,8 @@ bool APWZoneJunction::BuildRotunda(const FPWZoneDef& Def)
 					UMaterialInterface* Energy = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Zones/M_PW_Portal.M_PW_Portal"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 					if (UMaterialInstanceDynamic* Paint = Disc->CreateDynamicMaterialInstance(0, Energy ? Energy : Plain.Get()))
 					{
-						Paint->SetVectorParameterValue(TEXT("Tint"), Ring.Tint);
-						Paint->SetVectorParameterValue(TEXT("Color"), Ring.Tint);
+						Paint->SetVectorParameterValue(TEXT("Tint"), To->GateLight);
+						Paint->SetVectorParameterValue(TEXT("Color"), To->GateLight);
 						Paint->SetScalarParameterValue(TEXT("Radius"), 160.f);
 						Paint->SetScalarParameterValue(TEXT("Strength"), 1.2f);
 					}
@@ -2169,10 +2170,71 @@ void APWTransitStop::SetBare()
 	Post->SetCollisionProfileName(TEXT("NoCollision"));
 }
 
-bool APWTransitStop::SetGate(bool bGrand, bool bCentred, float Glow)
+namespace
 {
+	/** One of the materials M_PW_GateSurface can be (the kinds are listed in Tools/import_gates.py). */
+	struct FGateCoat
+	{
+		float Kind;
+		FLinearColor Colour;
+		float Rough;
+		float Metal;
+	};
+
+	/** What a zone's own gate is made of. Its light is the zone's GateLight. */
+	struct FGateLook
+	{
+		const TCHAR* Zone;
+		FGateCoat Body;
+		FGateCoat Trim;
+	};
+
+	const FGateLook* FindGateLook(FName Zone)
+	{
+		static const FGateLook Looks[] = {
+			// Frostfall: a corona of ice, with deep blue ice at its heart.
+			{ TEXT("Rimewatch"), { 1.f, FLinearColor(0.5f, 0.7f, 0.86f), 0.12f, 0.f }, { 1.f, FLinearColor(0.05f, 0.17f, 0.36f), 0.08f, 0.f } },
+			// Aeternum: a white flower, gold at its throat.
+			{ TEXT("Halcyon"), { 2.f, FLinearColor(0.8f, 0.81f, 0.78f), 0.2f, 0.f }, { 8.f, FLinearColor(0.78f, 0.52f, 0.2f), 0.22f, 1.f } },
+			// Kemet: a sun of bronze over blocks of sandstone.
+			{ TEXT("Amarketh"), { 3.f, FLinearColor(0.56f, 0.36f, 0.18f), 0.88f, 0.f }, { 8.f, FLinearColor(0.64f, 0.31f, 0.1f), 0.3f, 1.f } },
+			// The Temples of Kemet: hanging obelisks of black stone, tipped with gold.
+			{ TEXT("Ushemra"), { 4.f, FLinearColor(0.03f, 0.027f, 0.035f), 0.18f, 0.f }, { 8.f, FLinearColor(0.82f, 0.5f, 0.15f), 0.22f, 1.f } },
+			// Neo Meridian: broken frames of black chrome.
+			{ TEXT("LumenRow"), { 5.f, FLinearColor(0.025f, 0.024f, 0.032f), 0.14f, 0.9f }, { 5.f, FLinearColor(0.11f, 0.105f, 0.135f), 0.32f, 0.9f } },
+			// Mercy's Reach: red rock torn up and left hanging.
+			{ TEXT("Canyon"), { 6.f, FLinearColor(0.44f, 0.145f, 0.06f), 0.92f, 0.f }, { 6.f, FLinearColor(0.1f, 0.045f, 0.035f), 0.85f, 0.f } },
+			// New Atlantis: ribbons of shell, with pearls.
+			{ TEXT("Aurelis"), { 7.f, FLinearColor(0.12f, 0.36f, 0.38f), 0.2f, 0.45f }, { 7.f, FLinearColor(0.76f, 0.74f, 0.7f), 0.14f, 0.f } },
+		};
+		for (const FGateLook& Look : Looks)
+		{
+			if (Zone == FName(Look.Zone)) { return &Look; }
+		}
+		return nullptr;
+	}
+
+	/** A model of a zone's own gate: What is Pad or Crown, Paint is Body, Trim or Light. Null when there is none. */
+	UStaticMesh* FindGateModel(FName Zone, const TCHAR* What, const TCHAR* Paint)
+	{
+		const FString Name = FString::Printf(TEXT("SM_Gate%s_%s_%s"), *Zone.ToString(), What, Paint);
+		return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/PW/Zones/Gates/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
+}
+
+bool APWTransitStop::HasOwnGate(FName Zone)
+{
+	return FindGateLook(Zone) && FindGateModel(Zone, TEXT("Pad"), TEXT("Body")) && FindGateModel(Zone, TEXT("Crown"), TEXT("Body"));
+}
+
+bool APWTransitStop::SetGate(bool bGrand, bool bCentred, const FPWZoneDef* Here)
+{
+	const float Glow = Here ? Here->GateGlow : 1.f;
+	const FLinearColor Shade = Here ? Here->GateLight : FLinearColor(1.f, 0.78f, 0.42f);
+	const bool bOwn = Here && HasOwnGate(Here->ZoneId);
 	GateGlow = Glow;
-	if (!UPWZoneSubsystem::HasPack(TEXT("/Game/Sun_Temple_Kit"))) { return false; }
+	GateLight = Shade;
+	if (!bOwn && !UPWZoneSubsystem::HasPack(TEXT("/Game/Sun_Temple_Kit"))) { return false; }
 	auto Find = [](const TCHAR* Folder, const TCHAR* Name)
 	{
 		return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Sun_Temple_Kit/Meshes/Modules/%s/%s.%s"), Folder, Name, Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
@@ -2181,9 +2243,8 @@ bool APWTransitStop::SetGate(bool bGrand, bool bCentred, float Glow)
 	UStaticMesh* Drum = Find(TEXT("Circular_module"), TEXT("SM_circular_module_02"));
 	UStaticMesh* Beam = Find(TEXT("Light_beam"), TEXT("SM_light_beam_03"));
 	UStaticMesh* Round = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	if (!Ring || !Round) { return false; }
+	if (!Round || (!Ring && !bOwn)) { return false; }
 	SetBare();
-	const FLinearColor Gold(1.f, 0.78f, 0.42f);
 	UMaterialInterface* Plain = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 	UMaterialInterface* Energy = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Zones/M_PW_Portal.M_PW_Portal"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	UMaterialInterface* Field = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Zones/M_PW_GateField.M_PW_GateField"), nullptr, LOAD_NoWarn | LOAD_Quiet);
@@ -2200,13 +2261,13 @@ bool APWTransitStop::SetGate(bool bGrand, bool bCentred, float Glow)
 		Made->RegisterComponent();
 		return Made;
 	};
-	auto Light = [Energy, Plain, Gold, Glow](UStaticMeshComponent* Disc, float Radius)
+	auto Light = [Energy, Plain, Shade, Glow](UStaticMeshComponent* Disc, float Radius)
 	{
 		Disc->SetCastShadow(false);
 		if (UMaterialInstanceDynamic* Paint = Disc->CreateDynamicMaterialInstance(0, Energy ? Energy : Plain))
 		{
-			Paint->SetVectorParameterValue(TEXT("Tint"), Gold);
-			Paint->SetVectorParameterValue(TEXT("Color"), Gold);
+			Paint->SetVectorParameterValue(TEXT("Tint"), Shade);
+			Paint->SetVectorParameterValue(TEXT("Color"), Shade);
 			Paint->SetScalarParameterValue(TEXT("Radius"), Radius);
 			// Out of doors the picture is set for daylight: the junction's strength would be a white disc.
 			Paint->SetScalarParameterValue(TEXT("Strength"), 0.7f * Glow);
@@ -2218,12 +2279,15 @@ bool APWTransitStop::SetGate(bool bGrand, bool bCentred, float Glow)
 	const float DaisTop = bCentred ? CentredDaisTop : 26.f;
 	const FVector Dais(0.f, bCentred ? 0.f : 120.f, 0.f);
 	const float Sunk = bCentred ? 200.f : 40.f;
-	if (Drum) { Part(Drum, Dais, FRotator::ZeroRotator, FVector(DaisRadius / 1688.f, DaisRadius / 1688.f, DaisTop / 530.f), false); }
+	if (Drum && !bOwn) { Part(Drum, Dais, FRotator::ZeroRotator, FVector(DaisRadius / 1688.f, DaisRadius / 1688.f, DaisTop / 530.f), false); }
 	// (A low step a hero walks up onto; the kit's own pieces have nothing to stand on. It goes well into the ground, for a slope.)
-	UStaticMeshComponent* Step = Part(Round, Dais + FVector(0.f, 0.f, (DaisTop - Sunk) * 0.5f - 1.f), FRotator::ZeroRotator, FVector(DaisRadius / 50.f, DaisRadius / 50.f, (DaisTop + Sunk) / 100.f), true);
+	// (Under a zone's own pad it is a little narrower and not seen: some of those have corners.)
+	const float StepRadius = bOwn ? DaisRadius * 0.93f : DaisRadius;
+	UStaticMeshComponent* Step = Part(Round, Dais + FVector(0.f, 0.f, (DaisTop - Sunk) * 0.5f - 1.f), FRotator::ZeroRotator, FVector(StepRadius / 50.f, StepRadius / 50.f, (DaisTop + Sunk) / 100.f), true);
+	if (bOwn) { Step->SetVisibility(false); }
 	if (UMaterialInstanceDynamic* Paint = Step->CreateDynamicMaterialInstance(0, Plain)) { Paint->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.05f, 0.045f, 0.04f)); }
-	Light(Part(Round, Dais + FVector(0.f, 0.f, DaisTop + 1.f), FRotator::ZeroRotator, FVector((DaisRadius - 22.f) / 50.f, (DaisRadius - 22.f) / 50.f, 0.01f), false), DaisRadius - 22.f);
-	if (Beam)
+	if (!bOwn) { Light(Part(Round, Dais + FVector(0.f, 0.f, DaisTop + 1.f), FRotator::ZeroRotator, FVector((DaisRadius - 22.f) / 50.f, (DaisRadius - 22.f) / 50.f, 0.01f), false), DaisRadius - 22.f); }
+	if (Beam && !bOwn)
 	{
 		const float Up = bGrand ? 1.6f : 1.f;
 		// (In a dark place one narrower beam: three wide ones are a wall of white there.)
@@ -2241,11 +2305,13 @@ bool APWTransitStop::SetGate(bool bGrand, bool bCentred, float Glow)
 		struct FWall { float Radius; float Height; float Strength; };
 		for (const FWall& Wall : { FWall{ DaisRadius + 14.f, bGrand ? 900.f : 520.f, 0.55f }, FWall{ DaisRadius * 1.7f, bGrand ? 420.f : 240.f, 0.25f } })
 		{
+			// (A zone's own gate is to be seen: it keeps only the low, faint one.)
+			if (bOwn && Wall.Strength > 0.5f) { continue; }
 			UStaticMeshComponent* Shell = Part(Round, Dais + FVector(0.f, 0.f, Wall.Height * 0.5f), FRotator::ZeroRotator, FVector(Wall.Radius / 50.f, Wall.Radius / 50.f, Wall.Height / 100.f), false);
 			Shell->SetCastShadow(false);
 			if (UMaterialInstanceDynamic* Paint = Shell->CreateDynamicMaterialInstance(0, Field))
 			{
-				Paint->SetVectorParameterValue(TEXT("Tint"), Gold);
+				Paint->SetVectorParameterValue(TEXT("Tint"), Shade);
 				Paint->SetScalarParameterValue(TEXT("Radius"), Wall.Height);
 				Paint->SetScalarParameterValue(TEXT("Strength"), Wall.Strength * Glow);
 			}
@@ -2273,14 +2339,15 @@ bool APWTransitStop::SetGate(bool bGrand, bool bCentred, float Glow)
 			UMaterialInstanceDynamic* Paint = UMaterialInstanceDynamic::Create(Puff, Sprite);
 			Paint->SetScalarParameterValue(TEXT("Seed"), n * 1.37f);
 			Paint->SetScalarParameterValue(TEXT("Strength"), (bHigh ? 0.16f : 0.42f) * Glow);
-			Paint->SetVectorParameterValue(TEXT("Tint"), FLinearColor(1.f, 0.9f, 0.72f));
+			Paint->SetVectorParameterValue(TEXT("Tint"), bOwn ? Shade * 0.45f + FLinearColor(0.55f, 0.55f, 0.55f) : FLinearColor(1.f, 0.9f, 0.72f));
 			Sprite->AddElement(Paint, nullptr, false, Wide, Tall, nullptr);
 			Sprite->RegisterComponent();
 			++MistCount;
 			++n;
 		}
 	}
-	if (UNiagaraSystem* Motes = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/Sun_Temple_Kit/FX/NS_light_particules_01.NS_light_particules_01"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+	// (The kit's motes are gold: not in a gate of another colour.)
+	if (UNiagaraSystem* Motes = bOwn ? nullptr : LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/Sun_Temple_Kit/FX/NS_light_particules_01.NS_light_particules_01"), nullptr, LOAD_NoWarn | LOAD_Quiet))
 	{
 		UNiagaraFunctionLibrary::SpawnSystemAttached(Motes, RootComponent, NAME_None, Dais + FVector(0.f, 0.f, 200.f), FRotator::ZeroRotator, FVector(Mist), EAttachLocation::KeepRelativeOffset, false, ENCPoolMethod::None);
 	}
@@ -2290,26 +2357,117 @@ bool APWTransitStop::SetGate(bool bGrand, bool bCentred, float Glow)
 	const float RingHigh = bGrand ? 820.f : 500.f;
 	const FRotator Flat(0.f, 0.f, 90.f);
 	const FVector Middle = Dais + FVector(0.f, 0.f, RingHigh);
-	// (Squashed along its own depth: the kit's ring is a length of tunnel, and whole it hangs there like a barrel.)
-	Part(Ring, Middle - Flat.RotateVector(FVector(0.f, 0.f, 280.f * RingScale)), Flat, FVector(RingScale, RingScale * 0.3f, RingScale), false);
-	const float Hole = 86.f * RingScale;
-	Light(Part(Round, Middle, FRotator::ZeroRotator, FVector(Hole / 50.f, Hole / 50.f, 0.1f), false), Hole);
+	if (bOwn)
+	{
+		OwnGate(*Here, Dais, DaisTop, RingHigh);
+	}
+	else
+	{
+		// (Squashed along its own depth: the kit's ring is a length of tunnel, and whole it hangs there like a barrel.)
+		Part(Ring, Middle - Flat.RotateVector(FVector(0.f, 0.f, 280.f * RingScale)), Flat, FVector(RingScale, RingScale * 0.3f, RingScale), false);
+		const float Hole = 86.f * RingScale;
+		Light(Part(Round, Middle, FRotator::ZeroRotator, FVector(Hole / 50.f, Hole / 50.f, 0.1f), false), Hole);
+	}
 	if (UPointLightComponent* Shine = NewObject<UPointLightComponent>(this))
 	{
 		Shine->SetupAttachment(RootComponent);
 		Shine->SetRelativeLocation(Dais + FVector(0.f, 0.f, 240.f));
 		Shine->SetIntensityUnits(ELightUnits::Candelas);
 		Shine->SetIntensity((bGrand ? 240.f : 90.f) * Glow);
-		Shine->SetLightColor(Gold);
+		Shine->SetLightColor(Shade);
 		Shine->SetAttenuationRadius(bGrand ? 2600.f : 1400.f);
 		Shine->SetCastShadows(false);
 		// What lights the mist up.
 		Shine->SetVolumetricScatteringIntensity(2.f * Glow);
 		Shine->RegisterComponent();
 	}
+	bOwnGate = bOwn;
 	bGate = true;
 	bGrandGate = bGrand;
 	return true;
+}
+
+void APWTransitStop::OwnGate(const FPWZoneDef& Here, const FVector& Dais, float DaisTop, float High)
+{
+	const FGateLook* Look = FindGateLook(Here.ZoneId);
+	UMaterialInterface* Surface = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Zones/Gates/M_PW_GateSurface.M_PW_GateSurface"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!Surface) { Surface = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")); }
+	if (!Look) { return; }
+	// The crown hangs from a point of its own, which turns slowly. Nothing of it is solid, and nothing hangs low enough to
+	// be walked into. The models are made for a pad 40 high and 300 to its edge, with the portal 800 over it.
+	const float Size = High / 800.f;
+	// (A smaller crown is lifted, so its lowest points still clear a hero's head: 250 in the models.)
+	const float Lift = 250.f * FMath::Max(0.f, 1.f - Size);
+	USceneComponent* Crown = NewObject<USceneComponent>(this);
+	Crown->SetMobility(EComponentMobility::Movable);
+	Crown->SetupAttachment(RootComponent);
+	Crown->SetRelativeLocation(Dais + FVector(0.f, 0.f, DaisTop + Lift));
+	Crown->RegisterComponent();
+	auto Add = [this](USceneComponent* Under, UStaticMesh* Mesh, const FVector& At, const FVector& Scale)
+	{
+		UStaticMeshComponent* Made = NewObject<UStaticMeshComponent>(this);
+		Made->SetStaticMesh(Mesh);
+		Made->SetMobility(EComponentMobility::Movable);
+		Made->SetupAttachment(Under);
+		Made->SetRelativeLocation(At);
+		Made->SetRelativeScale3D(Scale);
+		Made->SetCollisionProfileName(TEXT("NoCollision"));
+		Made->SetCanEverAffectNavigation(false);
+		Made->RegisterComponent();
+		return Made;
+	};
+	struct FCoatOf { const TCHAR* Paint; FGateCoat Coat; float Glow; };
+	const FCoatOf Coats[] = {
+		{ TEXT("Body"), Look->Body, GateGlow },
+		{ TEXT("Trim"), Look->Trim, GateGlow },
+		{ TEXT("Light"), { 0.f, GateLight * 0.4f, 0.5f, 0.f }, 3.f * GateGlow },
+	};
+	for (const TCHAR* What : { TEXT("Pad"), TEXT("Crown") })
+	{
+		const bool bPad = What[0] == TEXT('P');
+		for (const FCoatOf& Coat : Coats)
+		{
+			UStaticMesh* Mesh = FindGateModel(Here.ZoneId, What, Coat.Paint);
+			if (!Mesh) { continue; }
+			UStaticMeshComponent* Made = Add(bPad ? RootComponent.Get() : Crown, Mesh, bPad ? Dais : FVector::ZeroVector,
+				bPad ? FVector(DaisRadius / 300.f, DaisRadius / 300.f, DaisTop / 40.f) : FVector(Size));
+			Made->SetCastShadow(Coat.Coat.Kind > 0.5f);
+			if (UMaterialInstanceDynamic* Paint = Made->CreateDynamicMaterialInstance(0, Surface))
+			{
+				Paint->SetScalarParameterValue(TEXT("Kind"), Coat.Coat.Kind);
+				Paint->SetVectorParameterValue(TEXT("Color"), Coat.Coat.Colour);
+				Paint->SetScalarParameterValue(TEXT("Rough"), Coat.Coat.Rough);
+				Paint->SetScalarParameterValue(TEXT("Metal"), Coat.Coat.Metal);
+				Paint->SetVectorParameterValue(TEXT("Tint"), GateLight);
+				Paint->SetScalarParameterValue(TEXT("Glow"), Coat.Glow);
+			}
+		}
+	}
+	if (URotatingMovementComponent* Turning = NewObject<URotatingMovementComponent>(this))
+	{
+		Turning->RotationRate = FRotator(0.f, 4.f, 0.f);
+		Turning->SetUpdatedComponent(Crown);
+		Turning->RegisterComponent();
+	}
+	// The portal across the crown, and a column of the same light from the pad up through it.
+	UStaticMesh* Round = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	auto Shine = [this](UStaticMeshComponent* Part, const TCHAR* Path, float Radius, float Strength)
+	{
+		Part->SetCastShadow(false);
+		UMaterialInterface* Energy = LoadObject<UMaterialInterface>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		// (Without its material a column would be a solid white drum round the hero.)
+		if (!Energy) { Part->SetVisibility(false); return; }
+		if (UMaterialInstanceDynamic* Paint = Part->CreateDynamicMaterialInstance(0, Energy))
+		{
+			Paint->SetVectorParameterValue(TEXT("Tint"), GateLight);
+			Paint->SetScalarParameterValue(TEXT("Radius"), Radius);
+			Paint->SetScalarParameterValue(TEXT("Strength"), Strength);
+		}
+	};
+	const float Hole = 211.f * Size;
+	Shine(Add(RootComponent, Round, Dais + FVector(0.f, 0.f, DaisTop + Lift + High), FVector(Hole / 50.f, Hole / 50.f, 0.06f)), TEXT("/Game/PW/Zones/M_PW_Portal.M_PW_Portal"), Hole, 0.9f * GateGlow);
+	const float Tall = High * 1.9f, Wide = 150.f * Size;
+	Shine(Add(RootComponent, Round, Dais + FVector(0.f, 0.f, DaisTop + Tall * 0.5f), FVector(Wide / 50.f, Wide / 50.f, Tall / 100.f)), TEXT("/Game/PW/Zones/M_PW_GateField.M_PW_GateField"), Tall, 0.7f * GateGlow);
 }
 
 bool APWTransitStop::IsInRange(const AActor* Player) const

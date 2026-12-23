@@ -8234,6 +8234,21 @@ void UPWSelfTestSubsystem::AddZoneChecks()
 			Check(Neon->Exposure < 0.f && Neon->Colour < 1.f && Neon->HazeDim < 1.f && City->Exposure == 0.f && City->Colour == 1.f,
 				FString::Printf(TEXT("Zones: Neo Meridian is toned down (%.1f stops, colour %.2f, haze %.2f) and the city is left alone"), Neon->Exposure, Neon->Colour, Neon->HazeDim));
 		}
+		// Every zone out on the line has a colour of its own for its gate and its ring at the junction, and its own models.
+		{
+			TArray<FLinearColor> Shades;
+			int32 Places = 0, Own = 0;
+			for (const FPWZoneDef& Def : UPWZoneSubsystem::All())
+			{
+				if (Def.bTestOnly || Def.bSafe) { continue; }
+				bool bNew = true;
+				for (const FLinearColor& Other : Shades) { bNew &= !Other.Equals(Def.GateLight, 0.05f); }
+				if (bNew) { Shades.Add(Def.GateLight); }
+				++Places;
+				Own += APWTransitStop::HasOwnGate(Def.ZoneId) ? 1 : 0;
+			}
+			Check(Shades.Num() == Places && Own == Places - 1, FString::Printf(TEXT("Zones: %d places have %d gate colours, and all but the city have a gate of their own (%d)"), Places, Shades.Num(), Own));
+		}
 		// Every way out of every zone leads to a spot its far end promises.
 		int32 Ways = 0, Sound = 0;
 		TSet<FName> Ids;
@@ -8422,7 +8437,7 @@ void UPWSelfTestSubsystem::AddGateLookSteps()
 		}
 		Check(Gate != nullptr, TEXT("the zone has a gate to the junction"));
 		if (!Gate || !Hero()) { return; }
-		Note(FString::Printf(TEXT("LOOK gate in %s: %s, at %s"), *Mode->GetZoneName(), Gate->IsGrandGate() ? TEXT("full size") : TEXT("a smaller ring"), *Gate->GetActorLocation().ToCompactString()));
+		Note(FString::Printf(TEXT("LOOK gate in %s: %s, %s, at %s"), *Mode->GetZoneName(), Gate->IsOwnGate() ? TEXT("the zone's own") : TEXT("the temple's ring"), Gate->IsGrandGate() ? TEXT("full size") : TEXT("a smaller ring"), *Gate->GetActorLocation().ToCompactString()));
 		// The hero stands on the dais, as on arriving, a little off its middle so the ring shows behind.
 		const FVector Across = Gate->GetActorRotation().RotateVector(FVector(0.f, 1.f, 0.f));
 		Hero()->AddDamageResistance(0.99f, 120.f);
@@ -9310,13 +9325,16 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			// The way back to the junction is a gate of the junction's stone when that kit is installed, and a plain post when not.
 			int32 Gates = 0;
 			for (const TWeakObjectPtr<APWTransitStop>& Stop : Mode->GetTransitStops()) { Gates += Stop.IsValid() && Stop->IsGate() ? 1 : 0; }
-			Check((Gates == 1) == UPWZoneSubsystem::HasPack(TEXT("/Game/Sun_Temple_Kit")), FString::Printf(TEXT("the stop for the junction is a ring and a dais of light exactly when the sun temple kit is installed (%d)"), Gates));
+			const bool bOwnModels = APWTransitStop::HasOwnGate(FName(TEXT("Rimewatch")));
+			Check((Gates == 1) == (bOwnModels || UPWZoneSubsystem::HasPack(TEXT("/Game/Sun_Temple_Kit"))), FString::Printf(TEXT("the stop for the junction is a gate exactly when the cove's own gate or the sun temple kit is there (%d)"), Gates));
 			if (const APWTransitStop* Gate = Mode->FindStop(FName(TEXT("Arrive"))))
 			{
 				const FPWZoneAnchor* Arrive = Mode->FindZoneAnchor(FName(TEXT("Arrive")));
 				if (Gate->IsGate() && Arrive) { Check(FVector::Dist2D(Gate->GetActorLocation(), Arrive->Location) < 50.f, TEXT("and its dais is the arrival spot itself: a hero arrives standing in the light")); }
 				if (Gate->IsGate())
 				{
+					const FPWZoneDef* Cove = UPWZoneSubsystem::Find(FName(TEXT("Rimewatch")));
+					Check(Gate->IsOwnGate() == bOwnModels && Cove && Gate->GetGateLight().Equals(Cove->GateLight), TEXT("it is the cove's own gate of ice when its models are there, and shines in the cove's colour"));
 					// The dais is solid: it has to be under the hero who arrived there, not round them.
 					const float FeetZ = Hero()->GetActorLocation().Z - Hero()->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 					const float Over = FeetZ - (Gate->GetActorLocation().Z + APWTransitStop::CentredDaisTop);
@@ -9352,7 +9370,7 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 				const FVector From = Stop->GetActorLocation() - Across * 60.f + FVector(0.f, 0.f, 40.f);
 				TeleportHero(From);
 				if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(10.f, Across.Rotation().Yaw + 20.f, 0.f)); }
-				if (Stop->IsGate() && UPWZoneSubsystem::HasPack(TEXT("/Game/Sun_Temple_Kit"))) { Check(Stop->GetMistCount() >= 7, TEXT("the gate has its mist about it")); }
+				if (Stop->IsGate()) { Check(Stop->GetMistCount() >= 7, TEXT("the gate has its mist about it")); }
 			}
 		});
 		Add(TEXT("Zone probe: the cove's gate, seen"), 2.f, [this, GoToStop]()
