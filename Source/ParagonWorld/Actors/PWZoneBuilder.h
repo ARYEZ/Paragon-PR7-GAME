@@ -203,6 +203,41 @@ private:
 	int32 Mountains = 0;
 };
 
+/**
+ * Xenolith: a world that is not ours. The monolith pack's own level is one megastructure on a plain of blue dunes half
+ * a kilometre across; round it, on those dunes, country of our own is laid out from the pack's monoliths, pillars,
+ * walls and machines. Each part is a neighbourhood with a name, and its camps are harder the farther it is from the gate.
+ */
+UCLASS()
+class APWZoneXenolith : public APWZoneMapBuilder
+{
+	GENERATED_BODY()
+
+public:
+	virtual bool Build(const FPWZoneDef& Def) override;
+	/** What was stood, for the self-test. */
+	int32 GetMonolithCount() const { return Monoliths; }
+	int32 GetRuinCount() const { return Ruins; }
+	int32 GetBoulderCount() const { return Boulders; }
+	int32 GetMachineCount() const { return Machines; }
+	int32 GetBeamCount() const { return Beams; }
+	/** From other packs, and none of it there without them: living growths, the survey outpost's gear, and pools. */
+	int32 GetGrowthCount() const { return Growths; }
+	int32 GetOutpostCount() const { return Outpost; }
+	int32 GetPoolCount() const { return Pools; }
+
+private:
+	void Dress();
+	int32 Monoliths = 0;
+	int32 Ruins = 0;
+	int32 Boulders = 0;
+	int32 Machines = 0;
+	int32 Beams = 0;
+	int32 Growths = 0;
+	int32 Outpost = 0;
+	int32 Pools = 0;
+};
+
 /** A stop on the line: stand at it and press E to travel to where it leads. */
 UCLASS()
 class APWTransitStop : public AActor

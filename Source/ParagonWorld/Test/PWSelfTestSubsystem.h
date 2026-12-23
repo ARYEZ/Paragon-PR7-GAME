@@ -43,6 +43,14 @@ private:
 	void AddZoneProbeSteps();
 	void AddZoneLookSteps();
 	void AddGateLookSteps();
+	/** A film of the zone (-PWZoneFly): a camera flown through its viewpoints, one picture a frame, no checks. */
+	void AddZoneFlySteps();
+	void FlyTick();
+	bool bFlying = false;
+	int32 FlyFrame = 0;
+	TArray<FVector> FlyPath;
+	FRotator FlyTurn = FRotator::ZeroRotator;
+	TWeakObjectPtr<class ACameraActor> FlyCamera;
 	/** The First Nation's test fight (-PWNationProbe): an archer and an axe sent at the hero, watched, then defeated. */
 	void AddNationFightSteps();
 	TArray<TWeakObjectPtr<class APWEnemyCharacter>> NationPair;

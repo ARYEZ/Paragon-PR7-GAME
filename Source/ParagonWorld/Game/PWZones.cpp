@@ -49,7 +49,7 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 		Junction.Arrivals.Add(FName(TEXT("PlatformNorth")));
 		Junction.Arrivals.Add(FName(TEXT("PlatformSouth")));
 		static const TCHAR* const MoreLines[][2] = { { TEXT("PlatformSand"), TEXT("Amarketh") }, { TEXT("PlatformTemple"), TEXT("Ushemra") },
-			{ TEXT("PlatformNeon"), TEXT("LumenRow") }, { TEXT("PlatformSpire"), TEXT("Aurelis") }, { TEXT("PlatformCanyon"), TEXT("Canyon") } };
+			{ TEXT("PlatformNeon"), TEXT("LumenRow") }, { TEXT("PlatformSpire"), TEXT("Aurelis") }, { TEXT("PlatformCanyon"), TEXT("Canyon") }, { TEXT("PlatformStar"), TEXT("Xenolith") } };
 		for (const TCHAR* const* Line : MoreLines)
 		{
 			Junction.Connections.Add({ FName(Line[0]), EPWAnchorKind::Station, FName(Line[1]), FName(TEXT("Arrive")) });
@@ -93,6 +93,9 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 			// The First Nation's own country: red rock and sand, and every camp in it is theirs.
 			{ TEXT("Canyon"), TEXT("Mercy's Reach"), TEXT("/Game/Canyon_Desert_biome/Level/L_desert_biome"), TEXT("/Game/Canyon_Desert_biome"), TEXT("PlatformCanyon"), 18, 38,
 				{ TEXT("THE WATCH LEDGE"), TEXT("THE RED FORD"), TEXT("THE STONE ARCH"), TEXT("THE HIGH CAMP") }, { TEXT("FirstNation"), TEXT("FirstNation"), TEXT("FirstNation"), TEXT("FirstNation") }, TEXT("Ranger Odessa Pike") },
+			// A world that is not ours: black monoliths on a plain under another sky, the hardest country on the line.
+			{ TEXT("Xenolith"), TEXT("Xenolith"), TEXT("/Game/Monolith_megastructure/Level/L_showcase_level"), TEXT("/Game/Monolith_megastructure"), TEXT("PlatformStar"), 28, 45,
+				{ TEXT("THE STAIR FOOT"), TEXT("THE GATE DUNES"), TEXT("THE SURVEY POSTS"), TEXT("THE WRECK LINE") }, { TEXT("Hollow"), TEXT("Hollow"), TEXT("Hollow"), TEXT("Scrap") }, TEXT("Surveyor Imre Calloway") },
 		};
 		for (const FPackZone& P : PackZones)
 		{
@@ -134,6 +137,14 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 				// The comic look was drawn for streets and walls. On bumpy sand and rock its crease lines turn to scribble and its
 				// shade to black: here only silhouettes are inked, the light is averaged wider, and shade stays lighter.
 				Z.InkTweaks = TEXT("NormalEdge=3,Smooth=6,ShadeStops=1.6,DepthEdge=0.05,Bands=0.6");
+			}
+			if (Z.ZoneId == FName(TEXT("Xenolith")))
+			{
+				// Country of our own is laid out on the level's dunes round the megastructure. The zone ends where the dunes do.
+				Z.Builder = APWZoneXenolith::StaticClass();
+				Z.Bounds = FBox(FVector(-25000.f, -40500.f, -4000.f), FVector(50500.f, 25000.f, 42000.f));
+				Z.FlightCeiling = 38000.f;
+				Z.Reach = 9000.f;
 			}
 			if (Z.ZoneId == FName(TEXT("LumenRow"))) { Z.GateGlow = 0.3f; Z.SkyDim = 0.5f; Z.HazeDim = 0.5f; Z.Colour = 0.7f; Z.Exposure = -1.2f; }
 		}
@@ -327,7 +338,7 @@ const TCHAR* UPWZoneSubsystem::ArtFileFor(FName ZoneId)
 		{ TEXT("Amarketh"), TEXT("03-Kemet.png") }, { TEXT("Ushemra"), TEXT("03-Kemet.png") },
 		{ TEXT("Rimewatch"), TEXT("08-Frostfall.png") }, { TEXT("Aurelis"), TEXT("09-New-Atlantis.png") },
 		// (No picture of the canyon has been made yet: the plain card with its name stands in until this file exists.)
-		{ TEXT("Canyon"), TEXT("11-Thornwind-Canyon.png") } };
+		{ TEXT("Canyon"), TEXT("11-Thornwind-Canyon.png") }, { TEXT("Xenolith"), TEXT("05-Xenolith.png") } };
 	for (const TCHAR* const* File : Files)
 	{
 		if (ZoneId == FName(File[0])) { return File[1]; }

@@ -3594,8 +3594,10 @@ void APWGameMode::SpawnZoneGangs()
 			{
 				Group->SetupStreet(FText::FromString(Spot.Label.IsEmpty() ? GetZoneName().ToUpper() : Spot.Label), Gang, 320.f);
 				if (Spot.Level > 0) { Group->SetGroupLevel(Spot.Level); }
+				// (In a place whose camps have levels of their own, the camps found by the gate are of its lowest.)
+				else if (Def && Def->Builder && Def->Builder->IsChildOf(APWZoneXenolith::StaticClass())) { Group->SetGroupLevel(Def->MinLevel); }
 				// (A zone big enough for its camps to have levels of their own has too many to keep them all moving.)
-				if (Def && Def->Bounds.IsValid && Def->Bounds.GetSize().X > 100000.f) { Group->SetRestsFarOff(); }
+				if (Def && Def->Bounds.IsValid && (Def->Bounds.GetSize().X > 100000.f || Spot.Level > 0)) { Group->SetRestsFarOff(); }
 				Group->FinishSpawning(At);
 				Group->SpawnGroup();
 				ZoneGangs.Add(Group);

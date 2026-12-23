@@ -369,6 +369,7 @@ bool APWZoneJunction::Build(const FPWZoneDef& Def)
 	Mark(FName(TEXT("PlatformNeon")), EPWAnchorKind::Station, FVector(-5450.f, 1650.f, 40.f), 0.f);
 	Mark(FName(TEXT("PlatformSpire")), EPWAnchorKind::Station, FVector(-5450.f, -1650.f, 40.f), 0.f);
 	Mark(FName(TEXT("PlatformCanyon")), EPWAnchorKind::Station, FVector(-5450.f, 2000.f, 40.f), 0.f);
+	Mark(FName(TEXT("PlatformStar")), EPWAnchorKind::Station, FVector(-5450.f, -2000.f, 40.f), 0.f);
 	Mark(FName(TEXT("Yard")), EPWAnchorKind::Recovery, FVector(-3800.f, 0.f, 0.f), 0.f);
 	Mark(FName(TEXT("Stationmaster")), EPWAnchorKind::ContactSpot, FVector(-4300.f, -500.f, 0.f), 45.f, NAME_None, TEXT("Stationmaster Odile Varn"));
 	Mark(FName(TEXT("BreachSergeant")), EPWAnchorKind::ContactSpot, FVector(-4300.f, 500.f, 0.f), -45.f, FName(TEXT("Breach")), TEXT("Sergeant Ilse Brandt"));
@@ -513,6 +514,7 @@ bool APWZoneJunction::BuildRotunda(const FPWZoneDef& Def)
 		{ TEXT("PlatformNeon"), 120.f, FLinearColor(0.62f, 0.3f, 1.f) },
 		{ TEXT("PlatformSpire"), 240.f, FLinearColor(0.15f, 0.9f, 1.f) },
 		{ TEXT("PlatformCanyon"), 100.f, FLinearColor(0.9f, 0.16f, 0.08f) },
+		{ TEXT("PlatformStar"), 260.f, FLinearColor(0.45f, 1.f, 0.2f) },
 	};
 	for (const FRing& Ring : Rings)
 	{
@@ -722,7 +724,7 @@ bool APWZoneJunction::BuildTerminal(const FPWZoneDef& Def)
 		bool bThere = To != nullptr;
 		for (int32 p = 0; To && bThere && p < To->RequiredPacks.Num(); ++p) { bThere = UPWZoneSubsystem::HasPack(To->RequiredPacks[p]); }
 		static const TMap<FName, float> Rows = { { FName(TEXT("Platform")), 0.f }, { FName(TEXT("PlatformNorth")), 1300.f }, { FName(TEXT("PlatformSouth")), -1300.f }, { FName(TEXT("PlatformSand")), 650.f },
-			{ FName(TEXT("PlatformTemple")), -650.f }, { FName(TEXT("PlatformNeon")), 1650.f }, { FName(TEXT("PlatformSpire")), -1650.f }, { FName(TEXT("PlatformCanyon")), 2000.f } };
+			{ FName(TEXT("PlatformTemple")), -650.f }, { FName(TEXT("PlatformNeon")), 1650.f }, { FName(TEXT("PlatformSpire")), -1650.f }, { FName(TEXT("PlatformCanyon")), 2000.f }, { FName(TEXT("PlatformStar")), -2000.f } };
 		const float* Y = Rows.Find(Line.FromAnchor);
 		if (!bThere || !Y) { continue; }
 		GateRows.AddUnique(FMath::FloorToInt32((*Y + 6000.f) / Cell));
@@ -2023,6 +2025,407 @@ void APWZoneCanyon::Dress()
 	}
 	UE_LOG(LogParagonWorld, Display, TEXT("Zone Canyon: %d kinds of plant marked for the comic look"), Leafy);
 	UE_LOG(LogParagonWorld, Display, TEXT("Zone Canyon: dressed with %d rocks and %d plants, %d trail stones and %d cairns, %d tents, %d houses, %d mills, %d pools and %d mountains, %d camps of our own and %d neighbourhoods"), Rocks, Plants, TrailStones, Cairns, Tents, Houses, Mills, Pools, Mountains, int32(UE_ARRAY_COUNT(Camps)), int32(UE_ARRAY_COUNT(Hoods)));
+}
+
+// ---------------------------------------------------------------------------
+// Xenolith
+// ---------------------------------------------------------------------------
+
+bool APWZoneXenolith::Build(const FPWZoneDef& Def)
+{
+	if (!Super::Build(Def))
+	{
+		return false;
+	}
+	Dress();
+	return true;
+}
+
+void APWZoneXenolith::Dress()
+{
+	const FString Kit = TEXT("/Game/Monolith_megastructure/Meshes/");
+	auto Shape = [&Kit](const TCHAR* Folder, const TCHAR* Name)
+	{
+		return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s%s/%s.%s"), *Kit, Folder, Name, Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	};
+	TMap<UStaticMesh*, UHierarchicalInstancedStaticMeshComponent*> Kits;
+	auto Many = [this, &Kits](UStaticMesh* Mesh, bool bSolid) -> UHierarchicalInstancedStaticMeshComponent*
+	{
+		if (!Mesh) { return nullptr; }
+		if (UHierarchicalInstancedStaticMeshComponent** Have = Kits.Find(Mesh)) { return *Have; }
+		UHierarchicalInstancedStaticMeshComponent* Made = NewObject<UHierarchicalInstancedStaticMeshComponent>(this);
+		Made->SetStaticMesh(Mesh);
+		Made->SetMobility(EComponentMobility::Movable);
+		Made->SetupAttachment(RootComponent);
+		Made->SetCollisionProfileName(bSolid ? TEXT("BlockAll") : TEXT("NoCollision"));
+		Made->SetCanEverAffectNavigation(bSolid);
+		Made->RegisterComponent();
+		Kits.Add(Mesh, Made);
+		return Made;
+	};
+	UStaticMesh* Tall[] = { Shape(TEXT("Modules"), TEXT("SM_tall_module_01")), Shape(TEXT("Modules"), TEXT("SM_tall_module_02")), Shape(TEXT("Modules"), TEXT("SM_tall_module_03")), Shape(TEXT("Modules"), TEXT("SM_tall_module_04")) };
+	UStaticMesh* Large[] = { Shape(TEXT("Modules"), TEXT("SM_large_module_01")), Shape(TEXT("Modules"), TEXT("SM_large_module_02")), Shape(TEXT("Modules"), TEXT("SM_large_module_03")), Shape(TEXT("Modules"), TEXT("SM_large_module_04")),
+		Shape(TEXT("Modules"), TEXT("SM_large_module_05")), Shape(TEXT("Modules"), TEXT("SM_large_module_06")) };
+	UStaticMesh* Stub[] = { Shape(TEXT("Pillars"), TEXT("SM_pillar_01")), Shape(TEXT("Pillars"), TEXT("SM_pillar_02")), Shape(TEXT("Pillars"), TEXT("SM_pillar_03")), Shape(TEXT("Pillars"), TEXT("SM_pillar_04")) };
+	UStaticMesh* Red[] = { Shape(TEXT("Red_modules"), TEXT("SM_module_red_01")), Shape(TEXT("Red_modules"), TEXT("SM_module_red_02")), Shape(TEXT("Red_modules"), TEXT("SM_module_red_03")) };
+	UStaticMesh* Stone[] = { Shape(TEXT("Stones"), TEXT("SM_stone_01")), Shape(TEXT("Stones"), TEXT("SM_stone_02")), Shape(TEXT("Stones"), TEXT("SM_stone_03")) };
+	UStaticMesh* Patch[] = { Shape(TEXT("Ground_detail"), TEXT("SM_ground_detail_01")), Shape(TEXT("Ground_detail"), TEXT("SM_ground_detail_02")), Shape(TEXT("Ground_detail"), TEXT("SM_ground_detail_03")) };
+	UStaticMesh* Arch = Shape(TEXT("Pillars"), TEXT("SM_large_arch_pillar"));
+	UStaticMesh* Gate = Shape(TEXT("Red_modules"), TEXT("SM_entrance"));
+	UStaticMesh* RoundBig = Shape(TEXT("Modules"), TEXT("SM_round_wall_big"));
+	UStaticMesh* Round = Shape(TEXT("Modules"), TEXT("SM_round_wall"));
+	UStaticMesh* Generator = Shape(TEXT("Generator"), TEXT("SM_generator"));
+	UStaticMesh* Support = Shape(TEXT("Generator"), TEXT("SM_generator_support"));
+	UStaticMesh* Beam = Shape(TEXT("Light_beam"), TEXT("SM_light_beam_04"));
+	if (!Tall[0] || !Large[0] || !Stub[0] || !Stone[0])
+	{
+		return;
+	}
+	FRandomStream Dice(7151);
+	FCollisionObjectQueryParams Static;
+	Static.AddObjectTypesToQuery(ECC_WorldStatic);
+	// The dunes under a place, and only the dunes: nothing of ours stands on the megastructure or off the edge of the world.
+	auto Dune = [this, &Static](float X, float Y, float& OutZ)
+	{
+		FHitResult Hit;
+		if (!GetWorld()->LineTraceSingleByObjectType(Hit, FVector(X, Y, 60000.f), FVector(X, Y, -6000.f), Static, FCollisionQueryParams(NAME_None, false, this))) { return false; }
+		const AActor* On = Hit.GetActor();
+		OutZ = Hit.ImpactPoint.Z;
+		return On && On->GetClass()->GetName().StartsWith(TEXT("Landscape"));
+	};
+
+	// The camps: where, what it is called, its villains' level, who they are.
+	struct FCamp { float X; float Y; const TCHAR* Label; int32 Level; float Yaw; const TCHAR* Tag; };
+	static const FCamp Camps[] = {
+		{ 19500.f, 500.f, TEXT("THE TIDE LAMPS"), 29, -100.f, TEXT("Hollow") }, { 22000.f, 4500.f, TEXT("THE SHALLOWS"), 30, -120.f, TEXT("Hollow") },
+		{ 13500.f, 11500.f, TEXT("THE BROKEN GATE"), 31, -80.f, TEXT("Scrap") }, { 19500.f, 16500.f, TEXT("THE SALVAGE ROWS"), 32, -110.f, TEXT("Scrap") },
+		{ 5500.f, 19500.f, TEXT("THE ARCH WARD"), 33, 0.f, TEXT("Hollow") }, { -6000.f, 19500.f, TEXT("THE LONG SHADOW"), 34, 0.f, TEXT("Hollow") },
+		{ -12500.f, 9500.f, TEXT("THE OUTER RING"), 36, -45.f, TEXT("Hollow") }, { -17000.f, 4000.f, TEXT("THE HENGE HEART"), 37, 0.f, TEXT("Hollow") },
+		{ -14000.f, -9500.f, TEXT("THE COIL YARD"), 39, 30.f, TEXT("Scrap") }, { -19500.f, -13500.f, TEXT("THE STATIC BEDS"), 40, 45.f, TEXT("Hollow") },
+		{ -14500.f, -20500.f, TEXT("THE VAULT DOOR"), 43, 60.f, TEXT("Hollow") }, { -19000.f, -21500.f, TEXT("THE DEEP VAULT"), 45, 20.f, TEXT("Hollow") },
+	};
+	// The neighbourhoods: a name on the map, and the ground it covers. The megastructure is one of them.
+	struct FHood { const TCHAR* Name; float X; float Y; float Radius; };
+	const FHood Hoods[] = {
+		{ TEXT("The Landing"), float(Arrival.X), float(Arrival.Y), 6500.f },
+		{ TEXT("The Black Stair"), 0.f, -15000.f, 9500.f },
+		{ TEXT("The Glass Shore"), 20500.f, 2500.f, 5500.f },
+		{ TEXT("The Red Quarter"), 16500.f, 14000.f, 7000.f },
+		{ TEXT("The Pillar Walk"), -500.f, 19500.f, 8500.f },
+		{ TEXT("The Silent Columns"), -16500.f, 5000.f, 8000.f },
+		{ TEXT("The Humming Field"), -16500.f, -11500.f, 6500.f },
+		{ TEXT("The Sunken Vault"), -17000.f, -21000.f, 5000.f },
+	};
+	auto NearCamp = [this](float X, float Y, float Within)
+	{
+		if (FMath::Square(Arrival.X - X) + FMath::Square(Arrival.Y - Y) < FMath::Square(Within + 1200.f)) { return true; }
+		for (const FCamp& Camp : Camps)
+		{
+			if (FMath::Square(Camp.X - X) + FMath::Square(Camp.Y - Y) < FMath::Square(Within)) { return true; }
+		}
+		return false;
+	};
+	// One piece on the dunes, sunk a little so no edge floats on a slope. Nothing lands on a camp's own ground.
+	auto Set = [this, &Many, &Dune, &NearCamp](UStaticMesh* Mesh, float X, float Y, const FRotator& Turn, const FVector& Size, float Sink, bool bSolid, float KeepOff)
+	{
+		float Z = 0.f;
+		UHierarchicalInstancedStaticMeshComponent* Kit = Many(Mesh, bSolid);
+		if (!Kit || NearCamp(X, Y, KeepOff) || !Dune(X, Y, Z)) { return false; }
+		Kit->AddInstance(FTransform(Turn, FVector(X, Y, Z - Sink), Size), true);
+		return true;
+	};
+
+	// 1. The Silent Columns: a henge of the tallest monoliths, two rings, with fallen and leaning ones between.
+	for (int32 i = 0; i < 12; ++i)
+	{
+		const float A = i * (2.f * PI / 12.f);
+		Monoliths += Set(Tall[i % 4], -16500.f + 5200.f * FMath::Cos(A), 5000.f + 5200.f * FMath::Sin(A), FRotator(0.f, FMath::RadiansToDegrees(A), 0.f), FVector(1.f, 1.f, 0.55f + 0.1f * (i % 3)), 300.f, true, 1500.f) ? 1 : 0;
+	}
+	for (int32 i = 0; i < 7; ++i)
+	{
+		const float A = i * (2.f * PI / 7.f) + 0.3f;
+		Monoliths += Set(Large[i % 2], -16500.f + 2400.f * FMath::Cos(A), 5000.f + 2400.f * FMath::Sin(A), FRotator(0.f, FMath::RadiansToDegrees(A) + 90.f, 0.f), FVector(0.8f, 0.8f, 0.5f), 200.f, true, 1300.f) ? 1 : 0;
+	}
+	// 2. The Pillar Walk: an avenue of great arches running east to west, north of the megastructure.
+	for (int32 i = 0; i < 9; ++i)
+	{
+		const float X = -15000.f + i * 3300.f;
+		Monoliths += Set(Arch, X, 17300.f, FRotator(0.f, 90.f, 0.f), FVector(0.6f), 150.f, true, 900.f) ? 1 : 0;
+		Monoliths += Set(Arch, X, 21900.f, FRotator(0.f, -90.f, 0.f), FVector(0.6f), 150.f, true, 900.f) ? 1 : 0;
+	}
+	// 3. The Red Quarter: streets of red wall, standing and broken, behind a great gate.
+	Monoliths += Set(Gate, 13000.f, 14000.f, FRotator(0.f, 90.f, 0.f), FVector(0.45f), 100.f, true, 0.f) ? 1 : 0;
+	for (int32 Street = 0; Street < 4; ++Street)
+	{
+		for (int32 i = 0; i < 9; ++i)
+		{
+			if (Dice.FRand() < 0.28f) { continue; }
+			const float X = 14500.f + i * 1000.f + Dice.FRandRange(-60.f, 60.f);
+			const float Y = 9500.f + Street * 2900.f;
+			Ruins += Set(Red[Dice.RandRange(0, 2)], X, Y, FRotator(0.f, Dice.FRand() < 0.2f ? Dice.FRandRange(-25.f, 25.f) : 0.f, Dice.FRand() < 0.15f ? Dice.FRandRange(-18.f, 18.f) : 0.f),
+				FVector(1.f, 1.f, Dice.FRandRange(0.45f, 1.f)), 40.f, true, 700.f) ? 1 : 0;
+		}
+	}
+	// 4. The Glass Shore: low round walls like tide pools, each with a beam of light standing in it.
+	for (int32 i = 0; i < 9; ++i)
+	{
+		const float X = 20500.f + Dice.FRandRange(-4200.f, 3800.f), Y = 2500.f + Dice.FRandRange(-4200.f, 4200.f);
+		const float Yaw = Dice.FRandRange(0.f, 360.f);
+		bool bStood = false;
+		for (int32 Quarter = 0; Quarter < 4; ++Quarter) { bStood |= Set(Round, X, Y, FRotator(0.f, Yaw + Quarter * 90.f, 0.f), FVector(1.f, 1.f, 0.35f), 60.f, true, 1100.f); }
+		if (bStood) { ++Ruins; Beams += Set(Beam, X, Y, FRotator::ZeroRotator, FVector(4.f, 4.f, 3.f), 0.f, false, 0.f) ? 1 : 0; }
+	}
+	// 5. The Humming Field: machines on their stands, each under a beam, ringed by stubs of pillar.
+	static const float Coils[][2] = { { -16500.f, -11500.f }, { -20500.f, -9000.f }, { -12500.f, -14000.f }, { -18500.f, -16000.f }, { -21500.f, -12500.f } };
+	for (const float* Coil : Coils)
+	{
+		if (Set(Support, Coil[0], Coil[1], FRotator::ZeroRotator, FVector(0.5f), 80.f, true, 1300.f))
+		{
+			float Z = 0.f;
+			Dune(Coil[0], Coil[1], Z);
+			if (UHierarchicalInstancedStaticMeshComponent* Top = Many(Generator, true)) { Top->AddInstance(FTransform(FRotator::ZeroRotator, FVector(Coil[0], Coil[1], Z + 2100.f), FVector(0.5f)), true); }
+			if (UHierarchicalInstancedStaticMeshComponent* Light = Many(Beam, false)) { Light->AddInstance(FTransform(FRotator::ZeroRotator, FVector(Coil[0], Coil[1], Z + 3300.f), FVector(6.f, 6.f, 8.f)), true); ++Beams; }
+			Lamp(FVector(Coil[0], Coil[1], Z + 1500.f), FLinearColor(0.35f, 1.f, 0.55f), 2600.f, 4500.f);
+			++Machines;
+			for (int32 i = 0; i < 8; ++i)
+			{
+				const float A = i * (2.f * PI / 8.f);
+				Ruins += Set(Stub[i % 4], Coil[0] + 1700.f * FMath::Cos(A), Coil[1] + 1700.f * FMath::Sin(A), FRotator(0.f, FMath::RadiansToDegrees(A) + 90.f, 0.f), FVector(1.4f), 30.f, true, 600.f) ? 1 : 0;
+			}
+		}
+	}
+	// 6. The Sunken Vault: a drum of great curved wall with one way in, and monoliths standing guard at it.
+	for (int32 Quarter = 0; Quarter < 4; ++Quarter)
+	{
+		if (Quarter == 0) { continue; }
+		Monoliths += Set(RoundBig, -19000.f, -21500.f, FRotator(0.f, Quarter * 90.f + 45.f, 0.f), FVector(0.75f, 0.75f, 0.5f), 150.f, true, 0.f) ? 1 : 0;
+	}
+	Monoliths += Set(Large[2], -15800.f, -19000.f, FRotator(0.f, 20.f, 0.f), FVector(0.8f), 150.f, true, 0.f) ? 1 : 0;
+	Monoliths += Set(Large[3], -13200.f, -22300.f, FRotator(0.f, -30.f, 0.f), FVector(0.8f), 150.f, true, 0.f) ? 1 : 0;
+	Lamp(FVector(-19000.f, -21500.f, 900.f), FLinearColor(1.f, 0.25f, 0.2f), 3000.f, 5000.f);
+
+	// 7. The country between: lone monoliths, some leaning; broken pillars; boulders; and ground the same as the megastructure's.
+	for (int32 Try = 0; Try < 400 && Monoliths < 85; ++Try)
+	{
+		const float X = Dice.FRandRange(-24000.f, 24000.f), Y = Dice.FRandRange(-24000.f, 24000.f);
+		const bool bLean = Dice.FRand() < 0.3f;
+		Monoliths += Set(Large[Dice.RandRange(2, 5)], X, Y, FRotator(bLean ? Dice.FRandRange(-14.f, 14.f) : 0.f, Dice.FRandRange(0.f, 360.f), bLean ? Dice.FRandRange(-10.f, 10.f) : 0.f),
+			FVector(Dice.FRandRange(0.35f, 0.75f)), 250.f, true, 2200.f) ? 1 : 0;
+	}
+	for (int32 Try = 0; Try < 900 && Ruins < 330; ++Try)
+	{
+		const float X = Dice.FRandRange(-24500.f, 24500.f), Y = Dice.FRandRange(-24500.f, 24500.f);
+		Ruins += Set(Stub[Dice.RandRange(0, 3)], X, Y, FRotator(Dice.FRandRange(-20.f, 20.f), Dice.FRandRange(0.f, 360.f), Dice.FRandRange(-12.f, 12.f)), FVector(Dice.FRandRange(0.8f, 2.2f)), 40.f, true, 1000.f) ? 1 : 0;
+	}
+	for (int32 Try = 0; Try < 2600 && Boulders < 900; ++Try)
+	{
+		const float X = Dice.FRandRange(-25000.f, 25000.f), Y = Dice.FRandRange(-25000.f, 25000.f);
+		const float Scale = Dice.FRand() < 0.15f ? Dice.FRandRange(14.f, 26.f) : Dice.FRandRange(4.f, 11.f);
+		Boulders += Set(Stone[Dice.RandRange(0, 2)], X, Y, FRotator(0.f, Dice.FRandRange(0.f, 360.f), 0.f), FVector(Scale, Scale, Scale * Dice.FRandRange(1.f, 1.8f)), Scale * 2.f, true, 700.f) ? 1 : 0;
+	}
+	int32 Patches = 0;
+	for (int32 Try = 0; Try < 1200 && Patches < 420 && Patch[0]; ++Try)
+	{
+		const float X = Dice.FRandRange(-25000.f, 25000.f), Y = Dice.FRandRange(-25000.f, 25000.f);
+		Patches += Set(Patch[Dice.RandRange(0, 2)], X, Y, FRotator(0.f, Dice.FRandRange(0.f, 360.f), 0.f), FVector(Dice.FRandRange(1.5f, 3.5f)), 4.f, false, 0.f) ? 1 : 0;
+	}
+	// Thin beams of light standing here and there on the plain, to steer by.
+	for (int32 Try = 0; Try < 200 && Beams < 60 && Beam; ++Try)
+	{
+		const float X = Dice.FRandRange(-24000.f, 24000.f), Y = Dice.FRandRange(-24000.f, 24000.f);
+		Beams += Set(Beam, X, Y, FRotator::ZeroRotator, FVector(2.f, 2.f, Dice.FRandRange(2.f, 5.f)), 0.f, false, 600.f) ? 1 : 0;
+	}
+
+	// 8. What lives here (the alien biomass pack; the stone stands without it): pods, stalks and mounds of growth round
+	// every camp of the Hollow and in blooms across the dunes, curtains of it hanging on the henge, and spores in the air.
+	{
+		auto Grown = [](const TCHAR* Number) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Alien_Biomass/Meshes/Alien_organism/SM_alien_organism_%s.SM_alien_organism_%s"), Number, Number), nullptr, LOAD_NoWarn | LOAD_Quiet); };
+		UStaticMesh* Pod[] = { Grown(TEXT("07")), Grown(TEXT("08")), Grown(TEXT("13")), Grown(TEXT("12")) };
+		UStaticMesh* Stalk[] = { Grown(TEXT("11")), Grown(TEXT("10")) };
+		UStaticMesh* Mound = Grown(TEXT("06"));
+		UStaticMesh* Curtain[] = { Grown(TEXT("02")), Grown(TEXT("04")), Grown(TEXT("05")), Grown(TEXT("09")) };
+		UNiagaraSystem* Spores = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/Alien_Biomass/FX/NS_spores.NS_spores"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		// (Fine-meshed things: not drawn from far across the plain, where the haze hides them anyway.)
+		auto Near = [&Many](UStaticMesh* Mesh)
+		{
+			if (UHierarchicalInstancedStaticMeshComponent* Made = Many(Mesh, false)) { Made->SetCullDistances(0, 16000); }
+		};
+		for (UStaticMesh* Mesh : Pod) { Near(Mesh); }
+		for (UStaticMesh* Mesh : Stalk) { Near(Mesh); }
+		for (UStaticMesh* Mesh : Curtain) { Near(Mesh); }
+		Near(Mound);
+		auto Bloom = [this, &Set, &Dice, &Pod, &Stalk, Mound](float X, float Y, float Spread, int32 Pods, bool bBig)
+		{
+			for (int32 i = 0; i < Pods; ++i)
+			{
+				const float A = Dice.FRandRange(0.f, 2.f * PI), R = Spread * FMath::Sqrt(Dice.FRand());
+				const float Size = Dice.FRandRange(1.2f, 3.2f);
+				Growths += Set(Pod[Dice.RandRange(0, 3)], X + R * FMath::Cos(A), Y + R * FMath::Sin(A), FRotator(0.f, Dice.FRandRange(0.f, 360.f), 0.f), FVector(Size), -60.f * Size, false, 0.f) ? 1 : 0;
+			}
+			const float Height = Dice.FRandRange(1.5f, 3.f);
+			Growths += Set(Stalk[bBig ? 1 : 0], X, Y, FRotator(0.f, Dice.FRandRange(0.f, 360.f), 0.f), FVector(Height), (bBig ? -300.f : -180.f) * Height, false, 0.f) ? 1 : 0;
+			if (bBig) { Growths += Set(Mound, X + Spread * 0.5f, Y - Spread * 0.4f, FRotator(0.f, Dice.FRandRange(0.f, 360.f), 0.f), FVector(Dice.FRandRange(0.8f, 1.4f)), -40.f, false, 0.f) ? 1 : 0; }
+		};
+		if (Pod[0] && Stalk[0])
+		{
+			int32 Clouds = 0;
+			for (const FCamp& Camp : Camps)
+			{
+				if (FCString::Strcmp(Camp.Tag, TEXT("Hollow")) != 0) { continue; }
+				for (int32 i = 0; i < 5; ++i)
+				{
+					const float A = i * (2.f * PI / 5.f) + Dice.FRand();
+					Bloom(Camp.X + 1500.f * FMath::Cos(A), Camp.Y + 1500.f * FMath::Sin(A), 450.f, 6, i == 0);
+				}
+				float Z = 0.f;
+				if (Spores && Dune(Camp.X, Camp.Y, Z)) { UNiagaraFunctionLibrary::SpawnSystemAttached(Spores, RootComponent, NAME_None, FVector(Camp.X, Camp.Y, Z + 250.f), FRotator::ZeroRotator, FVector(4.f), EAttachLocation::KeepRelativeOffset, false, ENCPoolMethod::None); ++Clouds; }
+			}
+			for (int32 Try = 0; Try < 300 && Growths < 900; ++Try)
+			{
+				const float X = Dice.FRandRange(-24000.f, 24000.f), Y = Dice.FRandRange(-24000.f, 24000.f);
+				if (NearCamp(X, Y, 1900.f)) { continue; }
+				Bloom(X, Y, Dice.FRandRange(300.f, 800.f), Dice.RandRange(4, 9), Dice.FRand() < 0.2f);
+			}
+			// The henge: a curtain down the inner and the outer face of every other column.
+			for (int32 i = 0; i < 12; i += 2)
+			{
+				const float A = i * (2.f * PI / 12.f);
+				const float Half = (i % 4 == 0 ? 829.f : 1173.f) + 12.f;
+				float Z = 0.f;
+				const FVector2D Foot(-16500.f + 5200.f * FMath::Cos(A), 5000.f + 5200.f * FMath::Sin(A));
+				if (!Dune(Foot.X - 2600.f * FMath::Cos(A), Foot.Y - 2600.f * FMath::Sin(A), Z)) { continue; }
+				for (int32 Side = -1; Side <= 1; Side += 2)
+				{
+					if (UHierarchicalInstancedStaticMeshComponent* Hung = Many(Curtain[(i / 2 + (Side > 0 ? 1 : 0)) % 4], false))
+					{
+						Hung->AddInstance(FTransform(FRotator(0.f, FMath::RadiansToDegrees(A), 0.f), FVector(Foot.X + Side * Half * FMath::Cos(A), Foot.Y + Side * Half * FMath::Sin(A), Z + 1700.f + 300.f * (i % 3)), FVector(1.f, 2.6f, 2.6f)), true);
+						++Growths;
+					}
+				}
+			}
+			UE_LOG(LogParagonWorld, Display, TEXT("Zone Xenolith: %d growths of the alien biomass, %d clouds of spores"), Growths, Clouds);
+		}
+		// Rocks of that pack's own, pitted and pale, among ours.
+		UStaticMesh* Pitted[] = { LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Alien_Biomass/Meshes/rocks/SM_rock_01.SM_rock_01"), nullptr, LOAD_NoWarn | LOAD_Quiet), LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Alien_Biomass/Meshes/rocks/SM_rock_02.SM_rock_02"), nullptr, LOAD_NoWarn | LOAD_Quiet) };
+		for (int32 Try = 0, Stood = 0; Try < 300 && Stood < 70 && Pitted[0] && Pitted[1]; ++Try)
+		{
+			const float Size = Dice.FRandRange(0.8f, 2.4f);
+			if (Set(Pitted[Try % 2], Dice.FRandRange(-24500.f, 24500.f), Dice.FRandRange(-24500.f, 24500.f), FRotator(0.f, Dice.FRandRange(0.f, 360.f), 0.f), FVector(Size), -200.f * Size, true, 900.f)) { ++Stood; ++Boulders; }
+		}
+	}
+
+	// 9. The survey outpost at The Landing (other packs' pieces, each left out without its pack): what people from our
+	// world have set down beside the gate. The same gear, taken, stands in the salvagers' camps.
+	{
+		auto Other = [](const TCHAR* Path) { return LoadObject<UStaticMesh>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet); };
+		UStaticMesh* Container = Other(TEXT("/Game/Sci_Fi_Grassland/Meshes/Container/SM_large_container.SM_large_container"));
+		UStaticMesh* Crate[] = { Other(TEXT("/Game/Sci_Fi_Grassland/Meshes/Crates/SM_crate_01.SM_crate_01")), Other(TEXT("/Game/Sci_Fi_Grassland/Meshes/Crates/SM_crate_02.SM_crate_02")), Other(TEXT("/Game/Mountain_base/Meshes/Crates_props/SM_crate_group_02.SM_crate_group_02")) };
+		UStaticMesh* Mast[] = { Other(TEXT("/Game/Mountain_base/Meshes/Exterior_module/SM_antenna.SM_antenna")), Other(TEXT("/Game/Sci_Fi_Grassland/Meshes/Antenna/SM_antenna_03.SM_antenna_03")), Other(TEXT("/Game/Space_cantina/Meshes/Antenna/SM_antenna_01.SM_antenna_01")) };
+		UStaticMesh* Scanner = Other(TEXT("/Game/Mountain_base/Meshes/IRM/SM_IRM_02.SM_IRM_02"));
+		UStaticMesh* Power = Other(TEXT("/Game/Space_cantina/Meshes/Generator/SM_generator_01.SM_generator_01"));
+		UStaticMesh* Console = Other(TEXT("/Game/Mountain_base/Meshes/Computer/SM_computer_03.SM_computer_03"));
+		UStaticMesh* Bench[] = { Other(TEXT("/Game/Alien_Biomass/Meshes/Tables/SM_table_03.SM_table_03")), Other(TEXT("/Game/Alien_Biomass/Meshes/Tables/SM_table_01.SM_table_01")) };
+		// Where from the gate (east and north of it, away from the megastructure), which way, which piece.
+		struct FGear { UStaticMesh* Mesh; float X; float Y; float Yaw; };
+		const FGear Gear[] = {
+			{ Container, 2000.f, -1000.f, 8.f }, { Container, 2050.f, -480.f, 8.f }, { Container, 2900.f, 1000.f, 96.f }, { Container, 1500.f, 1900.f, -24.f },
+			{ Scanner, 2800.f, -150.f, 180.f }, { Power, 3300.f, 2100.f, 30.f }, { Console, 1650.f, 350.f, -90.f }, { Console, 2300.f, 1500.f, 150.f },
+			{ Bench[0], 2150.f, 500.f, 0.f }, { Bench[1], 2150.f, 950.f, 90.f }, { Bench[0], 2550.f, 650.f, 180.f },
+			{ Mast[0], 3500.f, 500.f, 0.f }, { Mast[1], 1300.f, 2500.f, 0.f }, { Mast[2], 2500.f, 2800.f, 0.f }, { Mast[1], 3400.f, -1100.f, 0.f },
+			{ Crate[2], 1500.f, -500.f, 20.f }, { Crate[2], 2700.f, 1700.f, -40.f }, { Crate[0], 1750.f, 1200.f, 15.f }, { Crate[1], 1850.f, 1300.f, 70.f }, { Crate[0], 2450.f, -700.f, -30.f },
+			{ Crate[1], 3050.f, 300.f, 45.f }, { Crate[0], 3120.f, 420.f, 10.f }, { Crate[2], 1250.f, 1350.f, 100.f },
+		};
+		for (const FGear& Piece : Gear)
+		{
+			Outpost += Set(Piece.Mesh, float(Arrival.X) + Piece.X, float(Arrival.Y) + Piece.Y, FRotator(0.f, Piece.Yaw, 0.f), FVector(1.f), 4.f, true, 0.f) ? 1 : 0;
+		}
+		if (Outpost > 0)
+		{
+			Lamp(Arrival + FVector(2300.f, 700.f, 450.f), FLinearColor(1.f, 0.72f, 0.4f), 2200.f, 3600.f);
+			Lamp(Arrival + FVector(2900.f, 1900.f, 450.f), FLinearColor(1.f, 0.72f, 0.4f), 1500.f, 3000.f);
+		}
+		for (const FCamp& Camp : Camps)
+		{
+			if (FCString::Strcmp(Camp.Tag, TEXT("Scrap")) != 0) { continue; }
+			Set(Container, Camp.X + 1300.f, Camp.Y + 300.f, FRotator(0.f, 35.f, 0.f), FVector(1.f), 4.f, true, 0.f);
+			Set(Container, Camp.X - 900.f, Camp.Y + 1200.f, FRotator(0.f, -50.f, 6.f), FVector(1.f), 30.f, true, 0.f);
+			Set(Crate[2], Camp.X + 1000.f, Camp.Y - 900.f, FRotator(0.f, 10.f, 0.f), FVector(1.f), 4.f, true, 0.f);
+			Set(Crate[2], Camp.X - 1200.f, Camp.Y - 500.f, FRotator(0.f, 80.f, 0.f), FVector(1.f), 4.f, true, 0.f);
+			Set(Mast[1], Camp.X - 1300.f, Camp.Y + 300.f, FRotator(8.f, 0.f, 0.f), FVector(1.f), 10.f, true, 0.f);
+		}
+	}
+
+	// 10. Water on The Glass Shore: still pools on the flat between its rings, and one wide enough to be a shore.
+	{
+		UStaticMesh* Water = nullptr;
+		for (const TCHAR* Path : { TEXT("/Game/Abandonned_Brutalist/Meshes/Water/SM_water_plane.SM_water_plane"), TEXT("/Game/Sci_Fi_Grassland/Meshes/Water/SM_water_plane.SM_water_plane"), TEXT("/Game/Old_Windmill/Meshes/Water/SM_water_plane.SM_water_plane") })
+		{
+			if (!Water) { Water = LoadObject<UStaticMesh>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet); }
+		}
+		static const float Pond[][3] = { { 23200.f, -1700.f, 0.42f }, { 18300.f, 3300.f, 0.16f }, { 21200.f, 2300.f, 0.2f }, { 23300.f, 6000.f, 0.24f }, { 17700.f, -900.f, 0.14f }, { 20300.f, 5800.f, 0.13f }, { 22900.f, 1900.f, 0.1f } };
+		for (const float* One : Pond)
+		{
+			float Z = 0.f;
+			UHierarchicalInstancedStaticMeshComponent* Sheet = Many(Water, false);
+			if (!Sheet || !Dune(One[0], One[1], Z)) { continue; }
+			Sheet->SetCastShadow(false);
+			Sheet->AddInstance(FTransform(FRotator::ZeroRotator, FVector(One[0], One[1], Z + 7.f), FVector(One[2], One[2], 1.f)), true);
+			++Pools;
+			// (The water is a square sheet: stones along its edge make a shore of it.)
+			const float Half = One[2] * 5000.f;
+			for (int32 Edge = 0; Edge < 4; ++Edge)
+			{
+				for (float Along = -Half; Along <= Half; Along += Dice.FRandRange(170.f, 260.f))
+				{
+					const float In = Half + Dice.FRandRange(-90.f, 60.f);
+					const float X = One[0] + (Edge == 0 ? In : Edge == 1 ? -In : Along), Y = One[1] + (Edge == 2 ? In : Edge == 3 ? -In : Along);
+					const float Size = Dice.FRandRange(4.f, 9.f);
+					Set(Stone[Dice.RandRange(0, 2)], X, Y, FRotator(0.f, Dice.FRandRange(0.f, 360.f), 0.f), FVector(Size, Size, Size * 1.4f), Size * 2.f, true, 0.f);
+				}
+			}
+		}
+	}
+
+	// The camps, each on ground villains can find their way about, with a lamp of the zone's own colour over it.
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Camps); ++i)
+	{
+		const FCamp& Camp = Camps[i];
+		// (Where something of the level's own stands on the spot, the camp is set down beside it.)
+		static const float Beside[][2] = { { 0.f, 0.f }, { 1200.f, 0.f }, { -1200.f, 0.f }, { 0.f, 1200.f }, { 0.f, -1200.f }, { 2200.f, 2200.f }, { -2200.f, -2200.f } };
+		float X = Camp.X, Y = Camp.Y, Z = 0.f;
+		bool bGround = false;
+		for (int32 Step = 0; Step < UE_ARRAY_COUNT(Beside) && !bGround; ++Step)
+		{
+			X = Camp.X + Beside[Step][0];
+			Y = Camp.Y + Beside[Step][1];
+			bGround = Dune(X, Y, Z);
+		}
+		if (!bGround) { continue; }
+		Mark(FName(*FString::Printf(TEXT("Camp%d"), i + 1)), EPWAnchorKind::GangSpot, FVector(X, Y, Z), Camp.Yaw, FName(Camp.Tag), Camp.Label);
+		Anchors.Last().Level = Camp.Level;
+		Walkable(FVector(X, Y, Z + 500.f), FVector(5000.f, 5000.f, 2500.f));
+		Lamp(FVector(X, Y, Z + 700.f), FLinearColor(0.3f, 0.85f, 1.f), 900.f, 2600.f);
+	}
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Hoods); ++i)
+	{
+		float Z = float(Arrival.Z);
+		Dune(Hoods[i].X, Hoods[i].Y, Z);
+		Mark(FName(*FString::Printf(TEXT("Hood%d"), i + 1)), EPWAnchorKind::Landmark, FVector(Hoods[i].X, Hoods[i].Y, Z), 0.f, FName(TEXT("Hood")), Hoods[i].Name);
+		Anchors.Last().ClearRadius = Hoods[i].Radius;
+	}
+	// Places to look at it from (no name, so no pin on the map): where, and which way.
+	static const float Views[][3] = { { 16500.f, -4000.f, 60.f }, { 17500.f, 2500.f, 30.f }, { 11500.f, 14000.f, 0.f }, { 17000.f, 12000.f, 90.f }, { 11000.f, 19600.f, 180.f }, { 0.f, 19600.f, 180.f },
+		{ -9500.f, 12500.f, -140.f }, { -16500.f, 5000.f, 45.f }, { -10500.f, -8000.f, -150.f }, { -16500.f, -8500.f, -90.f }, { -12000.f, -18500.f, -150.f }, { -17500.f, -20500.f, -140.f },
+		{ 21000.f, -12000.f, 170.f }, { -22000.f, 16000.f, -50.f }, { 14900.f, -8900.f, 20.f }, { 20600.f, -3600.f, 40.f }, { 21500.f, 4300.f, -110.f } };
+	for (int32 i = 0; i < UE_ARRAY_COUNT(Views); ++i)
+	{
+		float Z = 0.f;
+		if (Dune(Views[i][0], Views[i][1], Z)) { Mark(FName(*FString::Printf(TEXT("View%d"), i + 1)), EPWAnchorKind::Landmark, FVector(Views[i][0], Views[i][1], Z), Views[i][2]); }
+	}
+	Pieces += Monoliths + Ruins + Boulders + Machines;
+	UE_LOG(LogParagonWorld, Display, TEXT("Zone Xenolith: %d pieces of the survey outpost and %d pools"), Outpost, Pools);
+	UE_LOG(LogParagonWorld, Display, TEXT("Zone Xenolith: dressed with %d monoliths and arches, %d ruins, %d boulders, %d machines, %d beams and %d ground patches, %d camps of our own and %d neighbourhoods"),
+		Monoliths, Ruins, Boulders, Machines, Beams, Patches, int32(UE_ARRAY_COUNT(Camps)), int32(UE_ARRAY_COUNT(Hoods)));
 }
 
 bool APWZoneMapBuilder::Settle(const FPWZoneDef& Def, float Waited)

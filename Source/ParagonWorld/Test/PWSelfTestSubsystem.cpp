@@ -54,6 +54,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Materials/Material.h"
 #include "Engine/World.h"
+#include "Engine/OverlapResult.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -455,6 +456,12 @@ void UPWSelfTestSubsystem::Tick(float DeltaTime)
 		return;
 	}
 
+	if (bFlying)
+	{
+		FlyTick();
+		return;
+	}
+
 	// Keep the crosshair on the current target.
 	if (AimTarget.IsValid())
 	{
@@ -528,6 +535,11 @@ void UPWSelfTestSubsystem::BuildSteps()
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWZoneLook")))
 	{
 		AddZoneLookSteps();
+		return;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("PWZoneFly")))
+	{
+		AddZoneFlySteps();
 		return;
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("PWCardLook")))
@@ -8463,6 +8475,194 @@ void UPWSelfTestSubsystem::AddGateLookSteps()
 	}
 }
 
+// ---------------------------------------------------------------------------
+// The zone's film
+// ---------------------------------------------------------------------------
+
+void UPWSelfTestSubsystem::AddZoneFlySteps()
+{
+	Add(TEXT("Zone film: start"), 30.f, [this]()
+	{
+		APWGameMode* Mode = GM();
+		APWPlayerCharacter* H = Hero();
+		APlayerController* PC = H ? Cast<APlayerController>(H->GetController()) : nullptr;
+		if (!Mode || !PC) { Finish(); return; }
+		// The viewpoints to pass, in the order asked for (-PWFlyOrder=15,1,16) or as they are numbered.
+		FString Order;
+		FParse::Value(FCommandLine::Get(), TEXT("PWFlyOrder="), Order, false);
+		TArray<FString> Numbers;
+		Order.ParseIntoArray(Numbers, TEXT(","));
+		for (int32 i = 1; Order.IsEmpty() && i <= 60 && Mode->FindZoneAnchor(FName(*FString::Printf(TEXT("View%d"), i))); ++i)
+		{
+			Numbers.Add(FString::FromInt(i));
+		}
+		TArray<FVector> Way;
+		Way.Add(H->GetActorLocation());
+		for (const FString& Number : Numbers)
+		{
+			// (A place of its own can stand in the list too, as x:y.)
+			FString X, Y;
+			if (Number.Split(TEXT(":"), &X, &Y)) { Way.Add(FVector(FCString::Atof(*X), FCString::Atof(*Y), 0.f)); }
+			else if (const FPWZoneAnchor* View = Mode->FindZoneAnchor(FName(*(TEXT("View") + Number)))) { Way.Add(View->Location); }
+		}
+		if (Way.Num() < 3) { Note(TEXT("FILM no viewpoints to fly between")); Finish(); return; }
+		// A smooth line through them, a point every two metres.
+		TArray<FVector2D> Line;
+		for (int32 i = 0; i + 1 < Way.Num(); ++i)
+		{
+			const FVector A = Way[i], B = Way[i + 1];
+			const FVector TA = (B - Way[FMath::Max(i - 1, 0)]) * 0.5f, TB = (Way[FMath::Min(i + 2, Way.Num() - 1)] - A) * 0.5f;
+			const int32 Count = FMath::Max(1, FMath::CeilToInt32(FVector::Dist2D(A, B) / 200.f));
+			for (int32 k = 0; k < Count; ++k) { Line.Add(FVector2D(FMath::CubicInterp(A, TA, B, TB, float(k) / Count))); }
+		}
+		// What is under a spot: the ground (the landscape, or failing that whatever is lowest) and the top of what stands on it.
+		FCollisionObjectQueryParams Static;
+		Static.AddObjectTypesToQuery(ECC_WorldStatic);
+		auto Under = [this, &Static](const FVector2D& At, float& Ground, float& Top)
+		{
+			TArray<FHitResult> Hits;
+			GetWorld()->LineTraceMultiByObjectType(Hits, FVector(At.X, At.Y, 60000.f), FVector(At.X, At.Y, -6000.f), Static, FCollisionQueryParams(NAME_None, false));
+			if (Hits.Num() == 0) { return false; }
+			Top = Hits[0].ImpactPoint.Z;
+			Ground = Hits.Last().ImpactPoint.Z;
+			for (const FHitResult& Hit : Hits)
+			{
+				if (Hit.GetActor() && Hit.GetActor()->GetClass()->GetName().StartsWith(TEXT("Landscape"))) { Ground = Hit.ImpactPoint.Z; break; }
+			}
+			return true;
+		};
+		// Whether a camera nine metres up could pass there (under an arch is as good as open sky).
+		auto Open = [this, &Static, &Under](const FVector2D& At, float Up = 900.f)
+		{
+			float Ground = 0.f, Top = 0.f;
+			if (!Under(At, Ground, Top)) { return false; }
+			return !GetWorld()->OverlapAnyTestByObjectType(FVector(At.X, At.Y, Ground + Up), FQuat::Identity, Static, FCollisionShape::MakeSphere(550.f), FCollisionQueryParams(NAME_None, false));
+		};
+		// (-PWFlyMap: what stands where, a letter a ten-metre square, north at the top, for planning a flight.)
+		if (FParse::Param(FCommandLine::Get(), TEXT("PWFlyMap")))
+		{
+			for (float Y = 25000.f; Y >= -40000.f; Y -= 1000.f)
+			{
+				FString Row;
+				for (float X = -25000.f; X <= 50000.f; X += 1000.f)
+				{
+					float Ground = 0.f, Top = 0.f;
+					TArray<FHitResult> Hits;
+					GetWorld()->LineTraceMultiByObjectType(Hits, FVector(X, Y, 60000.f), FVector(X, Y, -6000.f), Static, FCollisionQueryParams(NAME_None, false));
+					bool bDune = false;
+					for (const FHitResult& Hit : Hits) { bDune |= Hit.GetActor() && Hit.GetActor()->GetClass()->GetName().StartsWith(TEXT("Landscape")); }
+					Under(FVector2D(X, Y), Ground, Top);
+					Row += Hits.Num() == 0 ? TEXT(" ") : !bDune ? TEXT("M") : Top > Ground + 3000.f ? TEXT("#") : Top > Ground + 600.f ? TEXT("o") : TEXT(".");
+				}
+				Note(FString::Printf(TEXT("MAP %6.0f %s"), Y, *Row));
+			}
+		}
+		static const FVector2D Round[] = { FVector2D(0.f, 0.f), FVector2D(450.f, 0.f), FVector2D(-450.f, 0.f), FVector2D(0.f, 450.f), FVector2D(0.f, -450.f) };
+		// Step aside from anything tall, as little as will do, and not far from the step before.
+		TArray<float> Aside;
+		Aside.SetNumZeroed(Line.Num());
+		auto Across = [&Line](int32 i)
+		{
+			const FVector2D Along = (Line[FMath::Min(i + 1, Line.Num() - 1)] - Line[FMath::Max(i - 1, 0)]).GetSafeNormal();
+			return FVector2D(-Along.Y, Along.X);
+		};
+		for (int32 i = 0; i < Line.Num(); ++i)
+		{
+			const float Before = i > 0 ? Aside[i - 1] : 0.f;
+			float Best = Before, BestCost = 1.e9f;
+			for (int32 k = -15; k <= 15; ++k)
+			{
+				const float Try = k * 400.f;
+				const float Cost = FMath::Abs(Try - Before) + 0.3f * FMath::Abs(Try);
+				if (Cost >= BestCost) { continue; }
+				if (Open(Line[i] + Across(i) * Try)) { Best = Try; BestCost = Cost; }
+			}
+			Aside[i] = Best;
+		}
+		auto Smooth = [](TArray<float>& Values, int32 Reach)
+		{
+			TArray<float> Was = Values;
+			for (int32 i = 0; i < Values.Num(); ++i)
+			{
+				float Sum = 0.f;
+				int32 Count = 0;
+				for (int32 k = FMath::Max(0, i - Reach); k <= FMath::Min(Values.Num() - 1, i + Reach); ++k) { Sum += Was[k]; ++Count; }
+				Values[i] = Sum / Count;
+			}
+		};
+		Smooth(Aside, 12);
+		Smooth(Aside, 12);
+		// How high: nine metres over the ground, and over anything the smoothing has brought the line back across.
+		TArray<float> High;
+		High.SetNumZeroed(Line.Num());
+		float LastGround = H->GetActorLocation().Z;
+		for (int32 i = 0; i < Line.Num(); ++i)
+		{
+			Line[i] += Across(i) * Aside[i];
+			float Ground = LastGround, Top = LastGround, Tallest = -1.e9f;
+			if (Under(Line[i], Ground, Top)) { LastGround = Ground; }
+			for (const FVector2D& Off : Round)
+			{
+				float G = 0.f, T = 0.f;
+				if (Under(Line[i] + Off, G, T)) { Tallest = FMath::Max(Tallest, T); }
+			}
+			// (Where the smoothed line still meets something, it goes over by the least that clears it.)
+			High[i] = FMath::Max(LastGround + 900.f, Tallest + 400.f);
+			for (const float Up : { 900.f, 1500.f, 2200.f, 3000.f, 4000.f, 5500.f, 7500.f })
+			{
+				if (Open(Line[i], Up)) { High[i] = LastGround + Up; break; }
+			}
+		}
+		TArray<float> Raised = High;
+		for (int32 i = 0; i < High.Num(); ++i)
+		{
+			for (int32 k = FMath::Max(0, i - 10); k <= FMath::Min(High.Num() - 1, i + 10); ++k) { Raised[i] = FMath::Max(Raised[i], High[k]); }
+		}
+		Smooth(Raised, 15);
+		Smooth(Raised, 15);
+		FlyPath.Reset();
+		for (int32 i = 0; i < Line.Num(); ++i) { FlyPath.Add(FVector(Line[i].X, Line[i].Y, Raised[i])); }
+		// The hero rides along unseen (the camps near them wake as they would for a player) and nothing is drawn over the picture.
+		H->AddDamageResistance(1.f, 3600.f);
+		H->SetActorHiddenInGame(true);
+		H->SetActorEnableCollision(false);
+		H->GetCharacterMovement()->DisableMovement();
+		if (PC->MyHUD) { PC->MyHUD->bShowHUD = false; }
+		FlyCamera = GetWorld()->SpawnActor<ACameraActor>(FlyPath[0], FRotator::ZeroRotator);
+		FlyCamera->GetCameraComponent()->SetFieldOfView(80.f);
+		FlyCamera->GetCameraComponent()->bConstrainAspectRatio = false;
+		PC->SetViewTarget(FlyCamera.Get());
+		FlyTurn = (FlyPath[FMath::Min(22, FlyPath.Num() - 1)] - FlyPath[0]).Rotation();
+		FlyFrame = 0;
+		bFlying = true;
+		Note(FString::Printf(TEXT("FILM a line of %d m through %d viewpoints"), FlyPath.Num() * 2, Way.Num() - 1));
+	});
+}
+
+void UPWSelfTestSubsystem::FlyTick()
+{
+	// Twenty metres a second at thirty pictures a second: a third of a point of the line each frame.
+	float PerFrame = 1.f / 3.f;
+	FParse::Value(FCommandLine::Get(), TEXT("PWFlyStep="), PerFrame);
+	const float At = FlyFrame * PerFrame;
+	const int32 i = FMath::FloorToInt32(At);
+	APWPlayerCharacter* H = Hero();
+	if (!FlyCamera.IsValid() || i + 24 >= FlyPath.Num())
+	{
+		bFlying = false;
+		Note(FString::Printf(TEXT("FILM %d frames"), FlyFrame));
+		Finish();
+		return;
+	}
+	const FVector Here = FMath::Lerp(FlyPath[i], FlyPath[i + 1], At - i);
+	const FVector Ahead = FMath::Lerp(FlyPath[i + 22], FlyPath[i + 23], At - i) - FVector(0.f, 0.f, 450.f);
+	FlyTurn = FMath::RInterpTo(FlyTurn, (Ahead - Here).Rotation(), 1.f / 30.f, 2.5f);
+	FlyCamera->SetActorLocationAndRotation(Here, FlyTurn);
+	if (H) { H->SetActorLocation(Here + FVector(0.f, 0.f, 1500.f), false, nullptr, ETeleportType::TeleportPhysics); }
+	FScreenshotRequest::RequestScreenshot(OutDir / TEXT("fly") / FString::Printf(TEXT("f%05d.png"), FlyFrame), false, false);
+	++FlyFrame;
+}
+
 void UPWSelfTestSubsystem::AddZoneLookSteps()
 {
 	Add(TEXT("Zone look: arrive"), 14.f, [this]()
@@ -8515,6 +8715,30 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 			Check(Resting >= 8, FString::Printf(TEXT("and the camps far from the hero stand at rest (%d at rest, %d near and awake)"), Resting, Awake));
 			const FPWZoneAnchor* Hood = Mode->FindZoneAnchor(Mode->GetCurrentHood());
 			Check(Hood && Hood->Label == TEXT("Thornwind Canyon") && Mode->GetZoneName() == TEXT("Mercy's Reach"), FString::Printf(TEXT("the hero arrives in Thornwind Canyon, in Mercy's Reach (%s, %s)"), Hood ? *Hood->Label : TEXT("none"), *Mode->GetZoneName()));
+		}
+		if (const APWZoneXenolith* Star = Cast<APWZoneXenolith>(Mode->GetZoneBuilder()))
+		{
+			// Xenolith's own country, laid out on the dunes round the megastructure.
+			int32 Levelled = 0, Hoods = 0, Lowest = 99, Highest = 0;
+			for (const FPWZoneAnchor& Spot : Mode->GetZoneAnchors())
+			{
+				const bool bCamp = Spot.Kind == EPWAnchorKind::GangSpot && Spot.Level > 0;
+				Levelled += bCamp ? 1 : 0;
+				if (bCamp) { Lowest = FMath::Min(Lowest, Spot.Level); Highest = FMath::Max(Highest, Spot.Level); }
+				Hoods += Spot.Kind == EPWAnchorKind::Landmark && Spot.Tag == FName(TEXT("Hood")) ? 1 : 0;
+			}
+			Check(Star->GetMonolithCount() >= 60 && Star->GetRuinCount() >= 200 && Star->GetBoulderCount() >= 500, FString::Printf(TEXT("the alien country is laid out (%d monoliths, %d ruins, %d boulders, %d machines, %d beams)"),
+				Star->GetMonolithCount(), Star->GetRuinCount(), Star->GetBoulderCount(), Star->GetMachineCount(), Star->GetBeamCount()));
+			Check(Levelled >= 10 && Hoods >= 7 && Def && Lowest >= Def->MinLevel && Highest <= Def->MaxLevel && Highest - Lowest >= 12,
+				FString::Printf(TEXT("with %d camps of a set level (%d to %d) in %d neighbourhoods"), Levelled, Lowest, Highest, Hoods));
+			// (From three more packs, and none of it there without them: the country then stands as bare stone.)
+			const bool bLifePack = FPackageName::DoesPackageExist(TEXT("/Game/Alien_Biomass/Meshes/Alien_organism/SM_alien_organism_07"));
+			const bool bGearPack = FPackageName::DoesPackageExist(TEXT("/Game/Sci_Fi_Grassland/Meshes/Container/SM_large_container"));
+			Check(!bLifePack || Star->GetGrowthCount() >= 400, FString::Printf(TEXT("alien growths cover it (%d growths, biomass pack %s)"), Star->GetGrowthCount(), bLifePack ? TEXT("in") : TEXT("missing")));
+			Check(!bGearPack || (Star->GetOutpostCount() >= 10 && Star->GetPoolCount() >= 5), FString::Printf(TEXT("a survey outpost stands by the gate and The Glass Shore has water (%d pieces, %d pools, gear pack %s)"),
+				Star->GetOutpostCount(), Star->GetPoolCount(), bGearPack ? TEXT("in") : TEXT("missing")));
+			const FPWZoneAnchor* Hood = Mode->FindZoneAnchor(Mode->GetCurrentHood());
+			Check(Hood && Hood->Label == TEXT("The Landing"), FString::Printf(TEXT("the hero arrives in The Landing, on Xenolith (%s)"), Hood ? *Hood->Label : TEXT("none")));
 		}
 		Note(FString::Printf(TEXT("LOOK frame rate at arrival %.0f"), GAverageFPS));
 		for (const FPWZoneAnchor& Spot : Mode->GetZoneAnchors())
@@ -9214,6 +9438,10 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			Check(Lines >= 1 && Wrong == 0, FString::Printf(TEXT("the junction has a stop for each place installed here and none for the rest (%d lines)"), Lines));
 			const FPWZoneDef* Spire = UPWZoneSubsystem::Find(FName(TEXT("Aurelis")));
 			Check(Spire && Spire->RequiredPacks.Num() == 1 && Mode->FindZoneAnchor(FName(TEXT("PlatformSpire"))), TEXT("Aurelis Spire is on the line from its own platform"));
+			// The world beyond: its own platform and picture, and the hardest levels on the line.
+			const FPWZoneDef* Star = UPWZoneSubsystem::Find(FName(TEXT("Xenolith")));
+			Check(Star && Star->RequiredPacks.Num() == 1 && Mode->FindZoneAnchor(FName(TEXT("PlatformStar"))) && Star->MinLevel >= 28 && UPWZoneSubsystem::ArtFileFor(Star->ZoneId),
+				TEXT("Xenolith, the alien world, is on the line from its own platform with its own picture"));
 			// The First Nation's canyon: its own platform, and every camp in it theirs.
 			const FPWZoneDef* Canyon = UPWZoneSubsystem::Find(FName(TEXT("Canyon")));
 			int32 NationCamps = 0;
