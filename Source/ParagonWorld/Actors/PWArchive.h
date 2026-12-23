@@ -74,6 +74,7 @@ public:
 	FString GetReply(float AtTime) const;
 	int32 GetCommits() const { return Commits; }
 	bool IsGateOpen() const { return bGateOpen; }
+	int32 GetNumDressed() const { return Dressed; }
 	bool IsAuditOpen() const { return bAuditOpen; }
 	float GetIslandLift() const { return IslandLift; }
 	FVector GetCalfPlace() const { return CalfAt; }
@@ -94,6 +95,13 @@ protected:
 	void BuildGalleryBend();
 	void BuildGalleryDeep();
 	void BuildLume();
+	/** Pieces from the bought packs over the plain rooms: looks only, nothing the story or the floor depends on. */
+	void DressGallery();
+	void DressCustoms();
+	void DressAcquisitions();
+	void DressEngine();
+	UStaticMeshComponent* Dress(const TCHAR* Path, const FVector& Where, float Yaw, const FVector& Scale);
+	int32 Dressed = 0;
 	void BuildGarden();
 	void BuildAcquisitions();
 	void BuildEngine();

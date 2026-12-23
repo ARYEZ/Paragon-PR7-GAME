@@ -355,16 +355,20 @@ void APWArchive::BuildBare()
 	BuildCustoms();
 	BuildGalleryBend();
 	BuildGalleryDeep();
+	DressCustoms();
+	DressGallery();
 	BuildLume();
 	BuildGarden();
 	BuildAcquisitions();
 	BuildEngine();
+	DressAcquisitions();
+	DressEngine();
 	const FTransform Here = GetActorTransform();
 	Bounds = FBox::BuildAABB(Here.TransformPosition(FVector(13450.f, -2780.f, 3350.f)), FVector(13550.f, 23200.f, 3520.f));
 	Def.Entry = FVector(520.f, 0.f, 10.f);
 	Def.EntryYaw = 0.f;
 	Def.AreaSize = FVector::ZeroVector;
-	UE_LOG(LogParagonWorld, Display, TEXT("Archive: all six rooms built, %d things to use, %d people, %d windows"), Props.Num(), People.Num(), Windows.Num());
+	UE_LOG(LogParagonWorld, Display, TEXT("Archive: all six rooms built, %d pieces of dressing, %d things to use, %d people, %d windows"), Dressed, Props.Num(), People.Num(), Windows.Num());
 }
 
 void APWArchive::BuildCustoms()
@@ -963,6 +967,137 @@ void APWArchive::BuildEngine()
 	AddProp(TEXT("Release"), TEXT("use:Release"), TEXT("[E] Take the portable release"), O + FVector(9200.f, 0.f, 0.f));
 	AddBlock(O + FVector(9800.f, 0.f, 700.f), FVector(200.f, 3000.f, 60.f), Steel * 3.f)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
+
+UStaticMeshComponent* APWArchive::Dress(const TCHAR* Path, const FVector& Where, float Yaw, const FVector& Scale)
+{
+	UStaticMeshComponent* Piece = AddPiece(Path, Where, Yaw, 1.f);
+	if (Piece)
+	{
+		Piece->SetRelativeScale3D(Scale);
+		Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Piece->SetCanEverAffectNavigation(false);
+		++Dressed;
+	}
+	return Piece;
+}
+
+void APWArchive::DressGallery()
+{
+	// The Sun Temple kit over the gallery's plain stone: a tiled floor, a colonnade down each side, a real rail, a shaft
+	// of light on every case and a round dais for the Fold Table. Without the kit the gallery is as it was.
+	const float From = 9660.f, Long = 17200.f, Half = 4200.f, High = 6800.f, RailY = -1300.f, CaseY = -1900.f;
+#define PW_SUN TEXT("/Game/Sun_Temple_Kit/Meshes/Modules/")
+	for (int32 i = 0; i < 9; ++i)
+	{
+		for (int32 j = 0; j < 5; ++j)
+		{
+			Dress(PW_SUN TEXT("Floor/SM_floor_module_04.SM_floor_module_04"), FVector(FMath::Min(From + i * 2000.f, From + Long - 2000.f), FMath::Min(-Half + j * 2000.f, Half - 2000.f), 1.f), 0.f, FVector(1.f));
+		}
+	}
+	static const TCHAR* Pillars[] = { PW_SUN TEXT("Pillar/SM_pillar_01.SM_pillar_01"), PW_SUN TEXT("Pillar/SM_pillar_03.SM_pillar_03"), PW_SUN TEXT("Pillar/SM_pillar_04.SM_pillar_04") };
+	for (int32 i = 0; i < 9; ++i)
+	{
+		const float X = From + 2400.f + i * 1800.f;
+		// (Not through the dispatch gate's wall.)
+		if (FMath::Abs(X - GateX) < 500.f) { continue; }
+		Dress(Pillars[i % 3], FVector(X, -3300.f, 0.f), 0.f, FVector(2.f));
+		Dress(Pillars[(i + 1) % 3], FVector(X, 3500.f, 0.f), 180.f, FVector(2.f));
+	}
+	for (const float Side : { -1.f, 1.f }) { Dress(PW_SUN TEXT("Pillar/SM_pillar_05.SM_pillar_05"), FVector(GateX - 200.f, Side * 700.f, 0.f), 0.f, FVector(1.f)); }
+	for (int32 i = 0; i < 30; ++i) { Dress(PW_SUN TEXT("Fence/SM_fence_05.SM_fence_05"), FVector(11650.f + i * 309.f, RailY - 15.f, 0.f), 0.f, FVector(1.f)); }
+	// A shaft of light from the roof onto each case, and a wider one onto the table.
+	static const float Cases[] = { 12800.f, 14000.f, 15200.f, 16700.f, 17850.f, 19000.f, 20150.f };
+	for (const float X : Cases) { Dress(PW_SUN TEXT("Light_beam/SM_light_beam_01.SM_light_beam_01"), FVector(X, CaseY, 300.f), 0.f, FVector(0.7f, 0.7f, (High - 300.f) / 18282.f)); }
+	Dress(PW_SUN TEXT("Light_beam/SM_light_beam_02.SM_light_beam_02"), FVector(TableX + 500.f, 0.f, 20.f), 0.f, FVector(1.2f, 1.2f, (High - 20.f) / 18282.f));
+	Dress(PW_SUN TEXT("Eternal_light/SM_light_beam_part_stairs.SM_light_beam_part_stairs"), FVector(TableX, 0.f, 0.f), 0.f, FVector(0.85f, 0.85f, 0.2f));
+	Dress(PW_SUN TEXT("Circular_module/SM_light_emitter.SM_light_emitter"), FVector(TableX, 0.f, High - 400.f), 0.f, FVector(1.5f));
+#undef PW_SUN
+}
+
+#define PW_BASE TEXT("/Game/Mountain_base/Meshes/")
+#define PW_BAR TEXT("/Game/Space_cantina/Meshes/")
+#define PW_CORE TEXT("/Game/TheReactor/Meshes/StaticMesh/")
+
+void APWArchive::DressCustoms()
+{
+	// Customs as a working freight hall: a plated floor and a panelled roof, ribs up both walls, strip lights down the
+	// middle and the Survey's record stacks along the quiet wall.
+	const float Long = 9600.f, Half = 2400.f, High = 3200.f;
+	for (int32 i = 0; i < 10; ++i)
+	{
+		for (int32 j = 0; j < 5; ++j)
+		{
+			const FVector At(FMath::Min(i * 1000.f, Long - 1000.f), FMath::Min(-Half + (j + 1) * 1000.f, Half), 0.f);
+			Dress(PW_BAR TEXT("Floor/SM_Floor.SM_Floor"), At + FVector(0.f, 0.f, -49.5f), 0.f, FVector(1.f));
+			Dress((i + j) % 3 ? PW_BAR TEXT("Ceiling/SM_ceiling_01.SM_ceiling_01") : PW_BAR TEXT("Ceiling/SM_ceiling_04.SM_ceiling_04"), At + FVector(0.f, 0.f, High), 0.f, FVector(1.f));
+		}
+	}
+	for (int32 i = 0; i < 6; ++i)
+	{
+		const float X = 500.f + i * 1600.f;
+		Dress(PW_BASE TEXT("Module_interior/SM_big_pillar_02.SM_big_pillar_02"), FVector(X, -Half, 0.f), 0.f, FVector(1.f, 1.f, High / 1700.f));
+		Dress(PW_BASE TEXT("Module_interior/SM_big_pillar_02.SM_big_pillar_02"), FVector(X + 700.f, Half, 0.f), 180.f, FVector(1.f, 1.f, High / 1700.f));
+	}
+	for (int32 i = 0; i < 7; ++i) { Dress(PW_BASE TEXT("Lamp/SM_lamp.SM_lamp"), FVector(900.f + i * 1300.f, 0.f, High - 140.f), 0.f, FVector(1.5f)); }
+	for (int32 i = 0; i < 8; ++i) { Dress(PW_BASE TEXT("Servers/SM_server_01.SM_server_01"), FVector(1500.f + i * 420.f, -Half + 110.f, 0.f), 0.f, FVector(1.f)); }
+	for (int32 i = 0; i < 3; ++i) { Dress(PW_BASE TEXT("Computer/SM_computer_03.SM_computer_03"), FVector(5200.f + i * 460.f, -Half + 120.f, 0.f), 0.f, FVector(1.f)); }
+}
+
+void APWArchive::DressAcquisitions()
+{
+	// Acquisitions is an office: a panelled roof, the Survey's stacks in the plan room, and a real desk for the hearing.
+	const FVector O = AcqAt;
+	const float Long = 11600.f, Half = 2900.f, High = 3000.f;
+	for (int32 i = 0; i < 12; ++i)
+	{
+		for (int32 j = 0; j < 6; ++j)
+		{
+			Dress((i + j) % 2 ? PW_BAR TEXT("Ceiling/SM_ceiling_03.SM_ceiling_03") : PW_BAR TEXT("Ceiling/SM_ceiling_05.SM_ceiling_05"), O + FVector(FMath::Min(i * 1000.f, Long - 1000.f), FMath::Min(-Half + (j + 1) * 1000.f, Half), High), 0.f, FVector(1.f));
+		}
+	}
+	// The corridor's strip lights, and ribs where it narrows.
+	for (int32 i = 0; i < 3; ++i) { Dress(PW_BASE TEXT("Lamp/SM_lamp.SM_lamp"), O + FVector(100.f + i * 900.f, 0.f, High - 140.f), 0.f, FVector(1.f)); }
+	// The plan room: stacks round the lit table.
+	for (int32 i = 0; i < 6; ++i) { Dress(PW_BASE TEXT("Servers/SM_server_01.SM_server_01"), O + FVector(3000.f + i * 400.f, -Half + 110.f, 0.f), 0.f, FVector(1.f)); }
+	Dress(PW_BASE TEXT("Computer/SM_computer_02.SM_computer_02"), O + FVector(4100.f, -1900.f, 0.f), 90.f, FVector(1.f));
+	Dress(PW_CORE TEXT("SM_Chair.SM_Chair"), O + FVector(3500.f, -1500.f, 0.f), 90.f, FVector(1.2f));
+	// The hearing: chairs behind the desk, stacks behind them, ribs up the far wall.
+	for (int32 i = 0; i < 4; ++i) { Dress(PW_BASE TEXT("Chair/SM_chair.SM_chair"), O + FVector(9600.f, -750.f + i * 500.f, 0.f), 180.f, FVector(1.f)); }
+	for (const float Side : { -1.f, 1.f })
+	{
+		for (int32 i = 0; i < 3; ++i) { Dress(PW_BASE TEXT("Servers/SM_server_01.SM_server_01"), O + FVector(Long - 110.f, Side * (900.f + i * 420.f), 0.f), 90.f, FVector(1.f)); }
+		for (int32 i = 0; i < 4; ++i) { Dress(PW_BASE TEXT("Module_interior/SM_big_pillar_02.SM_big_pillar_02"), O + FVector(3200.f + i * 2200.f + (Side > 0.f ? 700.f : 0.f), Side * Half, 0.f), Side > 0.f ? 180.f : 0.f, FVector(1.f, 1.f, High / 1700.f)); }
+	}
+}
+
+void APWArchive::DressEngine()
+{
+	// The transfer engine is the reactor pack's machine: the core hung over the ring, a band of light round it, a
+	// plinth under it, working arms on the four clamps and frames up the walls.
+	const FVector O = EngineAt;
+	const float Long = 10400.f, Half = 4400.f, High = 4800.f, RingX = 5400.f, Ring = 2700.f;
+	const FVector Mid = O + FVector(RingX, 0.f, 0.f);
+	Dress(PW_CORE TEXT("SM_Reactor_top.SM_Reactor_top"), Mid + FVector(0.f, 0.f, High), 0.f, FVector(2.2f));
+	Dress(PW_CORE TEXT("SM_Ceiling_chandelier.SM_Ceiling_chandelier"), Mid + FVector(0.f, 0.f, High), 0.f, FVector(4.f, 4.f, 2.f));
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const float Turn = 45.f + i * 90.f;
+		const FVector Out = FRotator(0.f, Turn, 0.f).Vector();
+		Dress(PW_CORE TEXT("SM_robotic_arm_lower.SM_robotic_arm_lower"), Mid + Out * (Ring + 500.f) + FVector(0.f, 0.f, 3200.f), Turn + 90.f, FVector(2.5f));
+		Dress(PW_CORE TEXT("SM_Reactor_base.SM_Reactor_base"), Mid + Out * (Ring + 500.f), Turn, FVector(1.f));
+	}
+	for (int32 i = 0; i < 6; ++i)
+	{
+		const float X = 900.f + i * 1750.f;
+		for (const float Side : { -1.f, 1.f }) { Dress(PW_CORE TEXT("SM_support.SM_support"), O + FVector(X, Side * Half, 0.f), Side > 0.f ? -90.f : 90.f, FVector(2.f, 2.f, High / 1521.f)); }
+	}
+	// Stacks and a console by the bed, where Kett stands.
+	for (int32 i = 0; i < 4; ++i) { Dress(PW_CORE TEXT("SM_Props_Server.SM_Props_Server"), O + FVector(1000.f + i * 260.f, -2600.f, 0.f), 0.f, FVector(1.4f)); }
+	Dress(PW_BASE TEXT("Computer/SM_computer_03.SM_computer_03"), O + FVector(1500.f, -1500.f, 0.f), 0.f, FVector(1.f));
+}
+#undef PW_BASE
+#undef PW_BAR
+#undef PW_CORE
 
 void APWArchive::ApplyGate()
 {
