@@ -1,0 +1,290 @@
+# What the Black Warrant weapons are made with: solid shapes with cut edges, and one set of paints baked to pictures.
+# Shapes are drawn in centimetres: x along the barrel to the muzzle, y across, z up, with 0,0,0 where the palm holds it.
+import math
+
+import bpy
+import bmesh
+from mathutils import Matrix, Vector
+
+PARTS = []      # (every piece made so far, each wearing one paint and moved by one bone)
+
+
+def add(name, bm, paint, bone='Root', bevel=0.0, steps=2, smooth=False):
+    """Makes a piece of a bmesh. bevel cuts its hard edges, which is what catches the light."""
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(obj)
+    obj['paint'], obj['bone'], obj['bevel'], obj['steps'] = paint, bone, bevel, steps
+    for p in mesh.polygons:
+        p.use_smooth = True
+    PARTS.append(obj)
+    return obj
+
+
+def slab(outline, wide, paint, bevel=0.06, y=0.0, bone='Root', name='slab', steps=1, holes=()):
+    """An outline seen from the side (x, z), so wide from left to right."""
+    bm = bmesh.new()
+    left = [bm.verts.new((x, y + wide / 2, z)) for x, z in outline]
+    right = [bm.verts.new((x, y - wide / 2, z)) for x, z in outline]
+    n = len(outline)
+    bm.faces.new(left)
+    bm.faces.new(right[::-1])
+    for i in range(n):
+        bm.faces.new((left[i], left[(i + 1) % n], right[(i + 1) % n], right[i]))
+    return add(name, bm, paint, bone, bevel, steps)
+
+
+def bar(section, x0, x1, paint, bevel=0.06, bone='Root', name='bar', steps=1):
+    """A section seen from the front (y, z), running from x0 to x1."""
+    bm = bmesh.new()
+    a = [bm.verts.new((x0, y, z)) for y, z in section]
+    b = [bm.verts.new((x1, y, z)) for y, z in section]
+    n = len(section)
+    bm.faces.new(a)
+    bm.faces.new(b[::-1])
+    for i in range(n):
+        bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+    return add(name, bm, paint, bone, bevel, steps)
+
+
+def box(lo, hi, paint, bevel=0.06, bone='Root', name='box', steps=1):
+    return slab([(lo[0], lo[2]), (hi[0], lo[2]), (hi[0], hi[2]), (lo[0], hi[2])], hi[1] - lo[1], paint, bevel, (lo[1] + hi[1]) / 2, bone, name, steps)
+
+
+def lathe(profile, at, along, paint, sides=32, bevel=0.0, bone='Root', name='lathe', steps=1):
+    """A round thing: profile is (how far along, radius) from one end to the other. It may turn back into itself, for a bore."""
+    turn = Vector((0, 0, 1)).rotation_difference(Vector(along)).to_matrix()
+    bm = bmesh.new()
+    rings = []
+    for d, r in profile:
+        if r <= 1e-5:
+            rings.append([bm.verts.new(Vector(at) + turn @ Vector((0, 0, d)))])
+        else:
+            rings.append([bm.verts.new(Vector(at) + turn @ Vector((math.cos(math.tau * k / sides) * r, math.sin(math.tau * k / sides) * r, d))) for k in range(sides)])
+    for p, q in zip(rings, rings[1:]):
+        for k in range(sides):
+            j = (k + 1) % sides
+            f = [p[k % len(p)], p[j % len(p)], q[j % len(q)], q[k % len(q)]]
+            f = [v for i, v in enumerate(f) if v not in f[:i]]
+            if len(f) > 2:
+                bm.faces.new(f)
+    for r in (rings[0], rings[-1]):
+        if len(r) > 2:
+            bm.faces.new(r)
+    return add(name, bm, paint, bone, bevel, steps)
+
+
+def loft(rings, paint, bone='Root', name='loft', bevel=0.0):
+    """A skin over rings of points, closed at both ends."""
+    bm = bmesh.new()
+    vs = [[bm.verts.new(p) for p in ring] for ring in rings]
+    n = len(vs[0])
+    for a, b in zip(vs, vs[1:]):
+        for k in range(n):
+            bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]))
+    bm.faces.new(vs[0][::-1])
+    bm.faces.new(vs[-1])
+    return add(name, bm, paint, bone, bevel)
+
+
+def ring(path, wide, thick, paint, bevel=0.05, bone='Root', name='strap'):
+    """A strap bent along a path seen from the side (a trigger guard)."""
+    out, inn = [], []
+    for i, p in enumerate(path):
+        a, b = Vector(path[max(i - 1, 0)]), Vector(path[min(i + 1, len(path) - 1)])
+        d = (b - a).normalized()
+        n = Vector((-d.y, d.x)) * thick / 2
+        out.append(tuple(Vector(p) + n))
+        inn.append(tuple(Vector(p) - n))
+    bm = bmesh.new()
+    rows = [[bm.verts.new((x, y, z)) for (x, z), y in ((o, wide / 2), (o, -wide / 2), (i, -wide / 2), (i, wide / 2))] for o, i in zip(out, inn)]
+    for a, b in zip(rows, rows[1:]):
+        for k in range(4):
+            bm.faces.new((a[k], a[(k + 1) % 4], b[(k + 1) % 4], b[k]))
+    bm.faces.new(rows[0])
+    bm.faces.new(rows[-1][::-1])
+    return add(name, bm, paint, bone, bevel)
+
+
+def cut(obj, *tools):
+    """Takes the tools' shapes out of a piece. The tools are used up."""
+    for t in tools:
+        m = obj.modifiers.new('cut', 'BOOLEAN')
+        m.operation, m.solver, m.object = 'DIFFERENCE', 'EXACT', t
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_apply(modifier=m.name)
+        PARTS.remove(t)
+        bpy.data.objects.remove(t)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2e-3)
+    bmesh.ops.dissolve_limit(bm, angle_limit=0.01, verts=bm.verts, edges=bm.edges)
+    bm.to_mesh(obj.data)
+    bm.free()
+    for p in obj.data.polygons:
+        p.use_smooth = True
+    return obj
+
+
+def screw(at, along, r, paint='Black', slot=True):
+    """A pin or bolt head, lying just proud of a surface, with a socket in it."""
+    if slot:
+        lathe([(-.12, r), (.045, r), (.075, r * .86), (.075, r * .5), (-.02, r * .42), (-.02, 0)], at, along, paint, 16, name='screw')
+    else:
+        lathe([(-.12, r), (.03, r), (.06, r * .8), (.06, 0)], at, along, paint, 16, name='pin')
+
+
+def finish():
+    """Cuts the edges, gives every flat its own even light, and joins all into one piece with a slot for each paint."""
+    for o in PARTS:
+        bpy.context.view_layer.objects.active = o
+        if o['bevel'] > 0:
+            m = o.modifiers.new('edges', 'BEVEL')
+            m.width, m.segments, m.limit_method, m.angle_limit = o['bevel'], o['steps'], 'ANGLE', math.radians(32)
+            m.harden_normals, m.use_clamp_overlap, m.miter_outer = False, True, 'MITER_ARC'
+            bpy.ops.object.modifier_apply(modifier=m.name)
+        bm = bmesh.new()        # (no edges too short to see: they make slivers)
+        bm.from_mesh(o.data)
+        bmesh.ops.dissolve_degenerate(bm, dist=.004, edges=bm.edges)
+        bm.to_mesh(o.data)
+        bm.free()
+        o.modifiers.new('tri', 'TRIANGULATE')
+        bpy.ops.object.modifier_apply(modifier='tri')
+        for p in o.data.polygons:
+            p.use_smooth = True
+        w = o.modifiers.new('light', 'WEIGHTED_NORMAL')
+        w.keep_sharp, w.weight = True, 80
+        o.data.set_sharp_from_angle(angle=math.radians(50))
+        g = o.vertex_groups.new(name=o['bone'])
+        g.add(range(len(o.data.vertices)), 1.0, 'REPLACE')
+        o.data.materials.clear()
+        o.data.materials.append(bpy.data.materials.get(o['paint']) or bpy.data.materials.new(o['paint']))
+        bpy.ops.object.modifier_apply(modifier='light')
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in PARTS:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = PARTS[0]
+    bpy.ops.object.join()
+    return PARTS[0]
+
+
+# ---- the paints ----
+# base colour, worn colour, roughness, metal, how much its edges are worn, grain (height in cm, size)
+PAINTS = {
+    'Alloy': ((.094, .091, .095), (.60, .59, .60), .42, .85, 1.0, (.0010, 60)),      # the worn grey lower body
+    'Upper': ((.060, .057, .062), (.50, .49, .50), .40, .85, 1.0, (.0010, 60)),
+    'Black': ((.014, .014, .016), (.17, .17, .18), .46, .8, .7, (.0012, 50)),         # rail, sights, small parts
+    'Can': ((.017, .016, .018), (.22, .21, .22), .33, .9, .7, (.0008, 70)),           # the suppressor
+    'Grip': ((.013, .013, .014), (.045, .045, .047), .78, .0, .5, (.012, 11)),
+    'Bore': ((.004, .004, .004), (.01, .01, .01), .8, .3, .0, (.0, 10)),
+    'Glass': ((.012, .010, .016), (.02, .02, .02), .04, .0, .0, (.0, 10)),
+}
+
+
+def paint(name):
+    """One paint, drawn by maths: grime where little light gets in, bare metal on the edges, a fine grain."""
+    base, worn, rough, metal, edges, (height, size) = PAINTS[name]
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    N, K = nt.nodes.new, nt.links.new
+
+    def maths(op, a, b=None, clamp=True):
+        n = N('ShaderNodeMath')
+        n.operation, n.use_clamp = op, clamp
+        for i, v in enumerate((a, b)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                K(v, n.inputs[i])
+        return n.outputs[0]
+
+    def noise(scale, detail=6, stretch=None):
+        co = N('ShaderNodeTexCoord').outputs['Object']
+        if stretch:
+            mp = N('ShaderNodeMapping')
+            mp.inputs['Scale'].default_value = stretch
+            K(co, mp.inputs[0])
+            co = mp.outputs[0]
+        n = N('ShaderNodeTexNoise')
+        n.inputs['Scale'].default_value, n.inputs['Detail'].default_value = scale, detail
+        K(co, n.inputs['Vector'])
+        return n.outputs[0]
+
+    def step(v, lo, hi):
+        n = N('ShaderNodeMapRange')
+        n.interpolation_type = 'SMOOTHSTEP'
+        n.inputs[1].default_value, n.inputs[2].default_value = lo, hi
+        K(v, n.inputs[0])
+        return n.outputs[0]
+
+    def mix(f, a, b):
+        n = N('ShaderNodeMix')
+        n.data_type = 'RGBA'
+        K(f, n.inputs[0])
+        for i, v in ((6, a), (7, b)):
+            if isinstance(v, tuple):
+                n.inputs[i].default_value = (*v, 1)
+            else:
+                K(v, n.inputs[i])
+        return n.outputs[2]
+
+    geo = N('ShaderNodeNewGeometry')
+    soft = N('ShaderNodeBevel')
+    soft.samples, soft.inputs[0].default_value = 8, .09
+    dot = N('ShaderNodeVectorMath')
+    dot.operation = 'DOT_PRODUCT'
+    K(soft.outputs[0], dot.inputs[0])
+    K(geo.outputs['Normal'], dot.inputs[1])
+    edge = step(maths('SUBTRACT', 1.0, dot.outputs['Value']), .004, .07)
+    ao = N('ShaderNodeAmbientOcclusion')
+    ao.samples, ao.inputs['Distance'].default_value = 16, 1.1
+    dark = ao.outputs['AO']
+    open_ = step(dark, .45, .85)            # (hollow corners are not rubbed bare)
+    chips = step(noise(2.4, 9), .40, .56)
+    wear = maths('MULTIPLY', maths('MULTIPLY', maths('MULTIPLY', edge, chips), open_), edges)
+    scratch = maths('MULTIPLY', step(noise(3.0, 3, (.25, 1, 9)), .70, .76), step(noise(.8, 3), .5, .62))
+    wear = maths('MAXIMUM', wear, maths('MULTIPLY', scratch, .35 * edges))
+    if metal:       # (small chips out in the open, in patches)
+        spots = maths('MULTIPLY', step(noise(7.5, 10), .67, .73), step(noise(.6, 2), .50, .64))
+        wear = maths('MAXIMUM', wear, maths('MULTIPLY', spots, .28 * edges))
+    cloud = noise(.55, 7)
+    grime = maths('MULTIPLY', step(maths('SUBTRACT', 1.0, dark), .25, .8), .8)
+    tone = mix(step(cloud, .3, .7), tuple(c * .55 for c in base), tuple(c * 1.45 for c in base))
+    colour = mix(wear, mix(grime, tone, (.010, .009, .009)), worn)
+    r = maths('ADD', rough - .07, maths('MULTIPLY', cloud, .14))
+    r = maths('SUBTRACT', maths('ADD', r, maths('MULTIPLY', grime, .25)), maths('MULTIPLY', wear, .14))
+    me = maths('MAXIMUM', maths('SUBTRACT', metal, maths('MULTIPLY', grime, .7)), maths('MULTIPLY', wear, 1.0 if metal else 0.0))
+    p = N('ShaderNodeBsdfPrincipled')
+    out = N('ShaderNodeOutputMaterial')
+    K(p.outputs[0], out.inputs[0])
+    K(colour, p.inputs['Base Color'])
+    K(r, p.inputs['Roughness'])
+    K(me, p.inputs['Metallic'])
+    if height:
+        bump = N('ShaderNodeBump')
+        bump.inputs['Distance'].default_value, bump.inputs['Strength'].default_value = height, 1.0
+        if name == 'Grip':      # (a moulded stipple, not a hiss)
+            v = N('ShaderNodeTexVoronoi')
+            v.inputs['Scale'].default_value = size
+            K(N('ShaderNodeTexCoord').outputs['Object'], v.inputs['Vector'])
+            K(step(v.outputs['Distance'], .55, .15), bump.inputs['Height'])
+        else:
+            K(noise(size, 3), bump.inputs['Height'])
+        K(bump.outputs[0], p.inputs['Normal'])
+    m['out'] = out.name
+    data = {'Color': colour, 'Rough': r, 'Metal': me, 'AO': N('ShaderNodeAmbientOcclusion').outputs['AO']}
+    data['AO'].node.inputs['Distance'].default_value = 2.5
+    data['AO'].node.samples = 16
+    for k, socket in data.items():
+        e = N('ShaderNodeEmission')
+        e.name = 'bake' + k
+        K(socket, e.inputs[0])
+    return m
