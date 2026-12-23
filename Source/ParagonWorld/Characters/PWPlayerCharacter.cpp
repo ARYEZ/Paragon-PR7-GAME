@@ -549,13 +549,13 @@ void APWPlayerCharacter::StartTalk(APWContactNPC* Who, const FString& Name, cons
 		Lens->bConstrainAspectRatio = false;
 		Lens->SetFieldOfView(34.f);
 		// The street behind goes soft, as with a portrait lens.
-		FPostProcessSettings& Post = Lens->PostProcessSettings;
-		Post.bOverride_DepthOfFieldFstop = true;
-		Post.DepthOfFieldFstop = 1.8f;
-		Post.bOverride_DepthOfFieldFocalDistance = true;
-		Post.DepthOfFieldFocalDistance = 170.f;
-		Post.bOverride_MotionBlurAmount = true;
-		Post.MotionBlurAmount = 0.f;
+		FPostProcessSettings& Lensing = Lens->PostProcessSettings;
+		Lensing.bOverride_DepthOfFieldFstop = true;
+		Lensing.DepthOfFieldFstop = 1.8f;
+		Lensing.bOverride_DepthOfFieldFocalDistance = true;
+		Lensing.DepthOfFieldFocalDistance = 170.f;
+		Lensing.bOverride_MotionBlurAmount = true;
+		Lensing.MotionBlurAmount = 0.f;
 		TalkLamp = NewObject<USpotLightComponent>(TalkCamera);
 		TalkLamp->SetupAttachment(Lens);
 		TalkLamp->SetMobility(EComponentMobility::Movable);

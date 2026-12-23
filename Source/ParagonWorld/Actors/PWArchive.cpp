@@ -126,8 +126,101 @@ namespace
 			{ TEXT("IA310"), TEXT("Take the drawing back through the blue cup"),
 				{ { TEXT("Tavi"), TEXT("Bring the drawing back with all the mistakes marked.") }, { TEXT("You"), TEXT("Who made it?") }, { TEXT("Tavi"), TEXT("Last year's class. They'll want a grade.") } },
 				{ { TEXT("use:Cup"), nullptr, nullptr, nullptr } } },
-			{ TEXT("IAEND"), TEXT("The garden door beyond is still being built. Take a lift back to the quay"),
-				{ },
+			{ TEXT("IA400"), TEXT("Take the garden door beside the Fold Table"),
+				{  },
+				{ { TEXT("use:GardenDoor"), nullptr, nullptr, nullptr } } },
+			{ TEXT("IA401"), TEXT("Meet Nesh at the boot wash and compare the atmosphere bands"),
+				{ { TEXT("Nesh"), TEXT("Close that. Please.") }, { TEXT("You"), TEXT("The meter says breathable.") }, { TEXT("Nesh"), TEXT("Put your name next to it. Now put hers.") } },
+				{ { TEXT("use:Bands"), TEXT("IA402"), nullptr, nullptr } } },
+			{ TEXT("IA402"), TEXT("Follow the ripples past the fern bridge to the moving island"),
+				{ { TEXT("Nesh"), TEXT("We lost the coast. Something that ate the coast survived.") }, { TEXT("You"), TEXT("Can we ask it for some?") }, { TEXT("Nesh"), TEXT("You'll have to wait for it to finish chewing.") } },
+				{ { TEXT("at:Calf"), TEXT("IA403"), nullptr, nullptr } } },
+			{ TEXT("IA403"), TEXT("A calf is tugging at a torn feed bag. Choose how to bring the herd around"),
+				{ { TEXT("Nesh"), TEXT("She follows the smell of water. We can bring the water here or walk her to it.") }, { TEXT("You"), TEXT("Will the big one follow?") }, { TEXT("Nesh"), TEXT("Everybody follows that one.") } },
+				{ { TEXT("use:Walk"), TEXT("IA404"), TEXT("garden"), TEXT("Walk") }, { TEXT("use:Pool"), TEXT("IA405"), TEXT("garden"), TEXT("Pool") } } },
+			{ TEXT("IA404"), TEXT("Lead the calf: wait for her in each patch of shade, one after another"),
+				{ { TEXT("Nesh"), TEXT("Put the bag down. Now try looking bored.") }, { TEXT("You"), TEXT("Is it working?") }, { TEXT("Nesh"), TEXT("On me, yes.") } },
+				{ { TEXT("use:Shade"), nullptr, nullptr, nullptr }, { TEXT("calf"), TEXT("IA406"), nullptr, nullptr } } },
+			{ TEXT("IA405"), TEXT("Fill the public trough: show the permit at the service stand, or see the sluice crew off"),
+				{ { TEXT("Nesh"), TEXT("Leave the shallow lip dry.") }, { TEXT("You"), TEXT("For the calf?") }, { TEXT("Nesh"), TEXT("For the things that come out of the calf.") } },
+				{ { TEXT("use:Permit"), nullptr, nullptr, nullptr }, { TEXT("herd"), TEXT("IA406"), nullptr, nullptr }, { TEXT("clear:Sluice"), TEXT("IA406"), nullptr, nullptr } } },
+			{ TEXT("IA406"), TEXT("Catch the first seed"),
+				{ { TEXT("Annunciator"), TEXT("Invasive growth in the extinction collection.") }, { TEXT("Nesh"), TEXT("First time it's grown here in fifty years.") }, { TEXT("You"), TEXT("Stand clear of the rack.") } },
+				{ { TEXT("auto"), TEXT("IA407"), nullptr, nullptr } } },
+			{ TEXT("IA407"), TEXT("Stall the pruning frame: open both sluices, or beat the Orchard Warden"),
+				{ { TEXT("Nesh"), TEXT("Both roots have to stay wet. The wheels don't.") }, { TEXT("You"), TEXT("How long have I got?") }, { TEXT("Nesh"), TEXT("Until my boots fill up.") } },
+				{ { TEXT("use:SluiceOne"), nullptr, nullptr, nullptr }, { TEXT("use:SluiceTwo"), nullptr, nullptr, nullptr }, { TEXT("drives"), TEXT("IA408"), nullptr, nullptr }, { TEXT("clear:Warden"), TEXT("IA408"), nullptr, nullptr } } },
+			{ TEXT("IA408"), TEXT("The receiving bed is growing. Take the wheeled receiver to records"),
+				{ { TEXT("Nesh"), TEXT("Good. Put the same leaf back in.") }, { TEXT("You"), TEXT("It's opening.") }, { TEXT("Nesh"), TEXT("Now we can ask her if she wants to come.") } },
+				{ { TEXT("use:Receiver"), nullptr, nullptr, nullptr } } },
+			{ TEXT("IA501"), TEXT("Enter acquisitions"),
+				{ { TEXT("Ossel"), TEXT("I've had three more people ask if you've got it working.") }, { TEXT("You"), TEXT("We've got air. We need an address.") }, { TEXT("Ossel"), TEXT("Take mine for the return test. I want my own name on this.") } },
+				{ { TEXT("auto"), nullptr, nullptr, nullptr } } },
+			{ TEXT("IA502"), TEXT("Bo waves you through the hearing entrance. Walk on to the mock street"),
+				{ { TEXT("Bo"), TEXT("I found the carbon under the tray. It's made two copies of you.") }, { TEXT("You"), TEXT("Do I owe you twice?") }, { TEXT("Bo"), TEXT("Give me one reason to go home early.") } },
+				{ { TEXT("at:Street"), TEXT("IA504"), nullptr, nullptr } } },
+			{ TEXT("IA503"), TEXT("Open the audit aisle: release the hinge, send the appeal through the hatch, or beat the crew"),
+				{ { TEXT("Iri"), TEXT("The shelf turns. Wait until you see the red string.") }, { TEXT("You"), TEXT("There's writing on the back.") }, { TEXT("Iri"), TEXT("That's the part we keep.") } },
+				{ { TEXT("use:Hinge5"), nullptr, nullptr, nullptr }, { TEXT("use:Hatch"), nullptr, nullptr, nullptr }, { TEXT("clear:Audit"), nullptr, nullptr, nullptr }, { TEXT("at:Street"), TEXT("IA504"), nullptr, nullptr } } },
+			{ TEXT("IA504"), TEXT("Walk the mock street. Inspect the record, or ask Kett An for a reading"),
+				{ { TEXT("You"), TEXT("I know that name.") }, { TEXT("Ossel"), TEXT("There should be a ramp there. Della sent us pictures of the ramp.") }, { TEXT("Annunciator"), TEXT("Proposed receiving district. Earth. Current occupancy, zero.") } },
+				{ { TEXT("use:Record"), TEXT("IA505"), nullptr, nullptr }, { TEXT("use:Kett"), TEXT("IA506"), nullptr, nullptr } } },
+			{ TEXT("IA505"), TEXT("Mark the empty signature box"),
+				{ { TEXT("You"), TEXT("Forty-six beds went on a supply request. Who put a planet on it?") }, { TEXT("Iri"), TEXT("The copy desk. It fills in the gaps from the next address down.") } },
+				{ { TEXT("use:Box"), TEXT("IA507"), nullptr, nullptr } } },
+			{ TEXT("IA506"), TEXT("Mark the empty signature box"),
+				{ { TEXT("Kett An"), TEXT("Your hospital offered forty-six bed fittings. My office drew the street around the delivery address.") }, { TEXT("You"), TEXT("Who asked for the street?") }, { TEXT("Kett An"), TEXT("Nobody. It is an estimate. Look at the signature box.") } },
+				{ { TEXT("use:Box"), TEXT("IA507"), nullptr, nullptr } } },
+			{ TEXT("IA507"), TEXT("Put the objection on record at the hearing desk. Neither way accepts the relocation"),
+				{ { TEXT("Ossel"), TEXT("I signed for a way off a mountain. You show me where that gives you my neighbor's house.") }, { TEXT("Kett An"), TEXT("The cities that called us too late also had careful forms.") }, { TEXT("You"), TEXT("Then you know how much time a blank one can cost.") } },
+				{ { TEXT("use:Notice"), TEXT("IA508"), TEXT("earth"), TEXT("Notice") }, { TEXT("use:Hold"), TEXT("IA509"), TEXT("earth"), TEXT("Hold") } } },
+			{ TEXT("IA508"), TEXT("The hearing shutter is open"),
+				{ { TEXT("Iri"), TEXT("They're queuing.") }, { TEXT("You"), TEXT("How many complaints?") }, { TEXT("Iri"), TEXT("One. The others want to sign it.") } },
+				{ { TEXT("auto"), TEXT("IA510"), nullptr, nullptr } } },
+			{ TEXT("IA509"), TEXT("The hold is lodged"),
+				{ { TEXT("Bo"), TEXT("You get the stub. We get the headache.") }, { TEXT("You"), TEXT("Where do I take it?") }, { TEXT("Bo"), TEXT("Anywhere. That's the point of you having it.") } },
+				{ { TEXT("auto"), TEXT("IA510"), nullptr, nullptr } } },
+			{ TEXT("IA510"), TEXT("Ada has answered. Follow the inspection lock down"),
+				{ { TEXT("Tavi"), TEXT("Ada says she'd like to see the garden. She'd also like to be back before they shut the bakery.") }, { TEXT("Ossel"), TEXT("You've got a volunteer for the first return.") }, { TEXT("Kett An"), TEXT("Bring an empty bed first. I will meet you downstairs.") } },
+				{ { TEXT("use:Lock"), nullptr, nullptr, nullptr } } },
+			{ TEXT("IA601"), TEXT("Dock the empty bed: place the plan in the jaws"),
+				{ { TEXT("Kett An"), TEXT("They always bind on the left.") }, { TEXT("You"), TEXT("You move many of these yourself?") }, { TEXT("Kett An"), TEXT("The last hundred yards. People like to know who will be there at the other end.") } },
+				{ { TEXT("use:Jaws"), TEXT("IA602"), nullptr, nullptr } } },
+			{ TEXT("IA602"), TEXT("Hear the safety objection, and answer it"),
+				{ { TEXT("Kett An"), TEXT("I once opened a door on a coast where the water had gone. The families could see their houses. The first man stepped through.") }, { TEXT("Kett An"), TEXT("We got the door shut. His daughter still writes to me.") }, { TEXT("You"), TEXT("What does she ask for?") }, { TEXT("Kett An"), TEXT("The key.") } },
+				{ { TEXT("use:Witness"), TEXT("IA603"), nullptr, nullptr }, { TEXT("use:Failed"), TEXT("IA604"), nullptr, nullptr } } },
+			{ TEXT("IA603"), TEXT("The witness is seated. Begin the test"),
+				{ { TEXT("Iri"), TEXT("The witness can see both sides now.") }, { TEXT("Kett An"), TEXT("Then let them see what happens when one side loses pressure.") } },
+				{ { TEXT("use:Begin"), TEXT("IA605"), nullptr, nullptr } } },
+			{ TEXT("IA604"), TEXT("The failed test has been shown. Begin the test"),
+				{ { TEXT("You"), TEXT("Can the person in the bed stop that?") }, { TEXT("Kett An"), TEXT("The keeper stops it.") }, { TEXT("You"), TEXT("Move over.") } },
+				{ { TEXT("use:Begin"), TEXT("IA605"), nullptr, nullptr } } },
+			{ TEXT("IA605"), TEXT("Break the perimeter claim: pull both pins to unlock the jaws, or bring the frame down"),
+				{ { TEXT("Kett An"), TEXT("Clear the runners. Bring the frame down.") }, { TEXT("Evi"), TEXT("[Radio] Pins first. The hammer weighs more than this street.") } },
+				{ { TEXT("use:PinOne"), nullptr, nullptr, nullptr }, { TEXT("use:PinTwo"), nullptr, nullptr, nullptr }, { TEXT("jaws"), TEXT("IA606"), nullptr, nullptr }, { TEXT("clear:Frame"), TEXT("IA608"), nullptr, nullptr } } },
+			{ TEXT("IA606"), TEXT("Equalize both ends: put the culture under the receiver and make a deliberate safe stop"),
+				{ { TEXT("Nesh"), TEXT("The leaf's curling at the edge.") }, { TEXT("Ossel"), TEXT("Stop the bed.") }, { TEXT("You"), TEXT("Stopped. Who did that?") }, { TEXT("Ossel"), TEXT("I did. From here.") } },
+				{ { TEXT("use:Culture"), nullptr, nullptr, nullptr }, { TEXT("use:Release6"), nullptr, nullptr, nullptr }, { TEXT("gauges"), TEXT("IA607"), nullptr, nullptr }, { TEXT("clear:Frame"), TEXT("IA608"), nullptr, nullptr } } },
+			{ TEXT("IA607"), TEXT("Give Ada the handle: step out of the operator square"),
+				{ { TEXT("Annunciator"), TEXT("Keeper acknowledgment required.") }, { TEXT("Kett An"), TEXT("If I take my hand away, what keeps that door shut?") }, { TEXT("Tavi"), TEXT("Ada does.") } },
+				{ { TEXT("use:Yield"), TEXT("IA608"), nullptr, nullptr }, { TEXT("clear:Frame"), TEXT("IA608"), nullptr, nullptr } } },
+			{ TEXT("IA608"), TEXT("Wait for the passenger. Close the blind, or let the attendant close it"),
+				{ { TEXT("Tavi"), TEXT("She says you can all stop watching now.") }, { TEXT("You"), TEXT("Does she want another minute?") }, { TEXT("Tavi"), TEXT("She wants to know if she can bring a cutting through.") }, { TEXT("Nesh"), TEXT("She's already got three in her pocket.") } },
+				{ { TEXT("use:Blind"), TEXT("IA609"), TEXT("privacy"), TEXT("true") }, { TEXT("use:Attendant"), TEXT("IA609"), TEXT("privacy"), TEXT("false") } } },
+			{ TEXT("IA609"), TEXT("Decide who keeps the demonstration rig"),
+				{ { TEXT("Kett An"), TEXT("Your witness has gone home.") }, { TEXT("You"), TEXT("She knows the way.") }, { TEXT("Ossel"), TEXT("Leave the practice gear somewhere people can reach it.") } },
+				{ { TEXT("use:DemoSchool"), TEXT("IA610"), TEXT("demo"), TEXT("School") }, { TEXT("use:DemoDock"), TEXT("IA611"), TEXT("demo"), TEXT("Dock") } } },
+			{ TEXT("IA610"), TEXT("The school has the rig. Take the portable release"),
+				{ { TEXT("Tavi"), TEXT("What grade did you give them?") }, { TEXT("You"), TEXT("It needs a better wheel.") }, { TEXT("Tavi"), TEXT("Good. They get terribly smug.") } },
+				{ { TEXT("use:Release"), nullptr, nullptr, nullptr } } },
+			{ TEXT("IA611"), TEXT("The dock has the rig. Take the portable release"),
+				{ { TEXT("Bo"), TEXT("What do I call it on the form?") }, { TEXT("You"), TEXT("A way home.") }, { TEXT("Bo"), TEXT("That box is only four letters long.") }, { TEXT("You"), TEXT("Door.") } },
+				{ { TEXT("use:Release"), nullptr, nullptr, nullptr } } },
+			{ TEXT("IA612"), TEXT("Declare the return cargo"),
+				{ { TEXT("Annunciator"), TEXT("Please declare all living articles.") }, { TEXT("Bo"), TEXT("Whenever you're ready.") }, { TEXT("Siv"), TEXT("[Radio] Did it open?") }, { TEXT("You"), TEXT("From the inside.") }, { TEXT("Siv"), TEXT("Good. Bring it down. I need you to listen to something.") } },
+				{ { TEXT("auto"), TEXT("IADONE"), nullptr, nullptr } } },
+			{ TEXT("IADONE"), TEXT("The release is yours, and the Archive stays open to you. Take the lift down to the quay"),
+				{  },
 				{ { TEXT("use:Shutter"), nullptr, nullptr, nullptr } } },
 		};
 		return All;
@@ -148,6 +241,8 @@ namespace
 	// The gallery's dispatch gate and Fold Table, and the corner of the town of Lume (a second room, beside the gallery).
 	const float GateX = 20960.f, TableX = 25060.f;
 	const FVector LumeAt(0.f, 14000.f, 0.f);
+	// The garden, acquisitions and the transfer engine: three more rooms, on the other side.
+	const FVector GardenAt(0.f, -11000.f, 0.f), AcqAt(15000.f, -11000.f, 0.f), EngineAt(0.f, -21500.f, 0.f);
 
 	const FLinearColor ArkChalk(0.62f, 0.6f, 0.55f), ArkRubber(0.03f, 0.03f, 0.035f), ArkWhite(0.9f, 0.9f, 0.86f), ArkViolet(0.25f, 0.1f, 0.4f);
 	const FLinearColor ArkSulfur(1.f, 0.85f, 0.45f), ArkStone(0.015f, 0.015f, 0.02f), ArkBrass(0.55f, 0.4f, 0.12f), ArkOrange(1.f, 0.48f, 0.1f);
@@ -156,6 +251,9 @@ namespace
 int32 APWArchive::GetNumNodes() { return Script().Num(); }
 
 FVector APWArchive::GetLumeCorner() { return LumeAt; }
+FVector APWArchive::GetGardenCorner() { return GardenAt; }
+FVector APWArchive::GetAcquisitionsCorner() { return AcqAt; }
+FVector APWArchive::GetEngineCorner() { return EngineAt; }
 
 int32 APWArchive::GetNumLines()
 {
@@ -168,7 +266,7 @@ void APWArchive::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	for (APWPedestrian* Person : People) { if (Person) { Person->Destroy(); } }
 	People.Reset();
-	if (Crew.IsValid()) { StandCrewDown(); Crew->Destroy(); }
+	if (Crew.IsValid()) { StandCrewDown(); }
 	HideOutdoors(false);
 	if (Camera) { Camera->Destroy(); }
 	Super::EndPlay(EndPlayReason);
@@ -258,12 +356,15 @@ void APWArchive::BuildBare()
 	BuildGalleryBend();
 	BuildGalleryDeep();
 	BuildLume();
+	BuildGarden();
+	BuildAcquisitions();
+	BuildEngine();
 	const FTransform Here = GetActorTransform();
-	Bounds = FBox::BuildAABB(Here.TransformPosition(FVector(13450.f, 8050.f, 3350.f)), FVector(13550.f, 12350.f, 3520.f));
+	Bounds = FBox::BuildAABB(Here.TransformPosition(FVector(13450.f, -2780.f, 3350.f)), FVector(13550.f, 23200.f, 3520.f));
 	Def.Entry = FVector(520.f, 0.f, 10.f);
 	Def.EntryYaw = 0.f;
 	Def.AreaSize = FVector::ZeroVector;
-	UE_LOG(LogParagonWorld, Display, TEXT("Archive: customs, the gallery and Lume built, %d things to use, %d people, %d windows"), Props.Num(), People.Num(), Windows.Num());
+	UE_LOG(LogParagonWorld, Display, TEXT("Archive: all six rooms built, %d things to use, %d people, %d windows"), Props.Num(), People.Num(), Windows.Num());
 }
 
 void APWArchive::BuildCustoms()
@@ -619,8 +720,257 @@ void APWArchive::BuildLume()
 	AddPerson(TEXT("Peli "), O + FVector(15900.f, 500.f, 0.f), 180.f, 2);
 }
 
+void APWArchive::BuildGarden()
+{
+	// R4, the Extinction Garden: a boot wash, a fern bridge, a nursery under glass, and a pool with an island in it
+	// that turns out to be an animal.
+	const FVector O = GardenAt;
+	const float Long = 14200.f, Half = 4800.f, High = 4600.f;
+	const FLinearColor Soil(0.05f, 0.045f, 0.03f), Leaf(0.02f, 0.04f, 0.03f), Water(0.02f, 0.07f, 0.12f), Hide(0.06f, 0.09f, 0.06f), Wood(0.14f, 0.09f, 0.05f);
+	AddBlock(O + FVector(Long * 0.5f, 0.f, -30.f), FVector(Long, Half * 2.f + 60.f, 60.f), Soil);
+	AddBlock(O + FVector(Long * 0.5f, 0.f, High + 30.f), FVector(Long, Half * 2.f + 60.f, 60.f), Leaf);
+	for (const float Side : { -1.f, 1.f }) { AddBlock(O + FVector(Long * 0.5f, Side * (Half + 30.f), High * 0.5f), FVector(Long, 60.f, High), Leaf); }
+	AddBlock(O + FVector(-30.f, 0.f, High * 0.5f), FVector(60.f, Half * 2.f + 60.f, High), Leaf);
+	AddBlock(O + FVector(Long + 30.f, 0.f, High * 0.5f), FVector(60.f, Half * 2.f + 60.f, High), Leaf);
+	Glow(O + FVector(Long * 0.5f, 0.f, High - 30.f), FVector(Long * 0.9f, Half * 1.7f, 6.f), FLinearColor(0.5f, 0.9f, 0.6f) * 0.1f);
+	for (int32 i = 0; i < 7; ++i) { AddLamp(O + FVector(1200.f + i * 2000.f, (i % 2 ? 1400.f : -1300.f), 2800.f), FLinearColor(0.85f, 1.f, 0.85f), 150000.f, 6000.f, i % 3 == 1); }
+
+	// The way in from the gallery, and the boot wash.
+	Glow(FVector(TableX - 600.f, 4190.f, 300.f), FVector(500.f, 8.f, 600.f), FLinearColor(0.3f, 0.9f, 0.5f) * 0.6f);
+	AddProp(TEXT("GardenDoor"), TEXT("use:GardenDoor"), TEXT("[E] Go through the garden door"), FVector(TableX - 600.f, 3800.f, 0.f));
+	AddBlock(O + FVector(600.f, 0.f, 6.f), FVector(800.f, 800.f, 12.f), ArkWhite * 0.5f);
+	AddBlock(O + FVector(900.f, -1000.f, 25.f), FVector(600.f, 300.f, 50.f), ArkStone * 4.f);
+	Glow(O + FVector(900.f, -1000.f, 52.f), FVector(560.f, 260.f, 3.f), Water * 0.4f);
+	AddBlock(O + FVector(1300.f, 800.f, 45.f), FVector(120.f, 120.f, 90.f), ArkStone * 4.f);
+	Glow(O + FVector(1300.f, 800.f, 150.f), FVector(80.f, 80.f, 120.f), FLinearColor(0.6f, 1.f, 0.7f) * 0.35f);
+	AddProp(TEXT("Bands"), TEXT("use:Bands"), TEXT("[E] Compare the atmosphere bands"), O + FVector(1300.f, 550.f, 0.f));
+	AddProp(TEXT("LiftGarden"), TEXT("use:Lift"), TEXT("[E] Take the service trunk back to the quay"), O + FVector(500.f, -500.f, 0.f), true);
+	AddPerson(TEXT("Nesh"), O + FVector(1150.f, 1050.f, 0.f), 180.f, 6);
+
+	// What grows. (Plants from the packs when they are there; without them the garden is soil and glass.)
+	static const TCHAR* Plants[] = { TEXT("/Game/Tropcial_Island_Biome/Meshes/Plants/SM_Plant_02.SM_Plant_02"), TEXT("/Game/Tropcial_Island_Biome/Meshes/Plants/SM_Plant_05.SM_Plant_05"),
+		TEXT("/Game/Tropcial_Island_Biome/Meshes/Plants/SM_Plant_03.SM_Plant_03"), TEXT("/Game/Abandonned_Brutalist/Meshes/Grass/SM_plant_ground.SM_plant_ground") };
+	FRandomStream Seed(11);
+	for (int32 i = 0; i < 110; ++i)
+	{
+		const FVector At(Seed.FRandRange(300.f, Long - 300.f), Seed.FRandRange(-Half + 200.f, Half - 200.f), 0.f);
+		// (Not on the pad, the path up the middle or the pool.)
+		if (FMath::Abs(At.Y) < 500.f || At.X < 1700.f || (At.X > 8400.f && At.X < 12800.f && FMath::Abs(At.Y) < 2900.f)) { continue; }
+		if (UStaticMeshComponent* Plant = AddPiece(Plants[i % 4], O + At, Seed.FRandRange(0.f, 360.f), Seed.FRandRange(0.9f, 2.f)))
+		{
+			Plant->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Plant->SetCanEverAffectNavigation(false);
+		}
+	}
+	for (int32 i = 0; i < 12; ++i)
+	{
+		if (UStaticMeshComponent* Tree = AddPiece(TEXT("/Game/Tropcial_Island_Biome/Meshes/Tree/SM_palm_tree_03.SM_palm_tree_03"), O + FVector(1200.f + i * 1100.f, (i % 2 ? 1.f : -1.f) * Seed.FRandRange(3600.f, 4400.f), 0.f), i * 61.f, Seed.FRandRange(0.8f, 1.2f)))
+		{
+			Tree->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Tree->SetCanEverAffectNavigation(false);
+		}
+	}
+
+	// The channel and the covered fern bridge.
+	Glow(O + FVector(3600.f, 0.f, 3.f), FVector(600.f, Half * 2.f - 200.f, 4.f), Water * 0.3f);
+	AddBlock(O + FVector(3600.f, 1500.f, 16.f), FVector(1000.f, 700.f, 32.f), Wood);
+	AddBlock(O + FVector(3600.f, 1500.f, 420.f), FVector(1000.f, 780.f, 30.f), Wood)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	for (const float Sx : { -1.f, 1.f }) { for (const float Sy : { -1.f, 1.f }) { AddBlock(O + FVector(3600.f + Sx * 470.f, 1500.f + Sy * 360.f, 210.f), FVector(30.f, 30.f, 420.f), Wood); } }
+
+	// The calf and her torn feed bag; the two ways of bringing the herd round.
+	CalfAt = CalfTarget = FVector(5200.f, 900.f, 45.f);
+	Calf = AddBlock(O + CalfAt, FVector(150.f, 90.f, 90.f), Hide * 1.6f);
+	if (Calf) { Calf->SetCollisionEnabled(ECollisionEnabled::NoCollision); Calf->SetCanEverAffectNavigation(false); }
+	AddBlock(O + FVector(5080.f, 760.f, 12.f), FVector(60.f, 40.f, 24.f), ArkSulfur * 0.4f)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	AddProp(TEXT("Walk"), TEXT("use:Walk"), TEXT("[E] \"I'll take her over the bridge.\" (The covered bridge becomes a nursery walkway)"), O + FVector(4950.f, 300.f, 0.f));
+	AddProp(TEXT("Pool"), TEXT("use:Pool"), TEXT("[E] \"Open the old trough.\" (The flooded path blooms round a public trough)"), O + FVector(5450.f, 300.f, 0.f));
+	for (int32 i = 0; i < 3; ++i)
+	{
+		const FVector Shade(6000.f + i * 1400.f, 1500.f, 0.f);
+		AddBlock(O + Shade + FVector(0.f, 330.f, 190.f), FVector(24.f, 24.f, 380.f), Wood);
+		AddBlock(O + Shade + FVector(0.f, 0.f, 380.f), FVector(700.f, 700.f, 20.f), Leaf * 2.f)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		AddProp(FName(*FString::Printf(TEXT("Shade%d"), i + 1)), *FString::Printf(TEXT("use:Shade%d"), i + 1), TEXT("[E] Wait in the shade for the calf to catch up"), O + Shade);
+	}
+	AddBlock(O + FVector(6500.f, -2500.f, 30.f), FVector(900.f, 300.f, 60.f), ArkStone * 4.f);
+	AddBlock(O + FVector(6000.f, -1700.f, 55.f), FVector(80.f, 80.f, 110.f), ArkBrass);
+	AddProp(TEXT("Permit"), TEXT("use:Permit"), TEXT("[E] Show the habitat permit at the service stand"), O + FVector(6000.f, -1950.f, 0.f));
+
+	// The pressure nursery, the seed rack and its two sluices.
+	for (int32 i = 0; i < 6; ++i)
+	{
+		const FVector Bell(7300.f + (i % 3) * 420.f, -500.f + (i / 3) * 520.f, 0.f);
+		AddBlock(O + Bell + FVector(0.f, 0.f, 20.f), FVector(200.f, 200.f, 40.f), ArkStone * 4.f);
+		Glow(O + Bell + FVector(0.f, 0.f, 140.f), FVector(160.f, 160.f, 200.f), FLinearColor(0.6f, 1.f, 0.7f) * 0.3f);
+	}
+	AddBlock(O + FVector(8250.f, 900.f, 150.f), FVector(120.f, 700.f, 300.f), FLinearColor(0.25f, 0.08f, 0.03f));
+	for (const float Side : { -1.f, 1.f }) { AddBlock(O + FVector(8200.f, Side * 2000.f, 60.f), FVector(60.f, 300.f, 120.f), ArkBrass); }
+	AddProp(TEXT("SluiceOne"), TEXT("use:SluiceOne"), TEXT("[E] Open the left sluice: keep the root wet"), O + FVector(8200.f, -1750.f, 0.f));
+	AddProp(TEXT("SluiceTwo"), TEXT("use:SluiceTwo"), TEXT("[E] Open the right sluice: keep the root wet"), O + FVector(8200.f, 1750.f, 0.f));
+	AddPerson(TEXT("Nesh "), O + FVector(8900.f, 1200.f, 0.f), 180.f, 6);
+
+	// The pool, and the island that stands up.
+	Glow(O + FVector(10600.f, 0.f, 3.f), FVector(4200.f, 5600.f, 4.f), Water * 0.25f);
+	auto Part = [this](UStaticMeshComponent* Piece)
+	{
+		if (!Piece) { return; }
+		Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Piece->SetCanEverAffectNavigation(false);
+		IslandParts.Add(Piece);
+		IslandBase.Add(Piece->GetRelativeLocation());
+	};
+	Part(AddBlock(O + FVector(10600.f, 0.f, -330.f), FVector(2400.f, 1500.f, 700.f), Hide));
+	Part(AddBlock(O + FVector(11900.f, 0.f, -380.f), FVector(700.f, 500.f, 500.f), Hide));
+	for (int32 i = 0; i < 6; ++i)
+	{
+		UStaticMeshComponent* Plate = AddBlock(O + FVector(9800.f + i * 330.f, 0.f, 80.f), FVector(60.f, 520.f - FMath::Abs(i - 2.5f) * 80.f, 360.f - FMath::Abs(i - 2.5f) * 60.f), Hide * 1.8f);
+		if (Plate) { Plate->SetRelativeRotation(FRotator(-14.f, 0.f, 0.f)); }
+		Part(Plate);
+	}
+	Part(AddBlock(O + FVector(10300.f, 380.f, 330.f), FVector(60.f, 60.f, 640.f), Wood));
+	Part(AddPiece(TEXT("/Game/Tropcial_Island_Biome/Meshes/Tree/SM_palm_tree_01.SM_palm_tree_01"), O + FVector(10300.f, 380.f, 20.f), 40.f, 0.8f));
+
+	// The departure bench and the wheeled receiver.
+	AddBlock(O + FVector(13100.f, -400.f, 25.f), FVector(400.f, 120.f, 50.f), Wood);
+	AddBlock(O + FVector(13100.f, 200.f, 50.f), FVector(200.f, 90.f, 70.f), ArkWhite);
+	AddProp(TEXT("Receiver"), TEXT("use:Receiver"), TEXT("[E] Take the wheeled receiver to records"), O + FVector(13100.f, 450.f, 0.f));
+}
+
+void APWArchive::BuildAcquisitions()
+{
+	// R5: a sterile corridor that narrows, a shutter, and behind it a street that somebody drew from a delivery address.
+	const FVector O = AcqAt;
+	const float Long = 11600.f, Half = 2900.f, High = 3000.f;
+	const FLinearColor Clean(0.5f, 0.5f, 0.52f), Tar(0.03f, 0.03f, 0.032f);
+	AddBlock(O + FVector(Long * 0.5f, 0.f, -30.f), FVector(Long, Half * 2.f + 60.f, 60.f), Clean * 0.5f);
+	AddBlock(O + FVector(Long * 0.5f, 0.f, High + 30.f), FVector(Long, Half * 2.f + 60.f, 60.f), Clean * 0.3f);
+	for (const float Side : { -1.f, 1.f })
+	{
+		AddBlock(O + FVector(Long * 0.5f, Side * (Half + 30.f), High * 0.5f), FVector(Long, 60.f, High), Clean * 0.3f);
+		// The corridor: the walls close in to 14 m.
+		AddBlock(O + FVector(1300.f, Side * 1800.f, High * 0.5f), FVector(2600.f, 2200.f, High), Clean);
+		AddBlock(O + FVector(2700.f, Side * (350.f + (Half - 350.f) * 0.5f), High * 0.5f), FVector(60.f, Half - 350.f, High), Clean * 0.6f);
+	}
+	AddBlock(O + FVector(-30.f, 0.f, High * 0.5f), FVector(60.f, Half * 2.f + 60.f, High), Clean * 0.3f);
+	AddBlock(O + FVector(Long + 30.f, 0.f, High * 0.5f), FVector(60.f, Half * 2.f + 60.f, High), Clean * 0.3f);
+	AddBlock(O + FVector(2700.f, 0.f, (450.f + High) * 0.5f), FVector(60.f, 700.f, High - 450.f), Clean * 0.6f);
+	Shutter5 = AddBlock(O + FVector(2700.f, 0.f, 225.f), FVector(40.f, 700.f, 450.f), FLinearColor(0.35f, 0.05f, 0.04f));
+	for (int32 i = 0; i < 3; ++i) { AddLamp(O + FVector(500.f + i * 900.f, 0.f, 2400.f), FLinearColor(0.85f, 0.92f, 1.f), 40000.f, 2600.f, false); }
+	// A blank window with the wrong kerb in it.
+	Glow(O + FVector(1500.f, -696.f, 170.f), FVector(500.f, 6.f, 160.f), FLinearColor(0.3f, 0.35f, 0.45f) * 0.5f);
+	AddBlock(O + FVector(300.f, -450.f, 6.f), FVector(300.f, 300.f, 12.f), ArkWhite * 0.5f);
+	AddProp(TEXT("LiftRecords"), TEXT("use:Lift"), TEXT("[E] Take the records lift back to the quay"), O + FVector(300.f, -450.f, 0.f), true);
+	AddProp(TEXT("Hinge5"), TEXT("use:Hinge5"), TEXT("[E] Release the opposite hinge (the red string is showing)"), O + FVector(2350.f, -480.f, 0.f));
+	AddProp(TEXT("Hatch"), TEXT("use:Hatch"), TEXT("[E] Send Iri's appeal through the lower hatch"), O + FVector(2350.f, 480.f, 0.f));
+	Glow(O + FVector(2660.f, -480.f, 200.f), FVector(4.f, 4.f, 260.f), FLinearColor(1.f, 0.1f, 0.08f));
+	AddPerson(TEXT("Bo "), O + FVector(1900.f, 520.f, 0.f), 180.f, 4);
+	AddPerson(TEXT("Iri  "), O + FVector(1900.f, -520.f, 0.f), 180.f, 7);
+
+	// The plan room, on the left.
+	AddBlock(O + FVector(3500.f, -1900.f, 45.f), FVector(700.f, 450.f, 90.f), Clean * 0.5f);
+	Glow(O + FVector(3500.f, -1900.f, 92.f), FVector(600.f, 380.f, 3.f), FLinearColor(0.2f, 0.4f, 0.9f) * 0.5f);
+	AddLamp(O + FVector(3500.f, -1700.f, 500.f), FLinearColor(0.6f, 0.75f, 1.f), 9000.f, 1500.f, false);
+
+	// The mock street: tar, a kerb too high for an ambulance, a hospital front with nobody in it, one shoe print over and over.
+	AddBlock(O + FVector(5900.f, 0.f, 2.f), FVector(1900.f, Half * 2.f - 200.f, 4.f), Tar);
+	AddBlock(O + FVector(6900.f, 0.f, 20.f), FVector(110.f, Half * 2.f - 200.f, 40.f), Clean * 0.7f);
+	AddBlock(O + FVector(5900.f, -2750.f, 1100.f), FVector(2600.f, 200.f, 2200.f), Clean * 0.25f);
+	Glow(O + FVector(5900.f, -2640.f, 1500.f), FVector(1500.f, 8.f, 240.f), FLinearColor(0.7f, 1.f, 0.85f) * 0.8f);
+	for (int32 i = 0; i < 3; ++i) { Glow(O + FVector(5300.f + i * 600.f, -2640.f, 700.f), FVector(360.f, 8.f, 420.f), FLinearColor(0.9f, 0.95f, 1.f) * 0.25f); }
+	Glow(O + FVector(5900.f, -1500.f, 6.f), FVector(1200.f, 10.f, 4.f), ArkSulfur * 0.6f);
+	for (const float Sx : { -1.f, 1.f }) { Glow(O + FVector(5900.f + Sx * 600.f, -2050.f, 6.f), FVector(10.f, 1100.f, 4.f), ArkSulfur * 0.6f); }
+	for (int32 i = 0; i < 7; ++i) { AddBlock(O + FVector(5200.f + i * 230.f, 700.f + (i % 2) * 60.f, 5.f), FVector(28.f, 11.f, 2.f), Tar * 0.3f)->SetCollisionEnabled(ECollisionEnabled::NoCollision); }
+	AddLamp(O + FVector(5900.f, -600.f, 1800.f), FLinearColor(0.7f, 0.8f, 1.f), 60000.f, 4200.f, true);
+	for (int32 i = 0; i < 4; ++i) { AddLamp(O + FVector(4200.f + i * 2100.f, 900.f, 2300.f), FLinearColor(0.8f, 0.86f, 1.f), 45000.f, 4200.f, false); }
+	AddProp(TEXT("Record"), TEXT("use:Record"), TEXT("[E] Inspect the record under the sign: SAINT MERCY GENERAL"), O + FVector(5900.f, -2200.f, 0.f));
+	AddProp(TEXT("Kett"), TEXT("use:Kett"), TEXT("[E] Ask Kett An for a reading"), O + FVector(6300.f, 1300.f, 0.f));
+	AddPerson(TEXT("Kett An"), O + FVector(6500.f, 1650.f, 0.f), -90.f, 3);
+
+	// The signature box, the hearing desk and the inspection lock.
+	AddBlock(O + FVector(7900.f, 0.f, 50.f), FVector(160.f, 220.f, 100.f), Clean * 0.5f);
+	Glow(O + FVector(7900.f, 0.f, 104.f), FVector(110.f, 160.f, 3.f), ArkWhite);
+	AddProp(TEXT("Box"), TEXT("use:Box"), TEXT("[E] Mark the empty signature box"), O + FVector(7650.f, 0.f, 0.f));
+	AddBlock(O + FVector(9300.f, 0.f, 50.f), FVector(240.f, 2000.f, 100.f), Clean * 0.5f);
+	for (int32 i = 0; i < 2; ++i) { AddLamp(O + FVector(9000.f, -700.f + i * 1400.f, 700.f), FLinearColor(1.f, 0.9f, 0.75f), 12000.f, 1800.f, false); }
+	AddProp(TEXT("Notice"), TEXT("use:Notice"), TEXT("[E] \"Post the unsigned order for review.\" (A public notice with no names on it)"), O + FVector(9000.f, -700.f, 0.f));
+	AddProp(TEXT("Hold"), TEXT("use:Hold"), TEXT("[E] \"Freeze the reservation under seal.\" (The evidence is kept, sealed)"), O + FVector(9000.f, 700.f, 0.f));
+	Glow(O + FVector(Long - 6.f, 0.f, 300.f), FVector(8.f, 500.f, 600.f), FLinearColor(0.6f, 0.75f, 1.f) * 0.5f);
+	AddProp(TEXT("Lock"), TEXT("use:Lock"), TEXT("[E] Follow the inspection lock down to the transfer engine"), O + FVector(10900.f, 0.f, 0.f));
+}
+
+void APWArchive::BuildEngine()
+{
+	// R6, the transfer engine: one full-size bed, a ring 54 m across with four clamp arms, and the way out.
+	const FVector O = EngineAt;
+	const float Long = 10400.f, Half = 4400.f, High = 4800.f, RingX = 5400.f, Ring = 2700.f;
+	const FLinearColor Steel(0.03f, 0.035f, 0.045f);
+	AddBlock(O + FVector(Long * 0.5f, 0.f, -30.f), FVector(Long, Half * 2.f + 60.f, 60.f), Steel * 2.f);
+	AddBlock(O + FVector(Long * 0.5f, 0.f, High + 30.f), FVector(Long, Half * 2.f + 60.f, 60.f), Steel);
+	for (const float Side : { -1.f, 1.f }) { AddBlock(O + FVector(Long * 0.5f, Side * (Half + 30.f), High * 0.5f), FVector(Long, 60.f, High), Steel); }
+	AddBlock(O + FVector(-30.f, 0.f, High * 0.5f), FVector(60.f, Half * 2.f + 60.f, High), Steel);
+	AddBlock(O + FVector(Long + 30.f, 0.f, High * 0.5f), FVector(60.f, Half * 2.f + 60.f, High), Steel);
+	for (int32 i = 0; i < 6; ++i) { AddLamp(O + FVector(1200.f + (i / 2) * 3800.f, (i % 2 ? 2200.f : -2200.f), 3000.f), FLinearColor(0.8f, 0.88f, 1.f), 150000.f, 6000.f, i == 2); }
+	AddLamp(O + FVector(RingX, 0.f, 1500.f), ArkSulfur, 60000.f, 4200.f, false);
+
+	AddBlock(O + FVector(500.f, -900.f, 6.f), FVector(360.f, 360.f, 12.f), ArkWhite * 0.5f);
+	AddProp(TEXT("LiftEngine"), TEXT("use:Lift"), TEXT("[E] Take the exit lift back to the quay"), O + FVector(500.f, -900.f, 0.f), true);
+	AddBlock(O + FVector(1600.f, 0.f, 50.f), FVector(220.f, 100.f, 60.f), ArkWhite);
+	AddBlock(O + FVector(1900.f, 0.f, 110.f), FVector(160.f, 260.f, 220.f), ArkBrass * 0.6f);
+	AddProp(TEXT("Jaws"), TEXT("use:Jaws"), TEXT("[E] Place the plan in the jaws"), O + FVector(1600.f, 420.f, 0.f));
+	AddPerson(TEXT("Kett An "), O + FVector(2100.f, -520.f, 0.f), 180.f, 3);
+	// The evacuation bell with the crack in it, and the two ways of answering him.
+	AddBlock(O + FVector(3000.f, 0.f, 260.f), FVector(160.f, 160.f, 200.f), ArkBrass);
+	AddProp(TEXT("Witness"), TEXT("use:Witness"), TEXT("[E] \"Bring a witness to the rail.\""), O + FVector(3000.f, -1500.f, 0.f));
+	AddProp(TEXT("Failed"), TEXT("use:Failed"), TEXT("[E] \"Let me see the failed test.\""), O + FVector(3000.f, 1500.f, 0.f));
+	AddBlock(O + FVector(3200.f, -1900.f, 60.f), FVector(200.f, 600.f, 120.f), ArkBrass * 0.5f);
+	Glow(O + FVector(3200.f, 1900.f, 200.f), FVector(300.f, 300.f, 400.f), FLinearColor(0.6f, 0.75f, 1.f) * 0.2f);
+	AddPerson(TEXT("Iri   "), O + FVector(3400.f, -1500.f, 0.f), 180.f, 7);
+	AddProp(TEXT("Begin"), TEXT("use:Begin"), TEXT("[E] Begin the test"), O + FVector(2500.f, 0.f, 0.f));
+
+	// The ring and its arms.
+	for (int32 i = 0; i < 32; ++i)
+	{
+		const float Turn = i * 360.f / 32.f;
+		const FVector Out = FRotator(0.f, Turn, 0.f).Vector();
+		if (UStaticMeshComponent* Arc = Glow(O + FVector(RingX, 0.f, 6.f) + Out * Ring, FVector(60.f, 540.f, 8.f), ArkSulfur * 0.6f)) { Arc->SetRelativeRotation(FRotator(0.f, Turn, 0.f)); }
+	}
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const float Turn = 45.f + i * 90.f;
+		const FVector Out = FRotator(0.f, Turn, 0.f).Vector();
+		AddBlock(O + FVector(RingX, 0.f, 1600.f) + Out * (Ring + 500.f), FVector(300.f, 300.f, 3200.f), Steel * 3.f);
+		if (UStaticMeshComponent* Jaw = AddBlock(O + FVector(RingX, 0.f, 3000.f) + Out * (Ring - 300.f), FVector(1600.f, 220.f, 220.f), ArkBrass * 0.7f))
+		{
+			Jaw->SetRelativeRotation(FRotator(0.f, Turn, 0.f));
+			Jaw->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
+	}
+	AddProp(TEXT("PinOne"), TEXT("use:PinOne"), TEXT("[E] Pull the first pin: unlock the jaw"), O + FVector(RingX - 1900.f, -1900.f, 0.f));
+	AddProp(TEXT("PinTwo"), TEXT("use:PinTwo"), TEXT("[E] Pull the second pin: unlock the jaw"), O + FVector(RingX + 1900.f, 1900.f, 0.f));
+	AddProp(TEXT("Culture"), TEXT("use:Culture"), TEXT("[E] Put the living culture under the receiver"), O + FVector(RingX, -900.f, 0.f));
+	AddProp(TEXT("Release6"), TEXT("use:Release6"), TEXT("[E] Use the paired release: a deliberate safe stop"), O + FVector(RingX, 900.f, 0.f));
+	AddBlock(O + FVector(RingX, 0.f, 3.f), FVector(300.f, 300.f, 6.f), ArkWhite * 0.6f);
+	AddProp(TEXT("Yield"), TEXT("use:Yield"), TEXT("[E] Step out of the operator square: give Ada the handle"), O + FVector(RingX, 0.f, 0.f));
+	AddPerson(TEXT("Nesh  "), O + FVector(RingX - 400.f, -1400.f, 0.f), 90.f, 6);
+	AddPerson(TEXT("Tavi  "), O + FVector(7100.f, 300.f, 0.f), 180.f, 5);
+
+	// The garden blind, the rig and the exit gantry.
+	Glow(O + FVector(7900.f, 0.f, 500.f), FVector(10.f, 1500.f, 1000.f), FLinearColor(0.3f, 0.9f, 0.5f) * 0.25f);
+	AddProp(TEXT("Blind"), TEXT("use:Blind"), TEXT("[E] \"Close the blind.\""), O + FVector(7600.f, -900.f, 0.f));
+	AddProp(TEXT("Attendant"), TEXT("use:Attendant"), TEXT("[E] \"Let the attendant close it.\""), O + FVector(7600.f, 900.f, 0.f));
+	AddProp(TEXT("DemoSchool"), TEXT("use:DemoSchool"), TEXT("[E] \"Put it in the school.\" (Lume's class keeps the practice rig)"), O + FVector(8600.f, -900.f, 0.f));
+	AddProp(TEXT("DemoDock"), TEXT("use:DemoDock"), TEXT("[E] \"Set it up on the dock.\" (Bo keeps the practice rig in customs)"), O + FVector(8600.f, 900.f, 0.f));
+	AddBlock(O + FVector(9200.f, 300.f, 50.f), FVector(120.f, 120.f, 100.f), ArkBrass);
+	AddProp(TEXT("Release"), TEXT("use:Release"), TEXT("[E] Take the portable release"), O + FVector(9200.f, 0.f, 0.f));
+	AddBlock(O + FVector(9800.f, 0.f, 700.f), FVector(200.f, 3000.f, 60.f), Steel * 3.f)->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+}
+
 void APWArchive::ApplyGate()
 {
+	if (Shutter5)
+	{
+		Shutter5->SetVisibility(!bAuditOpen);
+		Shutter5->SetCollisionEnabled(bAuditOpen ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
+	}
 	if (Gate)
 	{
 		Gate->SetVisibility(!bGateOpen);
@@ -641,8 +991,12 @@ void APWArchive::PlaceForNode()
 {
 	// A hero who comes back is put down where the story stands, not at the front door.
 	const FString Id = Node.ToString();
+	if (Id == TEXT("IA612") || Id == TEXT("IADONE")) { return; }
+	if (Id.StartsWith(TEXT("IA6"))) { Carry(EngineAt + FVector(500.f, 0.f, 0.f), 0.f, TEXT("The transfer engine"), TEXT("The ring, and one empty bed")); return; }
+	if (Id.StartsWith(TEXT("IA5"))) { Carry(AcqAt + FVector(400.f, 0.f, 0.f), 0.f, TEXT("Acquisitions"), TEXT("The sterile corridor")); return; }
+	if (Id.StartsWith(TEXT("IA4")) && Id != TEXT("IA400")) { Carry(GardenAt + FVector(600.f, 0.f, 0.f), 0.f, TEXT("The Extinction Garden"), TEXT("The boot wash")); return; }
 	if (Id.StartsWith(TEXT("IA3"))) { Carry(LumeAt + FVector(600.f, 0.f, 0.f), 0.f, TEXT("Lume"), TEXT("The street from the rain case, at its own size")); }
-	else if (Id == TEXT("IA210") || Id == TEXT("IAEND")) { Carry(FVector(TableX - 900.f, 0.f, 0.f), 0.f, TEXT("The Infinite Archive"), TEXT("The Fold Table")); }
+	else if (Id == TEXT("IA210") || Id == TEXT("IA400")) { Carry(FVector(TableX - 900.f, 0.f, 0.f), 0.f, TEXT("The Infinite Archive"), TEXT("The Fold Table")); }
 	else if (Id.StartsWith(TEXT("IA2"))) { Carry(FVector(11400.f, 2300.f, 0.f), -90.f, TEXT("The Infinite Archive"), TEXT("The exhibition gallery")); }
 }
 
@@ -691,8 +1045,11 @@ void APWArchive::EnterNode()
 	const FString Id = Node.ToString();
 	bCradleRuns = Id == TEXT("IA102");
 	// The collar opens with the stamped pass and stays open.
-	const bool bOpen = Id == TEXT("IA111") || Id.StartsWith(TEXT("IA2")) || Id.StartsWith(TEXT("IA3")) || Id == TEXT("IAEND");
-	bGateOpen = Id == TEXT("IA208") || Id == TEXT("IA210") || Id.StartsWith(TEXT("IA3")) || Id == TEXT("IAEND");
+	const bool bLate = Id.StartsWith(TEXT("IA4")) || Id.StartsWith(TEXT("IA5")) || Id.StartsWith(TEXT("IA6")) || Id == TEXT("IADONE");
+	const bool bOpen = Id == TEXT("IA111") || Id.StartsWith(TEXT("IA2")) || Id.StartsWith(TEXT("IA3")) || bLate;
+	bGateOpen = Id == TEXT("IA208") || Id == TEXT("IA210") || Id.StartsWith(TEXT("IA3")) || bLate;
+	bAuditOpen = (Id.StartsWith(TEXT("IA5")) && Id != TEXT("IA501") && Id != TEXT("IA503")) || Id.StartsWith(TEXT("IA6")) || Id == TEXT("IADONE");
+	bIslandUp = bLate && Id != TEXT("IA400") && Id != TEXT("IA401");
 	ApplyGate();
 	if (Collar)
 	{
@@ -718,7 +1075,7 @@ void APWArchive::EnterNode()
 	else if (Id == TEXT("IA208"))
 	{
 		// They have surrendered: nobody is left standing guard anywhere behind the hero either.
-		if (Crew.IsValid()) { StandCrewDown(); Crew->Destroy(); }
+		if (Crew.IsValid()) { StandCrewDown(); }
 		Crew = nullptr;
 		CrewEvent = NAME_None;
 	}
@@ -732,13 +1089,55 @@ void APWArchive::EnterNode()
 	{
 		bGateSteps = bGateRoof = false;
 	}
+	else if (Id == TEXT("IA404"))
+	{
+		ShadeStep = 0;
+	}
+	else if (Id == TEXT("IA405"))
+	{
+		SpawnCrew(GardenAt + FVector(6500.f, -1300.f, 0.f), TEXT("the restricted sluice"), 15, nullptr);
+		CrewEvent = TEXT("clear:Sluice");
+	}
+	else if (Id == TEXT("IA407"))
+	{
+		bSluiceOne = bSluiceTwo = false;
+		SpawnCrew(GardenAt + FVector(8800.f, -500.f, 0.f), TEXT("the seed rack"), 16, TEXT("Orchard Warden"));
+		CrewEvent = TEXT("clear:Warden");
+	}
+	else if (Id == TEXT("IA503"))
+	{
+		SpawnCrew(AcqAt + FVector(2000.f, 0.f, 0.f), TEXT("the records shutter"), 16, nullptr);
+		CrewEvent = TEXT("clear:Audit");
+	}
+	else if (Id == TEXT("IA605"))
+	{
+		// The frame is a machine; Kett An is a man standing well back from it. Nobody has to be hurt to stop it.
+		bPinOne = bPinTwo = false;
+		SpawnCrew(EngineAt + FVector(5400.f, 0.f, 0.f), TEXT("the ring"), 17, TEXT("Kett's Custody Frame"));
+		CrewEvent = TEXT("clear:Frame");
+	}
+	else if (Id == TEXT("IA606"))
+	{
+		bCulture = bPaired = false;
+	}
+	else if (Id == TEXT("IA608"))
+	{
+		if (Crew.IsValid()) { StandCrewDown(); }
+		Crew = nullptr;
+		CrewEvent = NAME_None;
+	}
+	else if (Id == TEXT("IADONE"))
+	{
+		Facts.Add(TEXT("XEN.IA.complete"), TEXT("1"));
+	}
 	else if (Id == TEXT("IA309"))
 	{
 		bAnchorOne = bAnchorTwo = false;
 		SpawnCrew(LumeAt + FVector(14200.f, -1500.f, 0.f), TEXT("the lever monument"), 15, nullptr);
 		CrewEvent = TEXT("clear:Sled");
 	}
-	if (Id == TEXT("IA106") || Id == TEXT("IA111") || Id == TEXT("IA205") || Id == TEXT("IA210") || Id == TEXT("IA305") || Id == TEXT("IA310"))
+	if (Id == TEXT("IA106") || Id == TEXT("IA111") || Id == TEXT("IA205") || Id == TEXT("IA210") || Id == TEXT("IA305") || Id == TEXT("IA310")
+		|| Id == TEXT("IA406") || Id == TEXT("IA408") || Id == TEXT("IA504") || Id == TEXT("IA510") || Id == TEXT("IA605") || Id == TEXT("IA607") || Id == TEXT("IA612") || Id == TEXT("IADONE"))
 	{
 		Commit();
 	}
@@ -754,10 +1153,14 @@ void APWArchive::RefreshProps()
 		bool bWanted = Prop.bAlways;
 		FString Sent = Prop.Event.ToString();
 		if (Sent.StartsWith(TEXT("use:Shutter"))) { Sent = TEXT("use:Shutter"); }
+		if (Sent.StartsWith(TEXT("use:Shade"))) { Sent = TEXT("use:Shade"); }
 		for (int32 i = 0; Now && !bWanted && i < Now->Exits.Num(); ++i) { bWanted = Sent == Now->Exits[i].Event; }
 		if ((Prop.Id == TEXT("HingeLeft") && bHingeLeft) || (Prop.Id == TEXT("HingeRight") && bHingeRight) || (Prop.Id == TEXT("PanOne") && bPanOne) || (Prop.Id == TEXT("PanTwo") && bPanTwo)
 			|| (Prop.Id == TEXT("PostOne") && (bPostOne || bGateOpen)) || (Prop.Id == TEXT("PostTwo") && (bPostTwo || bGateOpen)) || (Prop.Id == TEXT("GateSteps") && bGateSteps) || (Prop.Id == TEXT("GateRoof") && bGateRoof)
-			|| (Prop.Id == TEXT("AnchorOne") && bAnchorOne) || (Prop.Id == TEXT("AnchorTwo") && bAnchorTwo)) { bWanted = false; }
+			|| (Prop.Id == TEXT("AnchorOne") && bAnchorOne) || (Prop.Id == TEXT("AnchorTwo") && bAnchorTwo)
+			|| (Prop.Id == TEXT("Shade1") && ShadeStep != 0) || (Prop.Id == TEXT("Shade2") && ShadeStep != 1) || (Prop.Id == TEXT("Shade3") && ShadeStep != 2)
+			|| (Prop.Id == TEXT("SluiceOne") && bSluiceOne) || (Prop.Id == TEXT("SluiceTwo") && bSluiceTwo) || ((Prop.Id == TEXT("Hinge5") || Prop.Id == TEXT("Hatch")) && bAuditOpen)
+			|| (Prop.Id == TEXT("PinOne") && bPinOne) || (Prop.Id == TEXT("PinTwo") && bPinTwo) || (Prop.Id == TEXT("Culture") && bCulture) || (Prop.Id == TEXT("Release6") && bPaired)) { bWanted = false; }
 		Prop.bOn = bWanted;
 		if (Prop.Marker.IsValid()) { Prop.Marker->SetVisibility(bWanted); }
 	}
@@ -778,7 +1181,7 @@ void APWArchive::Commit()
 
 void APWArchive::SpawnCrew(const FVector& Local, const TCHAR* Place, int32 Level, const TCHAR* BossName)
 {
-	if (Crew.IsValid()) { StandCrewDown(); Crew->Destroy(); }
+	if (Crew.IsValid()) { StandCrewDown(); }
 	Crew = nullptr;
 	CrewTime = 0.f;
 	const APWEnemySpawnGroup* Template = nullptr;
@@ -809,6 +1212,8 @@ void APWArchive::StandCrewDown()
 	{
 		if (Member.IsValid()) { Member->Destroy(); }
 	}
+	Crew->Destroy();
+	Crew = nullptr;
 }
 
 bool APWArchive::Fire(FName Event)
@@ -823,6 +1228,13 @@ bool APWArchive::Fire(FName Event)
 	{
 		Covered = ShutterWindow[FMath::Clamp(FCString::Atoi(*Sent.RightChop(11)) - 1, 0, 2)];
 		Sent = TEXT("use:Shutter");
+	}
+	if (Sent.StartsWith(TEXT("use:Shade")) && Sent.Len() > 9)
+	{
+		// One patch of shade at a time: she is waited for, never pulled.
+		ShadeStep = FMath::Clamp(FCString::Atoi(*Sent.RightChop(9)), 1, 3);
+		CalfTarget = FVector(6000.f + (ShadeStep - 1) * 1400.f - 200.f, 1500.f, 45.f);
+		Sent = TEXT("use:Shade");
 	}
 	const FNode* Now = FindNode(Node);
 	if (!Now) { return false; }
@@ -841,6 +1253,55 @@ bool APWArchive::Fire(FName Event)
 			if (Sent == TEXT("use:GateRoof")) { bGateRoof = true; }
 			if (Sent == TEXT("use:AnchorOne")) { bAnchorOne = true; }
 			if (Sent == TEXT("use:AnchorTwo")) { bAnchorTwo = true; }
+			if (Sent == TEXT("use:SluiceOne")) { bSluiceOne = true; }
+			if (Sent == TEXT("use:SluiceTwo")) { bSluiceTwo = true; }
+			if (Sent == TEXT("use:PinOne")) { bPinOne = true; }
+			if (Sent == TEXT("use:PinTwo")) { bPinTwo = true; }
+			if (Sent == TEXT("use:Culture")) { bCulture = true; }
+			if (Sent == TEXT("use:Release6")) { bPaired = true; }
+			if (Node == TEXT("IA400") && Sent == TEXT("use:GardenDoor"))
+			{
+				Carry(GardenAt + FVector(600.f, 0.f, 0.f), 0.f, TEXT("The Extinction Garden"), TEXT("The boot wash"));
+				GoTo(TEXT("IA401"));
+				return true;
+			}
+			if (Node == TEXT("IA405") && Sent == TEXT("use:Permit"))
+			{
+				StandCrewDown();
+				CalfTarget = FVector(6500.f, -2200.f, 45.f);
+				return Fire(TEXT("herd"));
+			}
+			if (Node == TEXT("IA408") && Sent == TEXT("use:Receiver"))
+			{
+				Carry(AcqAt + FVector(400.f, 0.f, 0.f), 0.f, TEXT("Acquisitions"), TEXT("The sterile corridor"));
+				GoTo(TEXT("IA501"));
+				return true;
+			}
+			if (Node == TEXT("IA501") && Sent == TEXT("auto"))
+			{
+				GoTo(GetFact(TEXT("XEN.IA.entry")) == TEXT("Register") ? TEXT("IA502") : TEXT("IA503"));
+				return true;
+			}
+			if (Node == TEXT("IA503") && !bAuditOpen && (Sent == TEXT("use:Hinge5") || Sent == TEXT("use:Hatch") || Sent == TEXT("clear:Audit")))
+			{
+				StandCrewDown();
+				CrewEvent = NAME_None;
+				bAuditOpen = true;
+				ApplyGate();
+				Goal = TEXT("The aisle is open. Walk on to the mock street");
+			}
+			if (Node == TEXT("IA510") && Sent == TEXT("use:Lock"))
+			{
+				Carry(EngineAt + FVector(500.f, 0.f, 0.f), 0.f, TEXT("The transfer engine"), TEXT("The ring, and one empty bed"));
+				GoTo(TEXT("IA601"));
+				return true;
+			}
+			if ((Node == TEXT("IA610") || Node == TEXT("IA611")) && Sent == TEXT("use:Release"))
+			{
+				Carry(FVector(1200.f, 600.f, 0.f), 0.f, TEXT("The Infinite Archive"), TEXT("Customs, with the release in your hands"));
+				GoTo(TEXT("IA612"));
+				return true;
+			}
 			if (Node == TEXT("IA207") && Sent == TEXT("auto"))
 			{
 				// The way the hero came in decides what waits at the gate.
@@ -865,7 +1326,7 @@ bool APWArchive::Fire(FName Event)
 			if (Node == TEXT("IA310") && Sent == TEXT("use:Cup"))
 			{
 				Carry(FVector(TableX - 300.f, 0.f, 0.f), 180.f, TEXT("The Infinite Archive"), TEXT("The Fold Table, the blue cup behind you"));
-				GoTo(TEXT("IAEND"));
+				GoTo(TEXT("IA400"));
 				return true;
 			}
 			RefreshProps();
@@ -873,10 +1334,14 @@ bool APWArchive::Fire(FName Event)
 			if (bPanOne && bPanTwo && Node == TEXT("IA110")) { StandCrewDown(); return Fire(TEXT("pans")); }
 			if (bGateSteps && bGateRoof && Node == TEXT("IA304")) { return Fire(TEXT("water")); }
 			if (bAnchorOne && bAnchorTwo && Node == TEXT("IA309")) { StandCrewDown(); return Fire(TEXT("anchors")); }
+			if (ShadeStep >= 3 && Node == TEXT("IA404")) { return Fire(TEXT("calf")); }
+			if (bSluiceOne && bSluiceTwo && Node == TEXT("IA407")) { StandCrewDown(); return Fire(TEXT("drives")); }
+			if (bPinOne && bPinTwo && Node == TEXT("IA605")) { return Fire(TEXT("jaws")); }
+			if (bCulture && bPaired && Node == TEXT("IA606")) { return Fire(TEXT("gauges")); }
 			return true;
 		}
 		if (Exit.Fact) { Facts.Add(FName(*FString::Printf(TEXT("XEN.IA.%s"), Exit.Fact)), Exit.Value); }
-		if (Sent.StartsWith(TEXT("clear:")) || Sent == TEXT("hinges") || Sent == TEXT("pans") || Sent == TEXT("anchors")) { CrewEvent = NAME_None; }
+		if (Sent.StartsWith(TEXT("clear:")) || Sent == TEXT("hinges") || Sent == TEXT("pans") || Sent == TEXT("anchors") || Sent == TEXT("herd") || Sent == TEXT("drives")) { CrewEvent = NAME_None; }
 		Node = FName(Exit.To);
 		EnterNode();
 		return true;
@@ -1057,6 +1522,18 @@ void APWArchive::Tick(float DeltaSeconds)
 	if (!IsHeroInside() || !Hero.IsValid()) { return; }
 
 	const FVector Local = GetActorTransform().InverseTransformPosition(Hero->GetActorLocation());
+	// The island gets to its feet once it has been found; the calf goes where she has been waited for.
+	const float Lift = FMath::FInterpConstantTo(IslandLift, bIslandUp ? 520.f : 0.f, DeltaSeconds, 70.f);
+	if (Lift != IslandLift)
+	{
+		IslandLift = Lift;
+		for (int32 i = 0; i < IslandParts.Num(); ++i) { if (IslandParts[i]) { IslandParts[i]->SetRelativeLocation(IslandBase[i] + FVector(0.f, 0.f, IslandLift)); } }
+	}
+	if (Calf && !CalfAt.Equals(CalfTarget, 1.f))
+	{
+		CalfAt = FMath::VInterpConstantTo(CalfAt, CalfTarget, DeltaSeconds, 160.f);
+		Calf->SetRelativeLocation(GardenAt + CalfAt);
+	}
 	if (bCradleRuns && Cradle)
 	{
 		CradleX = FMath::Min(3300.f, CradleX + 50.f * DeltaSeconds);
@@ -1075,6 +1552,9 @@ void APWArchive::Tick(float DeltaSeconds)
 	const FVector InLume = Local - LumeAt;
 	if (Node == TEXT("IA301") && InLume.X > 1500.f && InLume.Y > -6300.f) { Fire(TEXT("at:Gutter")); return; }
 	if ((Node == TEXT("IA307") || Node == TEXT("IA308")) && FVector::Dist2D(InLume, FVector(15500.f, 0.f, 0.f)) < 1700.f) { Fire(TEXT("at:Lever")); return; }
+	if (Node == TEXT("IA402") && FVector::Dist2D(Local - GardenAt, FVector(5200.f, 600.f, 0.f)) < 900.f) { Fire(TEXT("at:Calf")); return; }
+	const FVector InAcq = Local - AcqAt;
+	if ((Node == TEXT("IA502") || Node == TEXT("IA503")) && bAuditOpen && InAcq.X > 5000.f && InAcq.X < 11600.f && FMath::Abs(InAcq.Y) < 3000.f) { Fire(TEXT("at:Street")); return; }
 	if (bLinesDone && LineTime > 1.2f) { if (Fire(TEXT("auto"))) { return; } }
 
 	if (!CrewEvent.IsNone())

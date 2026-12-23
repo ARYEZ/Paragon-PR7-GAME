@@ -74,6 +74,12 @@ public:
 	FString GetReply(float AtTime) const;
 	int32 GetCommits() const { return Commits; }
 	bool IsGateOpen() const { return bGateOpen; }
+	bool IsAuditOpen() const { return bAuditOpen; }
+	float GetIslandLift() const { return IslandLift; }
+	FVector GetCalfPlace() const { return CalfAt; }
+	static FVector GetGardenCorner();
+	static FVector GetAcquisitionsCorner();
+	static FVector GetEngineCorner();
 	int32 GetNumLumeWindows() const { return LumeWindows.Num(); }
 	/** Where Lume's corner is, in the Archive's own measure: the town is a second room beside the gallery. */
 	static FVector GetLumeCorner();
@@ -88,6 +94,9 @@ protected:
 	void BuildGalleryBend();
 	void BuildGalleryDeep();
 	void BuildLume();
+	void BuildGarden();
+	void BuildAcquisitions();
+	void BuildEngine();
 	void ApplyGate();
 	/** Moves the hero within the Archive, with a card that says where they now are. */
 	void Carry(const FVector& Local, float Yaw, const TCHAR* Title, const TCHAR* Under);
@@ -146,6 +155,18 @@ protected:
 	bool bGateOpen = false, bPostOne = false, bPostTwo = false, bGateSteps = false, bGateRoof = false, bAnchorOne = false, bAnchorTwo = false;
 	/** The same windows as the rain case's, at full size in Lume. They go dark together. */
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> LumeWindows;
+	/** The garden: the island that stands up when the hero finds it, and the calf that follows. */
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> IslandParts;
+	TArray<FVector> IslandBase;
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Calf;
+	FVector CalfAt = FVector::ZeroVector, CalfTarget = FVector::ZeroVector;
+	float IslandLift = 0.f;
+	bool bIslandUp = false;
+	int32 ShadeStep = 0;
+	bool bSluiceOne = false, bSluiceTwo = false;
+	/** Acquisitions' records shutter; the engine's pins, culture and paired release. */
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Shutter5;
+	bool bAuditOpen = false, bPinOne = false, bPinTwo = false, bCulture = false, bPaired = false;
 
 	/** The rain case's windows, three rows of eight, and which one the hero has covered (-1: none). */
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> Windows;
