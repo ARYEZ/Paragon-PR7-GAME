@@ -8532,11 +8532,14 @@ void UPWSelfTestSubsystem::AddZoneFlySteps()
 			return true;
 		};
 		// Whether a camera nine metres up could pass there (under an arch is as good as open sky).
-		auto Open = [this, &Static, &Under](const FVector2D& At, float Up = 900.f)
+		// (How high it flies: well over the heads of things, so it seldom has to step aside, which is what keeps it steady.)
+		float Height = 2500.f;
+		FParse::Value(FCommandLine::Get(), TEXT("PWFlyHigh="), Height);
+		auto Open = [this, &Static, &Under, Height](const FVector2D& At, float Up = -1.f)
 		{
 			float Ground = 0.f, Top = 0.f;
 			if (!Under(At, Ground, Top)) { return false; }
-			return !GetWorld()->OverlapAnyTestByObjectType(FVector(At.X, At.Y, Ground + Up), FQuat::Identity, Static, FCollisionShape::MakeSphere(550.f), FCollisionQueryParams(NAME_None, false));
+			return !GetWorld()->OverlapAnyTestByObjectType(FVector(At.X, At.Y, Ground + (Up < 0.f ? Height : Up)), FQuat::Identity, Static, FCollisionShape::MakeSphere(550.f), FCollisionQueryParams(NAME_None, false));
 		};
 		// (-PWFlyMap: what stands where, a letter a ten-metre square, north at the top, for planning a flight.)
 		if (FParse::Param(FCommandLine::Get(), TEXT("PWFlyMap")))
@@ -8590,8 +8593,9 @@ void UPWSelfTestSubsystem::AddZoneFlySteps()
 				Values[i] = Sum / Count;
 			}
 		};
-		Smooth(Aside, 12);
-		Smooth(Aside, 12);
+		Smooth(Aside, 30);
+		Smooth(Aside, 30);
+		Smooth(Aside, 30);
 		// How high: nine metres over the ground, and over anything the smoothing has brought the line back across.
 		TArray<float> High;
 		High.SetNumZeroed(Line.Num());
@@ -8607,8 +8611,8 @@ void UPWSelfTestSubsystem::AddZoneFlySteps()
 				if (Under(Line[i] + Off, G, T)) { Tallest = FMath::Max(Tallest, T); }
 			}
 			// (Where the smoothed line still meets something, it goes over by the least that clears it.)
-			High[i] = FMath::Max(LastGround + 900.f, Tallest + 400.f);
-			for (const float Up : { 900.f, 1500.f, 2200.f, 3000.f, 4000.f, 5500.f, 7500.f })
+			High[i] = FMath::Max(LastGround + Height, Tallest + 400.f);
+			for (const float Up : { Height, Height + 1000.f, Height + 2500.f, Height + 4500.f, Height + 7000.f })
 			{
 				if (Open(Line[i], Up)) { High[i] = LastGround + Up; break; }
 			}
@@ -8616,10 +8620,11 @@ void UPWSelfTestSubsystem::AddZoneFlySteps()
 		TArray<float> Raised = High;
 		for (int32 i = 0; i < High.Num(); ++i)
 		{
-			for (int32 k = FMath::Max(0, i - 10); k <= FMath::Min(High.Num() - 1, i + 10); ++k) { Raised[i] = FMath::Max(Raised[i], High[k]); }
+			for (int32 k = FMath::Max(0, i - 25); k <= FMath::Min(High.Num() - 1, i + 25); ++k) { Raised[i] = FMath::Max(Raised[i], High[k]); }
 		}
-		Smooth(Raised, 15);
-		Smooth(Raised, 15);
+		Smooth(Raised, 45);
+		Smooth(Raised, 45);
+		Smooth(Raised, 45);
 		FlyPath.Reset();
 		for (int32 i = 0; i < Line.Num(); ++i) { FlyPath.Add(FVector(Line[i].X, Line[i].Y, Raised[i])); }
 		// The hero rides along unseen (the camps near them wake as they would for a player) and nothing is drawn over the picture.
@@ -8632,7 +8637,7 @@ void UPWSelfTestSubsystem::AddZoneFlySteps()
 		FlyCamera->GetCameraComponent()->SetFieldOfView(80.f);
 		FlyCamera->GetCameraComponent()->bConstrainAspectRatio = false;
 		PC->SetViewTarget(FlyCamera.Get());
-		FlyTurn = (FlyPath[FMath::Min(22, FlyPath.Num() - 1)] - FlyPath[0]).Rotation();
+		FlyTurn = FRotator(-14.f, (FlyPath[FMath::Min(60, FlyPath.Num() - 1)] - FlyPath[0]).Rotation().Yaw, 0.f);
 		FlyFrame = 0;
 		bFlying = true;
 		Note(FString::Printf(TEXT("FILM a line of %d m through %d viewpoints"), FlyPath.Num() * 2, Way.Num() - 1));
@@ -8641,13 +8646,13 @@ void UPWSelfTestSubsystem::AddZoneFlySteps()
 
 void UPWSelfTestSubsystem::FlyTick()
 {
-	// Twenty metres a second at thirty pictures a second: a third of a point of the line each frame.
-	float PerFrame = 1.f / 3.f;
+	// Fifteen metres a second at thirty pictures a second: a quarter of a point of the line each frame.
+	float PerFrame = 0.25f;
 	FParse::Value(FCommandLine::Get(), TEXT("PWFlyStep="), PerFrame);
 	const float At = FlyFrame * PerFrame;
 	const int32 i = FMath::FloorToInt32(At);
 	APWPlayerCharacter* H = Hero();
-	if (!FlyCamera.IsValid() || i + 24 >= FlyPath.Num())
+	if (!FlyCamera.IsValid() || i + 62 >= FlyPath.Num())
 	{
 		bFlying = false;
 		Note(FString::Printf(TEXT("FILM %d frames"), FlyFrame));
@@ -8655,8 +8660,9 @@ void UPWSelfTestSubsystem::FlyTick()
 		return;
 	}
 	const FVector Here = FMath::Lerp(FlyPath[i], FlyPath[i + 1], At - i);
-	const FVector Ahead = FMath::Lerp(FlyPath[i + 22], FlyPath[i + 23], At - i) - FVector(0.f, 0.f, 450.f);
-	FlyTurn = FMath::RInterpTo(FlyTurn, (Ahead - Here).Rotation(), 1.f / 30.f, 2.5f);
+	// It looks a long way down the line and turns slowly, with its tilt fixed: a steady picture, not a lively one.
+	const FVector Ahead = FMath::Lerp(FlyPath[i + 60], FlyPath[i + 61], At - i);
+	FlyTurn = FMath::RInterpTo(FlyTurn, FRotator(-14.f, (Ahead - Here).Rotation().Yaw, 0.f), 1.f / 30.f, 1.2f);
 	FlyCamera->SetActorLocationAndRotation(Here, FlyTurn);
 	if (H) { H->SetActorLocation(Here + FVector(0.f, 0.f, 1500.f), false, nullptr, ETeleportType::TeleportPhysics); }
 	FScreenshotRequest::RequestScreenshot(OutDir / TEXT("fly") / FString::Printf(TEXT("f%05d.png"), FlyFrame), false, false);
