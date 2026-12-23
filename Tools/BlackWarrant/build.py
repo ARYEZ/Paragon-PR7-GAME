@@ -143,15 +143,29 @@ def export(obj, name):
 
 
 light = []
-for i, share in enumerate((.45, .20, .08), 1):
+for i, share in enumerate(getattr(mod, 'LIGHTER', (.45, .20, .08)), 1):
     o = gun.copy()
     o.data = gun.data.copy()
     s.collection.objects.link(o)
     m = o.modifiers.new('fewer', 'DECIMATE')
+    if i > 1 and hasattr(mod, 'coarser'):       # (round things lose every other side, evenly; only what is left is thinned)
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        for v in bm.verts:
+            v.co = mod.coarser(v.co * 100, i) * .01
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+        bm.to_mesh(o.data)
+        bm.free()
+        thin = o.vertex_groups.new(name='thin')
+        spare = {g.index for g in o.vertex_groups if g.name in mod.SPARE}
+        thin.add([v.index for v in o.data.vertices if v.groups[0].group in spare], 1.0, 'REPLACE')
+        m.vertex_group = 'thin'
     m.ratio = share
     m.use_collapse_triangulate = True
     bpy.context.view_layer.objects.active = o
     bpy.ops.object.modifier_apply(modifier='fewer')
+    if 'thin' in o.vertex_groups:
+        o.vertex_groups.remove(o.vertex_groups['thin'])
     # (Fewer corners leave the old lighting pointing anywhere: it is worked out afresh.)
     bpy.ops.object.select_all(action='DESELECT')
     o.select_set(True)

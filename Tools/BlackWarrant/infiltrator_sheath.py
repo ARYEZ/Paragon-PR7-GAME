@@ -3,6 +3,7 @@ import math
 
 from infiltrator_sword import DOT, SIZE, X, Z, bend
 from kit import loft, rounded, screw, slab
+LIGHTER = (.60, .35, .22)
 
 
 def ring(px, grow=0.0):

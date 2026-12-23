@@ -9,6 +9,7 @@ from kit import blade, curve, lathe, loft, rounded, slab
 DOT = 59.0
 HAND = (880, 1480)
 SIZE = 1024
+LIGHTER = (.60, .42, .30)
 
 
 def X(px):

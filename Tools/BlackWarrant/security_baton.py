@@ -11,6 +11,8 @@ from kit import box, lathe, loft
 DOT = 55.0
 HAND = (640, 915)
 SIZE = 1024
+LIGHTER = (.60, .88, .88)       # (how much is kept, after coarser has had its turn)
+SPARE = ('ArcA', 'ArcB')        # (and only the lightning is thinned then: thinning made the round parts lumpy)
 
 
 def X(px):
@@ -75,6 +77,22 @@ def build():
             for _ in range(4):
                 fork.append(fork[-1] + out * dice.uniform(.10, .42) + Vector((dice.uniform(.15, .55), dice.uniform(-.25, .25), dice.uniform(-.25, .25))))
             spark(fork, .075, bone)
+
+
+
+def coarser(p, level):
+    """From afar: half as many sides to every round part, and in the farthest version no ribs on the handle."""
+    r, x = math.hypot(p.y, p.z), p.x
+    rubber = x > X(320) + 1.55 and (abs(r - 1.8) < .01 or abs(r - 1.98) < .01)
+    each = math.tau / (32 if rubber or x < 0 else 40)
+    k = math.atan2(p.y, p.z) / each
+    if r < .3 or abs(k - round(k)) > .004:
+        return p        # (not a corner of a round part)
+    if rubber and level > 2:
+        r, first = 1.95, X(320) + 1.6
+        x = first + round((x - first) / 2.4) * 2.4
+    a = each * 2 * math.floor(round(k) / 2)
+    return Vector((x, math.sin(a) * r, math.cos(a) * r))
 
 
 BONES = {
