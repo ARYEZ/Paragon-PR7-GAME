@@ -461,6 +461,14 @@ struct FPWVillainLook
 	/** Seconds into this body's attack animation when its arrow leaves the string. 0 = the power's usual moment. */
 	UPROPERTY(EditAnywhere, Category = "Villain")
 	float ShotDelay = 0.f;
+
+	/** How often this body is picked against the others of its kind (1 = as often as any; 0.3 = a rare sight). */
+	UPROPERTY(EditAnywhere, Category = "Villain")
+	float Weight = 1.f;
+
+	/** A hexer: stands off and throws a slowing hex in place of its kind's usual blow. */
+	UPROPERTY(EditAnywhere, Category = "Villain")
+	bool bCaster = false;
 };
 
 /** One more look for the hero: the same skeleton as the Player mesh, so it keeps the Player's animation. */

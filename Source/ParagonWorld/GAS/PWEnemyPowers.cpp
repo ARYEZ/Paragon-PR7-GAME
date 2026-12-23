@@ -148,6 +148,18 @@ bool UPWAbility_NationArrow::ExecutePower(APWCharacterBase* Character)
 	return false;
 }
 
+UPWAbility_NationHex::UPWAbility_NationHex()
+{
+	PowerName = LOCTEXT("NationHexName", "Thorn Hex");
+	ShortName = TEXT("Hex");
+	SlowFraction = 0.45f; // thorns round the ankles: the hero runs at just over half speed for a while
+	SlowDuration = 5.f;
+	Damage = 16.f;
+	ProjectileSpeed = 1500.f;
+	CooldownDuration = 3.4f;
+	PowerColor = FLinearColor(0.45f, 0.85f, 0.35f);
+}
+
 UPWAbility_NationAxe::UPWAbility_NationAxe()
 {
 	PowerName = LOCTEXT("NationAxeName", "Axe Blow");

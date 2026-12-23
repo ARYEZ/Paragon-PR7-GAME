@@ -98,6 +98,16 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Power") float LooseDelay = 1.03f;
 };
 
+/** First Nation hexer: a slow bolt of thorn and bone dust that leaves the hero's legs heavy. */
+UCLASS()
+class UPWAbility_NationHex : public UPWAbility_EnemyBolt
+{
+	GENERATED_BODY()
+
+public:
+	UPWAbility_NationHex();
+};
+
 /** First Nation axe: a heavy blow that shoves the hero back a step. */
 UCLASS()
 class UPWAbility_NationAxe : public UPWAbility_EnemyMelee

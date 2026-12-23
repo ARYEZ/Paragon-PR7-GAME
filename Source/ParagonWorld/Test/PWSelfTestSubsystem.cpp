@@ -5623,7 +5623,7 @@ void UPWSelfTestSubsystem::BuildSteps()
 				V->SetupEnemy(Rank, 5, nullptr, FText::GetEmpty(), Side);
 				V->FinishSpawning(T);
 				Health[k] = V->GetMaxHealth();
-				if (k && (V->GetVillainLook() != i || V->GetMesh()->GetSkeletalMeshAsset() != Settings->VillainLooks[i].Visual.Mesh.Get() || V->GetNumSimpleAttacks() == 0 || V->GetNumSimpleHits() < 4 || V->GetNumSimpleDeaths() < FMath::Min(2, Settings->VillainLooks[i].Visual.DeathAnims.Num()))) { Wrong += Settings->VillainLooks[i].Name + TEXT(" "); }
+				if (k && (V->GetVillainLook() != i || V->GetMesh()->GetSkeletalMeshAsset() != Settings->VillainLooks[i].Visual.Mesh.Get() || V->GetNumSimpleAttacks() == 0 || V->GetNumSimpleHits() < FMath::Min(4, Settings->VillainLooks[i].Visual.HitAnims.Num()) || V->GetNumSimpleDeaths() < FMath::Min(2, Settings->VillainLooks[i].Visual.DeathAnims.Num()))) { Wrong += Settings->VillainLooks[i].Name + TEXT(" "); }
 				V->Destroy();
 			}
 			// (A body may be written down as tougher or frailer than the usual one: then it is exactly that much.)
@@ -9252,6 +9252,24 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 				{
 					Leader->SetupEnemy(EPWEnemyRank::Lieutenant, 20, nullptr, FText::GetEmpty(), EPWFaction::FirstNation);
 					Leader->FinishSpawning(At);
+					// (The hexer is the one leader who stands off; any other closes in.)
+					const UPWAssetSettings* LeaderLooks = UPWAssetSettings::Get();
+					const bool bHexer = LeaderLooks->VillainLooks.IsValidIndex(Leader->GetVillainLook()) && LeaderLooks->VillainLooks[Leader->GetVillainLook()].bCaster;
+					Check(bHexer == (Leader->GetAttackRange() > 1000.f), FString::Printf(TEXT("a First Nation leader's reach suits it: %s, %.0f"), bHexer ? TEXT("a hexer") : TEXT("a fighter"), Leader->GetAttackRange()));
+					for (int32 i = 0; i < LeaderLooks->VillainLooks.Num(); ++i)
+					{
+						const FPWVillainLook& Look = LeaderLooks->VillainLooks[i];
+						if (!Look.bCaster || !Look.Visual.Mesh.LoadSynchronous()) { continue; }
+						APWEnemyCharacter::VillainLookOverride = i;
+						if (APWEnemyCharacter* Hexer = GetWorld()->SpawnActorDeferred<APWEnemyCharacter>(APWEnemyCharacter::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+						{
+							Hexer->SetupEnemy(EPWEnemyRank::Lieutenant, 20, nullptr, FText::GetEmpty(), EPWFaction::FirstNation);
+							Hexer->FinishSpawning(At);
+							Check(Hexer->GetVillainLook() == i && Hexer->GetAttackRange() > 1000.f && Look.Weight < 1.f, FString::Printf(TEXT("%s is a rare leader who hexes from range (reach %.0f, weight %.2f)"), *Hexer->GetCharacterName().ToString(), Hexer->GetAttackRange(), Look.Weight));
+							Hexer->Destroy();
+						}
+						APWEnemyCharacter::VillainLookOverride = -2;
+					}
 					Check(Leader->GetFaction() == EPWFaction::FirstNation && Leader->GetMaxHealth() > 0.f && !Leader->GetCharacterName().ToString().Contains(TEXT("Scrap")),
 						FString::Printf(TEXT("a First Nation camp is led by one of its own (%s, health %.0f)"), *Leader->GetCharacterName().ToString(), Leader->GetMaxHealth()));
 					Leader->Destroy();

@@ -392,7 +392,18 @@ void APWEnemyCharacter::ApplyRankDefaults()
 			if (Settings->VillainLooks[i].Kind == Kind) { Choices.Add(i); }
 		}
 		// 0 = the usual body. (The First Nation has none of its own: always one of its warriors, when there are any.)
-		const int32 Roll = FMath::RandRange((bNation || bGhost) && Choices.Num() > 0 ? 1 : 0, Choices.Num());
+		// (Each body has a weight: a rare one comes up less often than the rest.)
+		float Total = (bNation || bGhost) && Choices.Num() > 0 ? 0.f : 1.f;
+		for (const int32 Choice : Choices) { Total += FMath::Max(0.f, Settings->VillainLooks[Choice].Weight); }
+		float Left = FMath::FRandRange(0.f, Total);
+		int32 Roll = 0;
+		for (int32 i = 0; i < Choices.Num(); ++i)
+		{
+			const float Share = FMath::Max(0.f, Settings->VillainLooks[Choices[i]].Weight);
+			if (Left < Share) { Roll = i + 1; break; }
+			Left -= Share;
+		}
+		if (Roll == 0 && (bNation || bGhost) && Choices.Num() > 0) { Roll = 1; }
 		VillainLook = VillainLookOverride == -2 ? (Roll > 0 ? Choices[Roll - 1] : -1) : Choices.Contains(VillainLookOverride) ? VillainLookOverride : -1;
 		if (VillainLook >= 0 && Settings->VillainLooks[VillainLook].Visual.Mesh.LoadSynchronous())
 		{
@@ -402,6 +413,11 @@ void APWEnemyCharacter::ApplyRankDefaults()
 			if (!Look.Name.IsEmpty()) { CharacterName = FText::FromString(Look.Name); }
 			BaseMaxHealth *= FMath::Clamp(Look.Health, 0.25f, 4.f);
 			Move->MaxWalkSpeed *= FMath::Clamp(Look.Speed, 0.5f, 2.f);
+			if (Look.bCaster)
+			{
+				PrimaryAttack = UPWAbility_NationHex::StaticClass();
+				AttackRange = 1300.f;
+			}
 		}
 		else
 		{
