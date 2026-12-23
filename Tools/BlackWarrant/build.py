@@ -31,7 +31,24 @@ bpy.ops.object.mode_set(mode='EDIT')
 bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=0.0, scale_to_bounds=False)
 bpy.ops.uv.average_islands_scale()
-bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=0.0016)
+clear = gun.data.materials.find('Clear')
+if clear >= 0:      # (a clear pane is wide and has little on it: half the room will do)
+    bm = bmesh.from_edit_mesh(gun.data)
+    layer = bm.loops.layers.uv.active
+    for f in bm.faces:
+        if f.material_index == clear:
+            for l in f.loops:
+                l[layer].uv *= .5
+    bmesh.update_edit_mesh(gun.data)
+if hasattr(mod, 'region'):      # (a hollow frame would lie on the picture as a wide empty ring: it is cut into its sides)
+    bm = bmesh.from_edit_mesh(gun.data)
+    layer = bm.loops.layers.uv.active
+    for f in bm.faces:
+        if f.material_index != clear:
+            for l in f.loops:
+                l[layer].uv.x += 10 * (1 + mod.region(f.calc_center_median()))
+    bmesh.update_edit_mesh(gun.data)
+bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=getattr(mod, 'GAP', .0016))
 bpy.ops.object.mode_set(mode='OBJECT')
 
 # ---- the pictures ----
@@ -85,11 +102,14 @@ if PICTURES:
     normal[:, :, 1] = 1 - normal[:, :, 1]       # (Unreal's green points the other way)
     picture('Normal', normal)
 
-# ---- one paint for the whole of it, its bones, and lighter versions ----
+# ---- one paint for the whole of it (and a second for what is see-through), its bones, and lighter versions ----
+glassy = [p.material_index == clear for p in gun.data.polygons]
 gun.data.materials.clear()
 gun.data.materials.append(bpy.data.materials.new('BW_' + NAME))
-for p in gun.data.polygons:
-    p.material_index = 0
+if clear >= 0:
+    gun.data.materials.append(bpy.data.materials.new('BW_' + NAME + '_Clear'))
+for p, g in zip(gun.data.polygons, glassy):
+    p.material_index = int(g)
 gun.scale = (.01, .01, .01)
 bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 arm = bpy.data.objects.new('Armature', bpy.data.armatures.new('Armature'))

@@ -117,6 +117,39 @@ def shared_paint(sample):
     return mat
 
 
+def clear_paint(pictures):
+    """The see-through one, for a shield's pane. Its 'metal' says how solid it is instead: clear, but whiter where scratched."""
+    path = DST + '/M_BW_Clear'
+    mat = u.load_asset(path) if eal.does_asset_exist(path) else None
+    if mat:
+        mel.delete_all_material_expressions(mat)
+    else:
+        mat = tools.create_asset('M_BW_Clear', DST, u.Material, u.MaterialFactoryNew())
+    mat.set_editor_property('blend_mode', u.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property('translucency_lighting_mode', u.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+    P = u.MaterialProperty
+    kinds = {'Color': u.MaterialSamplerType.SAMPLERTYPE_COLOR, 'Normal': u.MaterialSamplerType.SAMPLERTYPE_NORMAL, 'ORM': u.MaterialSamplerType.SAMPLERTYPE_MASKS}
+    node = {}
+    for i, what in enumerate(kinds):
+        n = mel.create_material_expression(mat, u.MaterialExpressionTextureSampleParameter2D, -700, i * 300)
+        n.set_editor_property('parameter_name', what)
+        n.set_editor_property('texture', pictures[what])
+        n.set_editor_property('sampler_type', kinds[what])
+        node[what] = n
+    much = mel.create_material_expression(mat, u.MaterialExpressionScalarParameter, -700, 900)
+    much.set_editor_property('parameter_name', 'Solidity')
+    much.set_editor_property('default_value', 1.0)
+    times = mel.create_material_expression(mat, u.MaterialExpressionMultiply, -300, 700)
+    ok = [mel.connect_material_property(node['Color'], 'RGB', P.MP_BASE_COLOR), mel.connect_material_property(node['Normal'], 'RGB', P.MP_NORMAL),
+          mel.connect_material_property(node['ORM'], 'G', P.MP_ROUGHNESS), mel.connect_material_expressions(node['ORM'], 'B', times, 'A'),
+          mel.connect_material_expressions(much, '', times, 'B'), mel.connect_material_property(times, '', P.MP_OPACITY)]
+    mel.set_material_usage(mat, u.MaterialUsage.MATUSAGE_SKELETAL_MESH)
+    mel.recompile_material(mat)
+    eal.save_loaded_asset(mat, False)
+    say('see-through paint: %d of %d wires' % (sum(map(bool, ok)), len(ok)), not all(ok))
+    return mat
+
+
 def weapon(name, parent):
     src, path = os.path.join(SRC, name), DST + '/' + name
     press = {'Color': u.TextureCompressionSettings.TC_DEFAULT, 'Normal': u.TextureCompressionSettings.TC_NORMALMAP, 'ORM': u.TextureCompressionSettings.TC_MASKS}
@@ -145,8 +178,18 @@ def weapon(name, parent):
     if not mesh:
         return parent
     slots = list(mesh.get_editor_property('materials'))
-    for slot in slots:
-        slot.set_editor_property('material_interface', m)
+    glassy = [str(slot.get_editor_property('material_slot_name')).endswith('_Clear') for slot in slots]
+    pane = None
+    if any(glassy):
+        mi = path + '/MI_BW_' + name + '_Clear'
+        pane = u.load_asset(mi) if eal.does_asset_exist(mi) else tools.create_asset('MI_BW_' + name + '_Clear', path, u.MaterialInstanceConstant, u.MaterialInstanceConstantFactoryNew())
+        mel.set_material_instance_parent(pane, clear_paint(pictures))
+        for what in ('Color', 'Normal', 'ORM'):
+            mel.set_material_instance_texture_parameter_value(pane, what, pictures[what])
+        mel.update_material_instance(pane)
+        eal.save_loaded_asset(pane, False)
+    for slot, clear in zip(slots, glassy):
+        slot.set_editor_property('material_interface', pane if clear else m)
     mesh.set_editor_property('materials', slots)
     levels = u.get_editor_subsystem(u.SkeletalMeshEditorSubsystem)
     for i in (1, 2, 3):
@@ -158,8 +201,11 @@ def weapon(name, parent):
             say('%s: lighter version %d: %s' % (name, i, e), True)
     eal.save_loaded_asset(mesh, False)
     half = mesh.get_bounds().box_extent
+    shield = name.endswith('_shield')      # (a shield faces x and stands up; everything else points along x)
+    size = 2 * (half.z if shield else half.x)
+    right_way = half.z > half.y > half.x if shield else half.x > half.y
     say('%s: %.0f x %.0f x %.0f cm, %d versions, %d slots' % (name, half.x * 2, half.y * 2, half.z * 2, levels.get_lod_count(mesh), len(slots)),
-        not (10 < half.x * 2 < 250 and half.x > half.y and len(slots) == 1))
+        not (10 < size < 250 and right_way and (glassy == [False, True] if shield else glassy == [False])))
     return parent
 
 

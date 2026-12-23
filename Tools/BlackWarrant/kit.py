@@ -245,12 +245,17 @@ PAINTS = {
     'Flat': ((.15, .145, .155), (.17, .165, .175), .30, 1.0, .3, (.0004, 90)),        # and the flat of the blade behind it
     'Brass': ((.33, .185, .055), (.85, .62, .28), .30, 1.0, .8, (.0006, 60)),         # cartridges
     'Bore': ((.004, .004, .004), (.01, .01, .01), .8, .3, .0, (.0, 10)),
+    'Lamp': ((.10, .004, .04), (.10, .004, .04), .25, .0, .0, (.0, 10)),              # a hot pink light bar
+    'Arc': ((.05, .001, .04), (.05, .001, .04), .30, .0, .0, (.0, 10)),                 # lightning
+    'Clear': ((.185, .135, .190), (.95, .93, .97), .12, .0, .5, (.0, 10)),            # see-through: a second material in the game
     'Glass': ((.012, .010, .016), (.02, .02, .02), .04, .0, .0, (.0, 10)),
 }
 
 
-CLOUDS = {'Keen': .06, 'Flat': .12, 'Lacquer': .1, 'Cord': .2, 'Core': 0, 'Edge': 0, 'Matte': .16, 'Steel': .14, 'Plate': .24, 'Slotted': .24, 'Brass': .2, 'Stock': .16, 'Mag': .22, 'Gun': .30, 'Mark': .1, 'Pink': 0}      # how patchy a paint is, when not .45
-GLOW = {'Pink': (1.0, .035, .52), 'Core': (.100, .0016, .088), 'Edge': (.150, .040, .145)}      # the paints that shine, and in what colour
+CLOUDS = {'Lamp': 0, 'Arc': 0, 'Clear': .1, 'Keen': .06, 'Flat': .12, 'Lacquer': .1, 'Cord': .2, 'Core': 0, 'Edge': 0, 'Matte': .16, 'Steel': .14, 'Plate': .24, 'Slotted': .24, 'Brass': .2, 'Stock': .16, 'Mag': .22, 'Gun': .30, 'Mark': .1, 'Pink': 0}      # how patchy a paint is, when not .45
+GLOW = {'Lamp': (.165, .0055, .058), 'Arc': (.170, .008, .130), 'Pink': (1.0, .035, .52), 'Core': (.100, .0016, .088), 'Edge': (.150, .040, .145)}      # the paints that shine, and in what colour
+
+SCRATCHES = []      # lines in a clear pane: from (y, z), to (y, z), half width, how white
 
 
 def paint(name):
@@ -331,6 +336,21 @@ def paint(name):
     r = maths('ADD', rough - .07, maths('MULTIPLY', cloud, .14))
     r = maths('SUBTRACT', maths('ADD', r, maths('MULTIPLY', grime, .25)), maths('MULTIPLY', wear, .14))
     me = maths('MAXIMUM', maths('SUBTRACT', metal, maths('MULTIPLY', grime, .7)), maths('MULTIPLY', wear, 1.0 if metal else 0.0))
+    if name == 'Clear':     # (its metal picture says how solid it is: thin, but whiter where it is scratched)
+        co = N('ShaderNodeSeparateXYZ')
+        K(N('ShaderNodeTexCoord').outputs['Object'], co.inputs[0])
+        for (y0, z0), (y1, z1), wide, white in SCRATCHES:
+            long = math.hypot(y1 - y0, z1 - z0)
+            c, k = (y1 - y0) / long, (z1 - z0) / long
+            y, z = maths('SUBTRACT', co.outputs[1], y0, False), maths('SUBTRACT', co.outputs[2], z0, False)
+            on = maths('ADD', maths('MULTIPLY', y, c, False), maths('MULTIPLY', z, k, False), False)
+            off = maths('ABSOLUTE', maths('SUBTRACT', maths('MULTIPLY', z, c, False), maths('MULTIPLY', y, k, False), False), None, False)
+            middle = maths('ABSOLUTE', maths('SUBTRACT', on, long / 2, False), None, False)
+            line = maths('MULTIPLY', step(off, wide, wide * .3), step(middle, long / 2, long * .30))
+            wear = maths('MAXIMUM', wear, maths('MULTIPLY', line, white))
+        colour = mix(wear, base, worn)
+        r = maths('ADD', maths('ADD', rough, maths('MULTIPLY', cloud, .08)), maths('MULTIPLY', wear, .4))
+        me = maths('ADD', maths('ADD', .12, maths('MULTIPLY', cloud, .12)), maths('MULTIPLY', wear, .88))
     p = N('ShaderNodeBsdfPrincipled')
     out = N('ShaderNodeOutputMaterial')
     K(p.outputs[0], out.inputs[0])
