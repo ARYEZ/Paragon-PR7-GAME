@@ -131,6 +131,9 @@ const TArray<FPWZoneDef>& UPWZoneSubsystem::All()
 				Z.bCampsAnywhere = true;
 				Z.GangLabels.Append({ TEXT("THE DRY FALLS"), TEXT("THE EAGLE STAIR") });
 				Z.GangTags.Append({ FName(TEXT("FirstNation")), FName(TEXT("FirstNation")) });
+				// The comic look was drawn for streets and walls. On bumpy sand and rock its crease lines turn to scribble and its
+				// shade to black: here only silhouettes are inked, the light is averaged wider, and shade stays lighter.
+				Z.InkTweaks = TEXT("NormalEdge=3,Smooth=6,ShadeStops=1.6,DepthEdge=0.05,Bands=0.6");
 			}
 			if (Z.ZoneId == FName(TEXT("LumenRow"))) { Z.GateGlow = 0.3f; Z.SkyDim = 0.5f; Z.HazeDim = 0.5f; Z.Colour = 0.7f; Z.Exposure = -1.2f; }
 		}

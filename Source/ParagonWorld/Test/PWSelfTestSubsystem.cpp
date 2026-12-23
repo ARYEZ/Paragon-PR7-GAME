@@ -9220,6 +9220,7 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 			for (int32 i = 0; Canyon && i < Canyon->GangTags.Num(); ++i) { NationCamps += Canyon->GangTags[i] == FName(TEXT("FirstNation")) ? 1 : 0; }
 			Check(Canyon && Canyon->RequiredPacks.Num() == 1 && Mode->FindZoneAnchor(FName(TEXT("PlatformCanyon"))) && Canyon->AutoGangs >= 4 && NationCamps == Canyon->AutoGangs,
 				FString::Printf(TEXT("Mercy's Reach is on the line from its own platform, and its %d camps are the First Nation's"), NationCamps));
+			Check(Canyon && Canyon->InkTweaks.Contains(TEXT("NormalEdge=")), TEXT("Mercy's Reach has its own numbers for the comic look"));
 			// Neo Meridian is the Ghost Legion's: every corner theirs, and the one a hunt there is after is their commander.
 			const FPWZoneDef* Neon = UPWZoneSubsystem::Find(FName(TEXT("LumenRow")));
 			int32 GhostCorners = 0;

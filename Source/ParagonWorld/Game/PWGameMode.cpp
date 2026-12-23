@@ -3239,7 +3239,13 @@ void APWGameMode::BeginZone(FName WantedAnchor)
 		ToneZoneLook(*Def);
 		// One look for the whole game: the grade, the light on people and the F7 and F8 looks follow the hero here,
 		// and the rooms behind a mission door are lit against it as they are in the city.
-		GetWorld()->SpawnActor<APWCityLook>(APWCityLook::StaticClass(), FTransform::Identity);
+		if (APWCityLook* Ink = GetWorld()->SpawnActor<APWCityLook>(APWCityLook::StaticClass(), FTransform::Identity))
+		{
+			// (Tried from the command line with -PWInkSet=Name=Value,Name=Value.)
+			FString Tweaks = Def->InkTweaks;
+			FParse::Value(FCommandLine::Get(), TEXT("PWInkSet="), Tweaks, false);
+			Ink->TuneInk(Tweaks);
+		}
 		// The insides of this zone's mission doors go far under its middle (or far over it), as the city's do.
 		const FVector Middle = Def->Bounds.IsValid ? Def->Bounds.GetCenter() : FVector::ZeroVector;
 		InteriorSlot = FVector(Middle.X, Middle.Y, -APWInterior::Depth);

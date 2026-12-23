@@ -281,6 +281,28 @@ bool APWCityLook::IsGradeOn() const
 	return Grade && Grade->bEnabled;
 }
 
+int32 APWCityLook::TuneInk(const FString& Tweaks)
+{
+	TArray<FString> Pairs;
+	Tweaks.ParseIntoArray(Pairs, TEXT(","));
+	int32 Taken = 0;
+	for (const FString& Pair : Pairs)
+	{
+		FString Name, Value;
+		if (!InkMaterial || !Pair.Split(TEXT("="), &Name, &Value)) { continue; }
+		Name.TrimStartAndEndInline();
+		if (Name == TEXT("Light")) { InkLightScale = FMath::Max(0.01f, FCString::Atof(*Value)); }
+		else { InkMaterial->SetScalarParameterValue(FName(*Name), FCString::Atof(*Value)); }
+		++Taken;
+	}
+	if (Taken > 0)
+	{
+		SetLook(Look, false);
+		UE_LOG(LogParagonWorld, Display, TEXT("Comic ink tuned for this place: %s"), *Tweaks);
+	}
+	return Taken;
+}
+
 void APWCityLook::SetInk(bool bOn, bool bRemember)
 {
 	bInk = bOn && InkVolume;
@@ -312,7 +334,7 @@ void APWCityLook::SetLook(int32 Index, bool bRemember)
 		if (InkMaterial)
 		{
 			const float Height = FMath::Sin(FMath::DegreesToRadians(FMath::Clamp(GetSunHeight(), 5.f, 90.f)));
-			InkMaterial->SetScalarParameterValue(TEXT("LightLevel"), FMath::Max(0.001f, Sun->Intensity * FLinearColor(Sun->LightColor).GetLuminance() * Height / PI));
+			InkMaterial->SetScalarParameterValue(TEXT("LightLevel"), FMath::Max(0.001f, InkLightScale * Sun->Intensity * FLinearColor(Sun->LightColor).GetLuminance() * Height / PI));
 		}
 	}
 	if (SkyLight)

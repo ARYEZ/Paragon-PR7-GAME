@@ -91,6 +91,8 @@ struct FPWZoneDef
 	float Colour = 1.f;
 	/** Stops added to the brightness the picture settles at (less than nothing is darker). */
 	float Exposure = 0.f;
+	/** The comic look's numbers for this place, over the usual ones (see APWCityLook::TuneInk). Empty = the usual. */
+	FString InkTweaks;
 	TArray<FString> GangLabels;
 	TArray<FName> GangTags;
 	FString ContactName;

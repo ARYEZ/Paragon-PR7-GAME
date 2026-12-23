@@ -2008,6 +2008,20 @@ void APWZoneCanyon::Dress()
 		Mark(FName(*FString::Printf(TEXT("View%d"), i + 1)), EPWAnchorKind::Landmark, FVector(Views[i][0], Views[i][1], Floor), Views[i][2]);
 	}
 	Pieces += Rocks;
+	// Plants are marked for the comic look, ours and the level's own: full black outlines round every blade turn a
+	// thicket into scribble, so the ink draws them as faintly as it does tree leaves (stencil 7, read by M_PW_Ink).
+	int32 Leafy = 0;
+	for (TObjectIterator<UStaticMeshComponent> It; It; ++It)
+	{
+		const FString Path = (It->GetWorld() == GetWorld() && It->GetStaticMesh()) ? It->GetStaticMesh()->GetPathName() : FString();
+		if (Path.Contains(TEXT("/Meshes/Tree/")) || Path.Contains(TEXT("/Meshes/Grass/")) || Path.Contains(TEXT("/Meshes/Flowers/")))
+		{
+			It->SetRenderCustomDepth(true);
+			It->SetCustomDepthStencilValue(7);
+			++Leafy;
+		}
+	}
+	UE_LOG(LogParagonWorld, Display, TEXT("Zone Canyon: %d kinds of plant marked for the comic look"), Leafy);
 	UE_LOG(LogParagonWorld, Display, TEXT("Zone Canyon: dressed with %d rocks and %d plants, %d trail stones and %d cairns, %d tents, %d houses, %d mills, %d pools and %d mountains, %d camps of our own and %d neighbourhoods"), Rocks, Plants, TrailStones, Cairns, Tents, Houses, Mills, Pools, Mountains, int32(UE_ARRAY_COUNT(Camps)), int32(UE_ARRAY_COUNT(Hoods)));
 }
 

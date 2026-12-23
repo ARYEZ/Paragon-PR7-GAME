@@ -55,6 +55,10 @@ float3 C = Paint * Tint * exp2(Toned) * LightLevel;
 float Glow = max(Model < 0.5 ? 1.0 : 0.0, smoothstep(3.0, 4.0, Stops));
 C = lerp(C, Color.rgb, Glow);
 
+// Skin and eyes keep the picture as it was lit. Their paint is not in the base-colour buffer the way other
+// surfaces' is (skin is drawn through the subsurface pass), so repainting them leaves a flat mask with no face.
+if (Model == 3.0 || Model == 5.0 || Model == 9.0) { C = lerp(C, Color.rgb, SkinKeep); }
+
 // Outlines: heavier on what is near, lighter in the distance, and faint on leaves (or trees turn into black scribble).
 float Weight = lerp(NearWeight, FarWeight, saturate(D0 / max(WeightDistance, 1.0)));
 float2 Off = BufferSize.zw * LineWidth * Weight * Res;
@@ -76,7 +80,9 @@ float DE = smoothstep(DepthEdge, DepthEdge * 2.0, Lap / max(DMin, 1.0));
 float NE = smoothstep(NormalEdge, NormalEdge * 2.0, NSum) * saturate(1.0 - D0 / FadeDistance);
 // Skin, hair and eyes keep their outline but hardly any creases, or faces look scribbled on.
 if (Model == 3.0 || Model == 5.0 || Model == 7.0 || Model == 9.0) { NE *= 0.2; }
-float Leaf = (Model == 6.0 || Model == 2.0) ? LeafInk : 1.0;
+// Plants a place has marked (stencil 7) count as leaves too, where they are what is in front.
+bool Marked = floor(Stencil.r + 0.5) == 7.0 && CustomDepth.r <= D0 + 2.0;
+float Leaf = (Model == 6.0 || Model == 2.0 || Marked) ? LeafInk : 1.0;
 return lerp(C, float3(0, 0, 0), saturate(max(DE, NE)) * Ink * Leaf);
 '''
 
@@ -122,7 +128,8 @@ ST = unreal.MaterialExpressionSceneTexture
 build('M_PW_Ink', unreal.BlendableLocation.BL_SCENE_COLOR_BEFORE_DOF, INK,
     [('Color', ST, unreal.SceneTextureId.PPI_POST_PROCESS_INPUT0), ('Depth', ST, unreal.SceneTextureId.PPI_SCENE_DEPTH),
      ('Normal', ST, unreal.SceneTextureId.PPI_WORLD_NORMAL), ('BaseColor', ST, unreal.SceneTextureId.PPI_BASE_COLOR),
-     ('ShadingModel', ST, unreal.SceneTextureId.PPI_SHADING_MODEL_ID)],
+     ('ShadingModel', ST, unreal.SceneTextureId.PPI_SHADING_MODEL_ID), ('Stencil', ST, unreal.SceneTextureId.PPI_CUSTOM_STENCIL),
+     ('CustomDepth', ST, unreal.SceneTextureId.PPI_CUSTOM_DEPTH)],
     [('LineWidth', 2.0), ('NearWeight', 1.5), ('FarWeight', 0.6), ('WeightDistance', 4000.0), ('DepthEdge', 0.02), ('NormalEdge', 0.5),
      ('FadeDistance', 6000.0), ('Ink', 1.0), ('LeafInk', 0.2), ('LightLevel', 1.0), ('Smooth', 2.0), ('Bands', 0.9), ('BandStops', 1.3),
-     ('BandSoft', 0.1), ('BandOffset', 0.0), ('ShadeStops', 2.6)])
+     ('BandSoft', 0.1), ('BandOffset', 0.0), ('ShadeStops', 2.6), ('SkinKeep', 1.0)])
