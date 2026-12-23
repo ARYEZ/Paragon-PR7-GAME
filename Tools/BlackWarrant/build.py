@@ -18,10 +18,10 @@ import kit
 NAME = sys.argv[-1]
 PICTURES = 'models' not in sys.argv
 OUT = os.path.join(os.path.dirname(os.path.dirname(HERE)), 'Art', 'BlackWarrant', NAME)
-SIZE = 2048
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 mod = importlib.import_module(NAME)
+SIZE = getattr(mod, 'SIZE', 2048)      # (small things need less)
 mod.build()
 gun = kit.finish()
 gun.name = gun.data.name = 'SK_BW_' + NAME

@@ -153,6 +153,39 @@ def rail(x0, x1, z, paint='Black', pitch=1.0, tooth=.55):
         bar([(-.80, z - .72), (.80, z - .72), (1.06, z - .5), (1.06, z - .22), (.86, z), (-.86, z), (-1.06, z - .22), (-1.06, z - .5)], x, x + tooth, paint, 0, name='tooth')
 
 
+def rounded(high, low, half, square=.7, n=28):
+    """A soft-cornered section (y, z) between two heights, half as wide as half to each side."""
+    r = [math.tau * k / n for k in range(n)]
+    f = lambda v: math.copysign(abs(v) ** square, v)
+    return [(f(math.cos(a)) * half, (high + low) / 2 + f(math.sin(a)) * (high - low) / 2) for a in r]
+
+
+def curve(points, n):
+    """n + 1 points spread along a smooth line through the given ones."""
+    out = []
+    for k in range(n + 1):
+        t = k / n * (len(points) - 1)
+        i = min(int(t), len(points) - 2)
+        f = t - i
+        p = [points[max(0, min(len(points) - 1, i + d))] for d in (-1, 0, 1, 2)]
+        out.append(tuple(.5 * (2 * p[1][c] + (p[2][c] - p[0][c]) * f + (2 * p[0][c] - 5 * p[1][c] + 4 * p[2][c] - p[3][c]) * f * f + (3 * p[1][c] - p[0][c] - 3 * p[2][c] + p[3][c]) * f ** 3) for c in range(len(p[0]))))
+    return out
+
+
+def blade(top, bottom, thick, core, edge, upper=.24, lower=.70, bone='Root'):
+    """A blade between two lines of (x, z), thickest between upper and lower (shares of the way down) and ground thin to both."""
+    def strip(a, b, ya, yb, paint, name):
+        rings = []
+        for i, (t, l) in enumerate(zip(top, bottom)):
+            k = thick * min(1, ((l[0] - t[0]) ** 2 + (l[1] - t[1]) ** 2) ** .5 / 1.6) / 2
+            p, q = [(t[0] + (l[0] - t[0]) * u, t[1] + (l[1] - t[1]) * u) for u in (a, b)]
+            rings.append([(p[0], k * ya + .008, p[1]), (p[0], -k * ya - .008, p[1]), (q[0], -k * yb - .008, q[1]), (q[0], k * yb + .008, q[1])])
+        loft(rings, paint, bone=bone, name=name)
+    strip(0, upper, 0, 1, edge, 'edge')
+    strip(upper, lower, 1, 1, core, 'core')
+    strip(lower, 1, 1, 0, edge, 'edge')
+
+
 def finish():
     """Cuts the edges, gives every flat its own even light, and joins all into one piece with a slot for each paint."""
     for o in PARTS:
@@ -204,14 +237,20 @@ PAINTS = {
     'Plate': ((.120, .115, .120), (.60, .59, .60), .44, .85, 1.0, (.0010, 60)),       # a paler worn plate
     'Slotted': ((.102, .098, .103), (.46, .45, .46), .43, .85, 1.0, (.0011, 55)),     # and one between it and the body
     'Matte': ((.043, .041, .044), (.24, .23, .24), .50, .45, .8, (.0012, 55)),       # a flat dark finish that shows no shine
+    'Lacquer': ((.020, .018, .020), (.15, .14, .15), .26, .1, .7, (.0006, 60)),      # a black sheath
+    'Cord': ((.42, .018, .13), (.62, .10, .26), .62, .0, .4, (.004, 30)),             # pink binding; it does not shine
+    'Core': ((.05, .001, .04), (.05, .001, .04), .30, .0, .0, (.0, 10)),                # the middle of a lit blade: see GLOW
+    'Edge': ((.12, .04, .11), (.12, .04, .11), .25, .0, .0, (.0, 10)),                # and its paler edges
+    'Keen': ((.34, .33, .35), (.36, .35, .37), .20, 1.0, .2, (.0003, 90)),            # a ground edge
+    'Flat': ((.15, .145, .155), (.17, .165, .175), .30, 1.0, .3, (.0004, 90)),        # and the flat of the blade behind it
     'Brass': ((.33, .185, .055), (.85, .62, .28), .30, 1.0, .8, (.0006, 60)),         # cartridges
     'Bore': ((.004, .004, .004), (.01, .01, .01), .8, .3, .0, (.0, 10)),
     'Glass': ((.012, .010, .016), (.02, .02, .02), .04, .0, .0, (.0, 10)),
 }
 
 
-CLOUDS = {'Matte': .16, 'Steel': .14, 'Plate': .24, 'Slotted': .24, 'Brass': .2, 'Stock': .16, 'Mag': .22, 'Gun': .30, 'Mark': .1, 'Pink': 0}      # how patchy a paint is, when not .45
-GLOW = {'Pink': (1.0, .035, .52)}      # the paints that shine, and in what colour
+CLOUDS = {'Keen': .06, 'Flat': .12, 'Lacquer': .1, 'Cord': .2, 'Core': 0, 'Edge': 0, 'Matte': .16, 'Steel': .14, 'Plate': .24, 'Slotted': .24, 'Brass': .2, 'Stock': .16, 'Mag': .22, 'Gun': .30, 'Mark': .1, 'Pink': 0}      # how patchy a paint is, when not .45
+GLOW = {'Pink': (1.0, .035, .52), 'Core': (.100, .0016, .088), 'Edge': (.150, .040, .145)}      # the paints that shine, and in what colour
 
 
 def paint(name):
