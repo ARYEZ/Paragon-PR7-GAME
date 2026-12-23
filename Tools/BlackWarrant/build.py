@@ -102,7 +102,7 @@ for name, at in mod.BONES.items():
     b = arm.data.edit_bones.new(name)
     b.head = [c * .01 for c in at]
     b.tail = (b.head[0], b.head[1] + .02, b.head[2])
-    b.parent = root
+    b.parent = arm.data.edit_bones[getattr(mod, 'PARENTS', {}).get(name, 'Root')]      # (made in order, so it is there)
 bpy.ops.object.mode_set(mode='OBJECT')
 
 

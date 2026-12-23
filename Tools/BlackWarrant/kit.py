@@ -200,12 +200,16 @@ PAINTS = {
     'Mag': ((.150, .130, .131), (.40, .36, .36), .56, .25, 1.0, (.0016, 40)),         # the pale, much handled magazine
     'Mark': ((.62, .60, .60), (.25, .24, .24), .6, .0, .6, (.0, 10)),                 # the company's white mark
     'Pink': ((.30, .01, .16), (.30, .01, .16), .15, .0, .0, (.0, 10)),                # shines: see GLOW
+    'Steel': ((.150, .145, .152), (.55, .54, .55), .34, .9, .8, (.0007, 70)),         # plain grey steel: the drum
+    'Plate': ((.120, .115, .120), (.60, .59, .60), .44, .85, 1.0, (.0010, 60)),       # a paler worn plate
+    'Slotted': ((.102, .098, .103), (.46, .45, .46), .43, .85, 1.0, (.0011, 55)),     # and one between it and the body
+    'Brass': ((.33, .185, .055), (.85, .62, .28), .30, 1.0, .8, (.0006, 60)),         # cartridges
     'Bore': ((.004, .004, .004), (.01, .01, .01), .8, .3, .0, (.0, 10)),
     'Glass': ((.012, .010, .016), (.02, .02, .02), .04, .0, .0, (.0, 10)),
 }
 
 
-CLOUDS = {'Stock': .16, 'Mag': .22, 'Gun': .30, 'Mark': .1, 'Pink': 0}      # how patchy a paint is, when not .45
+CLOUDS = {'Steel': .14, 'Plate': .24, 'Slotted': .24, 'Brass': .2, 'Stock': .16, 'Mag': .22, 'Gun': .30, 'Mark': .1, 'Pink': 0}      # how patchy a paint is, when not .45
 GLOW = {'Pink': (1.0, .035, .52)}      # the paints that shine, and in what colour
 
 
