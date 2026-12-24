@@ -189,6 +189,12 @@ public:
 	int32 GetMillCount() const { return Mills; }
 	int32 GetPoolCount() const { return Pools; }
 	int32 GetMountainCount() const { return Mountains; }
+	/** What stands in the districts built round Thornwind Canyon (PWZoneReach.cpp). */
+	int32 GetDistrictPieceCount() const { return DistrictPieces; }
+	int32 GetParkedCarCount() const { return ParkedCars; }
+	int32 GetDamCount() const { return Dams; }
+	/** Ground a district is built on, which loose rock keeps off. */
+	static bool IsBuiltOn(float X, float Y, float Margin);
 
 private:
 	void Dress();
@@ -201,6 +207,10 @@ private:
 	int32 Mills = 0;
 	int32 Pools = 0;
 	int32 Mountains = 0;
+	void Districts();
+	int32 DistrictPieces = 0;
+	int32 ParkedCars = 0;
+	int32 Dams = 0;
 };
 
 /**

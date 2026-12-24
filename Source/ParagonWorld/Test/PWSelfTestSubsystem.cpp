@@ -9721,6 +9721,24 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 			Check(HighEnough >= 40, FString::Printf(TEXT("whose villains are of the neighbourhood's level (%d of level 20 or more)"), HighEnough));
 			Check(Resting >= 8, FString::Printf(TEXT("and the camps far from the hero stand at rest (%d at rest, %d near and awake)"), Resting, Awake));
 			const FPWZoneAnchor* Hood = Mode->FindZoneAnchor(Mode->GetCurrentHood());
+			// The twelve districts Zone Mastery names, each one built and each with its plaque.
+			{
+				const UPWMasterySubsystem* Rules = UPWMasterySubsystem::Get(this);
+				const FPWMasteryZone* Reach = Rules ? Rules->Find(FName(TEXT("Canyon"))) : nullptr;
+				int32 Bound = 0, Unbuilt = 0, LowCamp = 99, HighCamp = 0;
+				for (const FPWMasteryPlace& Place : Reach ? Reach->Places : TArray<FPWMasteryPlace>()) { Bound += Place.Anchor.IsEmpty() ? 0 : 1; }
+				for (const FString& Why : Reach ? Reach->Unbound : TArray<FString>()) { Unbuilt += Why.StartsWith(TEXT("district ")) ? 1 : 0; }
+				for (const FPWZoneAnchor& Spot : Mode->GetZoneAnchors())
+				{
+					if (Spot.Kind == EPWAnchorKind::GangSpot && Spot.Level > 0) { LowCamp = FMath::Min(LowCamp, Spot.Level); HighCamp = FMath::Max(HighCamp, Spot.Level); }
+				}
+				Check(Hoods == 12 && Bound == 12 && Unbuilt == 0, FString::Printf(TEXT("Mercy's Reach has all twelve of its districts, by the names Zone Mastery knows (%d neighbourhoods, %d bound, %d not built)"), Hoods, Bound, Unbuilt));
+				Check(Levelled >= 20 && LowCamp >= 18 && LowCamp <= 20 && HighCamp >= 34 && HighCamp <= 38, FString::Printf(TEXT("their camps run from the near country's level to the far country's (%d camps, level %d to %d)"), Levelled, LowCamp, HighCamp));
+				const bool bBayPack = FPackageName::DoesPackageExist(TEXT("/Game/Waterfront_Baywalk/Meshes/Small_house/SM_small_house"));
+				Check(!bBayPack || Canyon->GetDistrictPieceCount() >= 400, FString::Printf(TEXT("and the districts are built (%d pieces, %d sheets of water, %d parked cars, %d dam; waterfront pack %s)"),
+					Canyon->GetDistrictPieceCount(), Canyon->GetPoolCount(), Canyon->GetParkedCarCount(), Canyon->GetDamCount(), bBayPack ? TEXT("in") : TEXT("missing")));
+				Check(!APWZoneCanyon::IsBuiltOn(9000.f, -31000.f, 0.f) && APWZoneCanyon::IsBuiltOn(46000.f, -75000.f, 0.f), TEXT("loose rock keeps off the built ground, and the town by the gate is as it was"));
+			}
 			Check(Hood && Hood->Label == TEXT("Thornwind Canyon") && Mode->GetZoneName() == TEXT("Mercy's Reach"), FString::Printf(TEXT("the hero arrives in Thornwind Canyon, in Mercy's Reach (%s, %s)"), Hood ? *Hood->Label : TEXT("none"), *Mode->GetZoneName()));
 		}
 		if (const APWZoneXenolith* Star = Cast<APWZoneXenolith>(Mode->GetZoneBuilder()))
@@ -9815,7 +9833,10 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 		});
 	}
 	// A zone with country laid out by code marks places to look at it from.
-	for (int32 i = 0; i < 18; ++i)
+	// (-PWViewFrom=18 looks from the nineteenth on: a zone can mark more views than one run photographs.)
+	int32 ViewFrom = 0;
+	FParse::Value(FCommandLine::Get(), TEXT("PWViewFrom="), ViewFrom);
+	for (int32 i = ViewFrom; i < ViewFrom + 18; ++i)
 	{
 		Add(TEXT("Zone look: to a view"), 0.4f, [this, i]()
 		{
@@ -9823,7 +9844,24 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 			const FPWZoneAnchor* Spot = Mode ? Mode->FindZoneAnchor(FName(*FString::Printf(TEXT("View%d"), i + 1))) : nullptr;
 			if (!Spot || !Hero()) { return; }
 			TeleportHero(Spot->Location + FVector(0.f, 0.f, 60.f));
-			if (APlayerController* PC = GetWorld()->GetFirstPlayerController()) { PC->SetControlRotation(FRotator(4.f, Spot->Facing.Yaw, 0.f)); }
+			if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+			{
+				PC->SetControlRotation(FRotator(4.f, Spot->Facing.Yaw, 0.f));
+				// (-PWViewHigh=2000 looks down on the place from that far up and as far back, to judge how it is laid out.)
+				float High = 0.f;
+				if (FParse::Value(FCommandLine::Get(), TEXT("PWViewHigh="), High) && High > 0.f)
+				{
+					const FRotator Look(-28.f, Spot->Facing.Yaw, 0.f);
+					FActorSpawnParameters How;
+					How.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+					if (ACameraActor* Eye = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform(Look, Spot->Location + FVector(0.f, 0.f, High) - Look.Vector() * High * 0.6f), How))
+					{
+						Eye->GetCameraComponent()->SetConstraintAspectRatio(false);
+						Eye->SetLifeSpan(3.5f);
+						PC->SetViewTarget(Eye);
+					}
+				}
+			}
 		});
 		Add(TEXT("Zone look: the view"), 2.5f, [this, i]()
 		{

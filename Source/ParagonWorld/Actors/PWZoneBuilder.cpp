@@ -1591,11 +1591,21 @@ void APWZoneCanyon::Dress()
 	// The camps and the open ground kept clear of rocks: X, Y, clear radius.
 	struct FCamp { float X; float Y; const TCHAR* Label; int32 Level; float Yaw; };
 	static const FCamp Camps[] = {
-		{ 2000.f, -50000.f, TEXT("THE STONE GATE"), 20, 90.f },
-		{ 30000.f, -55000.f, TEXT("THE NEEDLES"), 24, 120.f }, { 50000.f, -64000.f, TEXT("THE ANVIL"), 24, 160.f }, { 36000.f, -80000.f, TEXT("THE SUNKEN ROAD"), 25, 60.f },
-		{ -29000.f, -65000.f, TEXT("THE NARROWS"), 28, 60.f }, { -47000.f, -81000.f, TEXT("THE ECHO BEND"), 28, 0.f }, { -60000.f, -89000.f, TEXT("THE DRAW'S END"), 30, 45.f },
-		{ -48000.f, 6000.f, TEXT("THE PALM WELLS"), 22, -30.f }, { -60000.f, -9000.f, TEXT("THE FORD"), 22, -60.f },
-		{ -47000.f, -23000.f, TEXT("THE FLATS"), 26, 0.f },
+		{ 2000.f, -50000.f, TEXT("THE STONE GATE"), 20, 90.f }, { 30000.f, -55000.f, TEXT("THE NEEDLES"), 26, 120.f },
+		// Northbank, Juniper Flats and Copper Ridge: the near country.
+		{ -27000.f, -44500.f, TEXT("THE CINEMA LOT"), 19, 60.f },
+		{ -47000.f, -23000.f, TEXT("THE FLATS"), 21, 0.f }, { -37000.f, -37500.f, TEXT("THE BACK ROW"), 22, -120.f },
+		{ -48000.f, 6000.f, TEXT("THE PALM WELLS"), 22, -30.f }, { -60000.f, -9000.f, TEXT("THE FORD"), 23, -60.f },
+		// Blackglass Station, Ironwood and The Old Works.
+		{ 48000.f, -41500.f, TEXT("THE FREIGHT YARD"), 24, 150.f }, { 33500.f, -42000.f, TEXT("THE SIGNAL BOX"), 25, 60.f },
+		{ -57000.f, -62500.f, TEXT("THE STRIP"), 26, 90.f }, { -65000.f, -40500.f, TEXT("THE SEED SHEDS"), 27, -60.f },
+		{ 14000.f, -76000.f, TEXT("THE FOUNDRY"), 27, 90.f }, { 23000.f, -82000.f, TEXT("THE PUMP HALL"), 28, 120.f },
+		// The Narrows, The Drowned Mile and Mercy Dam.
+		{ -29000.f, -65000.f, TEXT("THE NARROWS"), 28, 60.f }, { -47000.f, -81000.f, TEXT("THE ECHO BEND"), 29, 0.f },
+		{ -13000.f, -79500.f, TEXT("THE WATERLINE"), 30, -60.f }, { 5500.f, -92500.f, TEXT("THE LOW STREET"), 31, 120.f },
+		{ -57750.f, -84700.f, TEXT("THE SPILLWAY"), 32, 45.f },
+		// Crown Mesa, the volunteers' own ground.
+		{ 40000.f, -70000.f, TEXT("THE MUSTER YARD"), 34, -60.f }, { 52000.f, -70500.f, TEXT("THE FLIGHT LINE"), 35, -120.f }, { 47000.f, -82000.f, TEXT("THE ARMOURY"), 36, 90.f },
 	};
 	auto NearCamp = [](float X, float Y, float Within)
 	{
@@ -1611,8 +1621,15 @@ void APWZoneCanyon::Dress()
 	static const FVector2D TrailC[] = { FVector2D(2000.f, -47000.f), FVector2D(-8000.f, -48000.f), FVector2D(-18000.f, -50000.f) };
 	static const FVector2D TrailD[] = { FVector2D(4000.f, -36000.f), FVector2D(-12000.f, -33000.f), FVector2D(-28000.f, -30000.f), FVector2D(-40000.f, -28000.f), FVector2D(-47000.f, -16000.f), FVector2D(-52000.f, -8000.f) };
 	static const FVector2D TrailE[] = { FVector2D(-40000.f, -28000.f), FVector2D(-54000.f, -34000.f), FVector2D(-66000.f, -44000.f) };
+	// (And to the districts built since: the Old Works, Blackglass Station, Crown Mesa, the Drowned Mile, the drive-in.)
+	static const FVector2D TrailF[] = { FVector2D(2000.f, -47000.f), FVector2D(8000.f, -60000.f), FVector2D(15500.f, -68000.f) };
+	static const FVector2D TrailG[] = { FVector2D(19000.f, -23500.f), FVector2D(28500.f, -27500.f), FVector2D(36000.f, -33000.f) };
+	static const FVector2D TrailH[] = { FVector2D(44000.f, -42500.f), FVector2D(40000.f, -52000.f), FVector2D(44000.f, -62000.f), FVector2D(45000.f, -65000.f) };
+	static const FVector2D TrailI[] = { FVector2D(8500.f, -79000.f), FVector2D(5000.f, -83500.f), FVector2D(2500.f, -86500.f) };
+	static const FVector2D TrailJ[] = { FVector2D(-40000.f, -28000.f), FVector2D(-41500.f, -33000.f), FVector2D(-43500.f, -37000.f) };
 	struct FTrail { const FVector2D* Points; int32 Count; };
-	static const FTrail Trails[] = { { TrailA, UE_ARRAY_COUNT(TrailA) }, { TrailB, UE_ARRAY_COUNT(TrailB) }, { TrailC, UE_ARRAY_COUNT(TrailC) }, { TrailD, UE_ARRAY_COUNT(TrailD) }, { TrailE, UE_ARRAY_COUNT(TrailE) } };
+	static const FTrail Trails[] = { { TrailA, UE_ARRAY_COUNT(TrailA) }, { TrailB, UE_ARRAY_COUNT(TrailB) }, { TrailC, UE_ARRAY_COUNT(TrailC) }, { TrailD, UE_ARRAY_COUNT(TrailD) }, { TrailE, UE_ARRAY_COUNT(TrailE) },
+		{ TrailF, UE_ARRAY_COUNT(TrailF) }, { TrailG, UE_ARRAY_COUNT(TrailG) }, { TrailH, UE_ARRAY_COUNT(TrailH) }, { TrailI, UE_ARRAY_COUNT(TrailI) }, { TrailJ, UE_ARRAY_COUNT(TrailJ) } };
 	auto NearTrail = [](float X, float Y, float Within)
 	{
 		for (const FTrail& Trail : Trails)
@@ -1627,7 +1644,7 @@ void APWZoneCanyon::Dress()
 	// The built places, which rocks keep out of: the town, the mill and the ford.
 	auto NearPlace = [](float X, float Y)
 	{
-		return FVector2D::Distance(FVector2D(X, Y), FVector2D(8000.f, -33000.f)) < 9500.f || FVector2D::Distance(FVector2D(X, Y), FVector2D(-40000.f, -31000.f)) < 9000.f || FVector2D::Distance(FVector2D(X, Y), FVector2D(-53000.f, -2000.f)) < 13000.f;
+		return IsBuiltOn(X, Y, 0.f) || FVector2D::Distance(FVector2D(X, Y), FVector2D(8000.f, -33000.f)) < 9500.f || FVector2D::Distance(FVector2D(X, Y), FVector2D(-40000.f, -31000.f)) < 9000.f || FVector2D::Distance(FVector2D(X, Y), FVector2D(-53000.f, -2000.f)) < 13000.f;
 	};
 
 	// 1. The rim: cliffs shoulder to shoulder round the country (about a kilometre across, south and west of the pack's
@@ -1669,6 +1686,8 @@ void APWZoneCanyon::Dress()
 			FVector2D(17000.f, -69000.f), FVector2D(26000.f, -91000.f), FVector2D(8000.f, -88000.f), FVector2D(48000.f, -92000.f) };
 		for (const FVector2D& Butte : Buttes)
 		{
+			// (Not where a district has since been built.)
+			if (IsBuiltOn(Butte.X, Butte.Y, 3500.f)) { continue; }
 			Rock(7, Butte.X, Butte.Y, Dice.FRandRange(2.f, 3.f), Dice.FRandRange(0.f, 360.f), 0.08f);
 			if (Dice.FRand() < 0.6f)
 			{
@@ -1679,7 +1698,7 @@ void APWZoneCanyon::Dress()
 			{
 				const float Turn = Dice.FRandRange(0.f, 360.f), Out = Dice.FRandRange(3400.f, 5600.f);
 				const float X = Butte.X + FMath::Cos(FMath::DegreesToRadians(Turn)) * Out, Y = Butte.Y + FMath::Sin(FMath::DegreesToRadians(Turn)) * Out;
-				if (!NearCamp(X, Y, 3000.f) && !NearTrail(X, Y, 900.f)) { Rock(Dice.FRand() < 0.5f ? 4 : 3, X, Y, Dice.FRandRange(1.3f, 2.3f), Dice.FRandRange(0.f, 360.f), 0.35f); }
+				if (!NearCamp(X, Y, 3000.f) && !NearTrail(X, Y, 900.f) && !IsBuiltOn(X, Y, 0.f)) { Rock(Dice.FRand() < 0.5f ? 4 : 3, X, Y, Dice.FRandRange(1.3f, 2.3f), Dice.FRandRange(0.f, 360.f), 0.35f); }
 			}
 		}
 	}
@@ -1978,6 +1997,9 @@ void APWZoneCanyon::Dress()
 		}
 	}
 
+	// 13. The districts round Thornwind Canyon (PWZoneReach.cpp).
+	Districts();
+
 	// The camps, each on ground villains can find their way about.
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Camps); ++i)
 	{
@@ -1990,14 +2012,21 @@ void APWZoneCanyon::Dress()
 	// The neighbourhoods: a name on the map, and the ground it covers.
 	struct FHood { const TCHAR* Name; float X; float Y; float Radius; };
 	const FHood Hoods[] = {
-		{ TEXT("The Gate Ledges"), float(CampsRound.IsZero() ? Arrival.X : CampsRound.X), float(CampsRound.IsZero() ? Arrival.Y : CampsRound.Y), 30000.f },
-		// (Where heroes arrive, and where the town is to stand: the plain between the rock's south face and the Stone Gate.)
+		// The twelve districts of Mercy's Reach, by the names Zone Mastery knows them (Config/ZoneMastery.json).
+		// (The rock itself, with the ledges the level's own start is on.)
+		{ TEXT("Stormbreak Peak"), float(CampsRound.IsZero() ? Arrival.X : CampsRound.X), float(CampsRound.IsZero() ? Arrival.Y : CampsRound.Y), 30000.f },
+		// (Where heroes arrive, and where the town stands: the plain between the rock's south face and the Stone Gate.)
 		{ TEXT("Thornwind Canyon"), 9000.f, -31000.f, 15500.f },
-		{ TEXT("The Stone Gate"), 2000.f, -50000.f, 9000.f },
-		{ TEXT("The Standing Stones"), 40000.f, -68000.f, 30000.f },
-		{ TEXT("The Long Draw"), -40000.f, -74000.f, 30000.f },
-		{ TEXT("Red Ford"), -53000.f, -2000.f, 16000.f },
-		{ TEXT("Windmill Flats"), -40000.f, -28000.f, 13000.f },
+		{ TEXT("Northbank"), -18000.f, -39000.f, 11000.f },
+		{ TEXT("Juniper Flats"), -42000.f, -31000.f, 13000.f },
+		{ TEXT("Copper Ridge"), -54000.f, -4000.f, 17000.f },
+		{ TEXT("Blackglass Station"), 44000.f, -38000.f, 12000.f },
+		{ TEXT("Ironwood"), -60000.f, -51500.f, 11000.f },
+		{ TEXT("The Old Works"), 17500.f, -78500.f, 12000.f },
+		{ TEXT("The Narrows"), -34000.f, -68000.f, 15000.f },
+		{ TEXT("The Drowned Mile"), -5000.f, -87000.f, 11500.f },
+		{ TEXT("Mercy Dam"), -59000.f, -87000.f, 9500.f },
+		{ TEXT("Crown Mesa"), 46000.f, -74000.f, 13000.f },
 	};
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Hoods); ++i)
 	{
@@ -2007,7 +2036,11 @@ void APWZoneCanyon::Dress()
 	// Places to look at it from (no name, so no pin on the map): where, and which way.
 	static const float Views[][3] = { { 15000.f, -25500.f, -150.f }, { 9000.f, -28500.f, -110.f }, { 4000.f, -40000.f, -90.f }, { 6000.f, -53000.f, -20.f }, { 22000.f, -57000.f, -10.f }, { 40000.f, -58000.f, -100.f },
 		{ 46000.f, -70000.f, 60.f }, { 30000.f, -84000.f, 30.f }, { -14000.f, -49000.f, -160.f }, { -29000.f, -60000.f, -90.f }, { -44000.f, -80000.f, 180.f },
-		{ -58000.f, -86000.f, -135.f }, { -33000.f, -34000.f, 150.f }, { -40000.f, -22000.f, -100.f }, { -47000.f, -9000.f, 120.f }, { -53000.f, -7000.f, 80.f }, { 0.f, -80000.f, 180.f }, { -20000.f, -92000.f, 90.f } };
+		{ -58000.f, -86000.f, -135.f }, { -33000.f, -34000.f, 150.f }, { -40000.f, -22000.f, -100.f }, { -47000.f, -9000.f, 120.f }, { -53000.f, -7000.f, 80.f }, { 0.f, -80000.f, 180.f }, { -20000.f, -92000.f, 90.f },
+		// (The districts: Northbank's street, the drive-in, the fences, the strip, the works, the station, the drowned street, the dam, the mesa.)
+		{ -6500.f, -38000.f, 180.f }, { -20000.f, -34500.f, -110.f }, { -44000.f, -36500.f, -90.f }, { -52300.f, -10500.f, -90.f }, { -61000.f, -41000.f, -90.f }, { -52500.f, -49500.f, -150.f },
+		{ 16000.f, -66500.f, -80.f }, { 6500.f, -76000.f, -30.f }, { 36000.f, -42500.f, 55.f }, { 52500.f, -34500.f, -150.f }, { 3500.f, -87000.f, 180.f }, { -15500.f, -84000.f, -15.f },
+		{ -54500.f, -82000.f, -130.f }, { 46000.f, -62500.f, -90.f }, { 37500.f, -79500.f, 30.f } };
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Views); ++i)
 	{
 		Mark(FName(*FString::Printf(TEXT("View%d"), i + 1)), EPWAnchorKind::Landmark, FVector(Views[i][0], Views[i][1], Floor), Views[i][2]);
