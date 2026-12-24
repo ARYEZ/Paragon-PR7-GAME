@@ -9948,6 +9948,7 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 				Check(!bBayPack || Canyon->GetDistrictPieceCount() >= 400, FString::Printf(TEXT("and the districts are built (%d pieces, %d sheets of water, %d parked cars, %d dam; waterfront pack %s)"),
 					Canyon->GetDistrictPieceCount(), Canyon->GetPoolCount(), Canyon->GetParkedCarCount(), Canyon->GetDamCount(), bBayPack ? TEXT("in") : TEXT("missing")));
 				Check(!APWZoneCanyon::IsBuiltOn(9000.f, -31000.f, 0.f) && APWZoneCanyon::IsBuiltOn(46000.f, -75000.f, 0.f), TEXT("loose rock keeps off the built ground, and the town by the gate is as it was"));
+				Check(!bBayPack || Canyon->GetHomesteadCount() >= 120, FString::Printf(TEXT("and the country between the districts is lived in (%d farms, groves, camps, ruins and gardens)"), Canyon->GetHomesteadCount()));
 			}
 			Check(Hood && Hood->Label == TEXT("Thornwind Canyon") && Mode->GetZoneName() == TEXT("Mercy's Reach"), FString::Printf(TEXT("the hero arrives in Thornwind Canyon, in Mercy's Reach (%s, %s)"), Hood ? *Hood->Label : TEXT("none"), *Mode->GetZoneName()));
 		}

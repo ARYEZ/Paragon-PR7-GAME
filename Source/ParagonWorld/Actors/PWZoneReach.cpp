@@ -47,7 +47,7 @@ bool APWZoneCanyon::IsBuiltOn(float X, float Y, float Margin)
 	return false;
 }
 
-void APWZoneCanyon::Districts()
+void APWZoneCanyon::Districts(TFunctionRef<bool(float X, float Y, float Room)> Taken)
 {
 	UWorld* World = GetWorld();
 	FRandomStream Dice(9051);
@@ -202,13 +202,33 @@ void APWZoneCanyon::Districts()
 	// --- The Narrows: the river down the draw, the rescue hut at its mouth, and Mercy Dam shutting its head. ---
 	{
 		static const FVector2D Path[] = { FVector2D(-18000.f, -50000.f), FVector2D(-30000.f, -58000.f), FVector2D(-28000.f, -72000.f), FVector2D(-40000.f, -82000.f), FVector2D(-54000.f, -80000.f), FVector2D(-62000.f, -90000.f) };
-		for (int32 Leg = 0; Leg + 1 < UE_ARRAY_COUNT(Path); ++Leg)
+		// The river: short sheets laid along a curve through the draw's turns, so it bends instead of cornering,
+		// with reeds on its banks.
 		{
-			const FVector2D Along = Path[Leg + 1] - Path[Leg];
-			const float Length = Along.Size();
-			const FVector2D Dir = Along / Length, Across(-Dir.Y, Dir.X);
-			const FVector2D Mid = (Path[Leg] + Path[Leg + 1]) * 0.5f + Across * 2500.f;
-			Water(Mid.X, Mid.Y, FMath::RadiansToDegrees(FMath::Atan2(Dir.Y, Dir.X)), Length + 3200.f, 1400.f, 7.f);
+			TArray<FVector2D> Bed;
+			const int32 Turns = UE_ARRAY_COUNT(Path);
+			for (int32 Leg = 0; Leg + 1 < Turns; ++Leg)
+			{
+				const FVector2D A = Path[Leg], B = Path[Leg + 1];
+				const FVector2D TA = (B - Path[FMath::Max(Leg - 1, 0)]) * 0.5f, TB = (Path[FMath::Min(Leg + 2, Turns - 1)] - A) * 0.5f;
+				const int32 Steps = FMath::Max(2, FMath::RoundToInt32(FVector2D::Distance(A, B) / 2200.f));
+				for (int32 k = 0; k < Steps; ++k) { Bed.Add(FMath::CubicInterp(A, TA, B, TB, float(k) / Steps)); }
+			}
+			Bed.Add(Path[Turns - 1]);
+			for (int32 i = 0; i + 1 < Bed.Num(); ++i)
+			{
+				const FVector2D Along = Bed[i + 1] - Bed[i];
+				const float Length = Along.Size();
+				if (Length < 1.f) { continue; }
+				const FVector2D Dir = Along / Length, Across(-Dir.Y, Dir.X);
+				const FVector2D Mid = (Bed[i] + Bed[i + 1]) * 0.5f + Across * 2500.f;
+				Water(Mid.X, Mid.Y, FMath::RadiansToDegrees(FMath::Atan2(Dir.Y, Dir.X)), Length + 900.f, 1500.f, 7.f);
+				for (int32 Side = -1; Side <= 1; Side += 2)
+				{
+					const FVector2D Bank = Mid + Across * (Side * Dice.FRandRange(820.f, 1050.f)) + Dir * Dice.FRandRange(-900.f, 900.f);
+					Put(BayKit, (i % 3) ? TEXT("Beach_Plants/SM_Plant_02") : TEXT("Beach_Plants/SM_Plant_01"), Bank.X, Bank.Y, Dice.FRandRange(0.f, 360.f), FVector(Dice.FRandRange(1.1f, 1.8f)), 0.f, false);
+				}
+			}
 		}
 		Water(-15500.f, -47500.f, 0.f, 3600.f, 3000.f, 7.f);
 		// The rescue hut, on the bank across from the water, with its boat pulled up.
@@ -242,6 +262,15 @@ void APWZoneCanyon::Districts()
 				++Dams;
 			}
 			Water(Path[5].X + Across.X * 1500.f, Path[5].Y + Across.Y * 1500.f, Yaw, 5200.f, 4200.f, 7.f);
+			for (int32 i = -3; i <= 3; ++i)
+			{
+				const FVector2D Foot = Path[5] + Dir * 2300.f + Across * (i * 1700.f);
+				Put(BaseKit, TEXT("Module_interior/SM_big_pillar"), Foot.X, Foot.Y, Yaw, FVector(0.9f, 0.9f, 0.75f), 0.f, true);
+				if (i % 2) { Put(DamKit, TEXT("Column/SM_column_light"), Foot.X - Dir.X * 900.f, Foot.Y - Dir.Y * 900.f, Yaw + 180.f, FVector(0.4f), 0.f, true); }
+			}
+			const FVector2D Keeper = Path[5] - Dir * 2600.f - Across * 3000.f;
+			Put(WoodKit, TEXT("Kit/SM_small_wood_building"), Keeper.X, Keeper.Y, Yaw + 20.f, FVector(1.4f), 0.f, true);
+			Put(MillKit, TEXT("Small_props/SM_barrel_group_01"), Keeper.X + Dir.X * 800.f, Keeper.Y + Dir.Y * 800.f, Yaw, FVector(1.3f), 0.f, true);
 			const FVector2D Lift = Path[4] + Dir * 9000.f - Across * 2700.f;
 			Put(DamKit, TEXT("Lift/SM_lift_entrance_02"), Lift.X, Lift.Y, Yaw + 90.f, FVector(0.6f), 0.f, true);
 			Put(DamKit, TEXT("Column/SM_column_light"), Lift.X + Dir.X * 1500.f, Lift.Y + Dir.Y * 1500.f, Yaw, FVector(0.5f), 0.f, true);
@@ -255,8 +284,11 @@ void APWZoneCanyon::Districts()
 		for (int32 i = 0; i < 17; ++i)
 		{
 			const float Y = -43000.f - i * 1000.f;
-			Put(BrutKit, TEXT("Modules/Floor/SM_floor_01"), StripX - 500.f, Y, 0.f, One, -292.f, true);
-			Put(BrutKit, TEXT("Modules/Floor/SM_floor_01"), StripX + 500.f, Y, 0.f, One, -292.f, true);
+			// (Weathered boards, as the town's street is laid: the concrete floor read as pale blue under this sky.)
+			if (i % 2 == 0 && !Put(BayKit, TEXT("Wood_floor/SM_wood_plank_floor_03"), StripX, Y - 500.f, 90.f, FVector(1.05f, 1.55f, 1.f), 0.f, false))
+			{
+				for (int32 k = 0; k < 4; ++k) { Put(BrutKit, TEXT("Modules/Floor/SM_floor_01"), StripX + ((k & 1) ? 500.f : -500.f), Y - ((k & 2) ? 1000.f : 0.f), 0.f, One, -292.f, true); }
+			}
 			Put(BayKit, TEXT("Lamp/SM_small_lamp"), StripX - 1120.f, Y, 0.f, FVector(3.f), 0.f, false);
 			Put(BayKit, TEXT("Lamp/SM_small_lamp"), StripX + 1120.f, Y, 0.f, FVector(3.f), 0.f, false);
 		}
@@ -265,7 +297,7 @@ void APWZoneCanyon::Districts()
 		for (int32 i = 0; i < 3; ++i)
 		{
 			const float Y = -45500.f - i * 2700.f;
-			Put(BayKit, TEXT("Small_house/SM_small_house"), -56500.f, Y, 90.f, FVector(1.5f), 0.f, true);
+			Put(WoodKit, TEXT("Kit/SM_small_wood_building"), -56500.f, Y, 90.f + i * 12.f, FVector(1.9f), 0.f, true);
 			Put(BaseKit, (i % 2) ? TEXT("Crates_props/SM_crate_group_02") : TEXT("Crates_props/SM_crate_group_03"), -58000.f, Y + 500.f, i * 50.f, FVector(1.2f), 0.f, true);
 			Put(BaseKit, TEXT("Crates_props/SM_crate_07"), -58100.f, Y - 800.f, 90.f + i * 20.f, One, 0.f, true);
 		}
@@ -403,9 +435,15 @@ void APWZoneCanyon::Districts()
 			Put(BaseKit, TEXT("Module_interior/SM_big_pillar"), Mesa.X + FMath::Cos(Turn) * 9300.f, Mesa.Y + FMath::Sin(Turn) * 9300.f, i * 30.f + 90.f, FVector(0.7f), 0.f, true);
 		}
 		Put(BaseKit, TEXT("Tower/SM_tower"), Mesa.X, Mesa.Y - 1500.f, 0.f, FVector(0.26f, 0.26f, 0.3f), 0.f, true);
-		Put(DamKit, TEXT("Buildings/SM_building_module_01"), 40500.f, -75700.f, 0.f, FVector(0.36f, 0.2f, 0.36f), 0.f, true);
-		Put(DamKit, TEXT("Buildings/SM_building_module_01"), 40500.f, -78600.f, 0.f, FVector(0.36f, 0.2f, 0.36f), 0.f, true);
-		Put(DamKit, TEXT("Buildings/SM_building_module_01"), 52500.f, -77500.f, 90.f, FVector(0.36f, 0.2f, 0.36f), 0.f, true);
+		static const float Barracks[][3] = { { 40500.f, -75700.f, 0.f }, { 40500.f, -78600.f, 0.f }, { 52500.f, -77500.f, 90.f } };
+		for (const float* Block : Barracks)
+		{
+			// (Two of the base's blocks end to end; the blank block stands in only when that pack is missing.)
+			const FVector Off = FRotator(0.f, Block[2], 0.f).RotateVector(FVector(0.f, 1150.f, 0.f));
+			const bool bA = Put(BaseKit, TEXT("Exterior_module/SM_exterior_module_03"), Block[0] - Off.X, Block[1] - Off.Y, Block[2], FVector(1.5f), 0.f, true);
+			const bool bB = Put(BaseKit, TEXT("Exterior_module/SM_exterior_module_03"), Block[0] + Off.X, Block[1] + Off.Y, Block[2] + 180.f, FVector(1.5f), 0.f, true);
+			if (!bA && !bB) { Put(DamKit, TEXT("Buildings/SM_building_module_01"), Block[0], Block[1], Block[2], FVector(0.36f, 0.2f, 0.36f), 0.f, true); }
+		}
 		for (int32 i = 0; i < 3; ++i)
 		{
 			const float X = 45500.f + i * 3200.f;
@@ -444,5 +482,138 @@ void APWZoneCanyon::Districts()
 			++DistrictPieces;
 		}
 	}
-	UE_LOG(LogParagonWorld, Display, TEXT("Zone Canyon: %d pieces stand in the districts, with %d sheets of water, %d parked cars and %d dam"), DistrictPieces, Pools, ParkedCars, Dams);
+	// --- The country between: a homestead, a grove, a camp of travellers, a ruin or a garden wherever the floor
+	// would otherwise lie bare, so that a walk from one district to the next always has something on it. ---
+	{
+		const TCHAR* const CampKit = TEXT("/Game/Cave_Camp/Meshes/");
+		FRandomStream Lots(4417);
+		auto Free = [this, World, &Solid, &OnFloor, &Taken](float X, float Y, float Room)
+		{
+			if (Taken(X, Y, Room)) { return false; }
+			for (int32 Corner = 0; Corner < 5; ++Corner)
+			{
+				if (!OnFloor(X + ((Corner & 1) ? Room : -Room) * (Corner < 4 ? 1.f : 0.f), Y + ((Corner & 2) ? Room : -Room) * (Corner < 4 ? 1.f : 0.f))) { return false; }
+			}
+			// (Nothing already standing there: a butte, a camp's tents, a house.)
+			return !World->OverlapAnyTestByObjectType(FVector(X, Y, ReachFloor + Room + 250.f), FQuat::Identity, Solid, FCollisionShape::MakeSphere(Room), FCollisionQueryParams(NAME_None, false, this));
+		};
+		for (float GridY = -97000.f; GridY < 20000.f; GridY += 4600.f)
+		{
+			for (float GridX = -70000.f; GridX < 60000.f; GridX += 4600.f)
+			{
+				const float X = GridX + Lots.FRandRange(-1300.f, 1300.f), Y = GridY + Lots.FRandRange(-1300.f, 1300.f);
+				const int32 Sort = Lots.RandRange(0, 11);
+				const float Yaw = Lots.FRandRange(0.f, 360.f);
+				if (!Free(X, Y, 1500.f)) { continue; }
+				const FRotator Turn(0.f, Yaw, 0.f);
+				// A piece of the lot, by how far along and across it stands from the lot's middle.
+				auto Set = [&Put, &Turn, X, Y, Yaw](const TCHAR* Pack, const TCHAR* Name, float Along, float Side, float Spin, float Scale, bool bSolid, float Lift = 0.f)
+				{
+					const FVector Off = Turn.RotateVector(FVector(Along, Side, 0.f));
+					return Put(Pack, Name, X + Off.X, Y + Off.Y, Yaw + Spin, FVector(Scale), Lift, bSolid);
+				};
+				auto Fence = [&Set](float Along, float FromSide, int32 Count, bool bAcross)
+				{
+					for (int32 i = 0; i < Count; ++i)
+					{
+						if (bAcross) { Set(MillKit, (i % 3) ? TEXT("Woodplank/SM_fence_01") : TEXT("Woodplank/SM_fence_03"), Along, FromSide + i * 235.f, 90.f, 1.f, true); }
+						else { Set(MillKit, (i % 3) ? TEXT("Woodplank/SM_fence_01") : TEXT("Woodplank/SM_fence_03"), FromSide + i * 235.f, Along, 0.f, 1.f, true); }
+					}
+				};
+				auto Trees = [&Set, &Lots](int32 Count, float Out, bool bPines)
+				{
+					for (int32 i = 0; i < Count; ++i)
+					{
+						const float Angle = Lots.FRandRange(0.f, 2.f * UE_PI), Far = FMath::Sqrt(Lots.FRand()) * Out;
+						Set(BrutKit, bPines && (i % 2) ? TEXT("Tree/SM_pine_tree_Var_01") : (i % 3) ? TEXT("Tree/SM_tree_01") : TEXT("Tree/SM_tree_02"), FMath::Cos(Angle) * Far, FMath::Sin(Angle) * Far, Lots.FRandRange(0.f, 360.f),
+							bPines && (i % 2) ? Lots.FRandRange(0.55f, 0.85f) : Lots.FRandRange(0.8f, 1.25f), false, -12.f);
+					}
+				};
+				bool bMade = false;
+				switch (Sort)
+				{
+				case 0: case 1:
+					// A farm: the house, its yard fenced on two sides, stores by the door and shade trees.
+					bMade = Set(WoodKit, TEXT("Kit/SM_small_wood_building"), 0.f, 0.f, 0.f, 1.5f, true);
+					Fence(-1150.f, -1100.f, 9, false);
+					Fence(-1100.f, -1150.f, 9, true);
+					Set(MillKit, TEXT("Small_props/SM_barrel_group_01"), 620.f, 520.f, 40.f, 1.3f, true);
+					Set(BaseKit, TEXT("Crates_props/SM_crate_05"), 700.f, -420.f, 15.f, 1.f, true);
+					Set(BrutKit, TEXT("Tree/SM_tree_01"), -700.f, 900.f, 0.f, 1.1f, false, -12.f);
+					Set(BrutKit, TEXT("Tree/SM_tree_02"), 300.f, 1150.f, 90.f, 0.9f, false, -12.f);
+					break;
+				case 2:
+					// A home on its own: the bungalow, a lamp at its gate, pots and a palm.
+					bMade = Set(BayKit, TEXT("Small_house/SM_small_house"), 0.f, 0.f, 0.f, 1.4f, true);
+					Set(BayKit, TEXT("Lamp/SM_streetlamp"), 1150.f, -700.f, 0.f, 1.4f, false);
+					Set(BayKit, TEXT("Pot/SM_pot_01"), 950.f, 300.f, 0.f, 1.2f, true);
+					Set(BayKit, TEXT("Pot/SM_pot_04"), 950.f, -250.f, 60.f, 1.2f, true);
+					Set(BayKit, TEXT("Bench/SM_bench_01"), 1000.f, 800.f, 90.f, 1.f, true);
+					Set(BayKit, TEXT("Tree/SM_palm_tree_02"), -1100.f, 900.f, 0.f, 1.1f, false, -10.f);
+					Fence(1350.f, -1100.f, 4, true);
+					break;
+				case 3:
+					// Round timber houses, a pair, as in the town by the gate.
+					bMade = Set(WoodKit, TEXT("Kit/SM_round_house02"), -500.f, -300.f, 0.f, 0.85f, true);
+					Set(WoodKit, TEXT("Kit/SM_small_circular_building"), 700.f, 650.f, 120.f, 1.1f, true);
+					Set(MillKit, TEXT("Small_props/SM_barrel_group_01"), 650.f, -500.f, 0.f, 1.2f, true);
+					Set(BrutKit, TEXT("Tree/SM_tree_01"), -200.f, 1200.f, 0.f, 1.f, false, -12.f);
+					break;
+				case 4:
+					// A rest on the way: shade, a table, benches and a lamp.
+					bMade = Set(BayKit, TEXT("Arbour/SM_arbour_04"), 0.f, 0.f, 0.f, 1.1f, true);
+					Set(BayKit, TEXT("Chair/SM_table_02"), 0.f, 0.f, 0.f, 1.3f, true);
+					Set(BayKit, TEXT("Bench/SM_bench_02"), 0.f, -380.f, 0.f, 1.f, true);
+					Set(BayKit, TEXT("Bench/SM_bench_02"), 0.f, 380.f, 180.f, 1.f, true);
+					Set(BayKit, TEXT("Lamp/SM_streetlamp"), 700.f, 500.f, 0.f, 1.4f, false);
+					Set(BayKit, TEXT("Pot/SM_pot_04"), -650.f, -450.f, 0.f, 1.3f, true);
+					Trees(3, 1400.f, false);
+					break;
+				case 5:
+					// Travellers camped: two tents, their stores and a lamp.
+					bMade = Set(CampKit, TEXT("Props_02/SM_tent_02"), -450.f, 0.f, 20.f, 1.f, true);
+					Set(CampKit, TEXT("Props_02/SM_tent_13"), 500.f, 350.f, 200.f, 1.f, true);
+					Set(BaseKit, TEXT("Crates_props/SM_crate_group_02"), 100.f, -700.f, 30.f, 1.f, true);
+					Set(MillKit, TEXT("Small_props/SM_barrel_group_01"), -800.f, 650.f, 0.f, 1.f, true);
+					Set(BayKit, TEXT("Lamp/SM_small_lamp"), 0.f, 0.f, 0.f, 2.6f, false);
+					break;
+				case 6: case 7: case 8:
+					// A grove.
+					Trees(Sort == 8 ? 8 : 13, 1600.f, Sort == 6);
+					bMade = Set(BayKit, TEXT("Bench/SM_bench_01"), 0.f, 0.f, 0.f, 1.f, true) || true;
+					break;
+				case 9:
+					// What is left of a works outbuilding.
+					bMade = Set(BrutKit, TEXT("Modules/Walls/SM_small_wall_01"), 0.f, 600.f, 0.f, 1.f, true);
+					Set(BrutKit, TEXT("Modules/Walls/SM_small_wall_01"), -600.f, -100.f, 90.f, 1.f, true);
+					Set(BrutKit, TEXT("Modules/Pillars/SM_pillar_03"), 650.f, -500.f, 0.f, 1.f, true);
+					Set(BaseKit, TEXT("Crates_props/SM_crate_group_03"), 200.f, -100.f, 70.f, 1.1f, true);
+					Set(BrutKit, TEXT("Tree/SM_pine_tree_Var_01"), -900.f, 900.f, 0.f, 0.7f, false, -10.f);
+					break;
+				case 10:
+					// A survey post: a mast, its instrument case and a light.
+					bMade = Set(DamKit, TEXT("Antennas/SM_antenna_04"), 0.f, 0.f, 0.f, 0.45f, true);
+					Set(BaseKit, TEXT("IRM/SM_IRM_02"), 500.f, 300.f, 30.f, 1.f, true);
+					Set(BaseKit, TEXT("Crates_props/SM_crate_07"), -450.f, 350.f, 80.f, 1.f, true);
+					Set(DamKit, TEXT("Column/SM_column_light"), 300.f, -600.f, 0.f, 0.35f, true);
+					break;
+				default:
+					// A garden somebody still waters: a round bed, palms over it and reeds at its edge.
+					Set(DamKit, TEXT("Plant_pot/SM_circular_garden"), 0.f, 0.f, 0.f, 0.9f, true);
+					for (int32 i = 0; i < 9; ++i)
+					{
+						const float Angle = i * 0.7f + Lots.FRandRange(-0.2f, 0.2f);
+						Set(BayKit, (i % 3) ? TEXT("Beach_Plants/SM_Plant_02") : TEXT("Beach_Plants/SM_Plant_01"), FMath::Cos(Angle) * 1150.f, FMath::Sin(Angle) * 1150.f, Lots.FRandRange(0.f, 360.f), Lots.FRandRange(1.2f, 1.9f), false);
+					}
+					Set(BayKit, TEXT("Tree/SM_palm_tree_01"), 300.f, 200.f, 0.f, 1.2f, false, -10.f);
+					Set(BayKit, TEXT("Tree/SM_palm_tree_02"), -1350.f, -800.f, 120.f, 1.f, false, -10.f);
+					Set(BayKit, TEXT("Bench/SM_bench_01"), 1250.f, 0.f, 90.f, 1.f, true);
+					bMade = true;
+					break;
+				}
+				Homesteads += bMade ? 1 : 0;
+			}
+		}
+	}
+	UE_LOG(LogParagonWorld, Display, TEXT("Zone Canyon: %d pieces stand in the districts and the country between (%d lots), with %d sheets of water, %d parked cars and %d dam"), DistrictPieces, Homesteads, Pools, ParkedCars, Dams);
 }

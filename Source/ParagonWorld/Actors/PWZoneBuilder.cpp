@@ -1998,7 +1998,12 @@ void APWZoneCanyon::Dress()
 	}
 
 	// 13. The districts round Thornwind Canyon (PWZoneReach.cpp).
-	Districts();
+	Districts([this, &NearCamp, &NearTrail, &NearPlace](float X, float Y, float Room)
+	{
+		// (And the open plain the Last Ferry landing is set down on, with its river and far bank: PWCrossing.cpp.)
+		return NearCamp(X, Y, 2600.f + Room) || NearTrail(X, Y, 700.f + Room) || NearPlace(X, Y) || IsBuiltOn(X, Y, Room) || FVector::Dist2D(FVector(X, Y, 0.f), Arrival) < 4000.f + Room
+			|| FVector2D::Distance(FVector2D(X, Y), FVector2D(20500.f, -31800.f)) < 8000.f + Room;
+	});
 
 	// The camps, each on ground villains can find their way about.
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Camps); ++i)

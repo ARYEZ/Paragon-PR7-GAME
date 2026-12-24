@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Templates/Function.h"
 #include "GameFramework/Actor.h"
 #include "Game/PWZones.h"
 #include "PWZoneBuilder.generated.h"
@@ -193,6 +194,7 @@ public:
 	int32 GetDistrictPieceCount() const { return DistrictPieces; }
 	int32 GetParkedCarCount() const { return ParkedCars; }
 	int32 GetDamCount() const { return Dams; }
+	int32 GetHomesteadCount() const { return Homesteads; }
 	/** Ground a district is built on, which loose rock keeps off. */
 	static bool IsBuiltOn(float X, float Y, float Margin);
 
@@ -207,10 +209,12 @@ private:
 	int32 Mills = 0;
 	int32 Pools = 0;
 	int32 Mountains = 0;
-	void Districts();
+	/** Taken says whether a spot, with that much room round it, is a camp's, a trail's or a built place's already. */
+	void Districts(TFunctionRef<bool(float X, float Y, float Room)> Taken);
 	int32 DistrictPieces = 0;
 	int32 ParkedCars = 0;
 	int32 Dams = 0;
+	int32 Homesteads = 0;
 };
 
 /**
