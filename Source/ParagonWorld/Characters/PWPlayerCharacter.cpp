@@ -2,6 +2,8 @@
 #include "Camera/CameraActor.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/ChildActorComponent.h"
+#include "InputCoreTypes.h"
 #include "Game/PWContactNPC.h"
 #include "AI/PWEnemyAIController.h"
 #include "Characters/PWEnemyCharacter.h"
@@ -87,6 +89,7 @@ void APWPlayerCharacter::BeginPlay()
 	Super::BeginPlay();
 	ApplyVisual(UPWAssetSettings::Get()->Player, FLinearColor(0.3f, 0.4f, 1.f));
 	ApplyCostume();
+	PrepareAjaxMetaHuman();
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_GameTraceChannel1, ECR_Block); // the city's moving cars are solid to the hero only
 }
 
@@ -377,6 +380,17 @@ void APWPlayerCharacter::UpdateTips()
 void APWPlayerCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (AjaxVisual.IsValid() || bAjaxVisible)
+	{
+		if (!HasAjaxMetaHuman())
+		{
+			if (bAjaxVisible) { SetAjaxComparison(false); }
+		}
+		else if (APlayerController* AjaxPC = Cast<APlayerController>(GetController()))
+		{
+			if (AjaxPC->WasInputKeyJustPressed(EKeys::Backslash)) { SetAjaxComparison(!bAjaxVisible); }
+		}
+	}
 	UpdateHeroAnimation();
 	if (UPWSimpleAnimInstance* Simple = (OwnAirAnim && !bDead) ? GetSimpleAnim() : nullptr)
 	{
@@ -983,6 +997,7 @@ USkeletalMesh* APWPlayerCharacter::GetCostumeMesh(int32 Index)
 
 void APWPlayerCharacter::ApplyCostume()
 {
+	if (AjaxVisual.IsValid()) { return; } // Keep the preview's Phase source skeleton fixed.
 	const APWPlayerState* PS = GetPWPlayerState();
 	USkeletalMesh* Standard = UPWAssetSettings::Get()->Player.Mesh.LoadSynchronous();
 	if (!PS || !Standard || !GetMesh())

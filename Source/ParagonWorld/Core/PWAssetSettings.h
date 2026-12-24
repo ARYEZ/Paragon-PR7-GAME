@@ -823,6 +823,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	FPWCharacterVisual Player;
 
+	/** Local optimized assembly and its Phase-to-body runtime animation blueprint. */
+	UPROPERTY(Config, EditAnywhere, Category = "Ajax Preview")
+	TSoftClassPtr<AActor> AjaxAssembly;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Ajax Preview")
+	TSoftClassPtr<UAnimInstance> AjaxRetarget;
+
 	/** Extra costumes the player can pick on the hero info screen (F6). Costume 0 is always the Player mesh. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	TArray<FPWCostume> Costumes;
