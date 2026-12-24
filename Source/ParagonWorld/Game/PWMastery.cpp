@@ -143,6 +143,11 @@ bool UPWMasterySubsystem::Parse(const FString& Json, TArray<FPWMasteryZone>& Out
 		{
 			for (const TSharedPtr<FJsonValue>& Arc : *Arcs) { Zone.Arcs.Add(FName(*Arc->AsString())); }
 		}
+		const TArray<TSharedPtr<FJsonValue>>* Desks = nullptr;
+		if (From->TryGetArrayField(TEXT("desks"), Desks))
+		{
+			for (const TSharedPtr<FJsonValue>& Desk : *Desks) { Zone.Desks.Add(FName(*Desk->AsString())); }
+		}
 		TArray<TArray<FString>> Files, Places, History;
 		if (!Rows(From, TEXT("files"), 5, Files)) { Problems.Add(TEXT("a file row is missing, short or has a blank")); }
 		if (!Rows(From, TEXT("places"), 6, Places)) { Problems.Add(TEXT("a place row is missing, short or has a blank")); }
@@ -238,12 +243,24 @@ FPWMasteryView UPWMasterySubsystem::View(const FPWMasteryZone& Zone, const FPWMa
 		if (Has(TEXT("Read"), Place.Plaque)) { ++Out.Have[EPWSeal::Explorer]; }
 		else if (Missing[EPWSeal::Explorer].IsEmpty()) { Missing[EPWSeal::Explorer] = FString::Printf(TEXT("Read the plaque at the %s, %s."), *Place.Site.ToLower(), *Place.Name); }
 	}
+	// A lead is given only for somebody whose story the hero has reached (every story before theirs finished):
+	// a lead to a later story's people would tell that story before it is played.
+	auto Reached = [&Zone, &Has](FName Arc)
+	{
+		for (const FName Each : Zone.Arcs)
+		{
+			if (Each == Arc) { return true; }
+			if (!Has(TEXT("Arc"), Each)) { return false; }
+		}
+		return true;
+	};
 	for (const FPWMasteryFile& File : Zone.Files)
 	{
 		if (Has(TEXT("File"), File.Id)) { ++Out.Have[EPWSeal::Intelligence]; }
 		// (The lead, never the name: who it is may be the story's to tell.)
-		else if (Missing[EPWSeal::Intelligence].IsEmpty()) { Missing[EPWSeal::Intelligence] = File.Hint + TEXT("."); }
+		else if (Missing[EPWSeal::Intelligence].IsEmpty() && Reached(File.DeskAfterArc)) { Missing[EPWSeal::Intelligence] = File.Hint + TEXT("."); }
 	}
+	if (Missing[EPWSeal::Intelligence].IsEmpty()) { Missing[EPWSeal::Intelligence] = TEXT("The rest of this zone's people are met in its later stories."); }
 	for (const FName Arc : Zone.Arcs)
 	{
 		if (Has(TEXT("Arc"), Arc)) { ++Out.Have[EPWSeal::Protector]; }

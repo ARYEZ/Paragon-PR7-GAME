@@ -1,0 +1,77 @@
+{
+  "id": "N001",
+  "canonicalId": "N001",
+  "name": "June Vale",
+  "faction": "Mercy’s Reach",
+  "division": "Dispatcher and welder",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Ally",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "Ferry dispatcher",
+      1
+    ],
+    [
+      "Community",
+      "Mercy’s Reach",
+      1
+    ],
+    [
+      "Equipment",
+      "Dispatch radio",
+      1
+    ],
+    [
+      "Specialty",
+      "Certified welding",
+      2
+    ],
+    [
+      "Location",
+      "Last Ferry",
+      3
+    ],
+    [
+      "Record",
+      "A01 • Local history",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "June Vale runs Last Ferry. She can tell which end of a boat needs work from the way your coffee moves."
+    ],
+    [
+      "Observed",
+      "Watch June compare the landing against the opposite bank.",
+      "Use the fixed shore marks and the live report together. If the two disagree, wait for June’s signal before moving."
+    ],
+    [
+      "Investigated",
+      "Read the dispatch relief rota.",
+      "June has been writing her retirement speech on the back of a shift chart. Every time somebody asks her to cover a crossing, she turns the paper over and adds another name."
+    ],
+    [
+      "Classified",
+      "Check the pencil marks beneath the clip.",
+      "The last name is hers. She put herself down for the morning after her own party."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "I’d like to be on the boat for once. See what the town looks like coming home."
+    ]
+  ],
+  "quoteBy": "June Vale",
+  "model": null,
+  "recoveryAfter": "A01",
+  "publicRecovery": "Dispatcher at Last Ferry",
+  "portrait": "Portraits/N001.jpg",
+  "card": "Cards/N001.png",
+  "preview": "Interactive/N001.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}

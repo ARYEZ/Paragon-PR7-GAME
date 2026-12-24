@@ -1641,7 +1641,8 @@ void APWGameMode::SpawnPlaques()
 		const FPWZoneAnchor* Hood = Place.Anchor.IsEmpty() ? nullptr : ZoneAnchors.FindByPredicate([&Place](const FPWZoneAnchor& Spot) { return Spot.Kind == EPWAnchorKind::Landmark && Spot.Tag == FName(TEXT("Hood")) && Spot.Label == Place.Anchor; });
 		if (!Hood) { continue; }
 		if (!Stand(Hood->Location, Turn++, Place.Plaque, Place.Site)) { UE_LOG(LogParagonWorld, Warning, TEXT("Zone Mastery: no ground for plaque %s in %s"), *Place.Plaque.ToString(), *Place.Name); }
-		if (!bDesk) { bDesk = Stand(Hood->Location, Turn + 2, NAME_None, Zone->Recovery); }
+		// A desk in each district the zone names for one (its two recovery sites); in the first built, when it names none.
+		if (Zone->Desks.Num() > 0 ? Zone->Desks.Contains(Place.District) : !bDesk) { bDesk = Stand(Hood->Location, Turn + 2, NAME_None, Zone->Recovery) || bDesk; }
 	}
 	UE_LOG(LogParagonWorld, Display, TEXT("Zone Mastery: %d plaques and desks stand in %s; signature gate %s"), Plaques.Num(), *ZoneId.ToString(), Zone->IsGateLive() ? TEXT("on") : TEXT("off"));
 	ReconcileMastery();
@@ -1772,6 +1773,22 @@ void APWGameMode::InspectTarget(APWPlayerCharacter* Player)
 		// Somebody of the zone's story, standing in front of the hero.
 		Name = Near;
 		Under = TEXT("Resident");
+		// Until the story has introduced them they are nobody in particular: no name, no file and no credit.
+		const UPWFieldFileSubsystem* Files = UPWFieldFileSubsystem::Get(this);
+		const FPWFieldRecord* Theirs = Files ? Files->FindByName(Near) : nullptr;
+		const APWPlayerState* Reader = Player->GetPlayerState<APWPlayerState>();
+		if (Theirs && !Theirs->IntroducedAt.IsNone() && !StoryStage->HasReached(Theirs->IntroducedAt) && Reader && UPWFieldFileSubsystem::LevelOf(Reader->GetMastery().Receipts, *Theirs) == 0)
+		{
+			Reading = FPWReading();
+			Reading.bOpen = true;
+			Reading.bFile = true;
+			Reading.Title = Theirs->Alias.IsEmpty() ? FString(TEXT("Unidentified contact")) : Theirs->Alias;
+			Reading.Under = Under;
+			Reading.Body = TEXT("You have not been introduced. Their file opens once the story brings you to them.");
+			Reading.Where = Where;
+			bReadingShown = false;
+			return;
+		}
 	}
 	else
 	{

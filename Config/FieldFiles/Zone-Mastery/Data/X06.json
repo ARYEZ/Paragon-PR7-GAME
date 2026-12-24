@@ -1,0 +1,77 @@
+{
+  "id": "X06",
+  "canonicalId": "X06",
+  "name": "Pellu",
+  "faction": "Veyri",
+  "division": "Veyri",
+  "zone": "Xenolith",
+  "exampleRelationship": "Contact",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "School courier",
+      1
+    ],
+    [
+      "Affiliation",
+      "Veyri",
+      1
+    ],
+    [
+      "Equipment",
+      "Delivery lamp",
+      1
+    ],
+    [
+      "Specialty",
+      "Pressure reading",
+      2
+    ],
+    [
+      "Location",
+      "Last Apron",
+      3
+    ],
+    [
+      "Record",
+      "X2 • Local history",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "Pellu carries a hot lunch uphill before class. She follows the pressure lamps and keeps score for a match nobody else can see."
+    ],
+    [
+      "Observed",
+      "Watch the kitchen lamp exercise.",
+      "Watch the changing lamp pattern from the kitchen. Pellu can spot the change before most adults feel the tremor in the floor."
+    ],
+    [
+      "Investigated",
+      "Read the school kitchen delivery slip.",
+      "Every morning Pellu carries an extra meal up the school stairs. The name on the slip belongs to somebody who never comes through the door. She lowers the basket through a gap in the rail."
+    ],
+    [
+      "Classified",
+      "Turn over the inspector’s returned tray.",
+      "The brake inspector has drawn a goal on the underside. Each morning he moves the line a little farther away and she sends the basket straight through."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "That one counts. Both feet were behind the line."
+    ]
+  ],
+  "quoteBy": "Pellu",
+  "model": null,
+  "recoveryAfter": "X2",
+  "publicRecovery": "Follow the school lunch delivery",
+  "portrait": "Portraits/X06.jpg",
+  "card": "Cards/X06.png",
+  "preview": "Interactive/X06.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}

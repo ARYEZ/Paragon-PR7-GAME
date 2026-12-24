@@ -1,0 +1,77 @@
+{
+  "id": "W01",
+  "canonicalId": "W01",
+  "name": "Iron Eagle",
+  "faction": "FIRST NATION",
+  "division": "Vanguard",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Contact",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "Field commander",
+      1
+    ],
+    [
+      "Affiliation",
+      "Vanguard",
+      1
+    ],
+    [
+      "Equipment",
+      "Radial discharge",
+      1
+    ],
+    [
+      "Specialty",
+      "Force absorption",
+      2
+    ],
+    [
+      "Location",
+      "Mercy’s Reach",
+      3
+    ],
+    [
+      "Record",
+      "A06 • Local history",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "Iron Eagle commands FIRST NATION crews at the crossings. He can absorb force and release it in a widening wave."
+    ],
+    [
+      "Observed",
+      "Watch the perimeter safety demonstration.",
+      "When the charge gathers, get clear of the ring and give other people room to move. A public briefing is safe to inspect."
+    ],
+    [
+      "Investigated",
+      "Read the published renewal record.",
+      "Gabriel Bell once put volunteers at a flooded crossing with orders to bring everyone home. The emergency mandate expired eight months ago. His people are still there, deciding who can pass."
+    ],
+    [
+      "Classified",
+      "Compare the duty book with the original relief roster.",
+      "He kept the old column for volunteers willing to take the next watch. On the command copy, the column for going home is missing."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "We were supposed to hand the keys back in the morning. I remember saying that."
+    ]
+  ],
+  "quoteBy": "Iron Eagle",
+  "model": null,
+  "recoveryAfter": "A06",
+  "publicRecovery": "Request the commander’s public profile after the vote",
+  "portrait": "Portraits/W01.jpg",
+  "card": "Cards/W01.png",
+  "preview": "Interactive/W01.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}

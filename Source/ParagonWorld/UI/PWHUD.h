@@ -124,7 +124,7 @@ protected:
 	/** The journal's third page: what the zone's story has established, and the evidence filed. */
 	void DrawCase(const APWGameMode* GM);
 	/** The journal's last page: the 48 collectible Field Files and how far this hero has each. */
-	void DrawFiles(const APWPlayerState* PS);
+	void DrawFiles(const APWPlayerState* PS, bool bZoneFiles);
 
 	void DrawBar(float X, float Y, float W, float H, float Fraction, const FLinearColor& Fill, const FString& Label, const FString& Value = FString(), float Ghost = 0.f);
 	void DrawTextCentered(const FString& Text, float CenterX, float Y, const FLinearColor& Color, float Scale = 1.f, EPWFace Font = EPWFace::Medium);

@@ -1,0 +1,77 @@
+{
+  "id": "N005",
+  "canonicalId": "N005",
+  "name": "Bea Franklin",
+  "faction": "Mercy’s Reach",
+  "division": "Diner owner",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Contact",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "Diner owner",
+      1
+    ],
+    [
+      "Community",
+      "Mercy’s Reach",
+      1
+    ],
+    [
+      "Equipment",
+      "Two coffee cups",
+      1
+    ],
+    [
+      "Specialty",
+      "Local deliveries",
+      2
+    ],
+    [
+      "Location",
+      "Thornwind Canyon",
+      3
+    ],
+    [
+      "Record",
+      "A01 • Local history",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "Bea Franklin runs the diner by the landing. She pours two coffees whenever the breakfast ferry is late."
+    ],
+    [
+      "Observed",
+      "Watch the breakfast counter routine.",
+      "Look at what Bea sets down before asking about the morning run. Give people room to finish eating before you ask for their stories."
+    ],
+    [
+      "Investigated",
+      "Read the diner’s public breakfast tally.",
+      "When a crossing runs late, Bea puts a coffee at each end of the counter. The first is for the driver bringing the passengers up from the dock. The second stays hot until the last passenger has a ride."
+    ],
+    [
+      "Classified",
+      "Check the chalk note under the till.",
+      "For years the second cup went on Bea’s tab. Someone recently paid it through next winter in quarters."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "You can buy somebody breakfast in here without buying their whole life story."
+    ]
+  ],
+  "quoteBy": "Bea Franklin",
+  "model": null,
+  "recoveryAfter": "A01",
+  "publicRecovery": "Ask about the two coffees at the diner",
+  "portrait": "Portraits/N005.jpg",
+  "card": "Cards/N005.png",
+  "preview": "Interactive/N005.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}

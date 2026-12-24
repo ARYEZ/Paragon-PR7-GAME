@@ -1,0 +1,77 @@
+{
+  "id": "PS.Marker",
+  "canonicalId": "PS.Marker",
+  "name": "Pale Survey Marker",
+  "faction": "Pale Survey",
+  "division": "Pale Survey",
+  "zone": "Xenolith",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "Boundary unit",
+      1
+    ],
+    [
+      "Affiliation",
+      "Pale Survey",
+      1
+    ],
+    [
+      "Equipment",
+      "Corner vanes",
+      1
+    ],
+    [
+      "Specialty",
+      "Survey projection",
+      2
+    ],
+    [
+      "Location",
+      "White Orchard",
+      3
+    ],
+    [
+      "Record",
+      "X3 • Field report",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "A Pale Survey Marker draws a boundary in the air. A moving shadow shows how much ground the Survey has claimed."
+    ],
+    [
+      "Observed",
+      "Observe the four-corner safety model.",
+      "Watch the shadow inside the four corners. Move clear before the next sweep. The public model shows the boundary without activating a field."
+    ],
+    [
+      "Investigated",
+      "Read the canal boundary safety notice.",
+      "The Marker traced a neat rectangle across an orchard outlet. Its map ended at the edge of the water. From the bank a child could see the pipe continuing all the way to a farmhouse."
+    ],
+    [
+      "Classified",
+      "Compare the permit with the grower’s tracing.",
+      "The grower extended one line beyond the official margin. It ran across the back of the form and through three more kitchens."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "They gave me a map of the spring. I had to turn it over to show them the river."
+    ]
+  ],
+  "quoteBy": "Orchard grower",
+  "model": null,
+  "recoveryAfter": "X3",
+  "publicRecovery": "Inspect the boundary flag safety notice",
+  "portrait": "Portraits/PS.Marker.jpg",
+  "card": "Cards/PS.Marker.png",
+  "preview": "Interactive/PS.Marker.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}

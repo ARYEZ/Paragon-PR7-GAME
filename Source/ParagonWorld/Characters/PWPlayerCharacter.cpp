@@ -1146,6 +1146,8 @@ void APWPlayerCharacter::OnToggleJournal()
 	else if (JournalPage == 0) { JournalPage = 1; }
 	else if (const APWGameMode* Mode = GetWorld()->GetAuthGameMode<APWGameMode>(); JournalPage == 1 && Mode && Mode->GetStoryStage() && Mode->GetStoryStage()->IsStarted()) { JournalPage = 2; }
 	else if (JournalPage == 1 || JournalPage == 2) { JournalPage = 3; }
+	// (The faction Field Files, then the files a zone's mastery asks for.)
+	else if (JournalPage == 3) { JournalPage = 4; }
 	else { SetJournalOpen(false); }
 }
 

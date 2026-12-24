@@ -1,0 +1,77 @@
+{
+  "id": "X02",
+  "canonicalId": "X02",
+  "name": "Della Pye",
+  "faction": "Earth",
+  "division": "Human",
+  "zone": "Xenolith",
+  "exampleRelationship": "Contact",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "Retired engineer",
+      1
+    ],
+    [
+      "Affiliation",
+      "Earth",
+      1
+    ],
+    [
+      "Equipment",
+      "Boiler lever",
+      1
+    ],
+    [
+      "Specialty",
+      "Pressure exchange",
+      2
+    ],
+    [
+      "Location",
+      "Saint Mercy General",
+      3
+    ],
+    [
+      "Record",
+      "X2 • Local history",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "Della Pye tended the boilers at Saint Mercy General. One night a cold boiler asked her to take some weight."
+    ],
+    [
+      "Observed",
+      "Work the two-station training rig.",
+      "Wait for two taps and watch the far gauge. Adjust to the changing load. A fixed response can tip the platform."
+    ],
+    [
+      "Investigated",
+      "Read the public first-contact account.",
+      "Della held a lever on Earth while a lift operator she could not see moved a school to safety. Together they saved 412 people. Years later, payroll was still trying to work out how to pay her."
+    ],
+    [
+      "Classified",
+      "Read the public purpose line on the wage claim.",
+      "The form offered travel, equipment and training. Della crossed out all three and asked for relief cover on the far side."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "I’d like to buy that woman a morning off."
+    ]
+  ],
+  "quoteBy": "Della Pye",
+  "model": null,
+  "recoveryAfter": "X2",
+  "publicRecovery": "Request the public training recording",
+  "portrait": "Portraits/X02.jpg",
+  "card": "Cards/X02.png",
+  "preview": "Interactive/X02.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}

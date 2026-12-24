@@ -29,6 +29,7 @@
    "zone": "Canyon",
    "edition": 1,
    "recovery": "Last Ferry dispatch window or public duplicate at Northbank council cinema",
+   "desks": ["D01", "D02"],
    "signature": "A07",
    "masterTitle": "Master of Mercy’s Reach",
    "requiredArcs": [
@@ -348,6 +349,7 @@
    "zone": "Xenolith",
    "edition": 1,
    "recovery": "Lander Gate relief desk or school exhibit at Last Apron",
+   "desks": ["N01", "N04"],
    "signature": "X5",
    "masterTitle": "Master of Xenolith",
    "requiredArcs": [

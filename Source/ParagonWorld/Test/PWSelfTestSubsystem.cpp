@@ -8735,7 +8735,8 @@ void UPWSelfTestSubsystem::AddCrossingSteps()
 		APWPlayerCharacter* H = Hero();
 		const APWPlayerState* PS = H ? H->GetPlayerState<APWPlayerState>() : nullptr;
 		if (!GM() || !PS) { return; }
-		Check(PS->GetMastery().Receipts.Contains(FName(TEXT("ZM.Canyon.File.N001"))), TEXT("and it counts as Field File N001"));
+		Check(PS->GetMastery().Receipts.Contains(FName(TEXT("ZM.Canyon.File.N001"))) && PS->GetMastery().Receipts.Contains(FName(TEXT("FF.N001.1"))) && GM()->GetReading().Record == FName(TEXT("N001")) && GM()->GetReading().Under.Contains(TEXT("Resident")),
+			TEXT("and it counts as Field File N001: her written record, with June shown as a resident"));
 		Shot(TEXT("C_11_file"));
 	});
 	Add(TEXT("Crossing: card put away"), 0.3f, [this]() { if (GM()) { GM()->CloseReading(); } });
@@ -8806,6 +8807,103 @@ void UPWSelfTestSubsystem::AddCrossingSteps()
 	{
 		Shot(TEXT("C_14_files"));
 	});
+	Add(TEXT("Crossing: on to the zone files"), 0.4f, [this]() { if (Hero()) { Hero()->SetJournalPage(4); } });
+	Add(TEXT("Crossing: the zone files page"), 0.8f, [this]()
+	{
+		Shot(TEXT("C_15_zone_files"));
+	});
+	{
+		// The Intelligence seal by the desk alone: somebody never met is read from their public copy, the last file is
+		// held until its own story is finished, and the tenth reading seals the row. (The stories are marked finished for the test, and put back after.)
+		TSharedRef<FPWMasteryState> Kept = MakeShared<FPWMasteryState>();
+		// (Explorer and Historian as they stood at nine of ten: walking to the desk may itself be a district's first visit.)
+		TSharedRef<FIntPoint> Others = MakeShared<FIntPoint>(0, 0);
+		Add(TEXT("Crossing: to a recovery desk"), 0.6f, [this, Kept]()
+		{
+			APWGameMode* Mode = GM();
+			APWPlayerCharacter* H = Hero();
+			APWPlayerState* PS = H ? H->GetPlayerState<APWPlayerState>() : nullptr;
+			const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+			const FPWMasteryZone* Zone = Mastery ? Mastery->Find(FName(TEXT("Canyon"))) : nullptr;
+			if (!Mode || !PS || !Zone) { return; }
+			H->SetJournalOpen(false);
+			Mode->CloseReading();
+			*Kept = PS->GetMastery();
+			int32 Desks = 0;
+			for (const TWeakObjectPtr<APWPlaque>& Each : Mode->GetPlaques())
+			{
+				if (Each.IsValid() && Each->IsDesk()) { ++Desks; TeleportHero(Each->GetFootLocation() + FVector(-150.f, 0.f, 100.f)); }
+			}
+			Check(Desks == 2 && Zone->Desks.Num() == 2, FString::Printf(TEXT("Canyon has its two recovery desks (%d)"), Desks));
+			// Every story before the last finished, and every file read but two: one to read here, and the last story's.
+			FPWMasteryState Ledger = PS->GetMastery();
+			for (const TCHAR* Arc : { TEXT("A02"), TEXT("A03"), TEXT("A04"), TEXT("A05") }) { Ledger.Receipts.Add(UPWMasterySubsystem::Key(Zone->Zone, TEXT("Arc"), FName(Arc))); }
+			for (const FPWMasteryFile& File : Zone->Files)
+			{
+				if (File.Id != FName(TEXT("N008")) && File.Id != FName(TEXT("W01"))) { Ledger.Receipts.Add(UPWMasterySubsystem::Key(Zone->Zone, TEXT("File"), File.Id)); }
+			}
+			Ledger.Receipts.Remove(UPWMasterySubsystem::Key(Zone->Zone, TEXT("File"), FName(TEXT("N008"))));
+			Ledger.Receipts.Remove(FName(TEXT("FF.N008.1")));
+			PS->SetMastery(Ledger);
+		});
+		Add(TEXT("Crossing: the desk's public copy"), 1.2f, [this]()
+		{
+			APWGameMode* Mode = GM();
+			APWPlayerCharacter* H = Hero();
+			if (!Mode || !H) { return; }
+			const APWPlaque* Near = Mode->FindPlaqueInReach(H);
+			H->OnInteractForTest();
+			const FPWReading& Card = Mode->GetReading();
+			Check(Near && Near->IsDesk() && Card.bOpen && Card.bFile && Card.Title == TEXT("Felix Park") && Card.Record == FName(TEXT("N008")) && Card.Level == 1 && Card.Rows.Num() > 0 && Card.Under.Contains(TEXT("Public archive copy")),
+				FString::Printf(TEXT("somebody never met is read from the desk's public copy, in the writer's words and with nobody marked hostile (%s)"), *Card.Title));
+		});
+		Add(TEXT("Crossing: nine of ten"), 1.f, [this, Others]()
+		{
+			APWGameMode* Mode = GM();
+			APWPlayerCharacter* H = Hero();
+			APWPlayerState* PS = H ? H->GetPlayerState<APWPlayerState>() : nullptr;
+			const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+			const FPWMasteryZone* Zone = Mastery ? Mastery->Find(FName(TEXT("Canyon"))) : nullptr;
+			if (!Mode || !PS || !Zone) { return; }
+			Shot(TEXT("C_16_desk_copy"));
+			const TSet<FName>& Have = PS->GetMastery().Receipts;
+			const FPWMasteryView Nine = UPWMasterySubsystem::View(*Zone, PS->GetMastery());
+			*Others = FIntPoint(Nine.Have[EPWSeal::Explorer], Nine.Have[EPWSeal::Historian]);
+			Check(Have.Contains(FName(TEXT("ZM.Canyon.File.N008"))) && Have.Contains(FName(TEXT("FF.N008.1"))) && Nine.Have[EPWSeal::Intelligence] == 9 && !Nine.bSeal[EPWSeal::Intelligence],
+				FString::Printf(TEXT("the copy counts once it was really shown: Intelligence %d of %d, and no seal at nine"), Nine.Have[EPWSeal::Intelligence], Nine.Need[EPWSeal::Intelligence]));
+			// The last file belongs to a story not yet finished: the desk keeps it back.
+			Mode->CloseReading();
+			const int32 Had = Have.Num();
+			H->OnInteractForTest();
+			Check(!Mode->GetReading().bOpen && PS->GetMastery().Receipts.Num() == Had, TEXT("the last file is kept back until its own story is finished (W01, after A06)"));
+			FPWMasteryState Ledger = PS->GetMastery();
+			Ledger.Receipts.Add(UPWMasterySubsystem::Key(Zone->Zone, TEXT("Arc"), FName(TEXT("A06"))));
+			PS->SetMastery(Ledger);
+			H->OnInteractForTest();
+			Check(Mode->GetReading().bOpen && Mode->GetReading().Title == TEXT("Iron Eagle") && Mode->GetReading().Record == FName(TEXT("W01")), FString::Printf(TEXT("and is handed out once it is (%s)"), *Mode->GetReading().Title));
+		});
+		Add(TEXT("Crossing: ten of ten"), 1.f, [this, Kept, Others]()
+		{
+			APWGameMode* Mode = GM();
+			APWPlayerCharacter* H = Hero();
+			APWPlayerState* PS = H ? H->GetPlayerState<APWPlayerState>() : nullptr;
+			const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+			const FPWMasteryZone* Zone = Mastery ? Mastery->Find(FName(TEXT("Canyon"))) : nullptr;
+			if (!Mode || !PS || !Zone) { return; }
+			const FPWMasteryView Ten = UPWMasterySubsystem::View(*Zone, PS->GetMastery());
+			// (A chapter of the timeline comes from a finished story and from nothing else: the ones held are the stories' own.)
+			int32 Owed = 0;
+			for (const FPWMasteryHistory& Chapter : Zone->History) { Owed += PS->GetMastery().Receipts.Contains(UPWMasterySubsystem::Key(Zone->Zone, TEXT("Arc"), Chapter.Arc)) ? 1 : 0; }
+			Check(Ten.Have[EPWSeal::Intelligence] == 10 && Ten.bSeal[EPWSeal::Intelligence] && Ten.Have[EPWSeal::Explorer] == Others->X && Ten.Have[EPWSeal::Historian] == Owed && !Ten.bAvailable,
+				FString::Printf(TEXT("the tenth reading earns the Intelligence seal, and no reading added to exploring or history (Intelligence %d of %d; Explorer %d then %d, Historian %d for %d stories' chapters)"), Ten.Have[EPWSeal::Intelligence], Ten.Need[EPWSeal::Intelligence], Others->X, Ten.Have[EPWSeal::Explorer], Ten.Have[EPWSeal::Historian], Owed));
+			Mode->CloseReading();
+			// (What the test marked finished is taken back; what the hero really read at the desk is kept.)
+			FPWMasteryState Back = *Kept;
+			Back.Receipts.Add(UPWMasterySubsystem::Key(Zone->Zone, TEXT("File"), FName(TEXT("N008"))));
+			Back.Receipts.Add(FName(TEXT("FF.N008.1")));
+			PS->SetMastery(Back);
+		});
+	}
 	Add(TEXT("Crossing: journal shut"), 0.3f, [this]() { if (Hero()) { Hero()->SetJournalOpen(false); } });
 
 	// A second hero's worth: the clock runs out with nothing done.
@@ -8817,6 +8915,24 @@ void UPWSelfTestSubsystem::AddCrossingSteps()
 		Story->ResetForTest();
 		Stand();
 		Check(!Story->IsStarted() && !Story->IsWreckShown(), TEXT("(for the test) the story is put back to its beginning"));
+		// Beside the mechanic, whom the story does not bring the hero to until its third mission.
+		const FVector Cal = Story->GetNamedPlace(TEXT("Cal Ortiz"));
+		Check(!Cal.IsZero() && !Story->HasReached(FName(TEXT("M003"))) && Story->HasReached(FName(TEXT("M001"))), TEXT("the mechanic is on the landing, two missions before the story introduces him"));
+		TeleportHero(Cal + FVector(120.f, 0.f, 60.f));
+	});
+	Add(TEXT("Crossing: somebody not yet introduced"), 0.8f, [this, Stand]()
+	{
+		APWGameMode* Mode = GM();
+		APWPlayerCharacter* H = Hero();
+		const APWPlayerState* PS = H ? H->GetPlayerState<APWPlayerState>() : nullptr;
+		if (!Mode || !PS) { return; }
+		H->SetCurrentTarget(nullptr);
+		Mode->InspectTarget(H);
+		const FPWReading Card = Mode->GetReading();
+		Check(Card.bOpen && Card.Title == TEXT("Unidentified contact") && !Card.bCounts && Card.Record.IsNone() && Card.Id.IsNone() && !Card.Body.Contains(TEXT("Cal")) && !PS->GetMastery().Receipts.Contains(FName(TEXT("ZM.Canyon.File.N002"))),
+			FString::Printf(TEXT("I beside somebody the story has not introduced yet shows an unnamed contact and earns nothing (%s)"), *Card.Title));
+		Mode->CloseReading();
+		Stand();
 	});
 	Add(TEXT("Crossing: again, begun"), 0.8f, [this, Stage]()
 	{
@@ -8905,7 +9021,7 @@ void UPWSelfTestSubsystem::AddArchiveSteps()
 		H->SetMaxVitals(6000.f, H->GetMaxEndurance(), true);
 		int32 Stones = 0, Desks = 0;
 		for (const TWeakObjectPtr<APWPlaque>& Each : Mode->GetPlaques()) { if (Each.IsValid()) { (Each->IsDesk() ? Desks : Stones)++; } }
-		Check(Stones == 12 && Desks == 1, FString::Printf(TEXT("a plaque stands in each of Xenolith's twelve districts, and one recovery desk (%d, %d)"), Stones, Desks));
+		Check(Stones == 12 && Desks == 2, FString::Printf(TEXT("a plaque stands in each of Xenolith's twelve districts, and a recovery desk at each of its two sites (%d, %d)"), Stones, Desks));
 		int32 Bound = 0;
 		for (const FPWMasteryPlace& Place : Zone->Places) { Bound += Place.Anchor.IsEmpty() ? 0 : 1; }
 		Check(Bound == 12, FString::Printf(TEXT("all twelve districts of the manifest are built neighbourhoods (%d)"), Bound));
@@ -9012,9 +9128,103 @@ void UPWSelfTestSubsystem::AddArchiveSteps()
 		APWPlayerCharacter* H = Hero();
 		const APWPlayerState* PS = H ? H->GetPlayerState<APWPlayerState>() : nullptr;
 		if (!Mode || !PS) { return; }
-		Check(PS->GetMastery().Receipts.Contains(FName(TEXT("ZM.Xenolith.File.X04"))), TEXT("her file counts as Field File X04, from a real view of it"));
+		Check(PS->GetMastery().Receipts.Contains(FName(TEXT("ZM.Xenolith.File.X04"))) && PS->GetMastery().Receipts.Contains(FName(TEXT("FF.X04.1"))) && Mode->GetReading().Record == FName(TEXT("X04")),
+			TEXT("her file counts as Field File X04, from a real view of it, and it is her written record that was shown"));
 		Shot(TEXT("M_3_file"));
 	});
+	Add(TEXT("Mastery: Evi's card put away"), 0.3f, [this]() { if (GM()) { GM()->CloseReading(); } });
+	{
+		// The Intelligence seal by the desk alone: somebody never met is read from their public copy, the last file is
+		// held until its own story is finished, and the tenth reading seals the row. (The stories are marked finished for the test, and put back after.)
+		TSharedRef<FPWMasteryState> Kept = MakeShared<FPWMasteryState>();
+		// (Explorer and Historian as they stood at nine of ten: walking to the desk may itself be a district's first visit.)
+		TSharedRef<FIntPoint> Others = MakeShared<FIntPoint>(0, 0);
+		Add(TEXT("Mastery: to a recovery desk"), 0.6f, [this, Kept]()
+		{
+			APWGameMode* Mode = GM();
+			APWPlayerCharacter* H = Hero();
+			APWPlayerState* PS = H ? H->GetPlayerState<APWPlayerState>() : nullptr;
+			const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+			const FPWMasteryZone* Zone = Mastery ? Mastery->Find(FName(TEXT("Xenolith"))) : nullptr;
+			if (!Mode || !PS || !Zone) { return; }
+			H->SetJournalOpen(false);
+			Mode->CloseReading();
+			*Kept = PS->GetMastery();
+			int32 Desks = 0;
+			for (const TWeakObjectPtr<APWPlaque>& Each : Mode->GetPlaques())
+			{
+				if (Each.IsValid() && Each->IsDesk()) { ++Desks; TeleportHero(Each->GetFootLocation() + FVector(-150.f, 0.f, 100.f)); }
+			}
+			Check(Desks == 2 && Zone->Desks.Num() == 2, FString::Printf(TEXT("Xenolith has its two recovery desks (%d)"), Desks));
+			// Every story before the last finished, and every file read but two: one to read here, and the last story's.
+			FPWMasteryState Ledger = PS->GetMastery();
+			for (const TCHAR* Arc : { TEXT("X1"), TEXT("X2"), TEXT("X3") }) { Ledger.Receipts.Add(UPWMasterySubsystem::Key(Zone->Zone, TEXT("Arc"), FName(Arc))); }
+			for (const FPWMasteryFile& File : Zone->Files)
+			{
+				if (File.Id != FName(TEXT("X03")) && File.Id != FName(TEXT("X01"))) { Ledger.Receipts.Add(UPWMasterySubsystem::Key(Zone->Zone, TEXT("File"), File.Id)); }
+			}
+			Ledger.Receipts.Remove(UPWMasterySubsystem::Key(Zone->Zone, TEXT("File"), FName(TEXT("X03"))));
+			Ledger.Receipts.Remove(FName(TEXT("FF.X03.1")));
+			PS->SetMastery(Ledger);
+		});
+		Add(TEXT("Mastery: the desk's public copy"), 1.2f, [this]()
+		{
+			APWGameMode* Mode = GM();
+			APWPlayerCharacter* H = Hero();
+			if (!Mode || !H) { return; }
+			const APWPlaque* Near = Mode->FindPlaqueInReach(H);
+			H->OnInteractForTest();
+			const FPWReading& Card = Mode->GetReading();
+			Check(Near && Near->IsDesk() && Card.bOpen && Card.bFile && Card.Title == TEXT("Dr. Juno Pell") && Card.Record == FName(TEXT("X03")) && Card.Level == 1 && Card.Rows.Num() > 0 && Card.Under.Contains(TEXT("Public archive copy")),
+				FString::Printf(TEXT("somebody never met is read from the desk's public copy, in the writer's words and with nobody marked hostile (%s)"), *Card.Title));
+		});
+		Add(TEXT("Mastery: nine of ten"), 1.f, [this, Others]()
+		{
+			APWGameMode* Mode = GM();
+			APWPlayerCharacter* H = Hero();
+			APWPlayerState* PS = H ? H->GetPlayerState<APWPlayerState>() : nullptr;
+			const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+			const FPWMasteryZone* Zone = Mastery ? Mastery->Find(FName(TEXT("Xenolith"))) : nullptr;
+			if (!Mode || !PS || !Zone) { return; }
+			Shot(TEXT("M_4_desk_copy"));
+			const TSet<FName>& Have = PS->GetMastery().Receipts;
+			const FPWMasteryView Nine = UPWMasterySubsystem::View(*Zone, PS->GetMastery());
+			*Others = FIntPoint(Nine.Have[EPWSeal::Explorer], Nine.Have[EPWSeal::Historian]);
+			Check(Have.Contains(FName(TEXT("ZM.Xenolith.File.X03"))) && Have.Contains(FName(TEXT("FF.X03.1"))) && Nine.Have[EPWSeal::Intelligence] == 9 && !Nine.bSeal[EPWSeal::Intelligence],
+				FString::Printf(TEXT("the copy counts once it was really shown: Intelligence %d of %d, and no seal at nine"), Nine.Have[EPWSeal::Intelligence], Nine.Need[EPWSeal::Intelligence]));
+			// The last file belongs to a story not yet finished: the desk keeps it back.
+			Mode->CloseReading();
+			const int32 Had = Have.Num();
+			H->OnInteractForTest();
+			Check(!Mode->GetReading().bOpen && PS->GetMastery().Receipts.Num() == Had, TEXT("the last file is kept back until its own story is finished (X01, after X4)"));
+			FPWMasteryState Ledger = PS->GetMastery();
+			Ledger.Receipts.Add(UPWMasterySubsystem::Key(Zone->Zone, TEXT("Arc"), FName(TEXT("X4"))));
+			PS->SetMastery(Ledger);
+			H->OnInteractForTest();
+			Check(Mode->GetReading().bOpen && Mode->GetReading().Title == TEXT("Siv of the Long Stair") && Mode->GetReading().Record == FName(TEXT("X01")), FString::Printf(TEXT("and is handed out once it is (%s)"), *Mode->GetReading().Title));
+		});
+		Add(TEXT("Mastery: ten of ten"), 1.f, [this, Kept, Others]()
+		{
+			APWGameMode* Mode = GM();
+			APWPlayerCharacter* H = Hero();
+			APWPlayerState* PS = H ? H->GetPlayerState<APWPlayerState>() : nullptr;
+			const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
+			const FPWMasteryZone* Zone = Mastery ? Mastery->Find(FName(TEXT("Xenolith"))) : nullptr;
+			if (!Mode || !PS || !Zone) { return; }
+			const FPWMasteryView Ten = UPWMasterySubsystem::View(*Zone, PS->GetMastery());
+			// (A chapter of the timeline comes from a finished story and from nothing else: the ones held are the stories' own.)
+			int32 Owed = 0;
+			for (const FPWMasteryHistory& Chapter : Zone->History) { Owed += PS->GetMastery().Receipts.Contains(UPWMasterySubsystem::Key(Zone->Zone, TEXT("Arc"), Chapter.Arc)) ? 1 : 0; }
+			Check(Ten.Have[EPWSeal::Intelligence] == 10 && Ten.bSeal[EPWSeal::Intelligence] && Ten.Have[EPWSeal::Explorer] == Others->X && Ten.Have[EPWSeal::Historian] == Owed && !Ten.bAvailable,
+				FString::Printf(TEXT("the tenth reading earns the Intelligence seal, and no reading added to exploring or history (Intelligence %d of %d; Explorer %d then %d, Historian %d for %d stories' chapters)"), Ten.Have[EPWSeal::Intelligence], Ten.Need[EPWSeal::Intelligence], Others->X, Ten.Have[EPWSeal::Explorer], Ten.Have[EPWSeal::Historian], Owed));
+			Mode->CloseReading();
+			// (What the test marked finished is taken back; what the hero really read at the desk is kept.)
+			FPWMasteryState Back = *Kept;
+			Back.Receipts.Add(UPWMasterySubsystem::Key(Zone->Zone, TEXT("File"), FName(TEXT("X03"))));
+			Back.Receipts.Add(FName(TEXT("FF.X03.1")));
+			PS->SetMastery(Back);
+		});
+	}
 	Add(TEXT("Mastery: Evi's file shut"), 0.6f, [this]()
 	{
 		APWGameMode* Mode = GM();
@@ -10590,25 +10800,80 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 				}
 			}
 			{
-				// The collectible Field Files (48 records written by Codex): read whole, levelled honestly, and leaking nothing.
+				// The collectible Field Files (written by Codex: 48 on two factions, 19 on the two zones' people): read whole, levelled honestly, and leaking nothing.
 				const UPWFieldFileSubsystem* Files = UPWFieldFileSubsystem::Get(this);
 				const TArray<FPWFieldRecord> NoRecords;
 				const TArray<FPWFieldRecord>& Records = Files ? Files->GetRecords() : NoRecords;
-				int32 Nation = 0, Warrant = 0, Mapped = 0;
+				int32 Nation = 0, Warrant = 0, Mapped = 0, ZoneFiles = 0;
 				for (const FPWFieldRecord& Each : Records)
 				{
-					Nation += Each.Faction == TEXT("FIRST NATION") ? 1 : 0;
-					Warrant += Each.Faction == TEXT("BLACK WARRANT") ? 1 : 0;
+					// (Three of the zone's people are FIRST NATION too: they are the zone's files, not the faction's 24.)
+					ZoneFiles += Each.MasteryZone.IsNone() ? 0 : 1;
+					Nation += Each.MasteryZone.IsNone() && Each.Faction == TEXT("FIRST NATION") ? 1 : 0;
+					Warrant += Each.MasteryZone.IsNone() && Each.Faction == TEXT("BLACK WARRANT") ? 1 : 0;
 					Mapped += Each.Label != Each.Canonical ? 1 : 0;
 				}
 				const FPWFieldRecord* Pilot = Files ? Files->FindByCanonical(FName(TEXT("W09"))) : nullptr;
-				Check(Files && Files->GetErrors().Num() == 0 && Records.Num() == 48 && Nation == 24 && Warrant == 24, FString::Printf(TEXT("the Field Files read whole: %d records, %d FIRST NATION and %d BLACK WARRANT"), Records.Num(), Nation, Warrant));
+				Check(Files && Files->GetErrors().Num() == 0 && Records.Num() == 67 && Nation == 24 && Warrant == 24 && ZoneFiles == 19,
+					FString::Printf(TEXT("the Field Files read whole: %d records, %d FIRST NATION and %d BLACK WARRANT as before, and %d on the two zones' people"), Records.Num(), Nation, Warrant, ZoneFiles));
 				Check(Mapped == 1 && Pilot && Pilot->Label == FName(TEXT("FN-12")) && Pilot->Name == TEXT("Longstrike"), TEXT("only FN-12 keeps its progress under another id: Longstrike's existing W09"));
 				const UPWMasterySubsystem* Rules = UPWMasterySubsystem::Get(this);
 				const FPWMasteryZone* Reach = Rules ? Rules->Find(FName(TEXT("Canyon"))) : nullptr;
 				const FPWMasteryZone* Xeno = Rules ? Rules->Find(FName(TEXT("Xenolith"))) : nullptr;
 				Check(Reach && Xeno && Reach->Files.Num() == 10 && Xeno->Files.Num() == 10 && !Reach->FindFile(FName(TEXT("FN-01"))) && !Reach->FindFile(FName(TEXT("BW-24"))),
-					TEXT("neither zone's mastery asks for more than before: ten files each, and none of the new records among them"));
+					TEXT("neither zone's mastery asks for more than before: ten files each, and none of the faction records among them"));
+				if (Files && Reach && Xeno)
+				{
+					// Every file a zone asks for has its written record, once: Longstrike's is the FIRST NATION one he already had.
+					int32 Written = 0, Twice = 0, Misnamed = 0, Unsafe = 0;
+					for (const FPWMasteryZone* Asked : { Reach, Xeno })
+					{
+						for (const FPWMasteryFile& File : Asked->Files)
+						{
+							const FPWFieldRecord* Record = Files->FindByCanonical(File.Id);
+							Written += Record ? 1 : 0;
+							Misnamed += Record && Record->Name != File.Name ? 1 : 0;
+							int32 Copies = 0;
+							for (const FPWFieldRecord& Each : Records) { Copies += Each.Canonical == File.Id || Each.Name == File.Name ? 1 : 0; }
+							Twice += Copies > 1 ? 1 : 0;
+							// A list may call an unmet person by their alias only: it must not be their name.
+							Unsafe += Record && !Record->MasteryZone.IsNone() && (Record->Alias.IsEmpty() || Record->Alias.Contains(Record->Name) || Record->MasteryZone != Asked->Zone) ? 1 : 0;
+						}
+					}
+					Check(Written == 20 && Twice == 0 && Misnamed == 0 && Unsafe == 0 && Pilot && Pilot->MasteryZone.IsNone(),
+						FString::Printf(TEXT("all twenty files the two zones ask for have their written record, each once, Longstrike's being his existing one (%d written, %d twice, %d misnamed, %d without a safe alias)"), Written, Twice, Misnamed, Unsafe));
+					const FPWFieldRecord* Drill = Files->FindByCanonical(FName(TEXT("MOLT.SurveyorBelow")));
+					const FString Line = Drill ? UPWFieldFileSubsystem::Compose(*Drill, 5).Signed : FString();
+					Check(Drill && Line.Contains(TEXT("Dr. Juno Pell")) && !Line.Contains(TEXT("The Surveyor Below")) && UPWFieldFileSubsystem::Key(Drill->Canonical, 1) == FName(TEXT("FF.MOLT.SurveyorBelow.1")),
+						TEXT("a creature's file is signed by whoever watched it, and an id with a dot in it is kept whole"));
+					// The Intelligence row by the rules alone, in both zones: nine is no seal, a file read twice or a faction's file adds nothing, ten seals it.
+					for (const FPWMasteryZone* Asked : { Reach, Xeno })
+					{
+						const FPWMasteryZone Rules10 = UPWMasterySubsystem::MakeFixture(*Asked);
+						FPWMasteryState Fresh;
+						TArray<FString> Says;
+						for (int32 i = 0; i < 9; ++i) { UPWMasterySubsystem::Reduce(Rules10, Fresh, EPWMasteryEvent::FileViewed, Rules10.Files[i].Id, Says); }
+						const FPWMasteryView Nine = UPWMasterySubsystem::View(Rules10, Fresh);
+						const bool bAgain = UPWMasterySubsystem::Reduce(Rules10, Fresh, EPWMasteryEvent::FileViewed, Rules10.Files[0].Id, Says);
+						const bool bOther = UPWMasterySubsystem::Reduce(Rules10, Fresh, EPWMasteryEvent::FileViewed, FName(TEXT("FN-01")), Says);
+						const bool bTenth = UPWMasterySubsystem::Reduce(Rules10, Fresh, EPWMasteryEvent::FileViewed, Rules10.Files[9].Id, Says);
+						const FPWMasteryView Ten = UPWMasterySubsystem::View(Rules10, Fresh);
+						FString Why;
+						Check(Nine.Have[EPWSeal::Intelligence] == 9 && !Nine.bSeal[EPWSeal::Intelligence] && !bAgain && !bOther && bTenth && Ten.bSeal[EPWSeal::Intelligence]
+							&& Ten.Have[EPWSeal::Explorer] == 0 && Ten.Have[EPWSeal::Historian] == 0 && Ten.Have[EPWSeal::Protector] == 0 && !UPWMasterySubsystem::CanStartSignature(&Rules10, Fresh, Why),
+							FString::Printf(TEXT("%s: Intelligence is nine of ten without its seal and ten of ten with it; a second reading or a faction's file adds nothing, and the signature still wants all four seals"), *Asked->Zone.ToString()));
+						// A lead is only ever to somebody whose story the hero has reached.
+						FPWMasteryState Early;
+						for (const FPWMasteryFile& File : Rules10.Files)
+						{
+							if (File.DeskAfterArc == Rules10.Arcs[0]) { Early.Receipts.Add(UPWMasterySubsystem::Key(Rules10.Zone, TEXT("File"), File.Id)); }
+						}
+						const FString Lead = UPWMasterySubsystem::View(Rules10, Early).Next;
+						bool bTells = false;
+						for (const FPWMasteryFile& File : Rules10.Files) { bTells |= Lead == File.Hint + TEXT("."); }
+						Check(!Lead.IsEmpty() && !bTells, FString::Printf(TEXT("%s: with the first story's people read and that story unfinished, the journal gives no lead to a later story's people (%s)"), *Asked->Zone.ToString(), *Lead));
+					}
+				}
 				if (Pilot)
 				{
 					TSet<FName> Ledger;
@@ -10627,7 +10892,7 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 					Check(Early == 1 && Caught == 3 && UPWFieldFileSubsystem::LevelOf(Ledger, *Pilot) == 5 && !UPWFieldFileSubsystem::Grant(Ledger, *Pilot, 5),
 						FString::Printf(TEXT("evidence found early waits its turn (level %d, then %d), and the four records together complete the file"), Early, Caught));
 				}
-				// Nothing above a hero's level is on the card, for any of the 48.
+				// Nothing above a hero's level is on the card, for any of them.
 				int32 Leaks = 0, Whole = 0;
 				for (const FPWFieldRecord& Each : Records)
 				{
@@ -10642,7 +10907,7 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 						Whole += Level == 5 && All.Contains(Each.Tiers[2].Copy) && All.Contains(Each.Tiers[3].Copy) && All.Contains(Each.Tiers[4].Copy) && !All.Contains(Each.Tiers[0].Copy) ? 1 : 0;
 					}
 				}
-				Check(Records.Num() == 48 && Leaks == 0 && Whole == 48, FString::Printf(TEXT("at every level a card shows only what that level allows (%d leaks over 240 cards; %d complete files read whole)"), Leaks, Whole));
+				Check(Records.Num() == 67 && Leaks == 0 && Whole == 67, FString::Printf(TEXT("at every level a card shows only what that level allows (%d leaks over 335 cards; %d complete files read whole)"), Leaks, Whole));
 				FPWFieldRecord Lost;
 				Lost.Label = FName(TEXT("ZZ-00"));
 				Lost.Portrait = TEXT("Nowhere/none.jpg");

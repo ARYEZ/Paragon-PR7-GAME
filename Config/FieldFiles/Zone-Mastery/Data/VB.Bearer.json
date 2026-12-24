@@ -1,0 +1,77 @@
+{
+  "id": "VB.Bearer",
+  "canonicalId": "VB.Bearer",
+  "name": "Vermilion Bearer",
+  "faction": "Vermilion Brood",
+  "division": "Vermilion Brood",
+  "zone": "Xenolith",
+  "exampleRelationship": "Contact",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "Brood caretaker",
+      1
+    ],
+    [
+      "Affiliation",
+      "Vermilion Brood",
+      1
+    ],
+    [
+      "Equipment",
+      "Pressure frame",
+      1
+    ],
+    [
+      "Specialty",
+      "Shell transport",
+      2
+    ],
+    [
+      "Location",
+      "Red Nursery",
+      3
+    ],
+    [
+      "Record",
+      "X4 • Local history",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "A Vermilion Bearer transports young mineral shells through the heat of the nursery. Look for a smaller helmet moving against the carrier’s shoulder."
+    ],
+    [
+      "Observed",
+      "Observe the caretaker’s frame transfer.",
+      "Check the dents in the gloves against the empty frame. Leave a path between the carrier and the cradle so the young shell can move freely."
+    ],
+    [
+      "Investigated",
+      "Read the outer rail escort report.",
+      "The Bearer stopped in the middle of an evacuation to turn a pressure frame around. Everyone behind the rail could see it was empty. Only the caretaker seemed to notice which way it faced."
+    ],
+    [
+      "Classified",
+      "Inspect the frame attendant’s sketch.",
+      "A small set of glove marks ran up the back. The hatchling had been trying to climb in from the cool side."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "Turn it around. Give the little one a door it can reach."
+    ]
+  ],
+  "quoteBy": "Nursery attendant",
+  "model": null,
+  "recoveryAfter": "X4",
+  "publicRecovery": "Read the escort report near the nursery",
+  "portrait": "Portraits/VB.Bearer.jpg",
+  "card": "Cards/VB.Bearer.png",
+  "preview": "Interactive/VB.Bearer.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}

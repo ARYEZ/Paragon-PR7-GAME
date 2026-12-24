@@ -1,0 +1,77 @@
+{
+  "id": "N002",
+  "canonicalId": "N002",
+  "name": "Cal Ortiz",
+  "faction": "Mercy’s Reach",
+  "division": "Cold store mechanic",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Ally",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "Cold store mechanic",
+      1
+    ],
+    [
+      "Community",
+      "Mercy’s Reach",
+      1
+    ],
+    [
+      "Equipment",
+      "Thermal paper",
+      1
+    ],
+    [
+      "Specialty",
+      "Cold storage",
+      2
+    ],
+    [
+      "Location",
+      "Ice plant",
+      3
+    ],
+    [
+      "Record",
+      "A01 • Local history",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "Cal Ortiz keeps the school kitchen supplied with ice. He tests new business slogans on anyone willing to hold the freezer door."
+    ],
+    [
+      "Observed",
+      "Watch Cal reconstruct a torn invoice.",
+      "Match the two halves of the printed boat before reading the time columns. The boat should float upright."
+    ],
+    [
+      "Investigated",
+      "Read the public ice delivery audit.",
+      "A delivery slip billed the landing for unloading a boat that had yet to arrive. Cal pieced the paper together beside a freezer that needed both hands to close. He still made time to count the school order."
+    ],
+    [
+      "Classified",
+      "Inspect the back of the repair estimate.",
+      "The estimate includes a line for painting ORTIZ above the shop. He’s crossed it out and put in a new door spring."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "I can put my name up any time. You try explaining warm milk to forty kids."
+    ]
+  ],
+  "quoteBy": "Cal Ortiz",
+  "model": null,
+  "recoveryAfter": "A01",
+  "publicRecovery": "Follow the ice delivery",
+  "portrait": "Portraits/N002.jpg",
+  "card": "Cards/N002.png",
+  "preview": "Interactive/N002.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}

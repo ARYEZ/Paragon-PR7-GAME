@@ -79,6 +79,8 @@ struct FPWMasteryZone
 	FName Zone;
 	int32 Edition = 1;
 	FString Recovery;
+	/** The districts a recovery desk stands in; with none named, one stands in the first district built. */
+	TArray<FName> Desks;
 	FName Signature;
 	FString SignatureName;
 	FString MasterTitle;

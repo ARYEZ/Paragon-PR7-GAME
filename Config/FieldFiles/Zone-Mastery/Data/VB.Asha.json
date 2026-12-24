@@ -1,0 +1,77 @@
+{
+  "id": "VB.Asha",
+  "canonicalId": "VB.Asha",
+  "name": "Asha Dorn",
+  "faction": "Vermilion Brood",
+  "division": "Vermilion Brood",
+  "zone": "Xenolith",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "Broodsmith",
+      1
+    ],
+    [
+      "Affiliation",
+      "Vermilion Brood",
+      1
+    ],
+    [
+      "Equipment",
+      "Living armor",
+      1
+    ],
+    [
+      "Specialty",
+      "Shell command",
+      2
+    ],
+    [
+      "Location",
+      "Red Nursery",
+      3
+    ],
+    [
+      "Record",
+      "X4 • Field report",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "Asha Dorn survived inside living mineral armor. She directs the oldest shells at the nursery and expects the younger ones to follow."
+    ],
+    [
+      "Observed",
+      "Observe the empty-frame demonstration.",
+      "Supply empty pressure frames to give young shells somewhere to go. Watch which animals turn away from the Broodsmith’s command."
+    ],
+    [
+      "Investigated",
+      "Read the nursery encounter account.",
+      "Asha survived a spring that would have killed her without a shell. When the nursery began to heat, she demanded recruits take the young into their armor before they hatched. She never asked who wanted the bond."
+    ],
+    [
+      "Classified",
+      "Review the last frames from the outer rail.",
+      "Given an empty frame and a clear way out, the first animal free to choose followed Asha home. The observer left the explanation box empty."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "I told them what kept me alive. I thought that settled it."
+    ]
+  ],
+  "quoteBy": "Asha Dorn",
+  "model": null,
+  "recoveryAfter": "X4",
+  "publicRecovery": "Check the nursery encounter report",
+  "portrait": "Portraits/VB.Asha.jpg",
+  "card": "Cards/VB.Asha.png",
+  "preview": "Interactive/VB.Asha.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}

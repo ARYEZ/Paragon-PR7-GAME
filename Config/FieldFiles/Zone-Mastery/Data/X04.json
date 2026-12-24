@@ -1,0 +1,77 @@
+{
+  "id": "X04",
+  "canonicalId": "X04",
+  "name": "Evi",
+  "faction": "Veyri",
+  "division": "Veyri",
+  "zone": "Xenolith",
+  "exampleRelationship": "Ally",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "Door fitter",
+      1
+    ],
+    [
+      "Affiliation",
+      "Veyri",
+      1
+    ],
+    [
+      "Equipment",
+      "Fitting chisel",
+      1
+    ],
+    [
+      "Specialty",
+      "Load transfer",
+      2
+    ],
+    [
+      "Location",
+      "Lander Gate",
+      3
+    ],
+    [
+      "Record",
+      "X1 • Local history",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "Evi fits doors for a city preparing to move. She can recognize a household by the hinges it has worn out."
+    ],
+    [
+      "Observed",
+      "Review Evi’s rail handoff.",
+      "Take the marked rail when Evi calls. If the rescue has already ended, the relief counter can demonstrate how two operators share the weight."
+    ],
+    [
+      "Investigated",
+      "Read the doorskin shipping list.",
+      "Evi ships the doors ahead of the houses. When families step off the lift, children run to a familiar handle before anyone has time to explain which street they’re on."
+    ],
+    [
+      "Classified",
+      "Inspect the key return instruction.",
+      "A landlord asked for the whole ring in advance. Evi sent a sack of spare hinges. Every key went to the person who lived behind its door."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "Put the scratch back. That’s how the little one knows which door is hers."
+    ]
+  ],
+  "quoteBy": "Evi",
+  "model": null,
+  "recoveryAfter": "X1",
+  "publicRecovery": "Look for the door fitter at the rail",
+  "portrait": "Portraits/X04.jpg",
+  "card": "Cards/X04.png",
+  "preview": "Interactive/X04.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}

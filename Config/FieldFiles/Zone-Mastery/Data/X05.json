@@ -1,0 +1,77 @@
+{
+  "id": "X05",
+  "canonicalId": "X05",
+  "name": "Len Aras",
+  "faction": "Earth",
+  "division": "Human",
+  "zone": "Xenolith",
+  "exampleRelationship": "Ally",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "Pod medic",
+      1
+    ],
+    [
+      "Affiliation",
+      "Earth",
+      1
+    ],
+    [
+      "Equipment",
+      "Pod frame",
+      1
+    ],
+    [
+      "Specialty",
+      "Pressure triage",
+      2
+    ],
+    [
+      "Location",
+      "Relief deck",
+      3
+    ],
+    [
+      "Record",
+      "X1 • Local history",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "Len Aras is the crew medic. His patients can usually tell how a rescue is going by the quality of his running commentary."
+    ],
+    [
+      "Observed",
+      "Replay the pod contact signal.",
+      "Find the uneven knock that travels along the tether. On the return trip, the dry rim offers a steady route to the relief crew."
+    ],
+    [
+      "Investigated",
+      "Read the medical handover log.",
+      "Trapped in his own pod, Len narrated the rescue he wished someone would attempt. He put in a complaint about the medic, gave himself a poor review and struck the frame until somebody answered."
+    ],
+    [
+      "Classified",
+      "Read the first entry on his next shift.",
+      "The first patient he checked was the rescuer who opened the hatch. He billed the consultation as a second opinion."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "I had a difficult patient. Kept interrupting me with sensible suggestions."
+    ]
+  ],
+  "quoteBy": "Len Aras",
+  "model": null,
+  "recoveryAfter": "X1",
+  "publicRecovery": "Check the relief deck after the pod rescue",
+  "portrait": "Portraits/X05.jpg",
+  "card": "Cards/X05.png",
+  "preview": "Interactive/X05.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}

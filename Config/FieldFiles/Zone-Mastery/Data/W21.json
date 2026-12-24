@@ -1,0 +1,77 @@
+{
+  "id": "W21",
+  "canonicalId": "W21",
+  "name": "Nightglass",
+  "faction": "FIRST NATION",
+  "division": "Watch",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "Patrol observer",
+      1
+    ],
+    [
+      "Affiliation",
+      "Watch",
+      1
+    ],
+    [
+      "Equipment",
+      "Sweeping optic",
+      1
+    ],
+    [
+      "Specialty",
+      "Sightline scan",
+      2
+    ],
+    [
+      "Location",
+      "Watch perimeter",
+      3
+    ],
+    [
+      "Record",
+      "A05 • Field report",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "Nightglass surveys the edges of a gathering. A moving line across the windows marks the path of the Watch optic."
+    ],
+    [
+      "Observed",
+      "Observe one full scan from cover.",
+      "Follow the sweep to its turning point. Cross behind solid cover as the cone moves away. A paused beam still counts as a sightline."
+    ],
+    [
+      "Investigated",
+      "Read the public Watch patrol bulletin.",
+      "The school’s rear walk disappears from the patrol sketch at the same spot every morning. Nightglass blamed a loose mirror. The caretaker checked its screws and found the mirror firmly aimed at the opposite wall."
+    ],
+    [
+      "Classified",
+      "Compare the two public patrol sketches.",
+      "For twelve minutes that wall reflects the upper dam. Someone took care to mark the time of sunrise on both drawings."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "A window can show you what’s behind you. Most people forget to look."
+    ]
+  ],
+  "quoteBy": "Nightglass",
+  "model": null,
+  "recoveryAfter": "A05",
+  "publicRecovery": "Inspect the Watch patrol bulletin",
+  "portrait": "Portraits/W21.jpg",
+  "card": "Cards/W21.png",
+  "preview": "Interactive/W21.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}

@@ -1,0 +1,77 @@
+{
+  "id": "N013",
+  "canonicalId": "N013",
+  "name": "Arthur Bell",
+  "faction": "Mercy’s Reach",
+  "division": "Family historian",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Contact",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "Family historian",
+      1
+    ],
+    [
+      "Community",
+      "Mercy’s Reach",
+      1
+    ],
+    [
+      "Equipment",
+      "Pencil rubbing",
+      1
+    ],
+    [
+      "Specialty",
+      "Document comparison",
+      2
+    ],
+    [
+      "Location",
+      "Northbank",
+      3
+    ],
+    [
+      "Record",
+      "A02 • Local history",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "Arthur Bell keeps the family papers in Northbank. Ask about an old crossing and he’ll bring you two cups of coffee and a receipt."
+    ],
+    [
+      "Observed",
+      "Watch Arthur line up a plaque rubbing.",
+      "Line the paper up with the bolt holes. The old lettering keeps its place even when somebody shortens the story."
+    ],
+    [
+      "Investigated",
+      "Read the public comparison of both plaques.",
+      "Arthur wanted the children on his tour to remember Thomas Bell. When the printer charged by the letter, he shortened the part about a water route to fit the brother who died keeping the ferry moving."
+    ],
+    [
+      "Classified",
+      "Read the printer’s itemized estimate.",
+      "The estimate shows what a second panel would have cost. Arthur has written the sum on every draft of his next tour."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "Funny thing about paying by the letter. You learn what a word was worth after it’s gone."
+    ]
+  ],
+  "quoteBy": "Arthur Bell",
+  "model": null,
+  "recoveryAfter": "A02",
+  "publicRecovery": "Ask the Northbank keeper about the missing page",
+  "portrait": "Portraits/N013.jpg",
+  "card": "Cards/N013.png",
+  "preview": "Interactive/N013.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}

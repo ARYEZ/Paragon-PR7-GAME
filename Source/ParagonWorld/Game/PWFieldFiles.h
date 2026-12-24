@@ -36,6 +36,14 @@ struct FPWFieldRecord
 	FString Zone;
 	/** Where its last line is signed from. */
 	FString SignedAt;
+	/** Who signs it, when that is not the subject (a creature's file is signed by whoever watched it). */
+	FString QuoteBy;
+	/** The zone whose mastery asks for this file ("Canyon"); none for the faction collections. */
+	FName MasteryZone;
+	/** What a list calls the file before the hero has met its subject, so that a list tells no story. */
+	FString Alias;
+	/** The mission of the zone's story that introduces them; until it is reached, somebody standing there is the alias and no more. */
+	FName IntroducedAt;
 	FString Portrait;
 	/** The complete illustrated card: everything on it, so only ever shown for a finished file. */
 	FString Card;
@@ -57,8 +65,9 @@ struct FPWFieldView
 };
 
 /**
- * The Field Files: 48 collectible records on FIRST NATION and BLACK WARRANT (written by Codex), read from
- * Config/FieldFiles. Each has five levels. A hero's level is kept as receipts in their Zone Mastery ledger
+ * The Field Files: collectible records written by Codex, read from Config/FieldFiles: 48 on FIRST NATION and BLACK
+ * WARRANT, and 19 on the people of Mercy's Reach and Xenolith that those zones' mastery asks for (the twentieth it
+ * asks for is FIRST NATION's Longstrike, kept once). Each has five levels. A hero's level is kept as receipts in their Zone Mastery ledger
  * ("FF.<canonical id>.<level>"), so nothing in the save changes shape and nothing is granted twice.
  *
  * The portraits are the owner's (Content/PW/UI/FieldFiles, not on GitHub); a file without one is text only.

@@ -35,6 +35,10 @@ public:
 	const FPWArcState& GetState() const { return State; }
 	bool IsReady() const { return Arc.IsLoaded() && Sites.Num() > 0; }
 	bool IsStarted() const { return bStarted; }
+	/** Has the story come as far as this mission (it is the one in hand, or behind the hero)? The first always has. */
+	bool HasReached(FName Mission) const;
+	/** Where one of the story's people stands, by the name on their file; zero when they are not on the stage. */
+	FVector GetNamedPlace(const FString& Name) const;
 	bool IsDone() const { return State.IsDone(); }
 
 	/** The hero pressed the use key: true when the story took it. */

@@ -1,0 +1,77 @@
+{
+  "id": "N008",
+  "canonicalId": "N008",
+  "name": "Felix Park",
+  "faction": "Mercy’s Reach",
+  "division": "Harbor tug pilot",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Ally",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "Harbor tug pilot",
+      1
+    ],
+    [
+      "Community",
+      "Mercy’s Reach",
+      1
+    ],
+    [
+      "Equipment",
+      "Tug Four",
+      1
+    ],
+    [
+      "Specialty",
+      "Close maneuvering",
+      2
+    ],
+    [
+      "Location",
+      "Last Ferry",
+      3
+    ],
+    [
+      "Record",
+      "A01 • Local history",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "Felix Park pilots Tug Four. When he cuts a joke short, look where he’s pointing."
+    ],
+    [
+      "Observed",
+      "View the tug positioning drill.",
+      "Watch the black tire against the chalk mark. Felix needs a clear signal from shore before he can put the tug where you need it."
+    ],
+    [
+      "Investigated",
+      "Read the launch crew’s engine report.",
+      "Felix drew two versions of the same rescue for a class at the landing. In one the tug pushes against the ramp. In the other it pulls a clinic float clear. Every student drew a second tug."
+    ],
+    [
+      "Classified",
+      "Turn over the last student drawing.",
+      "He took that one to the budget meeting. The kid had drawn a spare pilot in the wheelhouse too."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "They asked me what the second boat would cost. First time anybody’s asked."
+    ]
+  ],
+  "quoteBy": "Felix Park",
+  "model": null,
+  "recoveryAfter": "A01",
+  "publicRecovery": "Check the launch crew at the landing",
+  "portrait": "Portraits/N008.jpg",
+  "card": "Cards/N008.png",
+  "preview": "Interactive/N008.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}

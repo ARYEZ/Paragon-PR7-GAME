@@ -238,7 +238,7 @@ void APWHUD::DrawHUD()
 	}
 	else if (Hero && GM && PS && Hero->IsJournalOpen())
 	{
-		if (Hero->GetJournalPage() == 3) { DrawFiles(PS); }
+		if (Hero->GetJournalPage() >= 3) { DrawFiles(PS, Hero->GetJournalPage() == 4); }
 		else if (Hero->GetJournalPage() == 2) { DrawCase(GM); }
 		else if (Hero->GetJournalPage() == 1) { DrawMastery(GM, PS); }
 		else { DrawJournal(GM, PS); }
@@ -2374,11 +2374,15 @@ void APWHUD::DrawReading(const APWGameMode* GM)
 	if (!Lines.IsEmpty() && !Card.Title.IsEmpty()) { GM->NoteReadingShown(); }
 }
 
-void APWHUD::DrawFiles(const APWPlayerState* PS)
+void APWHUD::DrawFiles(const APWPlayerState* PS, bool bZoneFiles)
 {
 	const UPWFieldFileSubsystem* Files = UPWFieldFileSubsystem::Get(this);
-	const TArray<FPWFieldRecord> None;
-	const TArray<FPWFieldRecord>& Records = Files ? Files->GetRecords() : None;
+	// One page for the faction collections, one for the people a zone's mastery asks for.
+	TArray<FPWFieldRecord> Records;
+	for (const FPWFieldRecord& Each : Files ? Files->GetRecords() : TArray<FPWFieldRecord>())
+	{
+		if (Each.MasteryZone.IsNone() != bZoneFiles) { Records.Add(Each); }
+	}
 	const float W = FMath::Min(860.f, Canvas->ClipX - 40.f);
 	const int32 PerColumn = FMath::Max(1, (Records.Num() + 1) / 2);
 	const float Step = FMath::Clamp((Canvas->ClipY - 190.f) / PerColumn, 13.f, 19.f);
@@ -2386,18 +2390,21 @@ void APWHUD::DrawFiles(const APWPlayerState* PS)
 	const float X = (Canvas->ClipX - W) * 0.5f, Y = FMath::Max(24.f, (Canvas->ClipY - H) * 0.5f - 20.f);
 	int32 Known = 0;
 	for (const FPWFieldRecord& Each : Records) { Known += UPWFieldFileSubsystem::LevelOf(PS->GetMastery().Receipts, Each) > 0 ? 1 : 0; }
-	DrawScreen(X, Y, W, H, FString::Printf(TEXT("Field Files  -  %d of %d identified"), Known, Records.Num()));
+	DrawScreen(X, Y, W, H, FString::Printf(TEXT("%s  -  %d of %d identified"), bZoneFiles ? TEXT("Zone Files") : TEXT("Field Files"), Known, Records.Num()));
 	for (int32 i = 0; i < Records.Num(); ++i)
 	{
 		const FPWFieldRecord& Each = Records[i];
 		const int32 Level = UPWFieldFileSubsystem::LevelOf(PS->GetMastery().Receipts, Each);
 		const float RowX = X + 24.f + (i / PerColumn) * (W * 0.5f - 12.f), RowY = Y + 48.f + (i % PerColumn) * Step;
-		DrawText(Each.Label.ToString(), Level > 0 ? PR7Orange : PR7Dim, RowX, RowY, SmallFont());
-		// Somebody not yet met is a number and nothing more.
-		DrawText(Level > 0 ? FString::Printf(TEXT("%s  -  %s"), *Each.Name, *Each.Division) : FString(TEXT("Not yet identified")), Level > 0 ? PR7Pearl : PR7Dim, RowX + 62.f, RowY, SmallFont());
+		// Somebody not yet met is a number and nothing more; and where the number itself is a name, not even that.
+		const bool bNamedId = !Each.MasteryZone.IsNone() && Level == 0;
+		DrawText(bNamedId ? FString(TEXT("- - -")) : Each.Label.ToString(), Level > 0 ? PR7Orange : PR7Dim, RowX, RowY, SmallFont());
+		const float NameX = RowX + (bZoneFiles ? 150.f : 62.f);
+		DrawText(Level > 0 ? FString::Printf(TEXT("%s  -  %s"), *Each.Name, *Each.Division) : bNamedId ? FString::Printf(TEXT("%s  -  %s"), Each.Alias.IsEmpty() ? TEXT("Not yet identified") : *Each.Alias, *Each.Zone) : FString(TEXT("Not yet identified")),
+			Level > 0 ? PR7Pearl : PR7Dim, NameX, RowY, SmallFont());
 		if (Level > 0) { DrawText(FString::Printf(TEXT("%d / 5"), Level), PR7Dim, RowX + W * 0.5f - 90.f, RowY, SmallFont()); }
 	}
-	DrawKeyedCentered(TEXT("[L] Close      Select someone and press [I] to open their file"), X + W * 0.5f, Y + H - 24.f, PR7Dim, SmallFont());
+	DrawKeyedCentered(bZoneFiles ? TEXT("[L] Close      Longstrike's file is with FIRST NATION's, as FN-12") : TEXT("[L] Next      Select someone and press [I] to open their file"), X + W * 0.5f, Y + H - 24.f, PR7Dim, SmallFont());
 }
 
 void APWHUD::DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, const APWPlayerState* PS)

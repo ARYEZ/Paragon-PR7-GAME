@@ -68,6 +68,12 @@ bool UPWFieldFileSubsystem::Parse(const FString& Dir, TArray<FPWFieldRecord>& Ou
 		// (Paths in a record are from its faction's folder; the manifest's are from the root.)
 		(*Listed)->TryGetStringField(TEXT("portrait"), Record.Portrait);
 		(*Listed)->TryGetStringField(TEXT("card"), Record.Card);
+		From->TryGetStringField(TEXT("quoteBy"), Record.QuoteBy);
+		(*Listed)->TryGetStringField(TEXT("alias"), Record.Alias);
+		FString Introduced;
+		if ((*Listed)->TryGetStringField(TEXT("introducedAt"), Introduced)) { Record.IntroducedAt = FName(*Introduced); }
+		FString ForZone;
+		if ((*Listed)->TryGetStringField(TEXT("masteryZone"), ForZone)) { Record.MasteryZone = FName(*ForZone); }
 		const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
 		if (From->TryGetArrayField(TEXT("fields"), Rows))
 		{
@@ -160,7 +166,7 @@ FPWFieldView UPWFieldFileSubsystem::Compose(const FPWFieldRecord& Record, int32 
 	if (View.Level >= 4) { View.Sealed = Record.Tiers[3].Copy; }
 	if (View.Level >= FieldLevels)
 	{
-		View.Signed = FString::Printf(TEXT("\"%s\"  -  %s%s%s"), *Record.Tiers[4].Copy, *Record.Name, Record.SignedAt.IsEmpty() ? TEXT("") : TEXT(", "), *Record.SignedAt);
+		View.Signed = FString::Printf(TEXT("\"%s\"  -  %s%s%s"), *Record.Tiers[4].Copy, Record.QuoteBy.IsEmpty() ? *Record.Name : *Record.QuoteBy, Record.SignedAt.IsEmpty() ? TEXT("") : TEXT(", "), *Record.SignedAt);
 	}
 	return View;
 }

@@ -1,0 +1,77 @@
+{
+  "id": "W16",
+  "canonicalId": "W16",
+  "name": "Countermand",
+  "faction": "FIRST NATION",
+  "division": "Unbroken",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "Signal specialist",
+      1
+    ],
+    [
+      "Affiliation",
+      "Unbroken",
+      1
+    ],
+    [
+      "Equipment",
+      "Paired emitters",
+      1
+    ],
+    [
+      "Specialty",
+      "Voice replay",
+      2
+    ],
+    [
+      "Location",
+      "Rescue channel",
+      3
+    ],
+    [
+      "Record",
+      "A05 • Field report",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "Countermand can send a familiar voice down a rescue channel. His orders often arrive in pairs."
+    ],
+    [
+      "Observed",
+      "Compare the two emitter traces.",
+      "Compare the background hum on both orders. Verify the call through an independent channel. Keep the stolen voice off the air."
+    ],
+    [
+      "Investigated",
+      "Read the sanitized relay incident report.",
+      "Countermand once repeated an order so precisely that two crews heard the same dropped wrench six miles apart. One driver asked for a road condition. The answer contained the wrench again."
+    ],
+    [
+      "Classified",
+      "Inspect the timing marks on the relay diagram.",
+      "He had left a full second after each command for a reply. On the first independent challenge he abandoned both emitters."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "A voice gets them moving. A question gives them time to stop."
+    ]
+  ],
+  "quoteBy": "Countermand",
+  "model": null,
+  "recoveryAfter": "A05",
+  "publicRecovery": "Check the public warning about copied voices",
+  "portrait": "Portraits/W16.jpg",
+  "card": "Cards/W16.png",
+  "preview": "Interactive/W16.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}

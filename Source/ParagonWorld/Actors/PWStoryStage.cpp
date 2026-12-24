@@ -349,6 +349,18 @@ bool APWStoryStage::GetGoalPlace(FVector& Out) const
 	return true;
 }
 
+bool APWStoryStage::HasReached(FName Mission) const
+{
+	const int32 Index = Arc.Missions.IndexOfByPredicate([Mission](const FPWArcMission& Each) { return Each.Id == Mission; });
+	return Index == 0 || State.Completed.Contains(Mission) || (Index > 0 && bStarted && Index <= State.Completed.Num());
+}
+
+FVector APWStoryStage::GetNamedPlace(const FString& Name) const
+{
+	const TWeakObjectPtr<APWPedestrian>* Person = Named.Find(Name);
+	return Person && Person->IsValid() ? (*Person)->GetActorLocation() : FVector::ZeroVector;
+}
+
 FString APWStoryStage::FindNamedNear(const AActor* Who, float Reach) const
 {
 	FString Best;

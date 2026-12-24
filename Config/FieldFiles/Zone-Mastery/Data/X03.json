@@ -1,0 +1,77 @@
+{
+  "id": "X03",
+  "canonicalId": "X03",
+  "name": "Dr. Juno Pell",
+  "faction": "Earth",
+  "division": "Human",
+  "zone": "Xenolith",
+  "exampleRelationship": "Ally",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "Seismologist",
+      1
+    ],
+    [
+      "Affiliation",
+      "Earth",
+      1
+    ],
+    [
+      "Equipment",
+      "Ground sensor",
+      1
+    ],
+    [
+      "Specialty",
+      "Impact analysis",
+      2
+    ],
+    [
+      "Location",
+      "Needle Field",
+      3
+    ],
+    [
+      "Record",
+      "X1 • Local history",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "Dr. Juno Pell listens to the ground for signs of a missing crew. She knows how everyone on the survey takes their coffee."
+    ],
+    [
+      "Observed",
+      "Review the sensor’s double trace.",
+      "Stop moving once the second impact fades. The uneven knock underneath it is easier to separate when the ground is quiet."
+    ],
+    [
+      "Investigated",
+      "Read the corrected field report.",
+      "Juno first counted the ridge’s repeated impacts as separate signals. She walked the hot route herself to retrieve the drill permit, then put her own error at the top of the report."
+    ],
+    [
+      "Classified",
+      "Compare the original field sheet with the correction.",
+      "She left one box blank. The form asked for a translation. All she could defend was the interval between knocks."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "I can tell you exactly when it sounded. I won’t make up what it meant."
+    ]
+  ],
+  "quoteBy": "Dr. Juno Pell",
+  "model": null,
+  "recoveryAfter": "X1",
+  "publicRecovery": "Follow the sensor crew",
+  "portrait": "Portraits/X03.jpg",
+  "card": "Cards/X03.png",
+  "preview": "Interactive/X03.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}

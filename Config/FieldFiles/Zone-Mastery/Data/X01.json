@@ -1,0 +1,77 @@
+{
+  "id": "X01",
+  "canonicalId": "X01",
+  "name": "Siv of the Long Stair",
+  "faction": "Veyri",
+  "division": "Veyri",
+  "zone": "Xenolith",
+  "exampleRelationship": "Ally",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "Lift superintendent",
+      1
+    ],
+    [
+      "Affiliation",
+      "Veyri",
+      1
+    ],
+    [
+      "Equipment",
+      "Emergency brake",
+      1
+    ],
+    [
+      "Specialty",
+      "Load balancing",
+      2
+    ],
+    [
+      "Location",
+      "The Long Stair",
+      3
+    ],
+    [
+      "Record",
+      "X4 • Local history",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "Siv of the Long Stair works the last watch. She stores her tools in the order of the noise they make when dropped."
+    ],
+    [
+      "Observed",
+      "Review Siv’s brake transfer drill.",
+      "Take a short watch only when the second operator is in position. A recording can repeat the call without taking any of the weight."
+    ],
+    [
+      "Investigated",
+      "Read the released school lift report.",
+      "Eighteen years ago Siv held one end of a failing school lift. Della Pye took the other end on Earth. When the rail broke, Siv spent nineteen mornings splicing it back together."
+    ],
+    [
+      "Classified",
+      "Inspect the repaired signal rail.",
+      "The first thing she sent over the repaired line was the relief call she never got to finish. There was still someone listening."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "All that work to get two taps across. I’d do the nineteen mornings again."
+    ]
+  ],
+  "quoteBy": "Siv of the Long Stair",
+  "model": null,
+  "recoveryAfter": "X4",
+  "publicRecovery": "Look through the maintenance grille after the reveal",
+  "portrait": "Portraits/X01.jpg",
+  "card": "Cards/X01.png",
+  "preview": "Interactive/X01.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}

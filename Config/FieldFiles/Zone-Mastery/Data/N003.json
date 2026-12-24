@@ -1,0 +1,77 @@
+{
+  "id": "N003",
+  "canonicalId": "N003",
+  "name": "Dev Mercer",
+  "faction": "Mercy’s Reach",
+  "division": "KMRV producer",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Ally",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "Radio producer",
+      1
+    ],
+    [
+      "Community",
+      "Mercy’s Reach",
+      1
+    ],
+    [
+      "Equipment",
+      "Delay switch",
+      1
+    ],
+    [
+      "Specialty",
+      "Public advisories",
+      2
+    ],
+    [
+      "Location",
+      "KMRV 94.7",
+      3
+    ],
+    [
+      "Record",
+      "A01 • Local history",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "Dev Mercer produces KMRV’s morning broadcast. His most worn switch is the one that keeps a voice off the air."
+    ],
+    [
+      "Observed",
+      "Review the station’s redaction exercise.",
+      "Keep verified times and useful instructions. Cut anything that could identify a caller, even when the channel is private."
+    ],
+    [
+      "Investigated",
+      "Read the station’s public corrections log.",
+      "A producer once told Dev that seven seconds was too long for dead air. Dev used all seven to pull a frightened caller’s address out of a traffic report. The caller rang back the next morning."
+    ],
+    [
+      "Classified",
+      "Read the thank-you card by the studio clock.",
+      "It contains seven empty boxes. Dev uses them to teach new staff how much time they have to make a decision."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "You want to know what I did today? Listen to what you didn’t hear."
+    ]
+  ],
+  "quoteBy": "Dev Mercer",
+  "model": null,
+  "recoveryAfter": "A01",
+  "publicRecovery": "Visit the radio desk for the public report",
+  "portrait": "Portraits/N003.jpg",
+  "card": "Cards/N003.png",
+  "preview": "Interactive/N003.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}

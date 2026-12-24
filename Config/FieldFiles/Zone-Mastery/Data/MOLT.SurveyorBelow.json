@@ -1,0 +1,77 @@
+{
+  "id": "MOLT.SurveyorBelow",
+  "canonicalId": "MOLT.SurveyorBelow",
+  "name": "The Surveyor Below",
+  "faction": "The Hollow",
+  "division": "The Hollow",
+  "zone": "Xenolith",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Role",
+      "Burrowing predator",
+      1
+    ],
+    [
+      "Affiliation",
+      "The Hollow",
+      1
+    ],
+    [
+      "Equipment",
+      "Drill tooth",
+      1
+    ],
+    [
+      "Specialty",
+      "Impact pursuit",
+      2
+    ],
+    [
+      "Location",
+      "Needle Field",
+      3
+    ],
+    [
+      "Record",
+      "X1 • Field report",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect the subject or open the approved desk copy.",
+      "The Surveyor Below follows the hardest impact on the ridge. A drill tooth turns inside its translucent chest."
+    ],
+    [
+      "Observed",
+      "Review the twin shock rings.",
+      "Step onto the dry shelf or draw the charge into the idle drill. In the quiet after the strike, line up the two vanes beside the hand symbol."
+    ],
+    [
+      "Investigated",
+      "Study the drill encounter recording.",
+      "The ridge learned the rhythm of the drill. The Surveyor followed that rhythm even when the crew had stopped moving. One loose tooth striking the ground could turn the entire animal."
+    ],
+    [
+      "Classified",
+      "Compare the last two sensor traces.",
+      "After the Surveyor shed its teeth and dug away, an uneven knock persisted. The crew finally had enough quiet to hear it."
+    ],
+    [
+      "Complete",
+      "Collect all four entries to reveal the signed line and full-color art.",
+      "We spent all that time trying to get louder. We needed a silence."
+    ]
+  ],
+  "quoteBy": "Dr. Juno Pell",
+  "model": null,
+  "recoveryAfter": "X1",
+  "publicRecovery": "Open the drill encounter recording",
+  "portrait": "Portraits/MOLT.SurveyorBelow.jpg",
+  "card": "Cards/MOLT.SurveyorBelow.png",
+  "preview": "Interactive/MOLT.SurveyorBelow.html",
+  "status": "Proposed collectible text and illustrations. Resolve live role, ability and actor references against the project."
+}
