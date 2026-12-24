@@ -1,5 +1,5 @@
-# The Ghost Legion: five Paragon characters in the skins the owner picked, recoloured to the company's matte black with
-# one yellow accent. Plain Python, no Unreal:
+# The Ghost Legion: five Paragon characters in the skins the owner picked, recoloured to the company's white with
+# one yellow accent (it wore matte black first; the owner chose white). Plain Python, no Unreal:
 #   python -I Tools/ghost_legion.py          -> Saved/FirstNation/shots_ghost.txt and .sheets, the look studio's job list
 #   python -I Tools/ghost_legion.py ini      -> writes their +VillainLooks lines into Config/DefaultGame.ini
 # Change the colours and animations here, not in the ini.
@@ -9,9 +9,16 @@ import sys
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAVED = os.path.join(HERE, 'Saved', 'FirstNation')
 
-BLACK = (0.025, 0.025, 0.028)
-COAL = (0.05, 0.05, 0.055)
-STEEL = (0.11, 0.11, 0.12)
+# (The skins' colour settings multiply dark textures, so a part that should read white is often set well above 1.)
+WHITE = (0.80, 0.80, 0.78)
+BONE = (0.62, 0.62, 0.60)
+ASH = (0.42, 0.43, 0.45)
+
+
+def grey(v):
+    return (v, v, round(v * 0.98, 2))
+
+
 YELLOW = (0.98, 0.52, 0.08)        # the cloth yellow of the staff fighter's own skin
 GLOW = (16.0, 11.4, 0.0)           # and its lights
 
@@ -31,32 +38,39 @@ def anims(root, idle, move, attacks, deaths, hits, stun, knock, emotes=()):
             % (a(idle), a(move), a(attacks[0]), a(deaths[0]), many(attacks), many(hits), many(deaths), a(stun), a(knock)))
 
 
+STAFF = [('Coat_Tint', WHITE), ('Blackwash Color', WHITE), ('Blackwash Scratch Color', BONE), ('Blackwash Grime Color', BONE), ('Gray_Steel', ASH), ('Gray_Wash', BONE), ('Latex_Tint', BONE), ('Tac_tint', WHITE),
+          ('LeatherColor', WHITE), ('LeatherColor_A', BONE), ('Color1', BONE), ('PaintGrimeColor', BONE), ('Dirt', BONE), ('Lighten_Steel', grey(0.9))]
 W, K, G, M, B = hero('SunWukong', 'Wukong'), hero('Kallari', 'Kallari'), hero('Wraith', 'Wraith'), hero('Murdock', 'Murdock'), hero('LtBelica', 'Belica')
 HITS = ('HitReact_Front', 'HitReact_Back', 'HitReact_Left', 'HitReact_Right')
 ROSTER = [
-    dict(Tag='striker', Name='Ghost Legion Striker', Kind='GhostLegionMelee', Health=1.0, Speed=1.0, Scale=1.0, Mesh=W + 'Skins/FutureKing/Meshes/Wukong_FutureKing', Colours=[],
+    dict(Tag='striker', Name='Ghost Legion Striker', Kind='GhostLegionMelee', Health=1.0, Speed=1.0, Scale=1.0, Mesh=W + 'Skins/FutureKing/Meshes/Wukong_FutureKing', Colours=STAFF,
          Anims=anims(W, 'Idle', 'Jog_Fwd', ('Primary_Melee_A_Slow', 'Primary_Melee_B_Slow', 'Primary_Melee_C_Slow'), ('Death',), HITS, 'Stun_Loop', 'Knockback', ('Emote_StaffSpin', 'Emote_ComeHere'))),
     # (The one a hunt in their district is after: the staff fighter's build, a head taller. A stand-in until the company has a leader of its own.)
-    dict(Tag='commander', Name='', Kind='GhostLegionBoss', Health=1.0, Speed=1.0, Scale=1.22, HalfHeight=108, Mesh=W + 'Skins/FutureKing/Meshes/Wukong_FutureKing', Colours=[],
+    dict(Tag='commander', Name='', Kind='GhostLegionBoss', Health=1.0, Speed=1.0, Scale=1.22, HalfHeight=108, Mesh=W + 'Skins/FutureKing/Meshes/Wukong_FutureKing', Colours=STAFF,
          Anims=anims(W, 'Idle', 'Jog_Fwd', ('Primary_Melee_C_Slow', 'Primary_Melee_D_Slow', 'Primary_Melee_E_Slow'), ('Death',), HITS, 'Stun_Loop', 'Knockback', ('Emote_MonkeyTaunt',))),
     dict(Tag='shade', Name='Ghost Legion Shade', Kind='GhostLegionMelee', Health=0.85, Speed=1.15, Scale=1.0, Mesh=K + 'Skins/Rogue/Meshes/Kallari_Rogue', Colours=[
-        ('Armor_Color', BLACK), ('Silver_Color', STEEL), ('LightSilverColor', STEEL), ('FaceArmorTint', STEEL), ('MetalTint', STEEL), ('Latex_Dirty', COAL), ('Latex_color', BLACK), ('Latex_color_secondary', COAL),
-        ('Plastic_Lighten_Color', COAL), ('Cloak_MainColor', BLACK), ('DefaultColor', BLACK), ('Fabric_color', BLACK), ('UNderbodyColor', BLACK), ('ChiffonEdgeTint_1', BLACK), ('Vest Wool Fresnel Color', COAL),
+        ('Armor_Color', grey(1.0)), ('Silver_Color', ASH), ('LightSilverColor', ASH), ('FaceArmorTint', ASH), ('MetalTint', ASH), ('Latex_Dirty', grey(0.9)), ('Latex_color', grey(1.0)), ('Latex_color_secondary', grey(0.8)),
+        ('Plastic_Dark_Color', grey(0.6)), ('Plastic_Lighten_Color', grey(0.8)), ('muteDark_Color', grey(0.7)), ('Cloak_MainColor', grey(10.0)), ('DefaultColor', grey(10.0)), ('Fabric_color', grey(10.0)), ('UNderbodyColor', grey(5.0)),
+        ('ChiffonEdgeTint_1', grey(5.0)), ('ChiffonEdgeTint', grey(5.0)), ('Vest Wool Fresnel Color', grey(0.9)),
         ('ChiffonEdgeTint_Lighten', YELLOW), ('GoldTint', YELLOW), ('Decal_Color', YELLOW), ('HeadDetail', YELLOW), ('Glass_Color', glow(6)), ('EyeColor', (1.0, 0.7, 0.0)), ('Eye_GlowColor', (1.0, 0.7, 0.0))],
          Anims=anims(K, 'Idle', 'Jog_Fwd', ('Attack_Melee_A', 'Attack_Melee_B', 'Attack_Melee_C'), ('Death_A', 'Death_B'), HITS, 'Stun_Idle', 'Knock_Back', ('Emote_Taunt_Shhh_T1', 'Emote_Master_DaggerFlourish_T3'))),
     dict(Tag='marksman', Name='Ghost Legion Marksman', Kind='GhostLegionRanged', Health=0.9, Speed=1.0, Scale=1.0, Mesh=G + 'Skins/ODGreen/Meshes/Wraith_ODGreen', Colours=[
-        ('PrimaryArmorColor', BLACK), ('Dark metal', COAL), ('Dark metal2', COAL), ('PlasticGrime', STEEL), ('PlasticScratch', STEEL), ('grime color_1', (0.3, 0.3, 0.3)),
-        ('uppergunmetal', (0.3, 0.3, 0.3)), ('Wukong_PrimaryMetal_Tint', STEEL), ('LowContsMet', STEEL), ('LowContsMetG', STEEL), ('Copper Tint', STEEL), ('Light Metal', BLACK),
+        ('PrimaryArmorColor', grey(1.0)), ('Dark metal', grey(1.3)), ('Dark metal2', grey(1.6)), ('PlasticGrime', ASH), ('PlasticScratch', ASH), ('grime color_1', grey(1.5)),
+        ('uppergunmetal', grey(1.5)), ('Wukong_PrimaryMetal_Tint', grey(0.9)), ('LowContsMet', ASH), ('LowContsMetG', ASH), ('Copper Tint', ASH), ('Light Metal', grey(0.9)),
+        ('LatexB', grey(0.7)), ('LatexG', grey(0.7)), ('LatexD', grey(0.7)), ('LatexL', grey(0.7)), ('LatexP', grey(0.7)), ('LatexM', grey(0.7)), ('LatexTint', grey(0.7)), ('LatexTintG', grey(0.7)), ('LatexTint2', grey(0.7)),
+        ('Base Color', grey(0.7)), ('Gunmetal2Tint', grey(0.7)), ('Gunmetal2TintG', grey(0.7)), ('Dark MetalG', grey(0.7)), ('PrimaryMetalGrimeTInt', grey(0.7)),
         ('sign', YELLOW), ('DeepEmissiveColor', glow(15)), ('GunEmissiveColor', glow(50))],
          Anims=anims(G, 'Idle_NonCombat', 'Jog_Fwd', ('Fire_A_Slow', 'Fire_Snipe_A_Slow'), ('Death_Forward', 'Death_Backward'), HITS, 'Stun_Loop', 'Knockback_Bwd', ('Emote_DoIt', 'Emote_ThumbsDown'))),
-    dict(Tag='trooper', Name='Ghost Legion Trooper', Kind='GhostLegionRanged', Health=1.1, Speed=0.95, Scale=0.93, Mesh=M + 'Skins/Tier2/Merc/Meshes/Murdock_Merc', Colours=[
-        ('PrimerColor', BLACK), ('CamoColor', COAL), ('NylonTint', COAL), ('SteelColor', (0.2, 0.2, 0.21)), ('ChromeColor', STEEL), ('GlossyColor', BLACK), ('Param', BLACK),
+    # (ZXZxxZX is the legs material's own number: at 3 the trousers' camouflage print fades out to plain cloth.)
+    dict(Tag='trooper', Name='Ghost Legion Trooper', Kind='GhostLegionRanged', Health=1.1, Speed=0.95, Scale=0.93, Mesh=M + 'Skins/Tier2/Merc/Meshes/Murdock_Merc', Scalars=[('ZXZxxZX', 3.0)], Colours=[
+        ('PrimerColor', grey(1.0)), ('CamoColor', grey(2.4)), ('NylonTint', grey(1.3)), ('LatexColor', grey(0.9)), ('RubberColor', grey(0.6)), ('SteelColor', grey(1.0)), ('ChromeColor', ASH), ('GlossyColor', grey(0.9)), ('Param', grey(0.9)),
         ('RubberHoseColor', YELLOW), ('GlassColor2', (0.5, 0.33, 0.0))],
          Anims=anims(M, 'Idle', 'Jog_Fwd', ('Fire_Fast',), ('Death_Fwd', 'Death_Bwd'), ('HitReact_Fwd', 'HitReact_Bwd', 'HitReact_Left', 'HitReact_Right'), 'Stunned_Loop', 'Knockback_Bwd',
                      ('Emote_Taunt_LeanOnGun_T2', 'Emote_Taunt_WatchingYou_T1', 'Idle_Long_A'))),
     dict(Tag='officer', Name='Ghost Legion Officer', Kind='GhostLegionLieutenant', Health=1.0, Speed=1.0, Scale=1.08, Mesh=B + 'Skins/HeavyArmor/Meshes/Belica_HeavyArmor', Colours=[
-        ('METAL MAIN COLOR', (0.035, 0.035, 0.04)), ('METAL TRIM COLOR', STEEL), ('Base Color', COAL), ('PLASTIC TINT', COAL), ('LEATHER TINT', YELLOW), ('LeatherScratchTint', (0.6, 0.35, 0.08)),
-        ('PrimaryArmorColor', BLACK), ('FACE MASK TINT', glow(1.6)), ('SHEILD MASK TINT', glow(1.6)), ('ShallowEmissiveColor', glow(1)), ('DeepEmissiveColor', glow(1.5))],
+        ('METAL MAIN COLOR', grey(3.2)), ('METAL TRIM COLOR', grey(1.0)), ('Base Color', grey(1.3)), ('PLASTIC TINT', grey(1.1)), ('PLASTIC TRIM TINT', grey(0.6)), ('LEATHER TINT', YELLOW), ('LeatherScratchTint', (0.6, 0.35, 0.08)),
+        ('Rubber Color', grey(0.8)), ('RubberTint', grey(0.7)), ('GripColor', grey(0.6)), ('Grime', grey(0.5)), ('PlasticGrime', grey(0.6)), ('RubberGrime', grey(0.5)),
+        ('PrimaryArmorColor', grey(1.2)), ('FACE MASK TINT', glow(1.6)), ('SHEILD MASK TINT', glow(1.6)), ('ShallowEmissiveColor', glow(1)), ('DeepEmissiveColor', glow(1.5))],
          Anims=anims(B, 'Idle_Relaxed', 'Jog_Fwd', ('Primary_Fire_Med', 'Primary_Fire_Fast'), ('Death_A', 'Death_B'), HITS, 'Stun_Loop', 'KnockBack_Front', ('Emote_Browsing_M1',))),
 ]
 
@@ -66,6 +80,8 @@ def visual(who, recoloured=True):
     bits = ['Mesh="%s.%s"' % (mesh, mesh.rsplit('/', 1)[1]), 'AnimClass=None', 'Scale=%s' % who['Scale'], 'YawOffset=-90.0', 'ZOffset=0.0', 'MuzzleSocket="Muzzle_01"']
     if recoloured and who['Colours']:
         bits.append('Colors=(' + ','.join('(Parameter="%s",Color=(R=%s,G=%s,B=%s,A=1))' % ((p,) + tuple(c)) for p, c in who['Colours']) + ')')
+    if recoloured and who.get('Scalars'):
+        bits.append('Scalars=(' + ','.join('(Parameter="%s",Value=%s)' % (p, v) for p, v in who['Scalars']) + ')')
     bits.append(who['Anims'])
     return '(' + ','.join(bits) + ')'
 
@@ -79,7 +95,9 @@ def ini():
     eol = '\r\n' if '\r\n' in text else '\n'
     lines = text.split(eol)
     if BEGIN in lines:
-        lines = lines[:lines.index(BEGIN)] + lines[lines.index(END) + 1:]
+        # (Another script's block may have been written inside ours: only our own lines go, the rest stay where they were.)
+        first, end = lines.index(BEGIN), lines.index(END)
+        lines = lines[:first] + [line for line in lines[first + 1:end] if 'Kind="GhostLegion' not in line] + lines[end + 1:]
     last = max(i for i, line in enumerate(lines) if line.startswith('+VillainLooks=') or line.startswith('; --- end of First Nation'))
     made = [BEGIN] + ['+VillainLooks=(Name="%s",Kind="%s",%sHealth=%s,Speed=%s,Visual=%s)' % (who['Name'], who['Kind'], 'HalfHeight=%s,' % who['HalfHeight'] if who.get('HalfHeight') else '', who['Health'], who['Speed'], visual(who)) for who in ROSTER] + [END]
     lines[last + 1:last + 1] = made
@@ -88,7 +106,7 @@ def ini():
 
 
 def shots():
-    # (Dark armour on the studio's white floor: the exposure comes down so black reads as black.)
+    # (The exposure comes down so the white armour keeps its detail on the studio's white floor.)
     jobs, sheets = ['set\tev\t-2.6'], []
     for who in ROSTER:
         for name, label, view, anim, own in (('before', 'as shipped', 'body:20', '', False), ('front', 'front', 'body:20', '', True), ('back', 'back', 'body:200', '', True), ('upper', 'upper body', 'upper:25', '', True),
