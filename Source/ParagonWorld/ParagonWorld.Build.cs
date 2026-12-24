@@ -12,6 +12,7 @@ public class ParagonWorld : ModuleRules
 			"ImageCore",
 			"CoreUObject",
 			"Engine",
+			"Niagara",
 			"InputCore",
 			"EnhancedInput",
 			"GameplayAbilities",

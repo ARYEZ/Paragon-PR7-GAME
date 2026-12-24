@@ -946,6 +946,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Animation")
 	TMap<FName, TSoftObjectPtr<class UAnimSequence>> HeroAnims;
 
+	/** Optional Niagara laser systems and Free Spells one-shots. Missing slots use the native art. */
+	UPROPERTY(Config, EditAnywhere, Category = "Psionics")
+	TMap<FName, TSoftObjectPtr<class UNiagaraSystem>> PsiSystems;
+
+	UPROPERTY(Config, EditAnywhere, Category = "Psionics")
+	TMap<FName, TSoftObjectPtr<class UParticleSystem>> PsiImpacts;
+
 	/** Hero emotes (J cycles through them): plain animation sequences, played in the same slot as the power montages. */
 	UPROPERTY(Config, EditAnywhere, Category = "Characters")
 	TArray<TSoftObjectPtr<class UAnimSequence>> HeroEmotes;

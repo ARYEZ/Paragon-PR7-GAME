@@ -31,6 +31,23 @@ public:
 
 private:
 	void Draw();
+	void DrawV2(float U, float Fast, float Fade, float H);
+	void StartAccents();
+	void UpdateAccents(float Fade);
+	FLinearColor Palette() const;
+	FVector BoltAxis() const;
+	FVector Rift() const;
+
+	UPROPERTY() TObjectPtr<class UNiagaraComponent> Beam;
+	UPROPERTY() TObjectPtr<class UNiagaraComponent> Pulse;
+	UPROPERTY() TObjectPtr<class UParticleSystemComponent> Impact;
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Membrane;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> GlassTint;
+	UPROPERTY() TObjectPtr<UInstancedStaticMeshComponent> Fragments;
+	bool bV2 = false;
+	bool bDual = false;
+	bool bSpell = false;
+	bool bHitPulse = false;
 	void Line(FVector A, FVector B, float Width, bool bCore = false);
 	void Arc(FVector Center, FVector X, FVector Y, float Radius, float Width, bool bCore = false,
 		float Start = 0.f, float Sweep = 2.f * PI);
