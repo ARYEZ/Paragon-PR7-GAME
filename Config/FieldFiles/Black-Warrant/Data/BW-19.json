@@ -1,0 +1,76 @@
+{
+  "id": "BW-19",
+  "name": "Corporate Enforcer",
+  "faction": "BLACK WARRANT",
+  "zone": null,
+  "case": "Pier Nine",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Boss",
+      1
+    ],
+    [
+      "Division",
+      "Special Projects",
+      1
+    ],
+    [
+      "Equipment",
+      "Compact rifle",
+      1
+    ],
+    [
+      "Signature power",
+      "Fine Print • Bounty",
+      2
+    ],
+    [
+      "Post",
+      "Claims office",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Classified",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Corporate Enforcer or open the public archive copy.",
+      "Corporate Enforcer offers a receipt for everything she takes. She keeps a fountain pen in each pocket."
+    ],
+    [
+      "Observed",
+      "Witness Fine Print or view the archived drill.",
+      "A numbered seal draws nearby operatives toward a single target. Break sight with her until the seal fades."
+    ],
+    [
+      "Investigated",
+      "Read the workers’ settlement offer.",
+      "Corporate Enforcer offered twelve families a year’s wages in exchange for their copies of the birthday photographs. By noon eleven had signed. The last family asked for a bigger table."
+    ],
+    [
+      "Classified",
+      "Inspect the meeting room reservation.",
+      "They’d brought the entire night shift. She had to explain to twelve living people why she was settling their death claims."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "I asked for a recess. The man in yellow asked for cake."
+    ]
+  ],
+  "status": "Proposed Pier Nine story, ranks, cues, abilities, evidence and locations. Verify equipment in game.",
+  "canonicalId": "BW-19",
+  "division": "Special Projects",
+  "model": null,
+  "rosterReference": "BW-19 Corporate Enforcer",
+  "portrait": "Portraits/BW-19.jpg",
+  "card": "Cards/BW-19.png",
+  "preview": "Interactive/BW-19.html"
+}

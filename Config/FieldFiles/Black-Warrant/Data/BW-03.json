@@ -1,0 +1,76 @@
+{
+  "id": "BW-03",
+  "name": "Suppressor",
+  "faction": "BLACK WARRANT",
+  "zone": null,
+  "case": "Pier Nine",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Lieutenant",
+      1
+    ],
+    [
+      "Division",
+      "Field Operations",
+      1
+    ],
+    [
+      "Equipment",
+      "Belt-fed machine gun",
+      1
+    ],
+    [
+      "Signature power",
+      "Lockdown • Suppression",
+      2
+    ],
+    [
+      "Post",
+      "Loading gallery",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Classified",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Suppressor or open the public archive copy.",
+      "Suppressor paints a white line on the floor before taking up position. Even his squad stays behind it."
+    ],
+    [
+      "Observed",
+      "Witness Lockdown or view the archived drill.",
+      "His barrel assembly winds up before a wide sweep. Take cover, then move when the vents open to cool."
+    ],
+    [
+      "Investigated",
+      "Study the gallery damage survey.",
+      "For ninety seconds Suppressor poured fire through the glass above the ticket booths. Everyone on the pier hit the floor. The company billed the port for six hundred rounds and fourteen windows."
+    ],
+    [
+      "Classified",
+      "Read the glazier’s measurements.",
+      "Every hole was above head height. The squad behind him never saw the workers crawl out under the turnstiles."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "Glass makes a hell of a noise in a room like that."
+    ]
+  ],
+  "status": "Proposed Pier Nine story, ranks, cues, abilities, evidence and locations. Verify equipment in game.",
+  "canonicalId": "BW-03",
+  "division": "Field Operations",
+  "model": null,
+  "rosterReference": "BW-03 Suppressor",
+  "portrait": "Portraits/BW-03.jpg",
+  "card": "Cards/BW-03.png",
+  "preview": "Interactive/BW-03.html"
+}

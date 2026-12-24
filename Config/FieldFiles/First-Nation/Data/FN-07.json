@@ -1,0 +1,74 @@
+{
+  "id": "FN-07",
+  "name": "Avalanche",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Lieutenant",
+      1
+    ],
+    [
+      "Division",
+      "Tier 2 • Sentinels",
+      1
+    ],
+    [
+      "Equipment",
+      "Unarmed",
+      1
+    ],
+    [
+      "Signature power",
+      "Upheaval • Strength",
+      2
+    ],
+    [
+      "Post",
+      "The Narrows",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Avalanche or open the public archive copy.",
+      "Avalanche carries a folding ruler in his breast pocket. He measures every rescue ladder before a climb."
+    ],
+    [
+      "Observed",
+      "Witness Upheaval or view the archived drill.",
+      "Stones lift around his boots before he tears up a slab. Dodge sideways when the slab tilts toward you."
+    ],
+    [
+      "Investigated",
+      "Read the flood ladder inspection.",
+      "Avalanche once lifted a bus clear of a rockslide and set it down on a rescue hatch. For eleven minutes the crew underneath could hear passengers cheering overhead."
+    ],
+    [
+      "Classified",
+      "Unfold the map in the rescue cache.",
+      "Every hatch in the canyon now has a yellow box painted around it. He goes out with a roller after each flood."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "Before you pick it up, show me where you’re putting it down."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence.",
+  "canonicalId": "FN-07",
+  "division": "Sentinels",
+  "model": "Avalanche_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-07.jpg",
+  "card": "Cards/FN-07.png",
+  "preview": "Interactive/FN-07.html"
+}

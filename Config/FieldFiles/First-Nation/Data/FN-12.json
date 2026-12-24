@@ -1,0 +1,76 @@
+{
+  "id": "FN-12",
+  "name": "Longstrike",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": true,
+  "fields": [
+    [
+      "Combat rank",
+      "Ranged minion",
+      1
+    ],
+    [
+      "Division",
+      "Tier 1 • Hunters",
+      1
+    ],
+    [
+      "Equipment",
+      "Spear",
+      1
+    ],
+    [
+      "Signature power",
+      "Long Cast • Ranged",
+      2
+    ],
+    [
+      "Post",
+      "Thornwind Canyon",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Longstrike or open the public archive copy.",
+      "Longstrike leads a ranged patrol. At the ferry ramp he still checks the winch before he checks the road."
+    ],
+    [
+      "Observed",
+      "Witness Long Cast or view the archived drill.",
+      "A blue line follows his spear tip. In a hostile encounter, wait for the line to stop moving, then step aside."
+    ],
+    [
+      "Investigated",
+      "Read the public ferry training log.",
+      "June taught Longstrike to land a ferry with a dead motor. He could bring the deck within an inch of the ramp, but he kept failing the last part of the test. He always tied off too soon."
+    ],
+    [
+      "Classified",
+      "Turn over the practice card at the depot.",
+      "June’s final instruction was to look back. On his fourth try he spotted a late passenger and went around again."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "Third board’s loose. Step over it. Give me a hand with this."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence.",
+  "canonicalId": "W09",
+  "division": "Hunters",
+  "model": "Longstrike_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-12.jpg",
+  "card": "Cards/FN-12.png",
+  "preview": "Interactive/FN-12.html",
+  "recoveryAfter": "A01",
+  "publicRecovery": "Review the public pilot roster. Never disclose testimony or witness status."
+}

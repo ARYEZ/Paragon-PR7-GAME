@@ -1,0 +1,76 @@
+{
+  "id": "BW-11",
+  "name": "Demolitionist",
+  "faction": "BLACK WARRANT",
+  "zone": null,
+  "case": "Pier Nine",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Lieutenant",
+      1
+    ],
+    [
+      "Division",
+      "Technical Division",
+      1
+    ],
+    [
+      "Equipment",
+      "Breach launcher",
+      1
+    ],
+    [
+      "Signature power",
+      "Aftershock • Blast",
+      2
+    ],
+    [
+      "Post",
+      "Service tunnel",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Classified",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Demolitionist or open the public archive copy.",
+      "Demolitionist taps a wall with one knuckle before he trusts it. He takes the long way around tiled rooms."
+    ],
+    [
+      "Observed",
+      "Witness Aftershock or view the archived drill.",
+      "A yellow ring appears at impact. Clear the ring and wait for the delayed shock wave before returning."
+    ],
+    [
+      "Investigated",
+      "Read the tunnel closure report.",
+      "Demolitionist had orders to seal the service tunnel. He heard singing through the tiles and put his helmet to the wall. A dozen voices were working their way through the second verse of a birthday song."
+    ],
+    [
+      "Classified",
+      "Check the repair crew’s invoice.",
+      "He closed the tunnel exactly where the plan showed it. The invoice lists a brand-new doorway six feet farther down."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "I’d like whoever drew that map to try carrying a stretcher through it."
+    ]
+  ],
+  "status": "Proposed Pier Nine story, ranks, cues, abilities, evidence and locations. Verify equipment in game.",
+  "canonicalId": "BW-11",
+  "division": "Technical Division",
+  "model": null,
+  "rosterReference": "BW-11 Demolitionist",
+  "portrait": "Portraits/BW-11.jpg",
+  "card": "Cards/BW-11.png",
+  "preview": "Interactive/BW-11.html"
+}

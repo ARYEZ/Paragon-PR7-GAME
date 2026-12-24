@@ -1,0 +1,74 @@
+{
+  "id": "FN-16",
+  "name": "The Huntress",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Boss",
+      1
+    ],
+    [
+      "Division",
+      "Tier 1 • Hunters",
+      1
+    ],
+    [
+      "Equipment",
+      "Spear",
+      1
+    ],
+    [
+      "Signature power",
+      "Quarry • Pursuit",
+      2
+    ],
+    [
+      "Post",
+      "Copper Ridge",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect The Huntress or open the public archive copy.",
+      "The Huntress assigns patrols at the auction ring. One seat in the front row always stays empty."
+    ],
+    [
+      "Observed",
+      "Witness Quarry or view the archived drill.",
+      "A gold ring picks out her quarry. If it lands on you, lead her away from the group before her spear drops."
+    ],
+    [
+      "Investigated",
+      "Read the auction ring roundup order.",
+      "The Huntress tracked a fugitive medic for nine days. On the tenth, she found him delivering a baby in a feed store. She waited outside until she heard the cry, then took him in."
+    ],
+    [
+      "Classified",
+      "Read the note beneath the reserved seat.",
+      "The baby’s mother comes to every briefing. She stands for the entire meeting, facing the woman who gave the order."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "I keep putting that chair out. She keeps making her point."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence.",
+  "canonicalId": "FN-16",
+  "division": "Hunters",
+  "model": "TheHuntress_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-16.jpg",
+  "card": "Cards/FN-16.png",
+  "preview": "Interactive/FN-16.html"
+}

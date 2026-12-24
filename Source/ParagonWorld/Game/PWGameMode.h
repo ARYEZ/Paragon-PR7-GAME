@@ -28,7 +28,15 @@ struct FPWReading
 	FString Under;
 	FString Body;
 	FVector Where = FVector::ZeroVector;
+	/** A collectible Field File (Game/PWFieldFiles.h): the id its progress is kept under, and what this hero may read of it. */
+	FName Record;
+	int32 Level = 0;
+	TArray<FString> Rows;
+	FString Intel;
+	FString Sealed;
+	FString Signed;
 };
+struct FPWFieldRecord;
 class APWHostage;
 class APWInterior;
 class APWMissionDoor;
@@ -226,6 +234,11 @@ public:
 	APWStoryStage* GetStoryStage() const { return StoryStage.Get(); }
 	/** A number key while a story's choices are up: true when it chose one, so that no power fires. */
 	bool StoryChoice(int32 Index);
+	/**
+	 * The collectible Field File for a zone file's id, or for somebody met in the world. A name alone finds a record
+	 * only in the zone that record is written for: a file with no zone is never matched to whoever happens to share its name.
+	 */
+	const FPWFieldRecord* FindFieldRecord(FName FileId, const FString& LiveName) const;
 	/** Giant monster variant: a towering creature appears at the group; bring it down for a big reward. */
 	bool StartMonsterEvent(APWEnemySpawnGroup* Group, float Duration = 300.f);
 	APWEnemyCharacter* GetEventMonster() const { return EventMonster.Get(); }

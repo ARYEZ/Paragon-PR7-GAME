@@ -1,0 +1,76 @@
+{
+  "id": "BW-17",
+  "name": "Juggernaut",
+  "faction": "BLACK WARRANT",
+  "zone": null,
+  "case": "Pier Nine",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Boss",
+      1
+    ],
+    [
+      "Division",
+      "Special Projects",
+      1
+    ],
+    [
+      "Equipment",
+      "Rotary cannon",
+      1
+    ],
+    [
+      "Signature power",
+      "Freight Train • Charge",
+      2
+    ],
+    [
+      "Post",
+      "Cold store",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Classified",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Juggernaut or open the public archive copy.",
+      "Juggernaut ducks through loading doors built for forklifts. He wears a child’s paper crown inside his helmet."
+    ],
+    [
+      "Observed",
+      "Witness Freight Train or view the archived drill.",
+      "The shoulder pistons lock before he charges in a straight line. Sidestep near a solid barrier to force a long recovery."
+    ],
+    [
+      "Investigated",
+      "Read the refrigeration damage claim.",
+      "Juggernaut tore the cold store doors off their hinges looking for the leak. Inside he found twelve empty lockers and a birthday cake with a forklift drawn in blue icing. He carried it out level on one gauntlet."
+    ],
+    [
+      "Classified",
+      "Check the engineer’s pressure chart.",
+      "The pipes had held steady all night. Someone in dispatch had called in a leak to get the entire shift onto the pier."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "I know what a room full of ammonia smells like. That room smelled like vanilla."
+    ]
+  ],
+  "status": "Proposed Pier Nine story, ranks, cues, abilities, evidence and locations. Verify equipment in game.",
+  "canonicalId": "BW-17",
+  "division": "Special Projects",
+  "model": null,
+  "rosterReference": "BW-17 Juggernaut",
+  "portrait": "Portraits/BW-17.jpg",
+  "card": "Cards/BW-17.png",
+  "preview": "Interactive/BW-17.html"
+}

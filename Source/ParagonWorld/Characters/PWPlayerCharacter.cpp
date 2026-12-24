@@ -1145,6 +1145,7 @@ void APWPlayerCharacter::OnToggleJournal()
 	if (!bJournalScreen) { SetJournalOpen(true); }
 	else if (JournalPage == 0) { JournalPage = 1; }
 	else if (const APWGameMode* Mode = GetWorld()->GetAuthGameMode<APWGameMode>(); JournalPage == 1 && Mode && Mode->GetStoryStage() && Mode->GetStoryStage()->IsStarted()) { JournalPage = 2; }
+	else if (JournalPage == 1 || JournalPage == 2) { JournalPage = 3; }
 	else { SetJournalOpen(false); }
 }
 

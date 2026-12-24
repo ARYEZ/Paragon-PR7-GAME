@@ -1,0 +1,74 @@
+{
+  "id": "FN-22",
+  "name": "Dreamwalker",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Lieutenant",
+      1
+    ],
+    [
+      "Division",
+      "Tier 3 • Ascendant",
+      1
+    ],
+    [
+      "Equipment",
+      "Unarmed",
+      1
+    ],
+    [
+      "Signature power",
+      "Reverie • Psionics",
+      2
+    ],
+    [
+      "Post",
+      "The Drowned Mile",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Dreamwalker or open the public archive copy.",
+      "Dreamwalker records memories of the flooded street. She asks permission again before she presses play."
+    ],
+    [
+      "Observed",
+      "Witness Reverie or view the archived drill.",
+      "Violet copies mirror her gestures a beat late. Follow the first pair of hands to move and interrupt the cast."
+    ],
+    [
+      "Investigated",
+      "Play the public street reconstruction.",
+      "Dreamwalker stitched six memories into a walk down the old shopping street. At the bakery, every visitor heard a little girl laughing. Nobody in the six families recognized her."
+    ],
+    [
+      "Classified",
+      "Read the correction in the listening booth.",
+      "The laugh was Dreamwalker’s own. She removed it from the public walk and kept a copy for her father."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "He played it twice. Then he asked if I remembered the price of bread."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence. Ascendant rank and move name provisional.",
+  "canonicalId": "FN-22",
+  "division": "Ascendant",
+  "model": "Dreamwalker_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-22.jpg",
+  "card": "Cards/FN-22.png",
+  "preview": "Interactive/FN-22.html"
+}

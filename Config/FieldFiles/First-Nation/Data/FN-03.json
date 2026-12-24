@@ -1,0 +1,74 @@
+{
+  "id": "FN-03",
+  "name": "Spear Guard",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Melee minion",
+      1
+    ],
+    [
+      "Division",
+      "Tier 2 • Sentinels",
+      1
+    ],
+    [
+      "Equipment",
+      "Spear",
+      1
+    ],
+    [
+      "Signature power",
+      "Brace • Defense",
+      2
+    ],
+    [
+      "Post",
+      "Northbank",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Spear Guard or open the public archive copy.",
+      "Spear Guard works the old cinema doors. He keeps a roll of ticket stubs on his belt."
+    ],
+    [
+      "Observed",
+      "Witness Brace or view the archived drill.",
+      "A blue shield forms in front of his planted spear. Circle behind him while his feet are set."
+    ],
+    [
+      "Investigated",
+      "Read the hearing attendance sheet.",
+      "At the first public hearing, Spear Guard handed out numbered tickets so nobody could jump the line. Then his captain told him the room was full. He could see six empty rows through the door."
+    ],
+    [
+      "Classified",
+      "Compare the stubs at the ticket window.",
+      "He gave the people left outside the matching halves of every unused ticket. They brought them to the next hearing."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "Go ahead. Count the seats. I’ll hold the door."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence.",
+  "canonicalId": "FN-03",
+  "division": "Sentinels",
+  "model": "SpearGuard_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-03.jpg",
+  "card": "Cards/FN-03.png",
+  "preview": "Interactive/FN-03.html"
+}

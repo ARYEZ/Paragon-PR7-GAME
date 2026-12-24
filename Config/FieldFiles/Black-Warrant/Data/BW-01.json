@@ -1,0 +1,76 @@
+{
+  "id": "BW-01",
+  "name": "Contractor",
+  "faction": "BLACK WARRANT",
+  "zone": null,
+  "case": "Pier Nine",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Minion",
+      1
+    ],
+    [
+      "Division",
+      "Field Operations",
+      1
+    ],
+    [
+      "Equipment",
+      "Service pistol",
+      1
+    ],
+    [
+      "Signature power",
+      "Retainer • Quick draw",
+      2
+    ],
+    [
+      "Post",
+      "Hiring hall",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Classified",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Contractor or open the public archive copy.",
+      "Contractor checks the time before he draws. The little clock on his vest runs six minutes fast."
+    ],
+    [
+      "Observed",
+      "Witness Retainer or view the archived drill.",
+      "His thumb taps the clock twice before a snap shot. Move across his line of fire on the second tap."
+    ],
+    [
+      "Investigated",
+      "Read the Pier Nine time card.",
+      "Contractor signed on to escort twelve night workers to the last ferry. His shift ended at midnight. At 11:54 he punched out, handed his pistol to the foreman and walked off the pier."
+    ],
+    [
+      "Classified",
+      "Inspect the brass punch clock.",
+      "The clock was six minutes fast. He’d set it himself so the foreman would have a weapon when the gates came down."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "You’re welcome to check the tape. I was off the clock."
+    ]
+  ],
+  "status": "Proposed Pier Nine story, ranks, cues, abilities, evidence and locations. Verify equipment in game.",
+  "canonicalId": "BW-01",
+  "division": "Field Operations",
+  "model": null,
+  "rosterReference": "BW-01 Contractor",
+  "portrait": "Portraits/BW-01.jpg",
+  "card": "Cards/BW-01.png",
+  "preview": "Interactive/BW-01.html"
+}

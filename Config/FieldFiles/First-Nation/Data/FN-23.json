@@ -1,0 +1,74 @@
+{
+  "id": "FN-23",
+  "name": "Eclipse",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Boss",
+      1
+    ],
+    [
+      "Division",
+      "Tier 3 • Ascendant",
+      1
+    ],
+    [
+      "Equipment",
+      "Dual axes",
+      1
+    ],
+    [
+      "Signature power",
+      "Umbra • Darkness",
+      2
+    ],
+    [
+      "Post",
+      "Blackglass Station",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Eclipse or open the public archive copy.",
+      "Eclipse patrols the freight yard after dark. He carries a box of matches even in daylight."
+    ],
+    [
+      "Observed",
+      "Witness Umbra or view the archived drill.",
+      "His axes draw a black disc over the yard. Follow its bright rim outward before the center goes dark."
+    ],
+    [
+      "Investigated",
+      "Read the platform blackout inquiry.",
+      "Eclipse put an entire platform in darkness when a second train appeared on an occupied track. The engineer stopped at the sight of a single match burning where the signal lamp should have been."
+    ],
+    [
+      "Classified",
+      "Inspect the photograph in the signal box.",
+      "The engineer’s picture shows two matches. Eclipse has spent every night since then looking for the other person on the track."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "Mine went out when the brakes caught. The other one kept moving."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence. Ascendant rank and move name provisional.",
+  "canonicalId": "FN-23",
+  "division": "Ascendant",
+  "model": "Eclipse_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-23.jpg",
+  "card": "Cards/FN-23.png",
+  "preview": "Interactive/FN-23.html"
+}

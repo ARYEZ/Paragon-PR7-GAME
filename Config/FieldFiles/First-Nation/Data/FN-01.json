@@ -1,0 +1,74 @@
+{
+  "id": "FN-01",
+  "name": "Stoneguard",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Lieutenant",
+      1
+    ],
+    [
+      "Division",
+      "Tier 2 • Sentinels",
+      1
+    ],
+    [
+      "Equipment",
+      "Dual axes",
+      1
+    ],
+    [
+      "Signature power",
+      "Set Stone • Damage resistance",
+      2
+    ],
+    [
+      "Post",
+      "Thornwind Canyon",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Open his file in the field or at the archive.",
+      "Stoneguard stands watch at a FIRST NATION checkpoint. He counts the passengers in every vehicle twice."
+    ],
+    [
+      "Observed",
+      "Witness Set Stone or watch a recorded drill.",
+      "When both axe heads hit the ground, Set Stone raises his damage resistance. Save your heaviest strike until he lifts them."
+    ],
+    [
+      "Investigated",
+      "Read the Blackglass evacuation report.",
+      "During the Blackglass evacuation, Stoneguard braced a buckling bridge joint with both axes. The last school bus crossed with thirty-one children aboard. Eight months after the emergency order expired, he still guards that bridge."
+    ],
+    [
+      "Classified",
+      "After the report, examine the petition at the crossing.",
+      "The first signature on the petition to take down his barricade belongs to the woman who drove that bus."
+    ],
+    [
+      "Complete",
+      "Collect all four records to reveal the signed entry and collector portrait.",
+      "She still brings me coffee at six. I open the gate at five fifty-nine."
+    ]
+  ],
+  "status": "Concept. ID, encounter, story, cues and evidence routes are proposals. No changes to the required zone roster.",
+  "canonicalId": "FN-01",
+  "division": "Sentinels",
+  "model": "Stoneguard_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-01.jpg",
+  "card": "Cards/FN-01.png",
+  "preview": "Interactive/FN-01.html"
+}

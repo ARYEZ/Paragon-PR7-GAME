@@ -1,0 +1,74 @@
+{
+  "id": "FN-08",
+  "name": "Bloodstone",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Melee minion",
+      1
+    ],
+    [
+      "Division",
+      "Tier 2 • Sentinels",
+      1
+    ],
+    [
+      "Equipment",
+      "Dual axes",
+      1
+    ],
+    [
+      "Signature power",
+      "Redline • Berserker",
+      2
+    ],
+    [
+      "Post",
+      "Blackglass Station",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Bloodstone or open the public archive copy.",
+      "Bloodstone patrols the freight platform with a battered kitchen timer tied to one axe."
+    ],
+    [
+      "Observed",
+      "Witness Redline or view the archived drill.",
+      "His axe edges flash red as each hit speeds up the next. Break contact until the glow fades between swings."
+    ],
+    [
+      "Investigated",
+      "Review the freight platform incident.",
+      "A copied distress call kept Bloodstone swinging at an empty boxcar long after the doors came off. His younger brother got close enough to put a hand on his shoulder. The next blow cost him two fingers."
+    ],
+    [
+      "Classified",
+      "Listen to the timer in the lunch counter drawer.",
+      "His brother chose the bell. It’s the one that used to call them in from the yard for supper."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "When it rings, I put them down. Both of them."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence.",
+  "canonicalId": "FN-08",
+  "division": "Sentinels",
+  "model": "Bloodstone_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-08.jpg",
+  "card": "Cards/FN-08.png",
+  "preview": "Interactive/FN-08.html"
+}

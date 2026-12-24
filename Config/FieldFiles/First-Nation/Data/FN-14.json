@@ -1,0 +1,74 @@
+{
+  "id": "FN-14",
+  "name": "Red Thorn",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Ranged minion",
+      1
+    ],
+    [
+      "Division",
+      "Tier 1 • Hunters",
+      1
+    ],
+    [
+      "Equipment",
+      "Spear",
+      1
+    ],
+    [
+      "Signature power",
+      "Briar Cast • Bleed",
+      2
+    ],
+    [
+      "Post",
+      "Ironwood",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Red Thorn or open the public archive copy.",
+      "Red Thorn marks closed nursery paths with red thread. He cuts it down himself at the end of each shift."
+    ],
+    [
+      "Observed",
+      "Witness Briar Cast or view the archived drill.",
+      "A red barb opens beneath the spearhead. Break sight before the throw and avoid a second hit while the wound marker is active."
+    ],
+    [
+      "Investigated",
+      "Read the irrigation crew’s work order.",
+      "Red Thorn strung warning cord across the trails after a child fell into an open trench. A patrol quietly moved the cord uphill, cutting off the shortest walk to the clinic."
+    ],
+    [
+      "Classified",
+      "Measure the cord on the clinic fence.",
+      "Every morning he cuts a door in it. Every evening someone knots it shut with a length of white hospital gauze."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "I’d give a week’s pay to catch whoever ties that knot."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence.",
+  "canonicalId": "FN-14",
+  "division": "Hunters",
+  "model": "RedThorn_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-14.jpg",
+  "card": "Cards/FN-14.png",
+  "preview": "Interactive/FN-14.html"
+}

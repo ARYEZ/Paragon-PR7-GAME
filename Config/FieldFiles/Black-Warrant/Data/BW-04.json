@@ -1,0 +1,76 @@
+{
+  "id": "BW-04",
+  "name": "Scout",
+  "faction": "BLACK WARRANT",
+  "zone": null,
+  "case": "Pier Nine",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Minion",
+      1
+    ],
+    [
+      "Division",
+      "Field Operations",
+      1
+    ],
+    [
+      "Equipment",
+      "Recon optic",
+      1
+    ],
+    [
+      "Signature power",
+      "Sightline • Mark",
+      2
+    ],
+    [
+      "Post",
+      "Signal gantry",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Classified",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Scout or open the public archive copy.",
+      "Scout can read a badge number from the opposite bank. She sketches the view in a spiral notebook."
+    ],
+    [
+      "Observed",
+      "Witness Sightline or view the archived drill.",
+      "Her lens flashes amber before a mark settles. Get behind solid cover until the brackets disappear."
+    ],
+    [
+      "Investigated",
+      "Examine the gantry sighting book.",
+      "Scout counted twelve people waiting under the red clock. Her optic counted eleven. She spent the next three nights sketching the same patch of concrete at the same hour."
+    ],
+    [
+      "Classified",
+      "Overlay her sketches at the map desk.",
+      "A man in a yellow coat stands in every drawing. His company badge had been canceled before the shift began."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "Twelve people. Eleven little boxes. Which number do you want?"
+    ]
+  ],
+  "status": "Proposed Pier Nine story, ranks, cues, abilities, evidence and locations. Verify equipment in game.",
+  "canonicalId": "BW-04",
+  "division": "Field Operations",
+  "model": null,
+  "rosterReference": "BW-04 Scout",
+  "portrait": "Portraits/BW-04.jpg",
+  "card": "Cards/BW-04.png",
+  "preview": "Interactive/BW-04.html"
+}

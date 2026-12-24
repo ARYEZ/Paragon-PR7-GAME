@@ -1,0 +1,74 @@
+{
+  "id": "FN-13",
+  "name": "Shadow Walker",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Lieutenant",
+      1
+    ],
+    [
+      "Division",
+      "Tier 1 • Hunters",
+      1
+    ],
+    [
+      "Equipment",
+      "Dual axes",
+      1
+    ],
+    [
+      "Signature power",
+      "Blind Corner • Stealth",
+      2
+    ],
+    [
+      "Post",
+      "Northbank",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Shadow Walker or open the public archive copy.",
+      "Shadow Walker watches the council chamber from the projection booth. She leaves the aisle lights on."
+    ],
+    [
+      "Observed",
+      "Witness Blind Corner or view the archived drill.",
+      "Her outline vanishes at a corner. Watch the floor for a second shadow and move away from the wall it touches."
+    ],
+    [
+      "Investigated",
+      "Read the cinema repair invoice.",
+      "Shadow Walker was sent to find out who kept slipping hearing transcripts under apartment doors. She followed a teenager to the projection booth and found a copier running hot enough to curl the paper."
+    ],
+    [
+      "Classified",
+      "Inspect the copier service sticker.",
+      "The next night a second copier arrived. Its warranty carries her patrol number."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "You can get another hundred pages out of that cartridge. Shake it."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence.",
+  "canonicalId": "FN-13",
+  "division": "Hunters",
+  "model": "ShadowWalker_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-13.jpg",
+  "card": "Cards/FN-13.png",
+  "preview": "Interactive/FN-13.html"
+}

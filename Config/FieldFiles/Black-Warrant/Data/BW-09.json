@@ -1,0 +1,76 @@
+{
+  "id": "BW-09",
+  "name": "Medic",
+  "faction": "BLACK WARRANT",
+  "zone": null,
+  "case": "Pier Nine",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Lieutenant",
+      1
+    ],
+    [
+      "Division",
+      "Technical Division",
+      1
+    ],
+    [
+      "Equipment",
+      "Trauma rifle",
+      1
+    ],
+    [
+      "Signature power",
+      "Second Shift • Healing",
+      2
+    ],
+    [
+      "Post",
+      "Pier infirmary",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Classified",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Medic or open the public archive copy.",
+      "Medic wears a white shoulder plate with a cyan light. She writes pulse readings on her sleeve when the ward fills up."
+    ],
+    [
+      "Observed",
+      "Witness Second Shift or view the archived drill.",
+      "A cyan line links her rifle to a wounded operative. Move between them to interrupt the healing beam."
+    ],
+    [
+      "Investigated",
+      "Read the night admission book.",
+      "Medic had twelve patients and eleven wristbands. When the reader refused the man in the yellow coat, she gave him her own band. The ferry company sent flowers to her apartment the next day."
+    ],
+    [
+      "Classified",
+      "Open the envelope beside the flowers.",
+      "The card offered condolences to her family. Her mother had already flown in for the funeral when Medic came home from work."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "She slapped me. Then she made enough soup for the whole floor."
+    ]
+  ],
+  "status": "Proposed Pier Nine story, ranks, cues, abilities, evidence and locations. Verify equipment in game.",
+  "canonicalId": "BW-09",
+  "division": "Technical Division",
+  "model": null,
+  "rosterReference": "BW-09 Medic V2",
+  "portrait": "Portraits/BW-09.jpg",
+  "card": "Cards/BW-09.png",
+  "preview": "Interactive/BW-09.html"
+}

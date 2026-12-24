@@ -1,0 +1,74 @@
+{
+  "id": "FN-19",
+  "name": "Skybreaker",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Lieutenant",
+      1
+    ],
+    [
+      "Division",
+      "Tier 3 • Ascendant",
+      1
+    ],
+    [
+      "Equipment",
+      "Spear",
+      1
+    ],
+    [
+      "Signature power",
+      "Apogee • Gravity",
+      2
+    ],
+    [
+      "Post",
+      "Crown Mesa",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Skybreaker or open the public archive copy.",
+      "Skybreaker unloads rescue trucks without a crane. A chipped blue dish rides in a sling across his back."
+    ],
+    [
+      "Observed",
+      "Witness Apogee or view the archived drill.",
+      "Pebbles hang still before his gravity field takes hold. Leave the violet circle before the stones drop."
+    ],
+    [
+      "Investigated",
+      "Read the command tent loss report.",
+      "Skybreaker held a rolling ambulance above a crowded aid tent while the driver climbed out. When he released it, every loose object in the tent hit the roof. A borrowed casserole dish came down in pieces."
+    ],
+    [
+      "Classified",
+      "Check the repair bill on the kitchen shelf.",
+      "He tracked down every shard. The owner sends it back full on Thursdays and asks him to carry it home the ordinary way."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "Both hands. One foot in front of the other. Harder than it sounds."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence. Ascendant rank and move name provisional.",
+  "canonicalId": "FN-19",
+  "division": "Ascendant",
+  "model": "Skybreaker_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-19.jpg",
+  "card": "Cards/FN-19.png",
+  "preview": "Interactive/FN-19.html"
+}

@@ -36,6 +36,7 @@
 #include "Actors/PWMissionObject.h"
 #include "Actors/PWExplorationMarker.h"
 #include "Actors/PWPlaque.h"
+#include "Game/PWFieldFiles.h"
 #include "Actors/PWCrossing.h"
 #include "Actors/PWStoryStage.h"
 #include "Game/PWMastery.h"
@@ -1679,6 +1680,22 @@ void APWGameMode::OpenPlaque(FName PlaqueId, bool bCopy, const FVector& Where)
 	bReadingShown = false;
 }
 
+const FPWFieldRecord* APWGameMode::FindFieldRecord(FName FileId, const FString& LiveName) const
+{
+	const UPWFieldFileSubsystem* Files = UPWFieldFileSubsystem::Get(this);
+	if (!Files)
+	{
+		return nullptr;
+	}
+	if (const FPWFieldRecord* ById = Files->FindByCanonical(FileId))
+	{
+		return ById;
+	}
+	const FPWFieldRecord* ByName = Files->FindByName(LiveName);
+	// (The writer's apostrophe is a curled one.)
+	return ByName && !ByName->Zone.IsEmpty() && ByName->Zone.Replace(TEXT("\u2019"), TEXT("'")).Equals(GetZoneName(), ESearchCase::IgnoreCase) ? ByName : nullptr;
+}
+
 void APWGameMode::OpenFile(FName FileId, const FString& LiveName, const FString& LiveUnder, const FVector& Where)
 {
 	const UPWMasterySubsystem* Mastery = UPWMasterySubsystem::Get(this);
@@ -1703,6 +1720,23 @@ void APWGameMode::OpenFile(FName FileId, const FString& LiveName, const FString&
 		Reading.Title = LiveName;
 		Reading.Under = LiveUnder;
 		Reading.Body = TEXT("No Field File is kept on them yet. What you can see is what is known.");
+	}
+	const APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+	if (const FPWFieldRecord* Record = PS ? FindFieldRecord(File ? FileId : NAME_None, LiveName) : nullptr)
+	{
+		// A collectible file: the writer's words, as far as this hero's level goes. Reading it at all identifies them.
+		const FPWFieldView View = UPWFieldFileSubsystem::Compose(*Record, FMath::Max(1, UPWFieldFileSubsystem::LevelOf(PS->GetMastery().Receipts, *Record)));
+		Reading.bCounts = true;
+		Reading.Record = Record->Canonical;
+		Reading.Level = View.Level;
+		Reading.Title = Record->Name;
+		// How they stand to the hero is what it is now, never what the card was drawn with.
+		Reading.Under = FString::Printf(TEXT("Field File %s  -  %s  -  %s"), *Record->Label.ToString(), *Record->Faction, LiveUnder.IsEmpty() ? TEXT("Public archive copy") : *LiveUnder);
+		Reading.Rows = View.Rows;
+		Reading.Body = View.Body;
+		Reading.Intel = View.Intel;
+		Reading.Sealed = View.Sealed;
+		Reading.Signed = View.Signed;
 	}
 	bReadingShown = false;
 }
@@ -1797,7 +1831,21 @@ void APWGameMode::TickMastery()
 	if (Reading.bCounts && bReadingShown)
 	{
 		Reading.bCounts = false;
-		MasteryEvent(Reading.bFile ? EPWMasteryEvent::FileViewed : EPWMasteryEvent::PlaqueViewed, Reading.Id);
+		APWPlayerState* PS = Cast<APWPlayerState>(UGameplayStatics::GetPlayerState(this, 0));
+		const UPWFieldFileSubsystem* Files = UPWFieldFileSubsystem::Get(this);
+		if (const FPWFieldRecord* Record = PS && Files ? Files->FindByCanonical(Reading.Record) : nullptr)
+		{
+			// Identified, once for this hero however often the card is opened.
+			FPWMasteryState Ledger = PS->GetMastery();
+			const bool bKnew = UPWFieldFileSubsystem::LevelOf(Ledger.Receipts, *Record) > 0;
+			if (UPWFieldFileSubsystem::Grant(Ledger.Receipts, *Record, 1))
+			{
+				PS->SetMastery(Ledger);
+				PS->SaveProgress();
+				if (!bKnew) { ShowMessage(FString::Printf(TEXT("%s  -  Field File %s identified"), *Record->Name, *Record->Label.ToString()), FLinearColor(0.5f, 0.85f, 1.f), 5.f); }
+			}
+		}
+		if (!Reading.Id.IsNone() || !Reading.bFile) { MasteryEvent(Reading.bFile ? EPWMasteryEvent::FileViewed : EPWMasteryEvent::PlaqueViewed, Reading.Id); }
 	}
 	const APawn* Hero = UGameplayStatics::GetPlayerPawn(this, 0);
 	if (!Hero || FVector::DistSquared(Hero->GetActorLocation(), Reading.Where) > FMath::Square(700.f)) { CloseReading(); }

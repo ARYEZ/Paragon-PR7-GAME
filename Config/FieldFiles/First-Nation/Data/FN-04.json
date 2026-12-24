@@ -1,0 +1,74 @@
+{
+  "id": "FN-04",
+  "name": "Earthshaker",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Lieutenant",
+      1
+    ],
+    [
+      "Division",
+      "Tier 2 • Sentinels",
+      1
+    ],
+    [
+      "Equipment",
+      "Unarmed",
+      1
+    ],
+    [
+      "Signature power",
+      "Fault Line • Seismic",
+      2
+    ],
+    [
+      "Post",
+      "The Old Works",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Earthshaker or open the public archive copy.",
+      "Earthshaker walks the factory floor in her socks. She stops wherever the concrete sounds hollow."
+    ],
+    [
+      "Observed",
+      "Witness Fault Line or view the archived drill.",
+      "A seam of dust runs out from her heel before the ground splits. Step across the seam as she draws back her fist."
+    ],
+    [
+      "Investigated",
+      "Listen to the noon shift recording.",
+      "Earthshaker heard a wrench tapping beneath the old foundry floor. Dispatch called it a repeat of a decades-old accident. She tapped the opening notes of a song against a pipe."
+    ],
+    [
+      "Classified",
+      "Play the reply on the welder’s recorder.",
+      "Someone finished the tune, badly. The welder she dug out now rents the cage beside hers."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "He’s had a year to learn that last note."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence.",
+  "canonicalId": "FN-04",
+  "division": "Sentinels",
+  "model": "Earthshaker_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-04.jpg",
+  "card": "Cards/FN-04.png",
+  "preview": "Interactive/FN-04.html"
+}

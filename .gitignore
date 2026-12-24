@@ -112,6 +112,9 @@ Content/Sicka_EnvPack2/
 /Content/PW/UI/LoadingScreens/PNG/
 /Content/PW/UI/LoadingScreens/Zones/
 
+# Field File portraits (kept on the owner's PC)
+/Content/PW/UI/FieldFiles/
+
 # N5 character packs (Quang Phan), purchased
 Content/QuangPhan/
 # Our assets made from purchased characters (kept on the owner's PC)

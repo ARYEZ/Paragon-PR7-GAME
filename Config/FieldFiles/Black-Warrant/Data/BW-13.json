@@ -1,0 +1,76 @@
+{
+  "id": "BW-13",
+  "name": "Tactical Commander",
+  "faction": "BLACK WARRANT",
+  "zone": null,
+  "case": "Pier Nine",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Boss",
+      1
+    ],
+    [
+      "Division",
+      "Command Section",
+      1
+    ],
+    [
+      "Equipment",
+      "Command slate",
+      1
+    ],
+    [
+      "Signature power",
+      "Crossfire • Orders",
+      2
+    ],
+    [
+      "Post",
+      "Dispatch balcony",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Classified",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Tactical Commander or open the public archive copy.",
+      "Tactical Commander folds his orders into quarters before a briefing. He reads the last page first."
+    ],
+    [
+      "Observed",
+      "Witness Crossfire or view the archived drill.",
+      "Two red arrows on his slate assign flanking positions. Move out of the lane between them before the teams settle."
+    ],
+    [
+      "Investigated",
+      "Read the balcony duty log.",
+      "Tactical Commander ordered the evacuation himself. A leak in the cold store had put the night shift at risk. Halfway through the briefing, a courier handed him a single sheet of paper. He sent the ferry out empty."
+    ],
+    [
+      "Classified",
+      "Unfold the carbon copy in his case.",
+      "He wrote his objection across all four folds. Then he initialed every one of the twelve cancellations."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "My objection is on the record. So is my signature."
+    ]
+  ],
+  "status": "Proposed Pier Nine story, ranks, cues, abilities, evidence and locations. Verify equipment in game.",
+  "canonicalId": "BW-13",
+  "division": "Command Section",
+  "model": null,
+  "rosterReference": "BW-13 Tactical Commander",
+  "portrait": "Portraits/BW-13.jpg",
+  "card": "Cards/BW-13.png",
+  "preview": "Interactive/BW-13.html"
+}

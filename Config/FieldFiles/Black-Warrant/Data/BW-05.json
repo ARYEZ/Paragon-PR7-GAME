@@ -1,0 +1,76 @@
+{
+  "id": "BW-05",
+  "name": "Infiltrator",
+  "faction": "BLACK WARRANT",
+  "zone": null,
+  "case": "Pier Nine",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Lieutenant",
+      1
+    ],
+    [
+      "Division",
+      "Covert Response",
+      1
+    ],
+    [
+      "Equipment",
+      "Phase knife",
+      1
+    ],
+    [
+      "Signature power",
+      "Borrowed Face • Decoy",
+      2
+    ],
+    [
+      "Post",
+      "Staff entrance",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Classified",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Infiltrator or open the public archive copy.",
+      "Infiltrator tries every door twice. The second time she usually has someone else’s face."
+    ],
+    [
+      "Observed",
+      "Witness Borrowed Face or view the archived drill.",
+      "The decoy copies her silhouette but casts no shadow. Watch the floor when the visor splits into two lights."
+    ],
+    [
+      "Investigated",
+      "Review the staff entrance film.",
+      "Infiltrator wore the night foreman’s face to open the staff entrance. A woman in the queue pulled her aside, straightened her borrowed collar and asked after the dog."
+    ],
+    [
+      "Classified",
+      "Read the foreman’s missing pet flyer.",
+      "She got the dog’s name wrong. The woman winked and held the door while the others filed past."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "I can do his voice. I still can’t do the way he says Pickles."
+    ]
+  ],
+  "status": "Proposed Pier Nine story, ranks, cues, abilities, evidence and locations. Verify equipment in game.",
+  "canonicalId": "BW-05",
+  "division": "Covert Response",
+  "model": null,
+  "rosterReference": "BW-05 Infiltrator",
+  "portrait": "Portraits/BW-05.jpg",
+  "card": "Cards/BW-05.png",
+  "preview": "Interactive/BW-05.html"
+}

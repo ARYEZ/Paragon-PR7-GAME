@@ -1,0 +1,76 @@
+{
+  "id": "BW-23",
+  "name": "Apex",
+  "faction": "BLACK WARRANT",
+  "zone": null,
+  "case": "Pier Nine",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Archvillain",
+      1
+    ],
+    [
+      "Division",
+      "Executive Black",
+      1
+    ],
+    [
+      "Equipment",
+      "Powered rail rifle",
+      1
+    ],
+    [
+      "Signature power",
+      "Overdrive • Rail shot",
+      2
+    ],
+    [
+      "Post",
+      "Cargo berth",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Classified",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Apex or open the public archive copy.",
+      "Apex wears white armor on night operations. He wants the people watching to get a good look."
+    ],
+    [
+      "Observed",
+      "Witness Overdrive or view the archived drill.",
+      "Three white plates rise along the barrel. Move across the aiming line as the last plate clicks into place."
+    ],
+    [
+      "Investigated",
+      "Review the cargo berth delivery film.",
+      "Apex stepped out of a refrigerated crate into the middle of a birthday party. Twelve dockworkers saw the serial number on his chest. He let them finish the song before he called the Director."
+    ],
+    [
+      "Classified",
+      "Play the uncut end of the call.",
+      "He asked her to get the witnesses off the pier alive. She asked how many cameras he could see."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "There was a kid’s drawing on that cake. I remember thinking somebody was going to want the plate back."
+    ]
+  ],
+  "status": "Proposed Pier Nine story, ranks, cues, abilities, evidence and locations. Verify equipment in game.",
+  "canonicalId": "BW-23",
+  "division": "Executive Black",
+  "model": null,
+  "rosterReference": "BW-23 Apex",
+  "portrait": "Portraits/BW-23.jpg",
+  "card": "Cards/BW-23.png",
+  "preview": "Interactive/BW-23.html"
+}

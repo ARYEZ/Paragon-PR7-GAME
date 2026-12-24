@@ -1,0 +1,74 @@
+{
+  "id": "FN-24",
+  "name": "Solstice",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Boss",
+      1
+    ],
+    [
+      "Division",
+      "Tier 3 • Ascendant",
+      1
+    ],
+    [
+      "Equipment",
+      "Spear",
+      1
+    ],
+    [
+      "Signature power",
+      "Daybreak • Solar energy",
+      2
+    ],
+    [
+      "Post",
+      "Stormbreak Peak",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Solstice or open the public archive copy.",
+      "Solstice tends the ridge beacon. At sundown she turns its mirror toward a dark stretch of lake."
+    ],
+    [
+      "Observed",
+      "Witness Daybreak or view the archived drill.",
+      "A gold halo contracts around her spear. Move behind solid cover before the last ring closes and the beam sweeps the ridge."
+    ],
+    [
+      "Investigated",
+      "Read the beacon keeper’s duty book.",
+      "Solstice was ordered to keep the searchlight trained on the road. Instead she spent six minutes signaling a boat on the lake. Her captain wrote her up for losing sight of a convoy."
+    ],
+    [
+      "Classified",
+      "Decode the reply in the station log.",
+      "The boat sent back the license plates of all six trucks. The last one had gone over the edge a mile below the checkpoint."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "You see a lot more of that road from the water."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence. Ascendant rank and move name provisional.",
+  "canonicalId": "FN-24",
+  "division": "Ascendant",
+  "model": "Solstice_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-24.jpg",
+  "card": "Cards/FN-24.png",
+  "preview": "Interactive/FN-24.html"
+}

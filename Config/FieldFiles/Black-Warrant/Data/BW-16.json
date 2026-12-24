@@ -1,0 +1,76 @@
+{
+  "id": "BW-16",
+  "name": "Disruptor",
+  "faction": "BLACK WARRANT",
+  "zone": null,
+  "case": "Pier Nine",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Lieutenant",
+      1
+    ],
+    [
+      "Division",
+      "Command Section",
+      1
+    ],
+    [
+      "Equipment",
+      "Pulse cannon",
+      1
+    ],
+    [
+      "Signature power",
+      "Dead Air • Silence",
+      2
+    ],
+    [
+      "Post",
+      "Radio booth",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Classified",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Disruptor or open the public archive copy.",
+      "Disruptor wears tinted glasses even in a dark booth. She reads a radio wave the way a pianist reads a score."
+    ],
+    [
+      "Observed",
+      "Witness Dead Air or view the archived drill.",
+      "The coils brighten from the center outward. Leave the expanding circle before the final ring cuts off your powers."
+    ],
+    [
+      "Investigated",
+      "Listen to the harbor emergency tape.",
+      "Disruptor blanked the harbor frequency for six minutes. In the middle of the silence a woman’s voice came through, counting slowly from one to twelve. The company blamed an equipment fault."
+    ],
+    [
+      "Classified",
+      "Compare the tape to her sound check.",
+      "She’d recorded the count that morning to test the microphone. Somebody played it back at the exact moment the ferry sailed."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "That little cough after nine? I’d know it anywhere."
+    ]
+  ],
+  "status": "Proposed Pier Nine story, ranks, cues, abilities, evidence and locations. Verify equipment in game.",
+  "canonicalId": "BW-16",
+  "division": "Command Section",
+  "model": null,
+  "rosterReference": "BW-16 Disruptor",
+  "portrait": "Portraits/BW-16.jpg",
+  "card": "Cards/BW-16.png",
+  "preview": "Interactive/BW-16.html"
+}

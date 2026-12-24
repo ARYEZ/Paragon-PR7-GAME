@@ -1,0 +1,76 @@
+{
+  "id": "BW-15",
+  "name": "Phantom Blade",
+  "faction": "BLACK WARRANT",
+  "zone": null,
+  "case": "Pier Nine",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Lieutenant",
+      1
+    ],
+    [
+      "Division",
+      "Command Section",
+      1
+    ],
+    [
+      "Equipment",
+      "Phase saber",
+      1
+    ],
+    [
+      "Signature power",
+      "Afterimage • Feint",
+      2
+    ],
+    [
+      "Post",
+      "Baggage hall",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Classified",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Phantom Blade or open the public archive copy.",
+      "Phantom Blade crosses the baggage hall without disturbing the dust. Her reflection stays in the glass a moment longer."
+    ],
+    [
+      "Observed",
+      "Witness Afterimage or view the archived drill.",
+      "The first silhouette passes through you. Turn toward the sound of the blade leaving its sheath to catch the real strike."
+    ],
+    [
+      "Investigated",
+      "Play the baggage hall security reel.",
+      "Two cameras show Phantom Blade escorting a man in a yellow coat in opposite directions at the same instant. One walks toward a waiting car. The other vanishes behind the carousel."
+    ],
+    [
+      "Classified",
+      "Inspect the carousel claim tags.",
+      "Only one man cast a reflection in the chrome. The car spent the next four hours taking a projection across the city."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "I hope they opened the door for him."
+    ]
+  ],
+  "status": "Proposed Pier Nine story, ranks, cues, abilities, evidence and locations. Verify equipment in game.",
+  "canonicalId": "BW-15",
+  "division": "Command Section",
+  "model": null,
+  "rosterReference": "BW-15 Phantom Blade",
+  "portrait": "Portraits/BW-15.jpg",
+  "card": "Cards/BW-15.png",
+  "preview": "Interactive/BW-15.html"
+}

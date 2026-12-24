@@ -1,0 +1,76 @@
+{
+  "id": "BW-18",
+  "name": "Spectre",
+  "faction": "BLACK WARRANT",
+  "zone": null,
+  "case": "Pier Nine",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Lieutenant",
+      1
+    ],
+    [
+      "Division",
+      "Special Projects",
+      1
+    ],
+    [
+      "Equipment",
+      "Refraction cloak",
+      1
+    ],
+    [
+      "Signature power",
+      "Double Exposure • Cloak",
+      2
+    ],
+    [
+      "Post",
+      "Inspection gantry",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Classified",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Spectre or open the public archive copy.",
+      "Spectre shows up twice in flash photographs. In the second exposure she’s usually looking at the camera."
+    ],
+    [
+      "Observed",
+      "Witness Double Exposure or view the archived drill.",
+      "Her cloak bends straight edges around her shoulders. Follow the distortion along the rail until the visor comes into view."
+    ],
+    [
+      "Investigated",
+      "Develop the pier inspection negatives.",
+      "Spectre took a paid job photographing a cargo transfer at Pier Nine. One of the night workers caught her in the background of his birthday pictures. He asked if she wanted a print."
+    ],
+    [
+      "Classified",
+      "View the uncropped contact sheet.",
+      "Behind them, Apex is stepping out of a crate the client certified as empty. The other eleven workers are looking straight at him."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "We both took the same picture. His came out better."
+    ]
+  ],
+  "status": "Proposed Pier Nine story, ranks, cues, abilities, evidence and locations. Verify equipment in game.",
+  "canonicalId": "BW-18",
+  "division": "Special Projects",
+  "model": null,
+  "rosterReference": "BW-18 Spectre",
+  "portrait": "Portraits/BW-18.jpg",
+  "card": "Cards/BW-18.png",
+  "preview": "Interactive/BW-18.html"
+}

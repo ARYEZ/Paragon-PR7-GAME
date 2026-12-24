@@ -1,0 +1,74 @@
+{
+  "id": "FN-09",
+  "name": "Pathfinder",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Melee minion",
+      1
+    ],
+    [
+      "Division",
+      "Tier 1 • Hunters",
+      1
+    ],
+    [
+      "Equipment",
+      "Dual axes",
+      1
+    ],
+    [
+      "Signature power",
+      "Trail Cut • Tracking",
+      2
+    ],
+    [
+      "Post",
+      "Copper Ridge",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Pathfinder or open the public archive copy.",
+      "Pathfinder walks the strip between two parallel fences with a flask and a pocketful of green chalk."
+    ],
+    [
+      "Observed",
+      "Witness Trail Cut or view the archived drill.",
+      "Green prints linger in your wake. Cross the marked trail at a right angle to avoid his charge along it."
+    ],
+    [
+      "Investigated",
+      "Read the co-op’s missing stock report.",
+      "Pathfinder followed a stolen milk cow across two property lines and found a family living in a dry pump house. His patrol report ended at the second fence."
+    ],
+    [
+      "Classified",
+      "Check the delivery slate at the wind pump.",
+      "The co-op bills him for a pail of milk every morning. The cow has been back in her stall for months."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "Tracks tell you where somebody went. You decide who needs to know."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence.",
+  "canonicalId": "FN-09",
+  "division": "Hunters",
+  "model": "Pathfinder_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-09.jpg",
+  "card": "Cards/FN-09.png",
+  "preview": "Interactive/FN-09.html"
+}

@@ -10,6 +10,7 @@
 #include "Actors/PWArchive.h"
 #include "Actors/PWCrossing.h"
 #include "Game/PWStoryArc.h"
+#include "Game/PWFieldFiles.h"
 #include "Actors/PWPlaque.h"
 #include "Game/PWMastery.h"
 #include "Game/PWSaveGame.h"
@@ -8736,8 +8737,76 @@ void UPWSelfTestSubsystem::AddCrossingSteps()
 		if (!GM() || !PS) { return; }
 		Check(PS->GetMastery().Receipts.Contains(FName(TEXT("ZM.Canyon.File.N001"))), TEXT("and it counts as Field File N001"));
 		Shot(TEXT("C_11_file"));
-		GM()->CloseReading();
 	});
+	Add(TEXT("Crossing: card put away"), 0.3f, [this]() { if (GM()) { GM()->CloseReading(); } });
+
+	Add(TEXT("Crossing: Longstrike's Field File"), 0.6f, [this, Stage]()
+	{
+		APWCrossing* Story = Stage();
+		if (!Story || !GM()) { return; }
+		// A name finds a record only in the zone it is written for; a file with no zone is never matched by name.
+		Check(GM()->FindFieldRecord(NAME_None, TEXT("Stoneguard")) && !GM()->FindFieldRecord(NAME_None, TEXT("Medic")) && !GM()->FindFieldRecord(NAME_None, TEXT("The Director")),
+			TEXT("a FIRST NATION name is known in Mercy's Reach; nobody is taken for a BLACK WARRANT file by name alone"));
+		TeleportHero(Story->GetSitePlace(FName(TEXT("Ramp"))) + FVector(0.f, 0.f, 100.f));
+	});
+	Add(TEXT("Crossing: Longstrike's Field File opens"), 1.f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		if (!GM() || !H) { return; }
+		H->SetCurrentTarget(nullptr);
+		GM()->InspectTarget(H);
+		const FPWReading& Card = GM()->GetReading();
+		Check(Card.bOpen && Card.Title == TEXT("Longstrike") && Card.Record == FName(TEXT("W09")) && Card.Id == FName(TEXT("W09")) && Card.Level == 1 && Card.Under.Contains(TEXT("FN-12")),
+			FString::Printf(TEXT("I beside Longstrike opens collectible file FN-12 at its first level (%s, level %d)"), *Card.Title, Card.Level));
+		Check(Card.Under.Contains(TEXT("Resident")) && !Card.Under.Contains(TEXT("Hostile")) && Card.Intel.IsEmpty() && Card.Sealed.IsEmpty() && Card.Signed.IsEmpty() && Card.Body.Contains(TEXT("ferry ramp")),
+			TEXT("it says how he stands to the hero now, and nothing of the levels above"));
+	});
+	Add(TEXT("Crossing: Longstrike's Field File counts"), 1.f, [this]()
+	{
+		APWPlayerCharacter* H = Hero();
+		const APWPlayerState* PS = H ? H->GetPlayerState<APWPlayerState>() : nullptr;
+		if (!GM() || !PS) { return; }
+		const TSet<FName>& Have = PS->GetMastery().Receipts;
+		Check(Have.Contains(FName(TEXT("ZM.Canyon.File.W09"))) && Have.Contains(FName(TEXT("FF.W09.1"))) && !Have.Contains(FName(TEXT("FF.FN-12.1"))), TEXT("one Longstrike discovery: Zone Mastery's W09, and the same id for the collectible"));
+		Shot(TEXT("C_13_longstrike"));
+	});
+	Add(TEXT("Crossing: card put away"), 0.3f, [this]() { if (GM()) { GM()->CloseReading(); } });
+	// (For the pictures only: the evidence for the higher levels is not in the game yet, so the test hands it over.)
+	for (int32 Upto = 3; Upto <= 4; ++Upto)
+	{
+		Add(TEXT("Crossing: Longstrike's file, further"), 0.6f, [this, Upto]()
+		{
+			APWPlayerCharacter* H = Hero();
+			APWPlayerState* PS = H ? H->GetPlayerState<APWPlayerState>() : nullptr;
+			const UPWFieldFileSubsystem* Files = UPWFieldFileSubsystem::Get(this);
+			const FPWFieldRecord* Pilot = Files ? Files->FindByCanonical(FName(TEXT("W09"))) : nullptr;
+			if (!GM() || !PS || !Pilot) { return; }
+			FPWMasteryState Ledger = PS->GetMastery();
+			for (int32 Level = 2; Level <= Upto; ++Level) { UPWFieldFileSubsystem::Grant(Ledger.Receipts, *Pilot, Level); }
+			PS->SetMastery(Ledger);
+			H->SetCurrentTarget(nullptr);
+			GM()->InspectTarget(H);
+			const FPWReading& Card = GM()->GetReading();
+			if (Upto == 3) { Check(Card.Level == 3 && Card.Body.Contains(TEXT("dead motor")) && Card.Sealed.IsEmpty() && Card.Signed.IsEmpty(), FString::Printf(TEXT("with the second and third records the card reads at level three, and no further (level %d)"), Card.Level)); }
+			else { Check(Card.Level == 5 && !Card.Sealed.IsEmpty() && Card.Signed.Contains(TEXT("Longstrike")) && Card.Under.Contains(TEXT("Resident")), FString::Printf(TEXT("with all four the file is complete and signed, still saying how he stands now (level %d)"), Card.Level)); }
+		});
+		Add(TEXT("Crossing: Longstrike's file, further, seen"), 1.2f, [this, Upto]()
+		{
+			Shot(Upto == 3 ? TEXT("C_15_level3") : TEXT("C_16_complete"));
+		});
+		Add(TEXT("Crossing: card put away"), 0.3f, [this]() { if (GM()) { GM()->CloseReading(); } });
+	}
+	Add(TEXT("Crossing: the Field Files page opens"), 0.4f, [this]()
+	{
+		if (!Hero()) { return; }
+		Hero()->SetJournalOpen(true);
+		Hero()->SetJournalPage(3);
+	});
+	Add(TEXT("Crossing: the Field Files page"), 0.8f, [this]()
+	{
+		Shot(TEXT("C_14_files"));
+	});
+	Add(TEXT("Crossing: journal shut"), 0.3f, [this]() { if (Hero()) { Hero()->SetJournalOpen(false); } });
 
 	// A second hero's worth: the clock runs out with nothing done.
 	Add(TEXT("Crossing: again, from nothing"), 0.6f, [this, Stage, Stand]()
@@ -10481,6 +10550,69 @@ void UPWSelfTestSubsystem::AddZoneProbeSteps()
 						&& Facts.FindRef(FName(TEXT("XEN.IA.node"))) == TEXT("IA106") && Arc.Available(Back).Num() == 1,
 						TEXT("a hero's place in the arc is saved and read back whole, and no other story's facts are touched"));
 				}
+			}
+			{
+				// The collectible Field Files (48 records written by Codex): read whole, levelled honestly, and leaking nothing.
+				const UPWFieldFileSubsystem* Files = UPWFieldFileSubsystem::Get(this);
+				const TArray<FPWFieldRecord> NoRecords;
+				const TArray<FPWFieldRecord>& Records = Files ? Files->GetRecords() : NoRecords;
+				int32 Nation = 0, Warrant = 0, Mapped = 0;
+				for (const FPWFieldRecord& Each : Records)
+				{
+					Nation += Each.Faction == TEXT("FIRST NATION") ? 1 : 0;
+					Warrant += Each.Faction == TEXT("BLACK WARRANT") ? 1 : 0;
+					Mapped += Each.Label != Each.Canonical ? 1 : 0;
+				}
+				const FPWFieldRecord* Pilot = Files ? Files->FindByCanonical(FName(TEXT("W09"))) : nullptr;
+				Check(Files && Files->GetErrors().Num() == 0 && Records.Num() == 48 && Nation == 24 && Warrant == 24, FString::Printf(TEXT("the Field Files read whole: %d records, %d FIRST NATION and %d BLACK WARRANT"), Records.Num(), Nation, Warrant));
+				Check(Mapped == 1 && Pilot && Pilot->Label == FName(TEXT("FN-12")) && Pilot->Name == TEXT("Longstrike"), TEXT("only FN-12 keeps its progress under another id: Longstrike's existing W09"));
+				const UPWMasterySubsystem* Rules = UPWMasterySubsystem::Get(this);
+				const FPWMasteryZone* Reach = Rules ? Rules->Find(FName(TEXT("Canyon"))) : nullptr;
+				const FPWMasteryZone* Xeno = Rules ? Rules->Find(FName(TEXT("Xenolith"))) : nullptr;
+				Check(Reach && Xeno && Reach->Files.Num() == 10 && Xeno->Files.Num() == 10 && !Reach->FindFile(FName(TEXT("FN-01"))) && !Reach->FindFile(FName(TEXT("BW-24"))),
+					TEXT("neither zone's mastery asks for more than before: ten files each, and none of the new records among them"));
+				if (Pilot)
+				{
+					TSet<FName> Ledger;
+					Check(UPWFieldFileSubsystem::LevelOf(Ledger, *Pilot) == 0, TEXT("a hero who has not met someone holds nothing of their file"));
+					// A hero who read Longstrike's file before the files had levels: identified, and counted once.
+					Ledger.Add(FName(TEXT("ZM.Canyon.File.W09")));
+					const bool bOld = UPWFieldFileSubsystem::LevelOf(Ledger, *Pilot) == 1;
+					const bool bFirst = UPWFieldFileSubsystem::Grant(Ledger, *Pilot, 1), bAgain = UPWFieldFileSubsystem::Grant(Ledger, *Pilot, 1);
+					Check(bOld && bFirst && !bAgain && UPWFieldFileSubsystem::LevelOf(Ledger, *Pilot) == 1 && Ledger.Num() == 2, TEXT("an older save's Longstrike file is already identified, and reading it again grants nothing twice"));
+					// Evidence found out of order is kept, and shows only when the levels before it are held.
+					UPWFieldFileSubsystem::Grant(Ledger, *Pilot, 3);
+					const int32 Early = UPWFieldFileSubsystem::LevelOf(Ledger, *Pilot);
+					UPWFieldFileSubsystem::Grant(Ledger, *Pilot, 2);
+					const int32 Caught = UPWFieldFileSubsystem::LevelOf(Ledger, *Pilot);
+					UPWFieldFileSubsystem::Grant(Ledger, *Pilot, 4);
+					Check(Early == 1 && Caught == 3 && UPWFieldFileSubsystem::LevelOf(Ledger, *Pilot) == 5 && !UPWFieldFileSubsystem::Grant(Ledger, *Pilot, 5),
+						FString::Printf(TEXT("evidence found early waits its turn (level %d, then %d), and the four records together complete the file"), Early, Caught));
+				}
+				// Nothing above a hero's level is on the card, for any of the 48.
+				int32 Leaks = 0, Whole = 0;
+				for (const FPWFieldRecord& Each : Records)
+				{
+					for (int32 Level = 1; Level <= 5; ++Level)
+					{
+						const FPWFieldView View = UPWFieldFileSubsystem::Compose(Each, Level);
+						const FString All = FString::Join(View.Rows, TEXT("|")) + TEXT("|") + View.Body + TEXT("|") + View.Intel + TEXT("|") + View.Sealed + TEXT("|") + View.Signed;
+						for (int32 Above = Level; Above < 5; ++Above) { Leaks += All.Contains(Each.Tiers[Above].Copy) ? 1 : 0; }
+						for (const FPWFieldRow& Row : Each.Rows) { Leaks += Row.MinLevel > Level && Row.Value != TEXT("Withheld") && Row.Value != TEXT("Classified") && All.Contains(Row.Label + TEXT(":  ") + Row.Value) ? 1 : 0; }
+						// (The fight advice of the second level is held back everywhere until its fight exists.)
+						Leaks += !View.Intel.IsEmpty() ? 1 : 0;
+						Whole += Level == 5 && All.Contains(Each.Tiers[2].Copy) && All.Contains(Each.Tiers[3].Copy) && All.Contains(Each.Tiers[4].Copy) && !All.Contains(Each.Tiers[0].Copy) ? 1 : 0;
+					}
+				}
+				Check(Records.Num() == 48 && Leaks == 0 && Whole == 48, FString::Printf(TEXT("at every level a card shows only what that level allows (%d leaks over 240 cards; %d complete files read whole)"), Leaks, Whole));
+				FPWFieldRecord Lost;
+				Lost.Label = FName(TEXT("ZZ-00"));
+				Lost.Portrait = TEXT("Nowhere/none.jpg");
+				UPWFieldFileSubsystem* Loader = UPWFieldFileSubsystem::Get(this);
+				Check(Loader && !Loader->GetPortrait(Lost, false) && !Loader->GetPortrait(Lost, true), TEXT("a file whose portrait is not on this PC is text only, without a fault"));
+				int32 Faces = 0;
+				for (const FPWFieldRecord& Each : Records) { Faces += FPaths::FileExists(FPaths::ProjectContentDir() / TEXT("PW/UI/FieldFiles") / Each.Portrait) ? 1 : 0; }
+				Note(FString::Printf(TEXT("FIELD FILES %d of %d portraits are on this PC"), Faces, Records.Num()));
 			}
 			Check(APWArchive::GetNumNodes() >= 16 && APWArchive::GetNumLines() >= 40, FString::Printf(TEXT("the Infinite Archive's script is in: %d nodes, %d spoken lines"), APWArchive::GetNumNodes(), APWArchive::GetNumLines()));
 			// The First Nation's canyon: its own platform, and every camp in it theirs.

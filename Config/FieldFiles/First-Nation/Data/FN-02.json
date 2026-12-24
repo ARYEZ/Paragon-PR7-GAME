@@ -1,0 +1,74 @@
+{
+  "id": "FN-02",
+  "name": "The Vanguard",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Boss",
+      1
+    ],
+    [
+      "Division",
+      "Tier 2 • Sentinels",
+      1
+    ],
+    [
+      "Equipment",
+      "Spear",
+      1
+    ],
+    [
+      "Signature power",
+      "Hold the Line • Command",
+      2
+    ],
+    [
+      "Post",
+      "Crown Mesa",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect The Vanguard or open the public archive copy.",
+      "The Vanguard commands the Sentinels. Every vehicle on her line still carries a bake-sale sticker."
+    ],
+    [
+      "Observed",
+      "Witness Hold the Line or view the archived drill.",
+      "She raises her spear to link nearby guards with gold bands. Pull one guard beyond the ring before engaging."
+    ],
+    [
+      "Investigated",
+      "Read the first motor pool ledger.",
+      "The Vanguard bought the rescue crew’s first truck with the proceeds of forty-six Saturday bake sales. When the emergency mandate expired, she ordered the fleet to stay on the roads."
+    ],
+    [
+      "Classified",
+      "Inspect the title inside Truck One.",
+      "Truck One belongs to the parents of Northbank School. They’ve asked for the keys back."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "I can face that whole council. It’s the third-grade teacher I’m afraid of."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence.",
+  "canonicalId": "FN-02",
+  "division": "Sentinels",
+  "model": "TheVanguard_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-02.jpg",
+  "card": "Cards/FN-02.png",
+  "preview": "Interactive/FN-02.html"
+}

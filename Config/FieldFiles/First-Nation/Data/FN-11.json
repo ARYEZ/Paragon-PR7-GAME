@@ -1,0 +1,74 @@
+{
+  "id": "FN-11",
+  "name": "Windrunner",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Melee minion",
+      1
+    ],
+    [
+      "Division",
+      "Tier 1 • Hunters",
+      1
+    ],
+    [
+      "Equipment",
+      "Unarmed",
+      1
+    ],
+    [
+      "Signature power",
+      "Slipstream • Super speed",
+      2
+    ],
+    [
+      "Post",
+      "Juniper Flats",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Windrunner or open the public archive copy.",
+      "Windrunner delivers messages along the highway. She always walks the final hundred yards."
+    ],
+    [
+      "Observed",
+      "Witness Slipstream or view the archived drill.",
+      "A teal wake draws her next lane. Step out of it and catch her as she brakes at the far end."
+    ],
+    [
+      "Investigated",
+      "Read the roadside dispatch book.",
+      "Windrunner carried the first casualty notices out of Red Ford. By the third house, people were closing their curtains at the sight of dust coming over the hill."
+    ],
+    [
+      "Classified",
+      "Look through the diner’s delivery receipts.",
+      "For six years she’s taken the same route on birthdays, too. The diner supplies the cake. She pays for the candles."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "You ever try running with a sheet cake?"
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence.",
+  "canonicalId": "FN-11",
+  "division": "Hunters",
+  "model": "Windrunner_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-11.jpg",
+  "card": "Cards/FN-11.png",
+  "preview": "Interactive/FN-11.html"
+}

@@ -1,0 +1,76 @@
+{
+  "id": "BW-12",
+  "name": "Cyber Assassin",
+  "faction": "BLACK WARRANT",
+  "zone": null,
+  "case": "Pier Nine",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Elite boss",
+      1
+    ],
+    [
+      "Division",
+      "Technical Division",
+      1
+    ],
+    [
+      "Equipment",
+      "Twin energy blades",
+      1
+    ],
+    [
+      "Signature power",
+      "Cutover • Dash",
+      2
+    ],
+    [
+      "Post",
+      "Records annex",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Classified",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Cyber Assassin or open the public archive copy.",
+      "Cyber Assassin keeps one blade lit when she enters a room. The second comes on when she picks a target."
+    ],
+    [
+      "Observed",
+      "Witness Cutover or view the archived drill.",
+      "Two pink lines trace her crossing dashes. Dodge out of the intersection and wait for the return pass."
+    ],
+    [
+      "Investigated",
+      "Read the annex retrieval order.",
+      "Cyber Assassin was sent to recover a paper manifest. She came back with a sealed envelope and collected her fee before anybody opened it. Inside was a menu from the pier canteen."
+    ],
+    [
+      "Classified",
+      "Examine the handwritten special.",
+      "The soup of the day was underlined. Beside it, in Medic’s handwriting, was the address of a ward that officially had no patients."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "You paid me to bring back the original. You should’ve seen the price of a copy."
+    ]
+  ],
+  "status": "Proposed Pier Nine story, ranks, cues, abilities, evidence and locations. Verify equipment in game.",
+  "canonicalId": "BW-12",
+  "division": "Technical Division",
+  "model": null,
+  "rosterReference": "BW-12 Cyber Assassin",
+  "portrait": "Portraits/BW-12.jpg",
+  "card": "Cards/BW-12.png",
+  "preview": "Interactive/BW-12.html"
+}

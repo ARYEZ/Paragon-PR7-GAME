@@ -1,0 +1,74 @@
+{
+  "id": "FN-17",
+  "name": "Stormcaller",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Lieutenant",
+      1
+    ],
+    [
+      "Division",
+      "Tier 3 • Ascendant",
+      1
+    ],
+    [
+      "Equipment",
+      "Spear",
+      1
+    ],
+    [
+      "Signature power",
+      "Skywire • Lightning",
+      2
+    ],
+    [
+      "Post",
+      "Stormbreak Peak",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Stormcaller or open the public archive copy.",
+      "Stormcaller runs a weather slot on community radio. She gives the forecast twice, once for drivers and once for climbers."
+    ],
+    [
+      "Observed",
+      "Witness Skywire or view the archived drill.",
+      "Thin blue arcs jump between nearby targets. Spread out when her spear starts to hum to keep a strike from chaining."
+    ],
+    [
+      "Investigated",
+      "Listen to the storm broadcast archive.",
+      "The night the station lost power, Stormcaller fed current into the transmitter by hand. For nineteen minutes she guided a school climbing club down the ridge, one switchback at a time."
+    ],
+    [
+      "Classified",
+      "Check the studio microphone log.",
+      "The transmitter was off for the last seven minutes. The students found the trail by following the flashes from her hands."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "Turns out I can talk for seven minutes without taking a breath."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence. Ascendant rank and move name provisional.",
+  "canonicalId": "FN-17",
+  "division": "Ascendant",
+  "model": "Stormcaller_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-17.jpg",
+  "card": "Cards/FN-17.png",
+  "preview": "Interactive/FN-17.html"
+}

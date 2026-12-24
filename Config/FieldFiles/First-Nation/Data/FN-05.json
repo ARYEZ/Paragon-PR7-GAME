@@ -1,0 +1,74 @@
+{
+  "id": "FN-05",
+  "name": "Ironheart",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Melee minion",
+      1
+    ],
+    [
+      "Division",
+      "Tier 2 • Sentinels",
+      1
+    ],
+    [
+      "Equipment",
+      "Dual axes",
+      1
+    ],
+    [
+      "Signature power",
+      "Second Pulse • Regeneration",
+      2
+    ],
+    [
+      "Post",
+      "Juniper Flats",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Ironheart or open the public archive copy.",
+      "Ironheart rides the relief trucks. A strip of red tape covers the mirror above her seat."
+    ],
+    [
+      "Observed",
+      "Witness Second Pulse or view the archived drill.",
+      "Watch for two green pulses under her straps. Interrupt the second with a stagger to cut the recovery short."
+    ],
+    [
+      "Investigated",
+      "Read the highway rescue log.",
+      "Ironheart walked away from three wrecks in one afternoon. A training film used the footage to teach volunteers how to cross a burning fuel slick. Two rookies tried it the next week."
+    ],
+    [
+      "Classified",
+      "Watch her replacement training reel.",
+      "She made the crew film the whole night it took her hands to grow back. Every recruit now watches it before taking the keys."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "Fast-forward through the credits if you want. Leave the rest alone."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence.",
+  "canonicalId": "FN-05",
+  "division": "Sentinels",
+  "model": "Ironheart_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-05.jpg",
+  "card": "Cards/FN-05.png",
+  "preview": "Interactive/FN-05.html"
+}

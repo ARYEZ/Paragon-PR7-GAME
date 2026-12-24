@@ -1,0 +1,74 @@
+{
+  "id": "FN-21",
+  "name": "Winterheart",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Lieutenant",
+      1
+    ],
+    [
+      "Division",
+      "Tier 3 • Ascendant",
+      1
+    ],
+    [
+      "Equipment",
+      "Spear",
+      1
+    ],
+    [
+      "Signature power",
+      "Icefall • Ice",
+      2
+    ],
+    [
+      "Post",
+      "The Drowned Mile",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Winterheart or open the public archive copy.",
+      "Winterheart measures the water above a row of submerged roofs. His ruler is marked in door heights."
+    ],
+    [
+      "Observed",
+      "Witness Icefall or view the archived drill.",
+      "Frost spreads from his spear in a fan. Move past its narrow end before the ice rises into a wall."
+    ],
+    [
+      "Investigated",
+      "Read the lake surveyor’s notebook.",
+      "Winterheart froze a footpath over the old main street so displaced residents could stand above their houses. Officials tore up the route because the numbers on his map didn’t match the relocation claims."
+    ],
+    [
+      "Classified",
+      "Compare the two address books at the overlook.",
+      "He etched both numbers into the ice. Three neighbors found out they’d been paid for the same house."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "Walk out to number twelve. Look down. That’s my mother’s porch."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence. Ascendant rank and move name provisional.",
+  "canonicalId": "FN-21",
+  "division": "Ascendant",
+  "model": "Winterheart_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-21.jpg",
+  "card": "Cards/FN-21.png",
+  "preview": "Interactive/FN-21.html"
+}

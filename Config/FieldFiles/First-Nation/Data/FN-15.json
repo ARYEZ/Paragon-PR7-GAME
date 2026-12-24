@@ -1,0 +1,74 @@
+{
+  "id": "FN-15",
+  "name": "Nightfall",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Melee minion",
+      1
+    ],
+    [
+      "Division",
+      "Tier 1 • Hunters",
+      1
+    ],
+    [
+      "Equipment",
+      "Dual axes",
+      1
+    ],
+    [
+      "Signature power",
+      "Low Ambush • Ambush",
+      2
+    ],
+    [
+      "Post",
+      "The Narrows",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Nightfall or open the public archive copy.",
+      "Nightfall waits below the blind bend. A cheap plastic whistle hangs beside his axes."
+    ],
+    [
+      "Observed",
+      "Witness Low Ambush or view the archived drill.",
+      "A low blue flicker marks his crouch. Step back from the bend and turn toward the sound of scraping stone."
+    ],
+    [
+      "Investigated",
+      "Listen to the night rescue channel.",
+      "Nightfall spent six hours crawling toward a voice in the Long Draw. Each time he called out, the canyon gave him the same frightened answer, right down to the breath in the middle."
+    ],
+    [
+      "Classified",
+      "Play the final minute at the rescue cache.",
+      "He blew two short notes on a whistle. Far below the voice, someone blew three. That was where he started digging."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "I’ve got a whole drawer of these. Take two."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence.",
+  "canonicalId": "FN-15",
+  "division": "Hunters",
+  "model": "Nightfall_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-15.jpg",
+  "card": "Cards/FN-15.png",
+  "preview": "Interactive/FN-15.html"
+}

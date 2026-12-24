@@ -1,0 +1,76 @@
+{
+  "id": "BW-06",
+  "name": "Security",
+  "faction": "BLACK WARRANT",
+  "zone": null,
+  "case": "Pier Nine",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Minion",
+      1
+    ],
+    [
+      "Division",
+      "Covert Response",
+      1
+    ],
+    [
+      "Equipment",
+      "Riot shield and baton",
+      1
+    ],
+    [
+      "Signature power",
+      "Turnstile • Shield rush",
+      2
+    ],
+    [
+      "Post",
+      "Passenger gates",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Classified",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Security or open the public archive copy.",
+      "Security keeps a short brass key on a cord beneath his face shield. It fits every passenger gate."
+    ],
+    [
+      "Observed",
+      "Witness Turnstile or view the archived drill.",
+      "He locks the shield to his shoulder before charging. Sidestep once the lower edge kicks off the ground."
+    ],
+    [
+      "Investigated",
+      "Open the gate service register.",
+      "Security shut the passenger gates on twelve workers. He stood on the public side for the next hour, refusing to let their families through. Someone threw a bottle hard enough to crack his visor."
+    ],
+    [
+      "Classified",
+      "Inspect the key on the lost property board.",
+      "The key was found inside the locked hall, tied to a piece of his chin strap. A child turned it in the next morning."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "I’d like the cord back. You can hang on to the key."
+    ]
+  ],
+  "status": "Proposed Pier Nine story, ranks, cues, abilities, evidence and locations. Verify equipment in game.",
+  "canonicalId": "BW-06",
+  "division": "Covert Response",
+  "model": null,
+  "rosterReference": "BW-06 Security",
+  "portrait": "Portraits/BW-06.jpg",
+  "card": "Cards/BW-06.png",
+  "preview": "Interactive/BW-06.html"
+}

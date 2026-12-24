@@ -10,6 +10,7 @@
 #include "Actors/PWExplorationMarker.h"
 #include "Actors/PWPlaque.h"
 #include "Actors/PWStoryStage.h"
+#include "Game/PWFieldFiles.h"
 #include "Game/PWMastery.h"
 #include "Characters/PWAllyCharacter.h"
 #include "CanvasTypes.h"
@@ -237,7 +238,8 @@ void APWHUD::DrawHUD()
 	}
 	else if (Hero && GM && PS && Hero->IsJournalOpen())
 	{
-		if (Hero->GetJournalPage() == 2) { DrawCase(GM); }
+		if (Hero->GetJournalPage() == 3) { DrawFiles(PS); }
+		else if (Hero->GetJournalPage() == 2) { DrawCase(GM); }
 		else if (Hero->GetJournalPage() == 1) { DrawMastery(GM, PS); }
 		else { DrawJournal(GM, PS); }
 	}
@@ -2231,7 +2233,7 @@ void APWHUD::DrawCase(const APWGameMode* GM)
 		else { DrawText(Row.RightChop(1), Row.StartsWith(TEXT("-")) ? PR7Pearl : PR7Dim, X + (Row.StartsWith(TEXT("-")) ? 24.f : 36.f), RowY, SmallFont()); }
 		RowY += 19.f;
 	}
-	DrawKeyedCentered(TEXT("[L] Close"), X + W * 0.5f, Y + H - 24.f, PR7Dim, SmallFont());
+	DrawKeyedCentered(TEXT("[L] Next"), X + W * 0.5f, Y + H - 24.f, PR7Dim, SmallFont());
 }
 
 void APWHUD::DrawMastery(const APWGameMode* GM, const APWPlayerState* PS)
@@ -2308,34 +2310,94 @@ void APWHUD::DrawMastery(const APWGameMode* GM, const APWPlayerState* PS)
 void APWHUD::DrawReading(const APWGameMode* GM)
 {
 	const FPWReading& Card = GM->GetReading();
-	const float W = FMath::Min(640.f, Canvas->ClipX - 80.f);
-	// The text, broken into lines that fit.
-	TArray<FString> Lines, Words;
-	Card.Body.ParseIntoArray(Words, TEXT(" "));
-	FString Line;
-	for (const FString& Word : Words)
+	UPWFieldFileSubsystem* Files = UPWFieldFileSubsystem::Get(this);
+	const FPWFieldRecord* Record = Files ? Files->FindByCanonical(Card.Record) : nullptr;
+	// The portrait is muted until the file is complete. Without the picture the card is its words alone.
+	UTexture2D* Face = Record ? Files->GetPortrait(*Record, Card.Level >= 5) : nullptr;
+	if (UTexture2D* Whole = Record && Card.Level >= 5 ? Files->GetCard(*Record) : nullptr)
 	{
-		const FString Longer = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
-		float TW = 0.f, TH = 0.f;
-		GetTextSize(Longer, TW, TH, SmallFont());
-		if (TW > W - 48.f && !Line.IsEmpty()) { Lines.Add(Line); Line = Word; }
-		else { Line = Longer; }
+		// A finished file is the collector's card itself. How they stand to the hero now is said beneath it, since the card cannot know.
+		const float CardW = FMath::Min(Canvas->ClipX - 60.f, (Canvas->ClipY - 110.f) * Whole->GetSizeX() / FMath::Max(1, Whole->GetSizeY()));
+		const float CardH = CardW * Whole->GetSizeY() / FMath::Max(1, Whole->GetSizeX());
+		const float CardX = (Canvas->ClipX - CardW) * 0.5f, CardY = FMath::Max(20.f, (Canvas->ClipY - CardH) * 0.5f - 24.f);
+		// (Over the whole screen: a collector's card is looked at, not played through.)
+		DrawRect(PR7Screen(0.9f), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+		DrawTexture(Whole, CardX, CardY, CardW, CardH, 0.f, 0.f, 1.f, 1.f, FLinearColor::White);
+		// The card was painted with "hostile" in its corner; whether that is so today is the line beneath, so the corner is blanked.
+		DrawRect(PR7Hex(0x14161C, 1.f), CardX + CardW * 0.855f, CardY + CardH * 0.022f, CardW * 0.135f, CardH * 0.05f);
+		DrawTextCentered(Card.Under, Canvas->ClipX * 0.5f, CardY + CardH + 8.f, PR7Orange, 1.f, SmallFont());
+		DrawKeyedCentered(TEXT("[I] Close"), Canvas->ClipX * 0.5f, CardY + CardH + 28.f, PR7Dim, SmallFont());
+		GM->NoteReadingShown();
+		return;
 	}
-	if (!Line.IsEmpty()) { Lines.Add(Line); }
-	const float H = 104.f + Lines.Num() * 20.f;
-	const float X = (Canvas->ClipX - W) * 0.5f, Y = Canvas->ClipY * 0.5f - H * 0.5f - 30.f;
-	DrawScreen(X, Y, W, H, Card.Title);
-	// Hostile, ally and contact each have a mark and a word, not only a colour.
-	DrawText(Card.Under, PR7Orange, X + 24.f, Y + 44.f, SmallFont());
-	float RowY = Y + 70.f;
-	for (const FString& Each : Lines)
+	const float FaceW = Face ? 190.f : 0.f;
+	const float FaceH = Face ? FMath::Min(300.f, FaceW * Face->GetSizeY() / FMath::Max(1, Face->GetSizeX())) : 0.f;
+	const float W = FMath::Min(Face ? 820.f : 640.f, Canvas->ClipX - 80.f);
+	const float TextW = W - 48.f - (Face ? FaceW + 20.f : 0.f);
+	// The text, broken into lines that fit: each with its colour.
+	struct FRow { FString Text; FLinearColor Color; };
+	TArray<FRow> Lines;
+	auto Put = [this, &Lines, TextW](const FString& Text, const FLinearColor& Color, bool bGap)
 	{
-		DrawText(Each, PR7Hex(0xE8E8EA, 1.f), X + 24.f, RowY, SmallFont());
+		if (Text.IsEmpty()) { return; }
+		if (bGap && Lines.Num() > 0) { Lines.Add({ FString(), Color }); }
+		TArray<FString> Wrapped;
+		WrapText(Text, SmallFont(), TextW, Wrapped);
+		for (const FString& Each : Wrapped) { Lines.Add({ Each, Color }); }
+	};
+	const FLinearColor Pearl = PR7Hex(0xE8E8EA, 1.f);
+	for (const FString& Row : Card.Rows) { Put(Row, PR7Dim, false); }
+	Put(Card.Body, Pearl, true);
+	if (!Card.Intel.IsEmpty()) { Put(TEXT("COMBAT INTEL"), PR7Accent, true); Put(Card.Intel, Pearl, false); }
+	if (!Card.Sealed.IsEmpty()) { Put(TEXT("CLASSIFIED"), PR7Accent, true); Put(Card.Sealed, Pearl, false); }
+	Put(Card.Signed, PR7Orange, true);
+	if (Record && Card.Level < 5) { Put(FString::Printf(TEXT("Level %d of 5. The rest of this file is not on record yet."), Card.Level), PR7Dim, true); }
+	const float H = FMath::Max(104.f + Lines.Num() * 20.f, Face ? FaceH + 96.f : 0.f);
+	const float X = (Canvas->ClipX - W) * 0.5f, Y = FMath::Max(30.f, Canvas->ClipY * 0.5f - H * 0.5f - 30.f);
+	DrawScreen(X, Y, W, H, Card.Title);
+	if (Face)
+	{
+		DrawRect(PR7Screen(1.f), X + 22.f, Y + 44.f, FaceW + 4.f, FaceH + 4.f);
+		DrawTexture(Face, X + 24.f, Y + 46.f, FaceW, FaceH, 0.f, 0.f, 1.f, 1.f, FLinearColor::White);
+	}
+	const float TextX = X + 24.f + (Face ? FaceW + 20.f : 0.f);
+	// Hostile, ally and contact each have a mark and a word, not only a colour.
+	DrawText(Card.Under, PR7Orange, TextX, Y + 44.f, SmallFont());
+	float RowY = Y + 70.f;
+	for (const FRow& Each : Lines)
+	{
+		if (!Each.Text.IsEmpty()) { DrawText(Each.Text, Each.Color, TextX, RowY, SmallFont()); }
 		RowY += 20.f;
 	}
 	DrawKeyedCentered(Card.bFile ? TEXT("[I] Close") : TEXT("[E] Close"), X + W * 0.5f, Y + H - 24.f, PR7Dim, SmallFont());
 	// Only now has it really been shown: this is what Zone Mastery counts.
 	if (!Lines.IsEmpty() && !Card.Title.IsEmpty()) { GM->NoteReadingShown(); }
+}
+
+void APWHUD::DrawFiles(const APWPlayerState* PS)
+{
+	const UPWFieldFileSubsystem* Files = UPWFieldFileSubsystem::Get(this);
+	const TArray<FPWFieldRecord> None;
+	const TArray<FPWFieldRecord>& Records = Files ? Files->GetRecords() : None;
+	const float W = FMath::Min(860.f, Canvas->ClipX - 40.f);
+	const int32 PerColumn = FMath::Max(1, (Records.Num() + 1) / 2);
+	const float Step = FMath::Clamp((Canvas->ClipY - 190.f) / PerColumn, 13.f, 19.f);
+	const float H = 104.f + PerColumn * Step;
+	const float X = (Canvas->ClipX - W) * 0.5f, Y = FMath::Max(24.f, (Canvas->ClipY - H) * 0.5f - 20.f);
+	int32 Known = 0;
+	for (const FPWFieldRecord& Each : Records) { Known += UPWFieldFileSubsystem::LevelOf(PS->GetMastery().Receipts, Each) > 0 ? 1 : 0; }
+	DrawScreen(X, Y, W, H, FString::Printf(TEXT("Field Files  -  %d of %d identified"), Known, Records.Num()));
+	for (int32 i = 0; i < Records.Num(); ++i)
+	{
+		const FPWFieldRecord& Each = Records[i];
+		const int32 Level = UPWFieldFileSubsystem::LevelOf(PS->GetMastery().Receipts, Each);
+		const float RowX = X + 24.f + (i / PerColumn) * (W * 0.5f - 12.f), RowY = Y + 48.f + (i % PerColumn) * Step;
+		DrawText(Each.Label.ToString(), Level > 0 ? PR7Orange : PR7Dim, RowX, RowY, SmallFont());
+		// Somebody not yet met is a number and nothing more.
+		DrawText(Level > 0 ? FString::Printf(TEXT("%s  -  %s"), *Each.Name, *Each.Division) : FString(TEXT("Not yet identified")), Level > 0 ? PR7Pearl : PR7Dim, RowX + 62.f, RowY, SmallFont());
+		if (Level > 0) { DrawText(FString::Printf(TEXT("%d / 5"), Level), PR7Dim, RowX + W * 0.5f - 90.f, RowY, SmallFont()); }
+	}
+	DrawKeyedCentered(TEXT("[L] Close      Select someone and press [I] to open their file"), X + W * 0.5f, Y + H - 24.f, PR7Dim, SmallFont());
 }
 
 void APWHUD::DrawMap(const APWPlayerCharacter* Hero, const APWGameMode* GM, const APWPlayerState* PS)

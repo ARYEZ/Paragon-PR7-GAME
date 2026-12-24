@@ -1,0 +1,74 @@
+{
+  "id": "FN-20",
+  "name": "Wildfire",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Lieutenant",
+      1
+    ],
+    [
+      "Division",
+      "Tier 3 • Ascendant",
+      1
+    ],
+    [
+      "Equipment",
+      "Dual axes",
+      1
+    ],
+    [
+      "Signature power",
+      "Cinder Trail • Fire",
+      2
+    ],
+    [
+      "Post",
+      "The Old Works",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Wildfire or open the public archive copy.",
+      "Wildfire makes deliveries to the welders after the noon whistle. His sleeves smell of burnt sugar."
+    ],
+    [
+      "Observed",
+      "Witness Cinder Trail or view the archived drill.",
+      "His axes leave two burning tracks. Wait for them to cross, then move through the gap behind him."
+    ],
+    [
+      "Investigated",
+      "Open the foundry alarm log.",
+      "When the old whistle stuck open, Wildfire burned through the steam line to silence it. Across town, a retired crew had already pulled on work boots and started walking toward a shift that ended decades ago."
+    ],
+    [
+      "Classified",
+      "Read the sign-up sheet in the tool cage.",
+      "He reopened the break room on Sundays. The crew brings stories and he burns the first tray of cookies every week."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "You should hear them argue over who built that whistle."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence. Ascendant rank and move name provisional.",
+  "canonicalId": "FN-20",
+  "division": "Ascendant",
+  "model": "Wildfire_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-20.jpg",
+  "card": "Cards/FN-20.png",
+  "preview": "Interactive/FN-20.html"
+}

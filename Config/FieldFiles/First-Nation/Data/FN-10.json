@@ -1,0 +1,74 @@
+{
+  "id": "FN-10",
+  "name": "Twinblade",
+  "faction": "FIRST NATION",
+  "zone": "Mercy’s Reach",
+  "exampleRelationship": "Hostile",
+  "requiredForMastery": false,
+  "fields": [
+    [
+      "Combat rank",
+      "Lieutenant",
+      1
+    ],
+    [
+      "Division",
+      "Tier 1 • Hunters",
+      1
+    ],
+    [
+      "Equipment",
+      "Dual axes",
+      1
+    ],
+    [
+      "Signature power",
+      "Crosscut • Rapid melee",
+      2
+    ],
+    [
+      "Post",
+      "Ironwood",
+      3
+    ],
+    [
+      "Civilian identity",
+      "Withheld",
+      4
+    ]
+  ],
+  "tiers": [
+    [
+      "Identified",
+      "Inspect Twinblade or open the public archive copy.",
+      "Twinblade teaches pruning at the nursery. The students know her by the red handles on her shears."
+    ],
+    [
+      "Observed",
+      "Witness Crosscut or view the archived drill.",
+      "She leads with a shallow cut and crosses both axes on the return. Dodge toward her open side after the first swing."
+    ],
+    [
+      "Investigated",
+      "Read the nursery salvage list.",
+      "Under orders to clear a firing lane, Twinblade cut down the last row of an orchard her father planted. By sunrise every branch tip was wrapped in wet newspaper on a refrigerated truck."
+    ],
+    [
+      "Classified",
+      "Find the grafting tags behind the potting shed.",
+      "Forty families took a cutting. This spring she got forty invitations to come see the blossoms."
+    ],
+    [
+      "Complete",
+      "Gather all four records to reveal the collector portrait and signed entry.",
+      "If you’re going to bring me apples, bring a pie tin too."
+    ]
+  ],
+  "status": "Proposed story, encounter, cues, posts and evidence.",
+  "canonicalId": "FN-10",
+  "division": "Hunters",
+  "model": "Twinblade_V1_IMPORT.glb",
+  "portrait": "Portraits/FN-10.jpg",
+  "card": "Cards/FN-10.png",
+  "preview": "Interactive/FN-10.html"
+}
