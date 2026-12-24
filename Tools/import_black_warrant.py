@@ -201,9 +201,10 @@ def weapon(name, parent):
             say('%s: lighter version %d: %s' % (name, i, e), True)
     eal.save_loaded_asset(mesh, False)
     half = mesh.get_bounds().box_extent
-    shield = name.endswith('_shield')      # (a shield faces x and stands up; a drone is widest across its rotors; everything else points along x)
-    size = 2 * (half.z if shield else half.x)
-    right_way = half.z > half.y > half.x if shield else half.y > half.x if name == 'drone' else half.x > half.y
+    shield = name.endswith('_shield')
+    stands = shield or name.endswith('_tablet')     # (these face x and stand up; a drone is widest across its rotors; everything else points along x)
+    size = 2 * (half.z if stands else half.x)
+    right_way = half.z > half.y > half.x if stands else half.y > half.x if name == 'drone' else half.x > half.y
     say('%s: %.0f x %.0f x %.0f cm, %d versions, %d slots' % (name, half.x * 2, half.y * 2, half.z * 2, levels.get_lod_count(mesh), len(slots)),
         not (10 < size < 250 and right_way and (glassy == [False, True] if shield else glassy == [False])))
     return parent
