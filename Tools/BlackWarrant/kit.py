@@ -207,8 +207,9 @@ def finish():
         w = o.modifiers.new('light', 'WEIGHTED_NORMAL')
         w.keep_sharp, w.weight = True, 80
         o.data.set_sharp_from_angle(angle=math.radians(50))
-        g = o.vertex_groups.new(name=o['bone'])
-        g.add(range(len(o.data.vertices)), 1.0, 'REPLACE')
+        if not o.vertex_groups:     # (a string has its own: its ends stay while its middle is drawn)
+            g = o.vertex_groups.new(name=o['bone'])
+            g.add(range(len(o.data.vertices)), 1.0, 'REPLACE')
         o.data.materials.clear()
         o.data.materials.append(bpy.data.materials.get(o['paint']) or bpy.data.materials.new(o['paint']))
         bpy.ops.object.modifier_apply(modifier='light')
@@ -264,6 +265,7 @@ PAINTS = {
     'Flat': ((.15, .145, .155), (.17, .165, .175), .30, 1.0, .3, (.0004, 90)),        # and the flat of the blade behind it
     'Brass': ((.33, .185, .055), (.85, .62, .28), .30, 1.0, .8, (.0006, 60)),         # cartridges
     'Straw': ((.40, .27, .135), (.88, .74, .50), .32, 1.0, .9, (.0006, 60)),         # paler brass: the great rounds of a minigun
+    'Tan': ((.34, .245, .20), (.66, .55, .49), .42, .3, .9, (.0008, 60)),            # the pale tan runners beside a crossbow's bolt
     'Bore': ((.004, .004, .004), (.01, .01, .01), .8, .3, .0, (.0, 10)),
     'Lamp': ((.10, .004, .04), (.10, .004, .04), .25, .0, .0, (.0, 10)),              # a hot pink light bar
     'Arc': ((.05, .001, .04), (.05, .001, .04), .30, .0, .0, (.0, 10)),                 # lightning
