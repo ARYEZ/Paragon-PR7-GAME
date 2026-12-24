@@ -149,7 +149,7 @@ for i, share in enumerate(getattr(mod, 'LIGHTER', (.45, .20, .08)), 1):
     o.data = gun.data.copy()
     s.collection.objects.link(o)
     m = o.modifiers.new('fewer', 'DECIMATE')
-    if i > 1 and hasattr(mod, 'coarser'):       # (round things lose every other side, evenly; only what is left is thinned)
+    if i >= getattr(mod, 'FROM', 2) and hasattr(mod, 'coarser'):       # (round things lose every other side, evenly; only what is left is thinned)
         bm = bmesh.new()
         bm.from_mesh(o.data)
         for v in bm.verts:
