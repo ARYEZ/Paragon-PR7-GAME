@@ -1,6 +1,7 @@
-# 15 PHANTOM BLADE: her curved sword, dark along its back and white hot at its edge. The numbers below are dots of the
-# owner's concept sheet turned nearly level (14 to one of the sheet's own); 43.3 of them make a centimetre, taking her to
-# stand 178 cm in her boots. Her hand hides the middle of the handle: that and the thickness of it all are our own.
+# 15 PHANTOM BLADE: her sword, dark along its back and white hot at its edge. The numbers below are dots of the owner's
+# concept sheet turned nearly level (14 to one of the sheet's own); 43.3 of them make a centimetre, taking her to stand
+# 178 cm in her boots. Her hand hides the middle of the handle: that and the thickness of it all are our own. The sheet
+# shows a curved blade; the owner asked for a straight one instead, as long as that and lit in the same way.
 import math
 
 import bmesh
@@ -10,7 +11,7 @@ from kit import add, curve, lathe, loft
 
 DOT = 43.3
 HAND = (610, 447)
-TILT = math.radians(26)         # (the handle lies along the hand, and the blade sweeps up from it)
+TILT = math.radians(26)         # (the handle lies along the hand, and the blade runs straight on from it)
 LIGHTER = (.76, .69, .64)       # (all of it from the rest: the blade stays whole, or the light in it would ripple)
 SPARE = ('Root',)
 FROM = 1
@@ -24,8 +25,7 @@ def at(px, py):
 
 
 MIDDLE = curve(((352, 290), (470, 362), (610, 447), (750, 531), (850, 594), (930, 643), (1010, 688), (1090, 728), (1180, 772)), 260)
-BACK = curve(((1085, 646), (1200, 690), (1500, 789), (2000, 922), (2500, 1056), (2900, 1133), (3150, 1163), (3300, 1180), (3383, 1194)), 300)
-FRONT = curve(((1085, 818), (1200, 866), (1500, 942), (2000, 1080), (2500, 1200), (2800, 1234), (3050, 1244), (3230, 1228), (3383, 1196)), 300)
+LONG, POINT = 54.0, 7.5        # the blade in centimetres, and how much of that is its point
 
 
 def on(line, px):
@@ -91,9 +91,19 @@ def heat(u, px):
 WARMTH = ((0, .06), (.12, .15), (.27, .24), (.38, .36), (.50, .53), (.61, .67), (.72, .84), (.83, .98), (.93, 1), (1, .94))
 
 
+def outline(t):
+    """The back and the edge of the blade, t centimetres from its root: how far above and below the middle line."""
+    top, low = 1.74 - .10 * t / LONG, 1.84 - .22 * t / LONG
+    k = max(0, (t - LONG + POINT) / POINT)
+    return top, -low + (top + low) * k ** 2.1
+
+
 def blade():
     across = (0, .08, .16, .24, .32, .39, .42, .45, .48, .51, .57, .63, .69, .75, .81, .87, .94, 1)
-    along = [1085 + (3376 - 1085) * k / 40 for k in range(41)]
+    along = [(LONG - POINT) * k / 26 for k in range(26)] + [LONG - POINT + POINT * k / 14 for k in range(14)] + [LONG - .06]
+    (x, _, z), (xn, _, zn) = place(1090, 0, 0), place(1130, 0, 0)
+    long = math.hypot(xn - x, zn - z)
+    c, s0 = (xn - x) / long, (zn - z) / long
     bm = bmesh.new()
     layer = bm.verts.layers.float.new('heat')
 
@@ -102,15 +112,14 @@ def blade():
     sheets = []
     for s in (1, -1):
         rows = []
-        for px in along:
-            (x0, z0), (x1, z1) = at(px + 16, on(BACK, px)), at(px - 16, on(FRONT, px))
-            if px > 3300:
-                (x0, z0), (x1, z1) = at(px, on(BACK, px)), at(px, on(FRONT, px))
-            thin = min(1, (3383 - px) / 340 + .06)
+        for t in along:
+            top, low = outline(t)
+            thin = min(1, (LONG - t) / 7.5 + .06)
             row = []
             for u in across:
-                v = bm.verts.new((x0 + (x1 - x0) * u, s * half(u) * thin, z0 + (z1 - z0) * u))
-                v[layer] = heat(u, px)
+                up = top + (low - top) * u
+                v = bm.verts.new((x + c * t - s0 * up, s * half(u) * thin, z + s0 * t + c * up))
+                v[layer] = heat(u, 1085 + 2298 * t / LONG)
                 row.append(v)
             rows.append(row)
         sheets.append(rows)
@@ -174,15 +183,18 @@ def build():
         lathe([(0, .30), (.12, .26), (.12, .14), (.06, .11), (.06, 0)], place(998, s * 1.36, .85), (0, s, 0), 'Slotted', 18, name='pin')
 
 
-def where(px, line):
-    x, z = at(px, on(line, px))
-    return x, 0, z
+def where(t, down):
+    (x, _, z), (xn, _, zn) = place(1090, 0, 0), place(1130, 0, 0)
+    long = math.hypot(xn - x, zn - z)
+    c, s = (xn - x) / long, (zn - z) / long
+    up = outline(t)[down]
+    return x + c * t - s * up, 0, z + s * t + c * up
 
 
 # Where things are, for the game: the two ends of the hot edge, for a trail when it swings.
 BONES = {
-    'BladeStart': where(1180, FRONT),
-    'BladeEnd': where(3380, FRONT),
+    'BladeStart': where(2.2, 1),
+    'BladeEnd': where(LONG, 1),
 }
 
 

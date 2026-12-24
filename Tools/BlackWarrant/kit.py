@@ -254,7 +254,7 @@ PAINTS = {
     'Hot': ((.14, .08, .12), (.14, .08, .12), .25, .0, .0, (.0, 10)),                 # and nearly white where it is hottest
     'Seared': ((.172, .137, .160), (.46, .40, .45), .50, .75, .9, (.0012, 50)),      # a heavy blade, white hot at its edge: see EDGES
     'Veteran': ((.190, .160, .180), (.62, .54, .60), .48, .75, 1.0, (.0012, 50)),    # the plates over it, pale and much used
-    'Kindled': ((.017, .011, .016), (.10, .07, .10), .34, .45, .3, (.0004, 80)),       # a blade lit from its edge up: see HEAT
+    'Kindled': ((.017, .011, .016), (.10, .07, .10), .50, .35, .3, (.0004, 80)),       # a blade lit from its edge up: see HEAT
     'Matte': ((.043, .041, .044), (.24, .23, .24), .50, .45, .8, (.0012, 55)),       # a flat dark finish that shows no shine
     'Lacquer': ((.020, .018, .020), (.15, .14, .15), .26, .1, .7, (.0006, 60)),      # a black sheath
     'Cord': ((.42, .018, .13), (.62, .10, .26), .62, .0, .4, (.004, 30)),             # pink binding; it does not shine
