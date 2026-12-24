@@ -243,6 +243,10 @@ PAINTS = {
     'Amber': ((.58, .43, .15), (.30, .24, .12), .42, .0, .5, (.0006, 50)),           # a yellow label
     'Hazard': ((.50, .285, .022), (.13, .115, .09), .50, .0, 1.0, (.0008, 50)),      # yellow warning paint, chipped at its edges
     'Rim': ((.42, .018, .13), (.42, .018, .13), .35, .0, .0, (.0, 10)),               # a pink ring that only just shines
+    'Blush': ((.12, .02, .06), (.12, .02, .06), .25, .0, .0, (.0, 10)),               # a lit sword from its back to its edge: pink,
+    'Glare': ((.13, .05, .09), (.13, .05, .09), .25, .0, .0, (.0, 10)),
+    'Bright': ((.40, .37, .41), (.42, .39, .43), .30, .5, .1, (.0003, 90)),           # (the steel beside it, lit by it)
+    'Hot': ((.14, .08, .12), (.14, .08, .12), .25, .0, .0, (.0, 10)),                 # and nearly white where it is hottest
     'Matte': ((.043, .041, .044), (.24, .23, .24), .50, .45, .8, (.0012, 55)),       # a flat dark finish that shows no shine
     'Lacquer': ((.020, .018, .020), (.15, .14, .15), .26, .1, .7, (.0006, 60)),      # a black sheath
     'Cord': ((.42, .018, .13), (.62, .10, .26), .62, .0, .4, (.004, 30)),             # pink binding; it does not shine
@@ -259,8 +263,8 @@ PAINTS = {
 }
 
 
-CLOUDS = {'Gleam': 0, 'White': .07, 'Teal': .12, 'Amber': .12, 'Frame': .13, 'Lamp': 0, 'Arc': 0, 'Clear': .1, 'Keen': .06, 'Flat': .12, 'Lacquer': .1, 'Cord': .2, 'Core': 0, 'Edge': 0, 'Matte': .16, 'Steel': .14, 'Plate': .24, 'Slotted': .24, 'Brass': .2, 'Stock': .16, 'Mag': .22, 'Gun': .30, 'Mark': .1, 'Pink': 0}      # how patchy a paint is, when not .45
-GLOW = {'Rim': (.030, .001, .0095), 'Teal': (.0016, .021, .019), 'Gleam': (.022, .085, .080), 'Lamp': (.165, .0055, .058), 'Arc': (.170, .008, .130), 'Pink': (1.0, .035, .52), 'Core': (.100, .0016, .088), 'Edge': (.150, .040, .145)}      # the paints that shine, and in what colour
+CLOUDS = {'Gleam': 0, 'White': .07, 'Teal': .12, 'Amber': .12, 'Frame': .13, 'Lamp': 0, 'Arc': 0, 'Clear': .1, 'Keen': .06, 'Flat': .12, 'Lacquer': .1, 'Cord': .2, 'Core': 0, 'Edge': 0, 'Blush': 0, 'Glare': 0, 'Hot': 0, 'Bright': .05, 'Matte': .16, 'Steel': .14, 'Plate': .24, 'Slotted': .24, 'Brass': .2, 'Stock': .16, 'Mag': .22, 'Gun': .30, 'Mark': .1, 'Pink': 0}      # how patchy a paint is, when not .45
+GLOW = {'Blush': (.150, .032, .080), 'Glare': (.160, .058, .107), 'Hot': (.170, .085, .135), 'Bright': (.034, .026, .034), 'Rim': (.030, .001, .0095), 'Teal': (.0016, .021, .019), 'Gleam': (.022, .085, .080), 'Lamp': (.165, .0055, .058), 'Arc': (.170, .008, .130), 'Pink': (1.0, .035, .52), 'Core': (.100, .0016, .088), 'Edge': (.150, .040, .145)}      # the paints that shine, and in what colour
 
 SCRATCHES = []      # lines in a clear pane: from (y, z), to (y, z), half width, how white
 
