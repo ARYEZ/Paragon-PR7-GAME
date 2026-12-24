@@ -252,6 +252,8 @@ PAINTS = {
     'Ember': ((.10, .003, .07), (.10, .003, .07), .30, .0, .0, (.0, 10)),             # dim magenta
     'Blaze': ((.14, .06, .14), (.14, .06, .14), .25, .0, .0, (.0, 10)),               # nearly white, in magenta
     'Hot': ((.14, .08, .12), (.14, .08, .12), .25, .0, .0, (.0, 10)),                 # and nearly white where it is hottest
+    'Seared': ((.172, .137, .160), (.46, .40, .45), .50, .75, .9, (.0012, 50)),      # a heavy blade, white hot at its edge: see EDGES
+    'Veteran': ((.190, .160, .180), (.62, .54, .60), .48, .75, 1.0, (.0012, 50)),    # the plates over it, pale and much used
     'Matte': ((.043, .041, .044), (.24, .23, .24), .50, .45, .8, (.0012, 55)),       # a flat dark finish that shows no shine
     'Lacquer': ((.020, .018, .020), (.15, .14, .15), .26, .1, .7, (.0006, 60)),      # a black sheath
     'Cord': ((.42, .018, .13), (.62, .10, .26), .62, .0, .4, (.004, 30)),             # pink binding; it does not shine
@@ -268,9 +270,10 @@ PAINTS = {
 }
 
 
-CLOUDS = {'Slate': .12, 'Dull': .1, 'Pale': .12, 'Gleam': 0, 'White': .07, 'Teal': .12, 'Amber': .12, 'Frame': .13, 'Lamp': 0, 'Arc': 0, 'Clear': .1, 'Keen': .06, 'Flat': .12, 'Lacquer': .1, 'Cord': .2, 'Core': 0, 'Edge': 0, 'Blush': 0, 'Glare': 0, 'Hot': 0, 'Blaze': 0, 'Ember': 0, 'Bright': .05, 'Matte': .16, 'Steel': .14, 'Plate': .24, 'Slotted': .24, 'Brass': .2, 'Stock': .16, 'Mag': .22, 'Gun': .30, 'Mark': .1, 'Pink': 0}      # how patchy a paint is, when not .45
-GLOW = {'Blush': (.150, .032, .080), 'Glare': (.160, .058, .107), 'Hot': (.170, .085, .135), 'Ember': (.040, .002, .026), 'Blaze': (.180, .062, .175), 'Bright': (.034, .026, .034), 'Rim': (.030, .001, .0095), 'Teal': (.0016, .021, .019), 'Gleam': (.022, .085, .080), 'Lamp': (.165, .0055, .058), 'Arc': (.170, .008, .130), 'Pink': (1.0, .035, .52), 'Core': (.100, .0016, .088), 'Edge': (.150, .040, .145)}      # the paints that shine, and in what colour
+CLOUDS = {'Seared': .22, 'Veteran': .16, 'Slate': .12, 'Dull': .1, 'Pale': .12, 'Gleam': 0, 'White': .07, 'Teal': .12, 'Amber': .12, 'Frame': .13, 'Lamp': 0, 'Arc': 0, 'Clear': .1, 'Keen': .06, 'Flat': .12, 'Lacquer': .1, 'Cord': .2, 'Core': 0, 'Edge': 0, 'Blush': 0, 'Glare': 0, 'Hot': 0, 'Blaze': 0, 'Ember': 0, 'Bright': .05, 'Matte': .16, 'Steel': .14, 'Plate': .24, 'Slotted': .24, 'Brass': .2, 'Stock': .16, 'Mag': .22, 'Gun': .30, 'Mark': .1, 'Pink': 0}      # how patchy a paint is, when not .45
+GLOW = {'Seared': (0, 0, 0), 'Blush': (.150, .032, .080), 'Glare': (.160, .058, .107), 'Hot': (.170, .085, .135), 'Ember': (.040, .002, .026), 'Blaze': (.180, .062, .175), 'Bright': (.034, .026, .034), 'Rim': (.030, .001, .0095), 'Teal': (.0016, .021, .019), 'Gleam': (.022, .085, .080), 'Lamp': (.165, .0055, .058), 'Arc': (.170, .008, .130), 'Pink': (1.0, .035, .52), 'Core': (.100, .0016, .088), 'Edge': (.150, .040, .145)}      # the paints that shine, and in what colour
 
+EDGES = []          # the hot edges of a seared blade: from (x, z), to (x, z), with the steel on their left
 SCRATCHES = []      # lines in a clear pane: from (y, z), to (y, z), half width, how white
 
 
@@ -367,6 +370,27 @@ def paint(name):
         colour = mix(wear, base, worn)
         r = maths('ADD', maths('ADD', rough, maths('MULTIPLY', cloud, .08)), maths('MULTIPLY', wear, .4))
         me = maths('ADD', maths('ADD', .12, maths('MULTIPLY', cloud, .12)), maths('MULTIPLY', wear, .88))
+    shine = None
+    if name == 'Seared':    # (the heat creeps from the edge into the steel like flame: white, then pink, then flecks)
+        co = N('ShaderNodeSeparateXYZ')
+        K(N('ShaderNodeTexCoord').outputs['Object'], co.inputs[0])
+        far = None
+        for (x0, z0), (x1, z1) in EDGES:
+            long = math.hypot(x1 - x0, z1 - z0)
+            nx, nz = -(z1 - z0) / long, (x1 - x0) / long
+            d = maths('ADD', maths('MULTIPLY', maths('SUBTRACT', co.outputs[0], x0, False), nx, False), maths('MULTIPLY', maths('SUBTRACT', co.outputs[2], z0, False), nz, False), False)
+            far = d if far is None else maths('MINIMUM', far, d, False)
+        flame = maths('MULTIPLY', maths('SUBTRACT', noise(.34, 9), .5, False), 8.0, False)
+        near = maths('ADD', far, flame, False)
+        glow = maths('MULTIPLY', step(near, 5.2, -.8), step(far, 7.0, 1.0))
+        flecks = maths('MULTIPLY', maths('MULTIPLY', step(noise(1.1, 9), .52, .72), step(far, 8.5, 1.0)), .34)
+        glow = maths('MAXIMUM', glow, flecks)
+        white = step(maths('ADD', far, maths('MULTIPLY', flame, .16, False), False), .85, .05)
+        shine = mix(white, mix(maths('POWER', glow, 1.9), (0, 0, 0), (.120, .009, .078)), (.190, .100, .180))
+        wisps = maths('MULTIPLY', maths('MULTIPLY', step(noise(.7, 14), .50, .74), step(far, 11.0, 3.0)), .62)
+        colour = mix(wisps, colour, (.36, .25, .33))
+        colour = mix(glow, colour, (.13, .035, .10))
+        me = maths('MULTIPLY', me, maths('SUBTRACT', 1.0, glow))
     p = N('ShaderNodeBsdfPrincipled')
     out = N('ShaderNodeOutputMaterial')
     K(p.outputs[0], out.inputs[0])
@@ -387,7 +411,7 @@ def paint(name):
     m['out'] = out.name
     lit = N('ShaderNodeRGB')
     lit.outputs[0].default_value = (*GLOW.get(name, (0, 0, 0)), 1)
-    data = {'Glow': lit.outputs[0], 'Color': colour, 'Rough': r, 'Metal': me, 'AO': N('ShaderNodeAmbientOcclusion').outputs['AO']}
+    data = {'Glow': shine or lit.outputs[0], 'Color': colour, 'Rough': r, 'Metal': me, 'AO': N('ShaderNodeAmbientOcclusion').outputs['AO']}
     data['AO'].node.inputs['Distance'].default_value = 2.5
     data['AO'].node.samples = 16
     for k, socket in data.items():

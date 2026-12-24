@@ -94,7 +94,8 @@ if PICTURES:
     color = np.clip(bake('Color', samples=6), 0, 1)
     picture('Color', np.where(color <= .0031308, color * 12.92, 1.055 * color ** (1 / 2.4) - .055))
     if any(o in kit.GLOW for o in USED):     # (only a weapon that shines has this one; it needs no detail)
-        g = np.clip(bake('Glow', samples=1), 0, 1).reshape(SIZE // 4, 4, SIZE // 4, 4, 3).mean((1, 3))
+        k = getattr(mod, 'FINE', 4)
+        g = np.clip(bake('Glow', samples=1), 0, 1).reshape(SIZE // k, k, SIZE // k, k, 3).mean((1, 3))
         picture('Glow', np.where(g <= .0031308, g * 12.92, 1.055 * g ** (1 / 2.4) - .055))
     orm = [bake(k, samples=n)[:, :, 0] for k, n in (('AO', 16), ('Rough', 6), ('Metal', 6))]
     picture('ORM', np.dstack(orm))
