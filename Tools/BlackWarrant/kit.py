@@ -130,12 +130,12 @@ def cut(obj, *tools):
     return obj
 
 
-def screw(at, along, r, paint='Black', slot=True):
+def screw(at, along, r, paint='Black', slot=True, bone='Root'):
     """A pin or bolt head, lying just proud of a surface, with a socket in it."""
     if slot:
-        lathe([(-.12, r), (.045, r), (.075, r * .86), (.075, r * .5), (-.02, r * .42), (-.02, 0)], at, along, paint, 16, name='screw')
+        lathe([(-.12, r), (.045, r), (.075, r * .86), (.075, r * .5), (-.02, r * .42), (-.02, 0)], at, along, paint, 16, name='screw', bone=bone)
     else:
-        lathe([(-.12, r), (.03, r), (.06, r * .8), (.06, 0)], at, along, paint, 16, name='pin')
+        lathe([(-.12, r), (.03, r), (.06, r * .8), (.06, 0)], at, along, paint, 16, name='pin', bone=bone)
 
 
 def eight(wide, low, high, corner, mid=0.0):
@@ -237,6 +237,8 @@ PAINTS = {
     'Plate': ((.120, .115, .120), (.60, .59, .60), .44, .85, 1.0, (.0010, 60)),       # a paler worn plate
     'Slotted': ((.102, .098, .103), (.46, .45, .46), .43, .85, 1.0, (.0011, 55)),     # and one between it and the body
     'Frame': ((.090, .086, .092), (.44, .43, .44), .45, .8, 1.0, (.0011, 55)),       # a long gun's plain grey body, evenly worn
+    'Dull': ((.016, .015, .017), (.17, .16, .17), .66, .1, .7, (.0012, 50)),         # black that gives nothing back
+    'Pale': ((.175, .165, .175), (.56, .54, .56), .47, .75, 1.0, (.0011, 55)),       # an officer's pistol: bright worn steel
     'White': ((.47, .46, .475), (.17, .165, .17), .47, .0, .75, (.0010, 55)),       # white paint, rubbed grey at its edges
     'Teal': ((.012, .165, .150), (.03, .30, .27), .10, .0, .0, (.0, 10)),             # medicine in glass: see GLOW
     'Gleam': ((.20, .60, .57), (.20, .60, .57), .10, .0, .0, (.0, 10)),              # and the light standing in it
@@ -246,6 +248,8 @@ PAINTS = {
     'Blush': ((.12, .02, .06), (.12, .02, .06), .25, .0, .0, (.0, 10)),               # a lit sword from its back to its edge: pink,
     'Glare': ((.13, .05, .09), (.13, .05, .09), .25, .0, .0, (.0, 10)),
     'Bright': ((.40, .37, .41), (.42, .39, .43), .30, .5, .1, (.0003, 90)),           # (the steel beside it, lit by it)
+    'Ember': ((.10, .003, .07), (.10, .003, .07), .30, .0, .0, (.0, 10)),             # dim magenta
+    'Blaze': ((.14, .06, .14), (.14, .06, .14), .25, .0, .0, (.0, 10)),               # nearly white, in magenta
     'Hot': ((.14, .08, .12), (.14, .08, .12), .25, .0, .0, (.0, 10)),                 # and nearly white where it is hottest
     'Matte': ((.043, .041, .044), (.24, .23, .24), .50, .45, .8, (.0012, 55)),       # a flat dark finish that shows no shine
     'Lacquer': ((.020, .018, .020), (.15, .14, .15), .26, .1, .7, (.0006, 60)),      # a black sheath
@@ -263,8 +267,8 @@ PAINTS = {
 }
 
 
-CLOUDS = {'Gleam': 0, 'White': .07, 'Teal': .12, 'Amber': .12, 'Frame': .13, 'Lamp': 0, 'Arc': 0, 'Clear': .1, 'Keen': .06, 'Flat': .12, 'Lacquer': .1, 'Cord': .2, 'Core': 0, 'Edge': 0, 'Blush': 0, 'Glare': 0, 'Hot': 0, 'Bright': .05, 'Matte': .16, 'Steel': .14, 'Plate': .24, 'Slotted': .24, 'Brass': .2, 'Stock': .16, 'Mag': .22, 'Gun': .30, 'Mark': .1, 'Pink': 0}      # how patchy a paint is, when not .45
-GLOW = {'Blush': (.150, .032, .080), 'Glare': (.160, .058, .107), 'Hot': (.170, .085, .135), 'Bright': (.034, .026, .034), 'Rim': (.030, .001, .0095), 'Teal': (.0016, .021, .019), 'Gleam': (.022, .085, .080), 'Lamp': (.165, .0055, .058), 'Arc': (.170, .008, .130), 'Pink': (1.0, .035, .52), 'Core': (.100, .0016, .088), 'Edge': (.150, .040, .145)}      # the paints that shine, and in what colour
+CLOUDS = {'Dull': .1, 'Pale': .12, 'Gleam': 0, 'White': .07, 'Teal': .12, 'Amber': .12, 'Frame': .13, 'Lamp': 0, 'Arc': 0, 'Clear': .1, 'Keen': .06, 'Flat': .12, 'Lacquer': .1, 'Cord': .2, 'Core': 0, 'Edge': 0, 'Blush': 0, 'Glare': 0, 'Hot': 0, 'Blaze': 0, 'Ember': 0, 'Bright': .05, 'Matte': .16, 'Steel': .14, 'Plate': .24, 'Slotted': .24, 'Brass': .2, 'Stock': .16, 'Mag': .22, 'Gun': .30, 'Mark': .1, 'Pink': 0}      # how patchy a paint is, when not .45
+GLOW = {'Blush': (.150, .032, .080), 'Glare': (.160, .058, .107), 'Hot': (.170, .085, .135), 'Ember': (.040, .002, .026), 'Blaze': (.180, .062, .175), 'Bright': (.034, .026, .034), 'Rim': (.030, .001, .0095), 'Teal': (.0016, .021, .019), 'Gleam': (.022, .085, .080), 'Lamp': (.165, .0055, .058), 'Arc': (.170, .008, .130), 'Pink': (1.0, .035, .52), 'Core': (.100, .0016, .088), 'Edge': (.150, .040, .145)}      # the paints that shine, and in what colour
 
 SCRATCHES = []      # lines in a clear pane: from (y, z), to (y, z), half width, how white
 
