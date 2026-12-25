@@ -272,6 +272,8 @@ PAINTS = {
     'Flat': ((.15, .145, .155), (.17, .165, .175), .30, 1.0, .3, (.0004, 90)),        # and the flat of the blade behind it
     'Brass': ((.33, .185, .055), (.85, .62, .28), .30, 1.0, .8, (.0006, 60)),         # cartridges
     'Straw': ((.40, .27, .135), (.88, .74, .50), .32, 1.0, .9, (.0006, 60)),         # paler brass: the great rounds of a minigun
+    'Gold': ((.62, .41, .185), (.98, .84, .60), .24, 1.0, .9, (.0006, 60)),          # a polished gold pistol, paler where it is rubbed
+    'Umber': ((.095, .055, .024), (.70, .48, .20), .36, 1.0, .9, (.0007, 60)),       # and its darker, browner parts
     'Tan': ((.34, .245, .20), (.66, .55, .49), .42, .3, .9, (.0008, 60)),            # the pale tan runners beside a crossbow's bolt
     'Bore': ((.004, .004, .004), (.01, .01, .01), .8, .3, .0, (.0, 10)),
     'Lamp': ((.10, .004, .04), (.10, .004, .04), .25, .0, .0, (.0, 10)),              # a hot pink light bar
@@ -281,7 +283,7 @@ PAINTS = {
 }
 
 
-CLOUDS = {'Kindled': .15, 'Seared': .22, 'Veteran': .16, 'Slate': .12, 'Dull': .1, 'Pale': .12, 'Gleam': 0, 'White': .07, 'Teal': .12, 'Amber': .12, 'Frame': .13, 'Lamp': 0, 'Arc': 0, 'Clear': .1, 'Keen': .06, 'Flat': .12, 'Lacquer': .1, 'Cord': .2, 'Core': 0, 'Edge': 0, 'Blush': 0, 'Glare': 0, 'Hot': 0, 'Blaze': 0, 'Ember': 0, 'Bright': .05, 'Matte': .16, 'Steel': .14, 'Plate': .24, 'Slotted': .24, 'Brass': .2, 'Stock': .16, 'Mag': .22, 'Gun': .30, 'Mark': .1, 'Pink': 0}      # how patchy a paint is, when not .45
+CLOUDS = {'Gold': .14, 'Umber': .25, 'Kindled': .15, 'Seared': .22, 'Veteran': .16, 'Slate': .12, 'Dull': .1, 'Pale': .12, 'Gleam': 0, 'White': .07, 'Teal': .12, 'Amber': .12, 'Frame': .13, 'Lamp': 0, 'Arc': 0, 'Clear': .1, 'Keen': .06, 'Flat': .12, 'Lacquer': .1, 'Cord': .2, 'Core': 0, 'Edge': 0, 'Blush': 0, 'Glare': 0, 'Hot': 0, 'Blaze': 0, 'Ember': 0, 'Bright': .05, 'Matte': .16, 'Steel': .14, 'Plate': .24, 'Slotted': .24, 'Brass': .2, 'Stock': .16, 'Mag': .22, 'Gun': .30, 'Mark': .1, 'Pink': 0}      # how patchy a paint is, when not .45
 GLOW = {'Kindled': (0, 0, 0), 'Seared': (0, 0, 0), 'Blush': (.150, .032, .080), 'Glare': (.160, .058, .107), 'Hot': (.170, .085, .135), 'Ember': (.040, .002, .026), 'Blaze': (.180, .062, .175), 'Bright': (.034, .026, .034), 'Rim': (.030, .001, .0095), 'Teal': (.0016, .021, .019), 'Gleam': (.022, .085, .080), 'Lamp': (.165, .0055, .058), 'Arc': (.170, .008, .130), 'Pink': (1.0, .035, .52), 'Core': (.100, .0016, .088), 'Edge': (.150, .040, .145)}      # the paints that shine, and in what colour
 
 # what a kindled blade shines with, by how hot it is there (its points carry that, 0 to 1, by the name of heat)
