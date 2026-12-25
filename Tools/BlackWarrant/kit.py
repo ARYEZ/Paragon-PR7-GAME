@@ -282,6 +282,8 @@ HEAT = ((0, (0, 0, 0)), (.18, (.011, .0008, .009)), (.35, (.044, .0018, .031)), 
 EDGES = []          # the hot edges of a seared blade: from (x, z), to (x, z), with the steel on their left
 SCRATCHES = []      # lines in a clear pane: from (y, z), to (y, z), half width, how white
 
+WEAR = .09          # how far in from its edges a thing is rubbed bare (a big thing sets more, or it would not show)
+
 
 def paint(name):
     """One paint, drawn by maths: grime where little light gets in, bare metal on the edges, a fine grain."""
@@ -336,7 +338,7 @@ def paint(name):
 
     geo = N('ShaderNodeNewGeometry')
     soft = N('ShaderNodeBevel')
-    soft.samples, soft.inputs[0].default_value = 8, .09
+    soft.samples, soft.inputs[0].default_value = 8, WEAR
     dot = N('ShaderNodeVectorMath')
     dot.operation = 'DOT_PRODUCT'
     K(soft.outputs[0], dot.inputs[0])
