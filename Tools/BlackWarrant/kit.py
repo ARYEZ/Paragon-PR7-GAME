@@ -188,7 +188,11 @@ def blade(top, bottom, thick, core, edge, upper=.24, lower=.70, bone='Root'):
 
 def finish():
     """Cuts the edges, gives every flat its own even light, and joins all into one piece with a slot for each paint."""
-    for o in PARTS:
+    homes = [o.users_collection[0] for o in PARTS]
+    for o, home in zip(PARTS, homes):       # (one at a time in the scene: each step slows with all that is in it)
+        home.objects.unlink(o)
+    for o, home in zip(PARTS, homes):
+        home.objects.link(o)
         bpy.context.view_layer.objects.active = o
         if o['bevel'] > 0:
             m = o.modifiers.new('edges', 'BEVEL')
@@ -213,6 +217,9 @@ def finish():
         o.data.materials.clear()
         o.data.materials.append(bpy.data.materials.get(o['paint']) or bpy.data.materials.new(o['paint']))
         bpy.ops.object.modifier_apply(modifier='light')
+        home.objects.unlink(o)
+    for o, home in zip(PARTS, homes):
+        home.objects.link(o)
     bpy.ops.object.select_all(action='DESELECT')
     for o in PARTS:
         o.select_set(True)
