@@ -14,6 +14,7 @@ SPARE = ('Root',)
 FROM = 1
 FINE = 2
 ROOT, SHOULDER, TIP = 11.0, 94.8, 113.7
+LONGER = 9.72                   # (the owner asked for the handle twice as long: this much more, behind the hand)
 
 
 def sides(make):
@@ -87,16 +88,16 @@ def oval(x, high, half, n=24):
 def build():
     blade()
     # ---- the handle, ribbed, with a collar at each end, and the pommel ----
-    loft([oval(x, 1.62, 1.30) for x in (-6.2, -5.4, 0, 4.6, 5.4)], 'Black', name='core')
-    for k in range(9):
+    loft([oval(x, 1.62, 1.30) for x in (-6.2 - LONGER, -5.4 - LONGER, -5.4, 0, 4.6, 5.4)], 'Black', name='core')
+    for k in range(-9, 9):
         x = -5.0 + k * 1.08
         loft([oval(x, 1.66, 1.34), oval(x + .16, 1.86 + .08 * math.sin(k * .8), 1.52), oval(x + .72, 1.86 + .08 * math.sin(k * .8), 1.52), oval(x + .88, 1.66, 1.34)], 'Grip', name='rib')
     loft([oval(4.6, 1.9, 1.5), oval(4.8, 2.1, 1.7), oval(5.4, 2.1, 1.7)], 'Slotted', name='collar')
-    loft([oval(-6.3, 1.9, 1.5), oval(-6.1, 2.05, 1.65), oval(-5.4, 2.05, 1.65), oval(-5.2, 1.9, 1.5)], 'Slotted', name='collar')
-    bar(eight(3.7, -2.35, 2.35, .7), -8.6, -6.3, 'Gun', .16, name='pommel', steps=2)
-    bar(eight(2.7, -1.7, 1.7, .6), -9.5, -8.5, 'Frame', .22, name='pommel end', steps=2)
-    sides(lambda s: slab([(-8.2, -1.3), (-6.7, -1.3), (-6.7, 1.3), (-8.2, 1.3)], .2, 'Black', .05, s * 1.86, name='pommel plate'))
-    sides(lambda s: screw((-7.45, s * 1.96, 0), (0, s, 0), .42, 'Steel'))
+    loft([oval(x - LONGER, h, y) for x, h, y in ((-6.3, 1.9, 1.5), (-6.1, 2.05, 1.65), (-5.4, 2.05, 1.65), (-5.2, 1.9, 1.5))], 'Slotted', name='collar')
+    bar(eight(3.7, -2.35, 2.35, .7), -8.6 - LONGER, -6.3 - LONGER, 'Gun', .16, name='pommel', steps=2)
+    bar(eight(2.7, -1.7, 1.7, .6), -9.5 - LONGER, -8.5 - LONGER, 'Frame', .22, name='pommel end', steps=2)
+    sides(lambda s: slab([(x - LONGER, z) for x, z in ((-8.2, -1.3), (-6.7, -1.3), (-6.7, 1.3), (-8.2, 1.3))], .2, 'Black', .05, s * 1.86, name='pommel plate'))
+    sides(lambda s: screw((-7.45 - LONGER, s * 1.96, 0), (0, s, 0), .42, 'Steel'))
 
     # ---- the guard: a block, two wings swept forward, and a claw from each that holds the blade ----
     bar(eight(4.6, -4.4, 4.4, .8), 5.3, 10.4, 'Gun', .18, name='guard', steps=2)
