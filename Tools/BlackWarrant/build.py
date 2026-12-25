@@ -155,6 +155,11 @@ for i, share in enumerate(getattr(mod, 'LIGHTER', (.45, .20, .08)), 1):
         for v in bm.verts:
             v.co = mod.coarser(v.co * 100, i) * .01
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+        if hasattr(mod, 'even'):        # (long flat strips need no steps along them once their light is in the picture)
+            vs = [v for v in bm.verts if mod.even(v.co * 100)]
+            inside = set(vs)
+            bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(.4), use_dissolve_boundaries=False, verts=vs, edges=[e for e in bm.edges if e.verts[0] in inside and e.verts[1] in inside], delimit={'UV'})
+            bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
         bm.to_mesh(o.data)
         bm.free()
         thin = o.vertex_groups.new(name='thin')
