@@ -135,8 +135,8 @@ def make():
         'CutA': four('CutA', (0.0, 0.0, 0.0, 500.0), 0),
         'CutB': four('CutB', (1000.0, 0.0, 0.0, 500.0), 150),
         'Run': four('Run', (0.0, 1000.0, 60.0, 1.0), 300),
-        'FoamAmount': number('FoamAmount', 1.0, 450),
-        'Depth': number('Depth', 60.0, 550),
+        'FoamAmount': number('FoamAmount', 0.07, 450),
+        'Depth': number('Depth', 70.0, 550),
     }
     node = add(unreal.MaterialExpressionCustom, -800, 0)
     node.set_editor_property('description', 'PWWater')
@@ -161,7 +161,7 @@ def make():
 
     # What the water drinks out of the light, and what it throws back: its colour, for every centimetre of depth.
     body = add(unreal.MaterialExpressionSingleLayerWaterMaterialOutput, -100, 500)
-    for name, value, y, pin in (('Absorb', (0.0088, 0.0074, 0.0140, 1.0), 700, 'AbsorptionCoefficients'), ('Scatter', (0.0013, 0.0016, 0.0008, 1.0), 850, 'ScatteringCoefficients')):
+    for name, value, y, pin in (('Absorb', (0.0066, 0.0062, 0.0110, 1.0), 700, 'AbsorptionCoefficients'), ('Scatter', (0.00018, 0.00018, 0.00008, 1.0), 850, 'ScatteringCoefficients')):
         tint = add(unreal.MaterialExpressionVectorParameter, -500, y)
         tint.set_editor_property('parameter_name', name)
         tint.set_editor_property('default_value', unreal.LinearColor(*value))
