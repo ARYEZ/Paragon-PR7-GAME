@@ -215,6 +215,24 @@ void APWZoneCanyon::Districts(TFunctionRef<bool(float X, float Y, float Room)> T
 				for (int32 k = 0; k < Steps; ++k) { Bed.Add(FMath::CubicInterp(A, TA, B, TB, float(k) / Steps)); }
 			}
 			Bed.Add(Path[Turns - 1]);
+			// Our own water, in one piece from the pool under Mercy Dam down to the rescue hut. (Without it, the pack's sheets.)
+			bool bOurs = false;
+			{
+				TArray<FVector> Line;
+				for (int32 i = 0; i + 2 < Bed.Num(); ++i)
+				{
+					const FVector2D Dir = (Bed[i + 1] - Bed[i]).GetSafeNormal(), Mid = (Bed[i] + Bed[i + 1]) * 0.5f + FVector2D(-Dir.Y, Dir.X) * 2500.f;
+					Line.Add(FVector(Mid, 750.f));
+				}
+				const FVector2D Mouth = FVector2D(Line[0]) - (FVector2D(Line[1]) - FVector2D(Line[0])).GetSafeNormal() * 900.f;
+				Line.Insert(FVector(Mouth, -200.f), 0);
+				const FVector2D Up = (Path[5] - Path[4]).GetSafeNormal(), Pool = Path[5] + FVector2D(-Up.Y, Up.X) * 1500.f;
+				Line.Add(FVector(Pool, 2100.f));
+				Line.Add(FVector(Pool + Up * 2300.f, 1900.f));
+				Line.Add(FVector(Pool + Up * 3300.f, -200.f));
+				bOurs = Ribbon(Line, ReachFloor + 7.f, -110.f, 1.f);
+				Pools += bOurs ? 1 : 0;
+			}
 			for (int32 i = 0; i + 1 < Bed.Num(); ++i)
 			{
 				const FVector2D Along = Bed[i + 1] - Bed[i];
@@ -222,7 +240,7 @@ void APWZoneCanyon::Districts(TFunctionRef<bool(float X, float Y, float Room)> T
 				if (Length < 1.f) { continue; }
 				const FVector2D Dir = Along / Length, Across(-Dir.Y, Dir.X);
 				const FVector2D Mid = (Bed[i] + Bed[i + 1]) * 0.5f + Across * 2500.f;
-				Water(Mid.X, Mid.Y, FMath::RadiansToDegrees(FMath::Atan2(Dir.Y, Dir.X)), Length + 900.f, 1500.f, 7.f);
+				if (!bOurs) { Water(Mid.X, Mid.Y, FMath::RadiansToDegrees(FMath::Atan2(Dir.Y, Dir.X)), Length + 900.f, 1500.f, 7.f); }
 				for (int32 Side = -1; Side <= 1; Side += 2)
 				{
 					const FVector2D Bank = Mid + Across * (Side * Dice.FRandRange(820.f, 1050.f)) + Dir * Dice.FRandRange(-900.f, 900.f);
@@ -230,7 +248,14 @@ void APWZoneCanyon::Districts(TFunctionRef<bool(float X, float Y, float Room)> T
 				}
 			}
 		}
-		Water(-15500.f, -47500.f, 0.f, 3600.f, 3000.f, 7.f);
+		// The still pool at its mouth: a rounded one, of our own water.
+		{
+			static const FVector2D Round[] = { FVector2D(-1980.f, -225.f), FVector2D(-1530.f, 825.f), FVector2D(-900.f, 1320.f), FVector2D(0.f, 1500.f), FVector2D(900.f, 1320.f), FVector2D(1530.f, 825.f), FVector2D(1980.f, -225.f) };
+			TArray<FVector> Line;
+			for (const FVector2D& Bit : Round) { Line.Add(FVector(-15500.f + Bit.X, -47500.f, Bit.Y)); }
+			if (Ribbon(Line, ReachFloor + 7.f, 0.f, 0.45f)) { ++Pools; }
+			else { Water(-15500.f, -47500.f, 0.f, 3600.f, 3000.f, 7.f); }
+		}
 		// The rescue hut, on the bank across from the water, with its boat pulled up.
 		{
 			const FVector2D Dir = (Path[1] - Path[0]).GetSafeNormal(), Across(-Dir.Y, Dir.X);
@@ -261,7 +286,8 @@ void APWZoneCanyon::Districts(TFunctionRef<bool(float X, float Y, float Room)> T
 				++DistrictPieces;
 				++Dams;
 			}
-			Water(Path[5].X + Across.X * 1500.f, Path[5].Y + Across.Y * 1500.f, Yaw, 5200.f, 4200.f, 7.f);
+			// (Our own river already widens into the pool under the wall.)
+			if (WaterPieces == 0) { Water(Path[5].X + Across.X * 1500.f, Path[5].Y + Across.Y * 1500.f, Yaw, 5200.f, 4200.f, 7.f); }
 			for (int32 i = -3; i <= 3; ++i)
 			{
 				const FVector2D Foot = Path[5] + Dir * 2300.f + Across * (i * 1700.f);

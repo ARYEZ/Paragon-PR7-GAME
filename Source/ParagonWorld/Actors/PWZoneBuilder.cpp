@@ -341,6 +341,50 @@ void APWZoneBuilder::Lamp(const FVector& Where, const FLinearColor& Colour, floa
 	Light->RegisterComponent();
 }
 
+bool APWZoneBuilder::Ribbon(const TArray<FVector>& Line, float Top, float Flow, float Chop)
+{
+	UMaterialInterface* Water = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PW/Zones/M_PW_Water.M_PW_Water"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UStaticMesh* Flat = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	const int32 Last = Line.Num() - 1;
+	if (!Water || !Flat || Last < 1) { return false; }
+	// Where the water is cut across, and which way it heads there. Neighbours share a cut, so they meet exactly.
+	auto Cut = [&Line, Last](int32 i)
+	{
+		const FVector Way = Line[FMath::Min(i + 1, Last)] - Line[FMath::Max(i - 1, 0)];
+		return FLinearColor(float(Line[i].X), float(Line[i].Y), float(FMath::Atan2(Way.Y, Way.X)), float(Line[i].Z));
+	};
+	float Along = 0.f;
+	for (int32 i = 0; i < Last; ++i)
+	{
+		const FVector2D From(Line[i]), To(Line[i + 1]);
+		const float Length = float(FVector2D::Distance(From, To));
+		if (Length < 1.f) { continue; }
+		// (The plate is larger than what shows of it, for the bends and the wandering bank: the material trims it.)
+		const float Wide = float(FMath::Max3(Line[i].Z, Line[i + 1].Z, 0.0)) + 200.f;
+		const FVector2D Way = (To - From) / Length;
+		UStaticMeshComponent* Plate = NewObject<UStaticMeshComponent>(this);
+		Plate->SetStaticMesh(Flat);
+		Plate->SetMobility(EComponentMobility::Movable);
+		Plate->SetupAttachment(RootComponent);
+		Plate->SetCollisionProfileName(TEXT("NoCollision"));
+		Plate->SetCanEverAffectNavigation(false);
+		Plate->SetCastShadow(false);
+		Plate->RegisterComponent();
+		Plate->SetWorldTransform(FTransform(FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)), 0.f),
+			FVector((From + To) * 0.5f, Top), FVector((Length + Wide * 1.2f) / 100.f, (Wide * 2.f + Length * 0.25f) / 100.f, 1.f)));
+		if (UMaterialInstanceDynamic* Wet = UMaterialInstanceDynamic::Create(Water, Plate))
+		{
+			Wet->SetVectorParameterValue(TEXT("CutA"), Cut(i));
+			Wet->SetVectorParameterValue(TEXT("CutB"), Cut(i + 1));
+			Wet->SetVectorParameterValue(TEXT("Run"), FLinearColor(Along, Length, Flow, Chop));
+			Plate->SetMaterial(0, Wet);
+		}
+		Along += Length;
+		++WaterPieces;
+	}
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // Kestrel Junction
 // ---------------------------------------------------------------------------

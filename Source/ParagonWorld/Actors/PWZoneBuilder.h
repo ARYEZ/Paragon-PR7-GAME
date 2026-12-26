@@ -62,6 +62,8 @@ public:
 	/** Where the people of a safe zone stand about. */
 	const TArray<FVector>& GetGatherings() const { return Gatherings; }
 	float GetRoofHeight() const { return RoofHeight; }
+	/** How many flat pieces our own water is laid in. */
+	int32 GetWaterPieceCount() const { return WaterPieces; }
 
 protected:
 	/** A plain box, feet-first sizes in centimetres. Solid ones stop heroes and villains and can be walked on. */
@@ -90,6 +92,12 @@ protected:
 	// Lets the picture's brightness follow what is in view. Daylight() does this itself.
 	void OpenExposure(float Bias = 0.f);
 	void Lamp(const FVector& Where, const FLinearColor& Colour, float Strength, float Reach);
+	/**
+	 * Our own water (Tools/make_water_material.py), laid along a line. Line holds the middle of the water and, as Z, half
+	 * its width there: below nought closes an end. Flow is in centimetres a second towards the line's end, and Chop is how
+	 * rough it is (1 for a river). Nobody stands on it. False, with nothing laid, when the material has not been made.
+	 */
+	bool Ribbon(const TArray<FVector>& Line, float Top, float Flow, float Chop);
 
 	TArray<FPWZoneAnchor> Anchors;
 	TArray<FVector> Gatherings;
@@ -115,6 +123,7 @@ protected:
 	bool bUnderRoof = false;
 	int32 Portals = 0;
 	int32 ArrivalLights = 0;
+	int32 WaterPieces = 0;
 	float RoofHeight = 0.f;
 };
 

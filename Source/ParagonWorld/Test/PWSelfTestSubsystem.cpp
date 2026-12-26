@@ -9947,6 +9947,9 @@ void UPWSelfTestSubsystem::AddZoneLookSteps()
 				const bool bBayPack = FPackageName::DoesPackageExist(TEXT("/Game/Waterfront_Baywalk/Meshes/Small_house/SM_small_house"));
 				Check(!bBayPack || Canyon->GetDistrictPieceCount() >= 400, FString::Printf(TEXT("and the districts are built (%d pieces, %d sheets of water, %d parked cars, %d dam; waterfront pack %s)"),
 					Canyon->GetDistrictPieceCount(), Canyon->GetPoolCount(), Canyon->GetParkedCarCount(), Canyon->GetDamCount(), bBayPack ? TEXT("in") : TEXT("missing")));
+				const bool bOurWater = FPackageName::DoesPackageExist(TEXT("/Game/PW/Zones/M_PW_Water"));
+				Check(!bOurWater || Canyon->GetWaterPieceCount() >= 30, FString::Printf(TEXT("the river down The Narrows and its pool wear our own water (%d pieces, material %s)"),
+					Canyon->GetWaterPieceCount(), bOurWater ? TEXT("in") : TEXT("not made yet: the pack's sheets stand in")));
 				Check(!APWZoneCanyon::IsBuiltOn(9000.f, -31000.f, 0.f) && APWZoneCanyon::IsBuiltOn(46000.f, -75000.f, 0.f), TEXT("loose rock keeps off the built ground, and the town by the gate is as it was"));
 				Check(!bBayPack || Canyon->GetHomesteadCount() >= 120, FString::Printf(TEXT("and the country between the districts is lived in (%d farms, groves, camps, ruins and gardens)"), Canyon->GetHomesteadCount()));
 			}
