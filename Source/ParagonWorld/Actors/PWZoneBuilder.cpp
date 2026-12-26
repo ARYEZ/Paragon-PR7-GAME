@@ -359,7 +359,8 @@ bool APWZoneBuilder::Ribbon(const TArray<FVector>& Line, float Top, float Flow, 
 		const FVector2D From(Line[i]), To(Line[i + 1]);
 		const float Length = float(FVector2D::Distance(From, To));
 		if (Length < 1.f) { continue; }
-		// (The plate is larger than what shows of it, for the bends and the wandering bank: the material trims it.)
+		// (The plate is larger than what shows of it, for the bends and the wandering bank: the material trims it. Plates that lie over
+		// each other are a few millimetres apart in height: at the very same height the wrong one is drawn when seen from straight above.)
 		const float Wide = float(FMath::Max3(Line[i].Z, Line[i + 1].Z, 0.0)) + 200.f;
 		const FVector2D Way = (To - From) / Length;
 		UStaticMeshComponent* Plate = NewObject<UStaticMeshComponent>(this);
@@ -371,7 +372,7 @@ bool APWZoneBuilder::Ribbon(const TArray<FVector>& Line, float Top, float Flow, 
 		Plate->SetCastShadow(false);
 		Plate->RegisterComponent();
 		Plate->SetWorldTransform(FTransform(FRotator(0.f, FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)), 0.f),
-			FVector((From + To) * 0.5f, Top), FVector((Length + Wide * 1.2f) / 100.f, (Wide * 2.f + Length * 0.25f) / 100.f, 1.f)));
+			FVector((From + To) * 0.5f, Top + (i % 3) * 0.4f), FVector((Length + Wide * 1.2f) / 100.f, (Wide * 2.f + Length * 0.25f) / 100.f, 1.f)));
 		if (UMaterialInstanceDynamic* Wet = UMaterialInstanceDynamic::Create(Water, Plate))
 		{
 			Wet->SetVectorParameterValue(TEXT("CutA"), Cut(i));

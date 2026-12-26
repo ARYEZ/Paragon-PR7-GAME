@@ -76,6 +76,9 @@ float2 c = p + gw * 320.0 + (float2(W.Noise(p / 55.0 + T * 0.2).x, W.Noise(p / 5
 float Net = min(1.0 - abs(2.0 * W.Noise(c / 41.0 + T * 0.3).x - 1.0), 1.0 - abs(2.0 * W.Noise(c / 29.0 - T * 0.25 + 5.0).x - 1.0));
 Bed = 0.62 + 0.75 * Net * Net * Net * (1.0 - Deep) * Near;
 Rough = lerp(lerp(0.13, 0.05, Mid), 0.75, Foam);
+// Its own paint: only the foam's is seen, but the comic look asks every surface for it, to tell its light from its colour.
+Paint = lerp(float3(0.11, 0.058, 0.024), float3(0.045, 0.052, 0.020), Deep);
+Paint = lerp(Paint, float3(0.62, 0.64, 0.6), smoothstep(0.1, 0.5, Foam / max(FoamAmount, 0.001)));
 return Foam;
 '''
 
@@ -149,7 +152,7 @@ def make():
     node.set_editor_property('inputs', pins)
     outs = []
     one, three = unreal.CustomMaterialOutputType.CMOT_FLOAT1, unreal.CustomMaterialOutputType.CMOT_FLOAT3
-    for name, sort in (('Normal', three), ('Mask', one), ('Foam', one), ('Thick', one), ('Bed', one), ('Rough', one), ('Silt', one)):
+    for name, sort in (('Normal', three), ('Mask', one), ('Foam', one), ('Thick', one), ('Bed', one), ('Rough', one), ('Silt', one), ('Paint', three)):
         out = unreal.CustomOutput()
         out.set_editor_property('output_name', name)
         out.set_editor_property('output_type', sort)
@@ -176,12 +179,10 @@ def make():
         join(times, '', body, pin, pin.replace('Coefficients', ' Coefficients'))
     join(node, 'Bed', body, 'ColorScaleBehindWater', 'Color Scale Behind Water')
 
-    white = add(unreal.MaterialExpressionConstant3Vector, -300, -200)
-    white.set_editor_property('constant', unreal.LinearColor(0.62, 0.64, 0.6, 1.0))
     shine = add(unreal.MaterialExpressionConstant, -300, -100)
     shine.set_editor_property('r', 0.255)
     P = unreal.MaterialProperty
-    end(white, '', P.MP_BASE_COLOR, 'base colour')
+    end(node, 'Paint', P.MP_BASE_COLOR, 'base colour')
     end(shine, '', P.MP_SPECULAR, 'specular')
     end(node, 'Rough', P.MP_ROUGHNESS, 'roughness')
     end(node, 'Normal', P.MP_NORMAL, 'normal')
